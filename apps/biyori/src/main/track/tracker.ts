@@ -160,12 +160,8 @@ async function applyProgress(match: MatchedAnime, episode: number): Promise<Matc
 	return (await reloadMatch(match.id)) ?? withAppliedProgress(match, episode);
 }
 
+// no "applied" marking here: a score/status edit must not swallow the playing episode; canApplyProgress skips it once progress covers it
 export async function noteManualListUpdate(animeId: number): Promise<void> {
-	if (lastFingerprint && snapshot.match?.id === animeId) {
-		const applied = snapshot.parsed?.episode != null ? `${lastFingerprint}|${animeId}|${snapshot.parsed.episode}` : lastFingerprint;
-		appliedFingerprint = applied;
-		rememberPlaybackApplied(applied);
-	}
 	if (snapshot.match?.id !== animeId) {
 		return;
 	}
