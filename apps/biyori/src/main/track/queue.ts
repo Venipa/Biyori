@@ -280,6 +280,18 @@ async function flushNext(db: DatabaseClient): Promise<boolean> {
 			dateCompleted,
 		});
 
+		// only drop the row we sent: an update queued while the request was in flight merged into it and must still go out
+		const sent = await db
+			.delete(syncQueue)
+			.where(and(eq(syncQueue.animeId, item.animeId), eq(syncQueue.payload, item.payload)))
+			.returning({ animeId: syncQueue.animeId });
+		if (sent.length === 0) {
+			// local entry already holds the newer values; keep them, only record the remote id
+			await db.update(listEntry).set({ remoteEntryId: listRow.remoteEntryId }).where(eq(listEntry.animeId, item.animeId));
+			flushAgain = true;
+			return true;
+		}
+
 		await db
 			.update(listEntry)
 			.set({
@@ -298,7 +310,6 @@ async function flushNext(db: DatabaseClient): Promise<boolean> {
 			})
 			.where(eq(listEntry.animeId, item.animeId));
 
-		await db.delete(syncQueue).where(eq(syncQueue.animeId, item.animeId));
 		await db
 			.update(history)
 			.set({ kind: "history", lastModified: nowStamp() })
