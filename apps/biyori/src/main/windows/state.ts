@@ -72,9 +72,9 @@ export function attachWindowState(win: BrowserWindow, name: string, defaults: { 
 			next.width = width;
 			next.height = height;
 		}
+		// The store rejects undefined values; x/y stay unset until the window has a normal position.
 		store.set({
-			x: next.x,
-			y: next.y,
+			...(next.x === undefined || next.y === undefined ? {} : { x: next.x, y: next.y }),
 			width: next.width,
 			height: next.height,
 			maximized: next.maximized,

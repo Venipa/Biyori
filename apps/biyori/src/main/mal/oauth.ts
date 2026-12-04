@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import { logger } from "@biyori/logger";
 import { shell } from "electron";
 import { z } from "zod";
 import { trackedFetch } from "../http-stats";
@@ -36,7 +37,7 @@ export function openMalLogin(): void {
 		code_challenge: pending.verifier,
 		code_challenge_method: "plain",
 	});
-	void shell.openExternal(`${AUTHORIZE_URL}?${query.toString()}`);
+	void shell.openExternal(`${AUTHORIZE_URL}?${query.toString()}`).catch((error: unknown) => logger.warn("openExternal failed", error));
 }
 
 /** null when `raw` is not our MAL callback; otherwise the code or why the login failed. */

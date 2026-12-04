@@ -2,8 +2,9 @@ import { exposeElectronTRPC } from "@biyori/electron-trpc/preload";
 import { electronAPI } from "@electron-toolkit/preload";
 import * as Sentry from "@sentry/electron/renderer";
 import { contextBridge } from "electron";
+import { scrubSentryEvent } from "../shared/sentry-scrub";
 
-Sentry.init();
+Sentry.init({ beforeSend: scrubSentryEvent, beforeBreadcrumb: scrubSentryEvent });
 
 exposeElectronTRPC();
 

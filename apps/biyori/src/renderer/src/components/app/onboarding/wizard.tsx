@@ -336,7 +336,7 @@ function OnboardingPasteToken() {
 					<OnboardingPasteConnectButton
 						onConnect={() => {
 							void tokenForm.handleSubmit((data) => {
-								void connectWithToken.mutateAsync(data);
+								connectWithToken.mutate(data);
 							})();
 						}}
 					/>

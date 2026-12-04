@@ -1,4 +1,5 @@
 import { join } from "node:path";
+import { logger } from "@biyori/logger";
 import { is, platform } from "@electron-toolkit/utils";
 import { app, BrowserWindow, type BrowserWindowConstructorOptions, nativeTheme, shell } from "electron";
 import iconWin from "../../../resources/icon.ico?asset";
@@ -349,11 +350,14 @@ export class WindowManager<TId extends string> {
 		});
 
 		win.webContents.setWindowOpenHandler((details) => {
-			void shell.openExternal(details.url).finally(() => {
-				if (!win.isDestroyed()) {
-					win.setEnabled(true);
-				}
-			});
+			void shell
+				.openExternal(details.url)
+				.catch((error: unknown) => logger.warn("openExternal failed", error))
+				.finally(() => {
+					if (!win.isDestroyed()) {
+						win.setEnabled(true);
+					}
+				});
 			return { action: "deny" };
 		});
 		attachRendererNavigationGuard(win);

@@ -1,3 +1,4 @@
+import { logger } from "@biyori/logger";
 import { type BrowserWindow, shell } from "electron";
 import { isAllowedRendererUrl, isHttpUrl } from "./renderer-url";
 
@@ -7,11 +8,14 @@ function denyOffAppNavigation(win: BrowserWindow, url: string, preventDefault: (
 	}
 	preventDefault();
 	if (isHttpUrl(url)) {
-		void shell.openExternal(url).finally(() => {
-			if (!win.isDestroyed()) {
-				win.setEnabled(true);
-			}
-		});
+		void shell
+			.openExternal(url)
+			.catch((error: unknown) => logger.warn("openExternal failed", error))
+			.finally(() => {
+				if (!win.isDestroyed()) {
+					win.setEnabled(true);
+				}
+			});
 	}
 }
 

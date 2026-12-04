@@ -10,7 +10,8 @@ export function buildAuthorizeUrl(clientId: string): string {
 }
 
 export function normalizeAnilistToken(raw: string): string {
-	const trimmed = raw.trim();
+	// Pasted tokens can carry line breaks, which make an invalid Authorization header.
+	const trimmed = raw.replace(/\s+/g, "");
 	if (!trimmed.includes("access_token=") && !trimmed.includes("code=")) {
 		return trimmed;
 	}

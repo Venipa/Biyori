@@ -2,12 +2,13 @@ import * as Sentry from "@sentry/electron/renderer";
 import { RouterProvider } from "@tanstack/react-router";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
+import { scrubSentryEvent } from "../../shared/sentry-scrub";
 import "./index.css";
 import { initTheme } from "./lib/theme";
 import { router } from "./router";
 import { TrpcProvider } from "./trpc-provider";
 
-Sentry.init();
+Sentry.init({ beforeSend: scrubSentryEvent, beforeBreadcrumb: scrubSentryEvent });
 
 initTheme();
 

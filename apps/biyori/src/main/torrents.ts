@@ -1,6 +1,7 @@
 import { spawn } from "node:child_process";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { logger } from "@biyori/logger";
 import { t } from "@biyori/translations/i18n";
 import { asc, count, inArray } from "drizzle-orm";
 import { shell } from "electron";
@@ -291,7 +292,7 @@ function spawnTorrentClient(link: string, dir: string, settings: AppSettings): b
 		}).unref();
 		return true;
 	}
-	void shell.openExternal(link);
+	void shell.openExternal(link).catch((error: unknown) => logger.warn("openExternal failed", error));
 	return true;
 }
 

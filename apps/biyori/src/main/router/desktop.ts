@@ -1,5 +1,6 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { logger } from "@biyori/logger";
 import { observable } from "@trpc/server/observable";
 import { app, dialog, Menu, shell } from "electron";
 import { z } from "zod";
@@ -154,11 +155,14 @@ export const desktopRouter = t.router({
 	}),
 	openExternal: t.procedure.input(z.object({ url: z.string().min(1) })).mutation(({ ctx, input }) => {
 		const win = ctx.getBrowserWindow();
-		void shell.openExternal(input.url).finally(() => {
-			if (win && !win.isDestroyed()) {
-				win.setEnabled(true);
-			}
-		});
+		void shell
+			.openExternal(input.url)
+			.catch((error: unknown) => logger.warn("openExternal failed", error))
+			.finally(() => {
+				if (win && !win.isDestroyed()) {
+					win.setEnabled(true);
+				}
+			});
 		return { ok: true as const };
 	}),
 	pickFolder: t.procedure.mutation(async ({ ctx }) => {

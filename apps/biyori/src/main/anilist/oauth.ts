@@ -1,3 +1,4 @@
+import { logger } from "@biyori/logger";
 import { shell } from "electron";
 import { buildAuthorizeUrl } from "./oauth-url";
 
@@ -29,7 +30,7 @@ export function getAnilistClientId(): string {
 
 export function openAnilistLogin(): { opened: true } {
 	const url = buildAuthorizeUrl(getAnilistClientId());
-	void shell.openExternal(url);
+	void shell.openExternal(url).catch((error: unknown) => logger.warn("openExternal failed", error));
 	return { opened: true as const };
 }
 
