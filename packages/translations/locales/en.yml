@@ -28,6 +28,8 @@ nowPlaying:
   link: Link
   linkTitle: "Link this file to {{title}}"
   airing: Airing
+  airingNow: airing now
+  airsIn: in {{time}}
   airingDay: "{{weekday}} {{date}}"
   airingToday: "Today, {{date}}"
   airingTomorrow: "Tomorrow, {{date}}"
@@ -60,8 +62,6 @@ nowPlaying:
   olderThan_other: Older than {{days}} days
   openTitle: Open {{title}}
   playEpisode: Play episode {{episode}}
-  playEpisodeAiring: Play episode {{episode}} · airing now
-  playEpisodeIn: Play episode {{episode}} · in {{time}}
   playTitleEpisode: Play {{title}}, episode {{episode}}
   progress: Progress
   progressLine: Progress {{watched}} / {{total}}

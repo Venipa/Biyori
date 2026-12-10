@@ -35,6 +35,8 @@ declare module "i18next" {
 					link: string;
 					linkTitle: string;
 					airing: string;
+					airingNow: string;
+					airsIn: string;
 					airingDay: string;
 					airingToday: string;
 					airingTomorrow: string;
@@ -67,8 +69,6 @@ declare module "i18next" {
 					olderThan_other: string;
 					openTitle: string;
 					playEpisode: string;
-					playEpisodeAiring: string;
-					playEpisodeIn: string;
 					playTitleEpisode: string;
 					progress: string;
 					progressLine: string;

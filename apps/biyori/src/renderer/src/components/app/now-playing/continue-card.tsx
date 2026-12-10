@@ -131,9 +131,11 @@ function AiringCountdownButton({ episode, airingAt }: { episode: number; airingA
 	}, []);
 	const left = airingAt ? formatCountdown(Date.parse(airingAt) - now) : null;
 	return (
-		<Button size='lg' disabled className='tabular-nums'>
+		<Button size='lg' disabled className='border-white/15 bg-black/45 text-white/80 backdrop-blur-md disabled:opacity-100'>
 			<PlayIcon className='fill-current' />
-			{left ? t("nowPlaying.playEpisodeIn", { episode, time: left }) : t("nowPlaying.playEpisodeAiring", { episode })}
+			{t("nowPlaying.playEpisode", { episode })}
+			<span aria-hidden>·</span>
+			<span className='tabular-nums'>{left ? t("nowPlaying.airsIn", { time: left }) : t("nowPlaying.airingNow")}</span>
 		</Button>
 	);
 }
