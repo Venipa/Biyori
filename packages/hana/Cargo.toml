@@ -12,6 +12,7 @@ crate-type = ["cdylib", "rlib"]
 path = "src/lib.rs"
 
 [dependencies]
+unicode-normalization = { version = "0.1", default-features = false }
 regex = { version = "1", default-features = false, features = ["std"] }
 napi = { version = "2", default-features = false, features = ["napi4"] }
 napi-derive = "2"

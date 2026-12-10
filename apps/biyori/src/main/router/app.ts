@@ -64,7 +64,7 @@ import {
 	subscribeLibraryIndex,
 	unignoreFolder,
 } from "../track/library";
-import { loadCandidates, suggestTitles } from "../track/match";
+import { ensureHanaStore, loadCandidates, suggestTitles } from "../track/match";
 import { countQueued, subscribeHistoryFlush } from "../track/queue";
 import { chooseNowPlayingMatch, confirmPendingUpdate, getNowPlayingSnapshot, nowPlayingObservable, skipPendingUpdate } from "../track/tracker";
 import { t as trpc } from "../trpc";
@@ -339,6 +339,7 @@ export const appRouter = trpc.router({
 		}),
 		suggest: trpc.procedure.input(z.object({ q: z.string().trim().min(1) })).query(async ({ ctx, input }) => {
 			const candidates = await loadCandidates(ctx.db);
+			await ensureHanaStore(ctx.db);
 			return suggestTitles(input.q, candidates);
 		}),
 		byId: trpc.procedure.input(z.object({ id: z.number().int() })).query(async ({ ctx, input }) => {

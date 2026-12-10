@@ -191,6 +191,31 @@ pub struct RecognizeHit {
 
 #[napi(object)]
 #[derive(Debug, Clone, Default)]
+pub struct RankInput {
+	pub title: String,
+	pub season: Option<i32>,
+	pub year: Option<i32>,
+	/// Only these candidates take part (the tracker ranks listed anime, the store also holds off-list ones).
+	pub ids: Option<Vec<i64>>,
+}
+
+#[napi(object)]
+#[derive(Debug, Clone, Default)]
+pub struct SearchInput {
+	pub query: String,
+	pub limit: Option<u32>,
+	pub ids: Option<Vec<i64>>,
+}
+
+#[napi(object)]
+#[derive(Debug, Clone)]
+pub struct ScoredHit {
+	pub id: i64,
+	pub score: f64,
+}
+
+#[napi(object)]
+#[derive(Debug, Clone, Default)]
 pub struct SetCandidatesInput {
 	pub candidates: Vec<Candidate>,
 	pub relations: Option<Vec<RelationRule>>,

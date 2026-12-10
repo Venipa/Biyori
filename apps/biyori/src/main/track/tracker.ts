@@ -304,9 +304,7 @@ async function runTick(): Promise<void> {
 			year: parsed.year,
 		};
 		// Taiga's isValidEpisodeType: an extra (NCOP/NCED/PV/7.5 recap) is not recognised, so no now-playing anime, presence or webhook
-		if (!parsed.extra) {
-			await ensureHanaStore(db);
-		}
+		await ensureHanaStore(db);
 		const hit = parsed.extra
 			? null
 			: await hana.match({
@@ -328,7 +326,7 @@ async function runTick(): Promise<void> {
 				parsed.episode = hit.episode;
 			}
 		}
-		similar = match ? [] : similarParsed(parts, candidates);
+		similar = match ? [] : await similarParsed(parts, candidates);
 	}
 	if (!parsed) {
 		emit({
@@ -505,7 +503,7 @@ async function rememberUserSynonym(animeId: number, rawTitle: string): Promise<v
 		return;
 	}
 	const existing = namesFrom(row.title, titleStrings(parseStoredTitles(row.titles)), row.userSynonyms);
-	if (existing.includes(normalizeTitle(title))) {
+	if (existing.some((name) => normalizeTitle(name) === normalizeTitle(title))) {
 		return;
 	}
 	invalidateCandidateCache();

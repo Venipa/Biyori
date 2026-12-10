@@ -1,8 +1,7 @@
 import type { TitleParts } from "@biyori/recognition";
-import { normalizeTitle, rankParsed } from "@biyori/recognition";
 import type { StoredAnimeTitles } from "../../lib/anime-titles";
 import { splitTitleList } from "../../lib/split-title-list";
-import { searchTitles } from "../../lib/title-search";
+import { hana } from "./hana-client";
 import type { MatchedAnime, SimilarTitle } from "./types";
 
 export type Candidate = {
@@ -40,12 +39,12 @@ export function namesFrom(title: string, extraTitles: readonly string[] = [], us
 	const names: string[] = [];
 	const seen = new Set<string>();
 	for (const item of [title, ...extraTitles, ...splitTitleList(userSynonyms)]) {
-		const name = normalizeTitle(item);
-		if (!name || seen.has(name)) {
+		// raw: hana normalizes and dedupes on its side
+		if (!item || seen.has(item)) {
 			continue;
 		}
-		seen.add(name);
-		names.push(name);
+		seen.add(item);
+		names.push(item);
 	}
 	return names;
 }
@@ -85,14 +84,14 @@ export function matchById(id: number, candidates: Candidate[]): MatchedAnime | n
 	return hit ? toMatch(hit) : null;
 }
 
-export function similarParsed(parsed: TitleParts, candidates: Candidate[]): SimilarTitle[] {
-	return rankParsed(parsed, candidates).map((hit) => ({
-		id: hit.candidate.id,
-		title: hit.candidate.title,
-		coverUrl: hit.candidate.coverUrl,
-		type: hit.candidate.type,
-		score: hit.score,
-	}));
+/** Hits come from hana's store (await ensureHanaStore first), limited to `candidates`. */
+export async function similarParsed(parsed: TitleParts, candidates: Candidate[]): Promise<SimilarTitle[]> {
+	const byId = new Map(candidates.map((candidate) => [candidate.id, candidate]));
+	const hits = await hana.rank({ title: parsed.title, season: parsed.season, year: parsed.year, ids: [...byId.keys()] });
+	return hits.flatMap((hit) => {
+		const candidate = byId.get(hit.id);
+		return candidate ? [{ id: candidate.id, title: candidate.title, coverUrl: candidate.coverUrl, type: candidate.type, score: hit.score }] : [];
+	});
 }
 
 export type TitleSuggestion = {
@@ -106,15 +105,25 @@ export type TitleSuggestion = {
 	score: number;
 };
 
-export function suggestTitles(query: string, candidates: Candidate[]): TitleSuggestion[] {
-	return searchTitles(query, candidates).map((hit) => ({
-		id: hit.candidate.id,
-		title: hit.candidate.title,
-		type: hit.candidate.type,
-		coverUrl: hit.candidate.coverUrl,
-		status: hit.candidate.status,
-		episodesWatched: hit.candidate.episodesWatched,
-		episodes: hit.candidate.episodes,
-		score: hit.score,
-	}));
+/** Hits come from hana's store (await ensureHanaStore first), limited to `candidates`. */
+export async function suggestTitles(query: string, candidates: Candidate[]): Promise<TitleSuggestion[]> {
+	const byId = new Map(candidates.map((candidate) => [candidate.id, candidate]));
+	const hits = await hana.search({ query, ids: [...byId.keys()] });
+	return hits.flatMap((hit) => {
+		const candidate = byId.get(hit.id);
+		return candidate
+			? [
+					{
+						id: candidate.id,
+						title: candidate.title,
+						type: candidate.type,
+						coverUrl: candidate.coverUrl,
+						status: candidate.status,
+						episodesWatched: candidate.episodesWatched,
+						episodes: candidate.episodes,
+						score: hit.score,
+					},
+				]
+			: [];
+	});
 }

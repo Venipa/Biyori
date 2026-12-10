@@ -16,7 +16,7 @@ import { activeProvider } from "../providers";
 import { loadSeason } from "../providers/season";
 import { loadAppSettings } from "../settings";
 import { abortAniListSync, getSyncSnapshot, requestAniListSync, subscribeSyncStatus } from "../sync";
-import { loadCandidates, suggestTitles } from "../track/match";
+import { ensureHanaStore, loadCandidates, suggestTitles } from "../track/match";
 import { enqueueUpdate } from "../track/queue";
 import { noteManualListUpdate, rematchIfUnrecognized } from "../track/tracker";
 import { t as trpc } from "../trpc";
@@ -135,7 +135,9 @@ export const catalogRouter = trpc.router({
 				return { ...result, retriedAs: null };
 			}
 			// "sololeveling" finds nothing remotely; retry with the best title match on the list ("Solo Leveling" → its main title)
-			const local = suggestTitles(input.q, await loadCandidates(ctx.db))[0];
+			const listed = await loadCandidates(ctx.db);
+			await ensureHanaStore(ctx.db);
+			const local = (await suggestTitles(input.q, listed))[0];
 			if (!local || local.score <= 0.5) {
 				return { ...result, retriedAs: null };
 			}

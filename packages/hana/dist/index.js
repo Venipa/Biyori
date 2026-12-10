@@ -82,6 +82,24 @@ class Hana {
 		}
 	}
 
+	/** Similar titles for a parsed file title, from the stored candidates. */
+	async rank(input) {
+		try {
+			return await binding().rank(input);
+		} catch (error) {
+			throw toError(error);
+		}
+	}
+
+	/** Typed-query search over the stored candidates. */
+	async search(input) {
+		try {
+			return await binding().search(input);
+		} catch (error) {
+			throw toError(error);
+		}
+	}
+
 	async findEpisode(input) {
 		try {
 			return await binding().findEpisode(input);

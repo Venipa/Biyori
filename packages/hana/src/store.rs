@@ -1,4 +1,4 @@
-use crate::identify::{normalize_fs_path, NameIndex};
+use crate::identify::{normalize_fs_path, normalize_title, NameIndex};
 use crate::types::{Candidate, RelationRule};
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU32, Ordering};
@@ -15,7 +15,12 @@ pub struct Store {
 }
 
 impl Store {
-	pub fn new(candidates: Vec<Candidate>, relations: Vec<RelationRule>) -> Self {
+	pub fn new(mut candidates: Vec<Candidate>, relations: Vec<RelationRule>) -> Self {
+		// raw names in, normalized and deduped here: scoring compares against normalized names
+		for candidate in &mut candidates {
+			let mut seen = std::collections::HashSet::new();
+			candidate.names = std::mem::take(&mut candidate.names).iter().map(|name| normalize_title(name)).filter(|name| !name.is_empty() && seen.insert(name.clone())).collect();
+		}
 		let index = NameIndex::build(&candidates);
 		let folders = candidates
 			.iter()
@@ -71,6 +76,31 @@ mod tests {
 			candidate(10, "tensei shitara slime datta ken 4th season", r"D:\Anime\Tensei Shitara Slime Datta Ken 4th Season"),
 			candidate(20, "sword art online", r"D:\Anime\SAO"),
 		]
+	}
+
+	// raw names must score like the TS-normalized ones (regressed SAO, Bleach, Tokyo Ghoul, Arknights, Oshi no Ko shapes)
+	#[test]
+	fn raw_names_match_like_normalized() {
+		let shapes = [
+			(1, "Sword Art Online: Alicization - War of Underworld", "sword art online alicization war of underworld"),
+			(2, "Bleach: Sennen Kessen-hen", "bleach sennen kessen hen"),
+			(3, "Tokyo Ghoul √A", "tokyo ghoul a"),
+			(4, "Arknights: Reimei Zenshou (TV)", "arknights reimei zenshou"),
+			(5, "【Oshi no Ko】 2nd Season", "oshi no ko 2nd season"),
+			(6, "Quanzhi Gaoshou: The King's Avatar", "quanzhi gaoshou the king s avatar"),
+			(7, "Yahari Ore no Seishun Love Come wa Machigatteiru. Kan", "yahari ore no seishun love come wa machigatteiru kan"),
+		];
+		let raw: Vec<Candidate> = shapes.iter().map(|(id, name, _)| Candidate { id: *id, names: vec![name.to_string(), name.to_uppercase()], episodes: 12, folder: None, series_season: None }).collect();
+		let norm: Vec<Candidate> = shapes.iter().map(|(id, _, name)| Candidate { id: *id, names: vec![name.to_string()], episodes: 12, folder: None, series_season: None }).collect();
+		let raw = resolve(Some(raw), None, None).expect("raw");
+		let norm = resolve(Some(norm), None, None).expect("norm");
+		for (id, _, name) in shapes {
+			assert_eq!(raw.candidates[(id - 1) as usize].names, vec![name.to_string()], "{id}");
+		}
+		for title in ["Sword Art Online Alicization War of Underworld", "Bleach Sennen Kessen-hen", "Tokyo Ghoul A", "Arknights", "Oshi no Ko", "Kings Avatar", "Yahari Ore no Seishun Love Come wa Machigatteiru"] {
+			let parsed = parse_file_path(&format!("{title} - 03.mkv")).expect("parse");
+			assert_eq!(match_in_store(&parsed, &raw, None), match_in_store(&parsed, &norm, None), "{title}");
+		}
 	}
 
 	// one test: the store is process-wide, so parallel tests would race on it

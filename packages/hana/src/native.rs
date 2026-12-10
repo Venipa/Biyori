@@ -2,10 +2,11 @@ use crate::detect::now_playing;
 use crate::identify::match_in_store;
 use crate::parse::{parse_query, parse_together_query, player_markers, recognize_filenames};
 use crate::scan::{find_episode, scan_library};
+use crate::search;
 use crate::store::{self, Store};
 use crate::types::{
 	FindEpisodeInput, MatchHit, MatchInput, NowPlaying, NowPlayingInput, ParseInput, Parsed, ParseTogetherInput,
-	RecognizeHit, RecognizeInput, ScanInput, SetCandidatesInput, ScanProgress, ScanResult,
+	RankInput, RecognizeHit, RecognizeInput, ScanInput, ScoredHit, SearchInput, SetCandidatesInput, ScanProgress, ScanResult,
 };
 use napi::bindgen_prelude::*;
 use napi::threadsafe_function::{ErrorStrategy, ThreadsafeFunction, ThreadsafeFunctionCallMode};
@@ -245,6 +246,63 @@ pub fn match_js(input: MatchInput) -> AsyncTask<MatchTask> {
 		snapshot: snapshot_if(&input.candidates),
 		input,
 	})
+}
+
+pub struct RankTask {
+	input: RankInput,
+	snapshot: Option<Arc<Store>>,
+}
+
+#[napi]
+impl Task for RankTask {
+	type Output = Vec<ScoredHit>;
+	type JsValue = Vec<ScoredHit>;
+
+	fn compute(&mut self) -> Result<Self::Output> {
+		let input = std::mem::take(&mut self.input);
+		let store = store::resolve(None, None, self.snapshot.take()).map_err(Error::from_reason)?;
+		panic_to_err(move || {
+			let parsed = parsed_for_match(&MatchInput { title: input.title, season: input.season, year: input.year, ..Default::default() });
+			search::rank(&store, &parsed, &input.ids)
+		})
+	}
+
+	fn resolve(&mut self, _env: Env, output: Self::Output) -> Result<Self::JsValue> {
+		Ok(output)
+	}
+}
+
+/// Similar titles for a parsed file title, best first, from the stored candidates.
+#[napi]
+pub fn rank(input: RankInput) -> AsyncTask<RankTask> {
+	AsyncTask::new(RankTask { input, snapshot: store::snapshot() })
+}
+
+pub struct SearchTask {
+	input: SearchInput,
+	snapshot: Option<Arc<Store>>,
+}
+
+#[napi]
+impl Task for SearchTask {
+	type Output = Vec<ScoredHit>;
+	type JsValue = Vec<ScoredHit>;
+
+	fn compute(&mut self) -> Result<Self::Output> {
+		let input = std::mem::take(&mut self.input);
+		let store = store::resolve(None, None, self.snapshot.take()).map_err(Error::from_reason)?;
+		panic_to_err(move || search::search(&store, &input.query, input.limit.unwrap_or(10) as usize, &input.ids))
+	}
+
+	fn resolve(&mut self, _env: Env, output: Self::Output) -> Result<Self::JsValue> {
+		Ok(output)
+	}
+}
+
+/// Typed-query search over the stored candidates, best first.
+#[napi]
+pub fn search(input: SearchInput) -> AsyncTask<SearchTask> {
+	AsyncTask::new(SearchTask { input, snapshot: store::snapshot() })
 }
 
 pub struct RecognizeTask {

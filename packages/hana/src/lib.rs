@@ -5,6 +5,7 @@ pub mod identify;
 pub mod native;
 pub mod parse;
 pub mod scan;
+pub mod search;
 pub mod store;
 pub mod types;
 pub mod watch;

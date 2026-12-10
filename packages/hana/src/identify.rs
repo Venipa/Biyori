@@ -31,6 +31,10 @@ const LATIN_FOLD: &[(&str, char)] = &[
 	("źżž", 'z'),
 ];
 
+pub(crate) fn latin_fold(ch: char) -> char {
+	LATIN_FOLD.iter().find(|(from, _)| from.contains(ch)).map_or(ch, |(_, to)| *to)
+}
+
 // Taiga's transliterate (ō -> ou, ū -> uu, @, ×) plus accent stripping; value is already lower case
 fn push_folded(out: &mut String, ch: char) {
 	match ch {
@@ -39,7 +43,7 @@ fn push_folded(out: &mut String, ch: char) {
 		'@' => out.push('a'),
 		'×' => out.push('x'),
 		'&' => out.push_str(" and "),
-		_ => out.push(LATIN_FOLD.iter().find(|(from, _)| from.contains(ch)).map_or(ch, |(_, to)| *to)),
+		_ => out.push(latin_fold(ch)),
 	}
 }
 
@@ -50,14 +54,15 @@ fn tv_suffix_re() -> &'static regex::Regex {
 	RE.get_or_init(|| regex::Regex::new(r"(?i-u)\(tv\)").expect("tv suffix"))
 }
 
-fn normalize_title(value: &str) -> String {
+pub(crate) fn normalize_title(value: &str) -> String {
 	let mut folded = String::new();
 	for ch in tv_suffix_re().replace_all(value, " ").chars().flat_map(char::to_lowercase) {
 		push_folded(&mut folded, ch);
 	}
 	let mut out = String::new();
 	for ch in folded.chars() {
-		if ch.is_alphanumeric() {
+		// combining marks (Thai vowels, dakuten...) split words like the TS \p{L}\p{N} class does
+		if ch.is_alphanumeric() && !unicode_normalization::char::is_combining_mark(ch) {
 			out.push(ch);
 		} else if !out.ends_with(' ') && !out.is_empty() {
 			out.push(' ');
@@ -416,6 +421,11 @@ fn rank_parsed<'a>(parsed: &Parsed, pool: &[&'a Candidate]) -> Vec<&'a Candidate
 	if pool.len() > DICE_POOL_MAX {
 		return Vec::new();
 	}
+	rank_scored(parsed, pool).into_iter().map(|item| item.0).collect()
+}
+
+/// Ranks a pool of any size (the matcher caps it at DICE_POOL_MAX; the similar-titles list does not).
+pub(crate) fn rank_scored<'a>(parsed: &Parsed, pool: &[&'a Candidate]) -> Vec<(&'a Candidate, f32)> {
 	let query = extend_title(parsed);
 	let needle = normalize_title(&query);
 	if needle.is_empty() {
@@ -429,7 +439,8 @@ fn rank_parsed<'a>(parsed: &Parsed, pool: &[&'a Candidate]) -> Vec<&'a Candidate
 		.filter(|item| item.1 >= SIMILAR_FLOOR)
 		.collect();
 	ranked.sort_by(|left, right| right.1.partial_cmp(&left.1).unwrap_or(std::cmp::Ordering::Equal));
-	ranked.into_iter().take(SIMILAR_LIMIT).map(|item| item.0).collect()
+	ranked.truncate(SIMILAR_LIMIT);
+	ranked
 }
 
 fn apply_relation_rule(id: i64, episode: i32, rules: &[RelationRule]) -> (i64, i32) {
@@ -622,6 +633,12 @@ mod tests {
 			folder: Some(folder.to_string()),
 			series_season: None,
 		}
+	}
+
+	#[test]
+	fn normalize_title_splits_on_marks_like_ts() {
+		assert_eq!(normalize_title("ดัน Foo"), "ด น foo");
+		assert_eq!(normalize_title("Re:Zero (TV)"), "re zero");
 	}
 
 	#[test]

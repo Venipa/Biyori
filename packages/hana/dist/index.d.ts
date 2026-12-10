@@ -127,6 +127,26 @@ export type SetCandidatesInput = {
 	relations?: RelationRule[];
 };
 
+export type RankInput = {
+	title: string;
+	season?: number | null;
+	year?: number | null;
+	/** Only these candidates take part; omit for the whole store. */
+	ids?: number[];
+};
+
+export type SearchInput = {
+	query: string;
+	/** Default 10. */
+	limit?: number;
+	ids?: number[];
+};
+
+export type ScoredHit = {
+	id: number;
+	score: number;
+};
+
 export type RecognizeHit = {
 	parsed: ParseResult | null;
 	animeId: number | null;
@@ -151,6 +171,10 @@ export declare class Hana {
 	parseTogether(input: ParseTogetherInput): Promise<(ParseResult | null)[]>;
 	/** Replaces the process-wide candidate set used when `candidates` is omitted; resolves to the new generation number. */
 	setCandidates(input: SetCandidatesInput): Promise<number>;
+	/** Similar titles for a parsed file title, best first, from the stored candidates. */
+	rank(input: RankInput): Promise<ScoredHit[]>;
+	/** Typed-query search over the stored candidates, best first. */
+	search(input: SearchInput): Promise<ScoredHit[]>;
 	scan(input: ScanInput, onProgress?: (progress: ScanProgress) => void): Promise<ScanResult>;
 	findEpisode(input: FindEpisodeInput): Promise<string | null>;
 	nowPlaying(input: NowPlayingInput): Promise<NowPlaying | null>;
