@@ -4,7 +4,7 @@ import { emitAuthEvent } from "../accounts/auth-events";
 import { activateAccount } from "../accounts/switch";
 import { credentialsStore } from "../stores";
 import { requestAniListSync } from "../sync";
-import { clearAnilistLoginError, expiresAtFromToken, normalizeAnilistToken, setAnilistLoginError } from "./oauth";
+import { clearAnilistLoginError, expiresAtFromToken, normalizeAnilistToken, setAnilistLoginError, takeAnilistLoginPending } from "./oauth";
 import { parseAnilistDeepLink } from "./oauth-url";
 import { readAnilistAuth, toPublicStatus, writeAnilistAuth } from "./store";
 import { fetchViewer } from "./sync";
@@ -31,6 +31,10 @@ export async function handleBiyoriDeepLink(raw: string): Promise<void> {
 	const token = parseAnilistDeepLink(raw);
 	log.debug("anilist deeplink parse", { ...describeDeepLink(raw), matched: Boolean(token) });
 	if (!token) {
+		return;
+	}
+	if (!takeAnilistLoginPending()) {
+		log.warn("anilist deeplink ignored: no login was started");
 		return;
 	}
 	emitAuthEvent({ phase: "loading", service: "anilist" });

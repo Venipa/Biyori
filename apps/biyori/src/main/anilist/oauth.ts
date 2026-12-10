@@ -10,7 +10,17 @@ if (!ANILIST_CLIENT_ID) {
 	throw new Error("VITE_ANILIST_CLIENT_ID is not set");
 }
 
+const LOGIN_WINDOW_MS = 15 * 60 * 1000;
+
 let loginError: string | null = null;
+let loginStartedAt = 0;
+
+/** A deep-link token is only accepted right after the user started a login here (blocks login CSRF). */
+export function takeAnilistLoginPending(now = Date.now()): boolean {
+	const pending = loginStartedAt > 0 && now - loginStartedAt < LOGIN_WINDOW_MS;
+	loginStartedAt = 0;
+	return pending;
+}
 
 export function getAnilistLoginError(): string | null {
 	return loginError;
@@ -30,6 +40,7 @@ export function getAnilistClientId(): string {
 
 export function openAnilistLogin(): { opened: true } {
 	const url = buildAuthorizeUrl(getAnilistClientId());
+	loginStartedAt = Date.now();
 	void shell.openExternal(url).catch((error: unknown) => logger.warn("openExternal failed", error));
 	return { opened: true as const };
 }
