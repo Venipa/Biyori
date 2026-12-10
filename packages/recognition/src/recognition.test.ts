@@ -1,5 +1,19 @@
 import { describe, expect, test } from "bun:test";
 import { redirectIfOutOfRange } from "./redirect";
+import type { TitleCandidate } from "./types";
+
+const s1: TitleCandidate = {
+	id: 1,
+	names: ["show"],
+	episodes: 12,
+	status: "Currently watching",
+};
+const s4: TitleCandidate = {
+	id: 4,
+	names: ["show season 4"],
+	episodes: 13,
+	status: "Plan to watch",
+};
 
 describe("redirectIfOutOfRange", () => {
 	const rules = [
