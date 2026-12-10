@@ -38,7 +38,9 @@ mod together;
 
 pub use element::{Element, ElementKind};
 pub use options::Options;
-pub use together::{parse_path, parse_together};
+#[cfg(test)]
+pub use together::parse_path;
+pub use together::parse_together;
 
 /// Port of the free function `anitomy::parse` in `include/anitomy.hpp`.
 ///

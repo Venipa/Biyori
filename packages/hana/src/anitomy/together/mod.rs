@@ -38,6 +38,8 @@ use crate::anitomy::options::Options;
 ///
 /// For a set of related files, prefer [`parse_together`], which additionally
 /// uses what varies across the set.
+// only the folder-title tests call it on its own; production goes through parse_together
+#[cfg(test)]
 pub fn parse_path(input: &str, options: Options) -> Vec<Element> {
     segment::parse_one(input, options)
 }

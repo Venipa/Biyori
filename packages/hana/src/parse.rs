@@ -1,4 +1,4 @@
-use crate::anitomy::{parse, parse_path, Element, ElementKind, Options};
+use crate::anitomy::{parse, Element, ElementKind, Options};
 use crate::identify::match_in_store;
 use crate::store::Store;
 use crate::types::{Parsed, RecognizeHit};
@@ -257,6 +257,7 @@ pub fn recognize_filenames(
 #[cfg(test)]
 mod tests {
 	use super::*;
+	use crate::anitomy::parse_path;
 
 	#[test]
 	fn parses_black_torch_erai_filename() {
