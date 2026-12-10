@@ -6,6 +6,9 @@ export type MalAuth = MalTokens & { userId: number; username: string; avatarUrl:
 
 const REFRESH_MARGIN_MS = 5 * 60 * 1000;
 
+// one refresh at a time: parallel callers sharing a refresh token could save a stale one
+let refreshing: Promise<string> | null = null;
+
 function activeMalId(): number | null {
 	const active = credentialsStore.get("activeAccount");
 	return active?.service === "myanimelist" ? active.id : null;
@@ -49,9 +52,15 @@ async function malAccessToken(force = false): Promise<string | null> {
 	if (!force && auth.expiresAt - REFRESH_MARGIN_MS > Date.now()) {
 		return auth.accessToken;
 	}
-	const next = await refreshMalToken(auth.refreshToken);
-	writeMalAuth({ ...auth, ...next });
-	return next.accessToken;
+	refreshing ??= refreshMalToken(auth.refreshToken)
+		.then((next) => {
+			writeMalAuth({ ...auth, ...next });
+			return next.accessToken;
+		})
+		.finally(() => {
+			refreshing = null;
+		});
+	return refreshing;
 }
 
 /** Runs `call` with a fresh token, retrying once after a forced refresh on 401. */
