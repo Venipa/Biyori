@@ -6,6 +6,13 @@ const TYBW = `- 41467|43078|116674:41-50 -> 60636|49444|185874:1-10!
 `;
 
 describe("parseRelations", () => {
+	test("a single episode number is a one-episode range, not open-ended", () => {
+		const [rule] = parseRelations("- 1|2|3:13 -> 4|5|6:1\n");
+		expect(rule).toMatchObject({ fromStart: 13, fromEnd: 13, toStart: 1 });
+		const [open] = parseRelations("- 1|2|3:13-? -> 4|5|6:1\n");
+		expect(open).toMatchObject({ fromStart: 13, fromEnd: null });
+	});
+
 	test("duplicates a ! rule onto the destination id", () => {
 		const rules = parseRelations(TYBW);
 		expect(rules).toEqual([

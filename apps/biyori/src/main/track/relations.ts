@@ -1,4 +1,4 @@
-import { applyRelationRule, type RelationRule, redirectIfOutOfRange } from "@biyori/recognition";
+import { type RelationRule, redirectIfOutOfRange } from "@biyori/recognition";
 import { eq } from "drizzle-orm";
 import type { DatabaseClient } from "../db";
 import { relationsCache } from "../db/schema";
@@ -10,12 +10,17 @@ const REFRESH_MS = 24 * 60 * 60 * 1000;
 
 let rules: RelationRule[] = [];
 let loadedAt = 0;
+let loadedColumn = -1;
 
 function parseRange(value: string): { start: number; end: number | null } {
 	const [startRaw, endRaw] = value.split("-");
 	const start = Number(startRaw);
 	if (!Number.isFinite(start)) {
 		return { start: 1, end: null };
+	}
+	if (endRaw === undefined) {
+		// a single number ("13") is that one episode; only "13-?" is open-ended
+		return { start, end: start };
 	}
 	if (!endRaw || endRaw === "?") {
 		return { start, end: null };
@@ -87,43 +92,38 @@ export function toHanaRelations() {
 	}));
 }
 
-export function applyRelation(id: number, episode: number): { id: number; episode: number } {
-	return applyRelationRule(id, episode, rules);
-}
-
 export function redirectEpisode(match: { id: number; episodes: number }, episode: number): { id: number; episode: number } {
 	return redirectIfOutOfRange(match, episode, rules);
 }
 
-export function replaceRelationRules(next: RelationRule[]): void {
-	rules = next;
-	loadedAt = Date.now();
-}
-
 /** `column`: the active provider's `relationsColumn`. */
 export async function refreshRelations(db: DatabaseClient, column: number): Promise<void> {
-	if (rules.length > 0 && Date.now() - loadedAt < REFRESH_MS) {
+	// ids differ per provider, so a column switch (AniList <-> MAL) must re-parse
+	if (rules.length > 0 && loadedColumn === column && Date.now() - loadedAt < REFRESH_MS) {
 		return;
 	}
+	const load = (body: string): void => {
+		rules = parseRelations(body, column);
+		loadedAt = Date.now();
+		loadedColumn = column;
+	};
 	const cached = await db.select().from(relationsCache).where(eq(relationsCache.id, CACHE_ID)).limit(1);
 	const cachedAt = cached[0] ? new Date(cached[0].fetchedAt).getTime() : 0;
 	if (cached[0] && Date.now() - cachedAt < REFRESH_MS) {
-		rules = parseRelations(cached[0].body, column);
-		loadedAt = Date.now();
+		load(cached[0].body);
 		return;
 	}
 	try {
 		const response = await trackedFetch(RELATIONS_URL);
-		if (!response.ok) {
+		const body = response.ok ? await response.text() : "";
+		// an error or captive-portal page parses to no rules: keep the last good copy instead of caching it
+		if (parseRelations(body, column).length === 0) {
 			if (cached[0]) {
-				rules = parseRelations(cached[0].body, column);
-				loadedAt = Date.now();
+				load(cached[0].body);
 			}
 			return;
 		}
-		const body = await response.text();
-		rules = parseRelations(body, column);
-		loadedAt = Date.now();
+		load(body);
 		await db
 			.insert(relationsCache)
 			.values({
@@ -140,8 +140,7 @@ export async function refreshRelations(db: DatabaseClient, column: number): Prom
 			});
 	} catch {
 		if (cached[0]) {
-			rules = parseRelations(cached[0].body, column);
-			loadedAt = Date.now();
+			load(cached[0].body);
 		}
 	}
 }
