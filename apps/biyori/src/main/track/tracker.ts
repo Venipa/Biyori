@@ -173,6 +173,21 @@ export async function noteManualListUpdate(animeId: number): Promise<void> {
 	emit({ ...snapshot, match, progressRevision });
 }
 
+/** Applies an update held for "wait until the player exits"; returns the anime it applied to. */
+async function flushPendingExit(settings: ReturnType<typeof loadAppSettings>): Promise<number | null> {
+	if (!db || !pendingExit) {
+		return null;
+	}
+	const exit = pendingExit;
+	pendingExit = null;
+	const match = matchById(exit.animeId, await loadCandidates(db));
+	if (!match || !canApplyProgress(match, exit.episode, settings)) {
+		return null;
+	}
+	await applyProgress(match, exit.episode);
+	return match.id;
+}
+
 async function tick(): Promise<void> {
 	if (!db || tickInFlight) {
 		return;
@@ -213,15 +228,7 @@ async function runTick(): Promise<void> {
 	const media = await getNowPlayingMedia(settings, snapshot.media?.windowId);
 	if (!media) {
 		lastMediaIdentity = "";
-		if (pendingExit) {
-			const exit = pendingExit;
-			pendingExit = null;
-			const candidates = await loadCandidates(db);
-			const match = matchById(exit.animeId, candidates);
-			if (match && canApplyProgress(match, exit.episode, settings)) {
-				await applyProgress(match, exit.episode);
-			}
-		}
+		await flushPendingExit(settings);
 		if (pending) {
 			emit({ ...snapshot, media: null, delayRemainingSeconds: 0, user });
 			syncDiscordPresence(null, settings);
@@ -336,6 +343,11 @@ async function runTick(): Promise<void> {
 
 	const key = fingerprint(media, fileEpisode);
 	if (key !== lastFingerprint) {
+		// a playlist moving to the next file counts as finishing the held one (before lastFingerprint changes, so it is marked under its own key)
+		const flushedId = await flushPendingExit(settings);
+		if (match && flushedId === match.id) {
+			match = (await reloadMatch(match.id)) ?? match;
+		}
 		lastFingerprint = key;
 		if (boundMatch?.identity !== identity) {
 			boundMatch = null;
@@ -344,7 +356,6 @@ async function runTick(): Promise<void> {
 		delayLastTickAt = Date.now();
 		sessionStartedAt = delayLastTickAt;
 		pending = null;
-		pendingExit = null;
 		if (match && settings.notifyOnRecognized) {
 			const title = t("main.playback.nowPlaying", { title: match.title });
 			setAppNotice(title);
@@ -399,7 +410,7 @@ async function runTick(): Promise<void> {
 				episode,
 			};
 		} else {
-			appliedFingerprint = applyKey;
+			// applyProgress marks it applied only once the update is queued, so a failed write is retried next tick
 			match = await applyProgress(match, episode);
 		}
 	}
