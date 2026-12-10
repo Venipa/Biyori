@@ -10,7 +10,7 @@ import type { DatabaseClient } from "../db";
 import { anime, history, listEntry, syncQueue } from "../db/schema";
 import { setAppNotice } from "../notice";
 import { activeProvider } from "../providers";
-import { historyChanges, marksEpisodeAdvanced } from "./tracker-progress";
+import { historyChanges, localIsoDate, marksEpisodeAdvanced } from "./tracker-progress";
 
 export const queuePayloadSchema = z.object({
 	status: listStatusSchema.optional(),
@@ -41,10 +41,6 @@ function notifyHistoryFlush(): void {
 	}
 }
 
-function todayIsoDate(): string {
-	return new Date().toISOString().slice(0, 10);
-}
-
 function nowStamp(): string {
 	return new Date().toISOString().replace("T", " ").slice(0, 16);
 }
@@ -73,8 +69,8 @@ export async function applyLocalUpdate(db: DatabaseClient, animeId: number, payl
 	}
 	const progress = payload.progress ?? current.episodesWatched;
 	const status = payload.status ?? (current.status as ListStatus);
-	const dateStarted = payload.dateStarted !== undefined ? payload.dateStarted : progress >= 1 && !current.dateStarted ? todayIsoDate() : current.dateStarted;
-	const dateCompleted = payload.dateCompleted !== undefined ? payload.dateCompleted : status === "Completed" && !current.dateCompleted ? todayIsoDate() : current.dateCompleted;
+	const dateStarted = payload.dateStarted !== undefined ? payload.dateStarted : progress >= 1 && !current.dateStarted ? localIsoDate() : current.dateStarted;
+	const dateCompleted = payload.dateCompleted !== undefined ? payload.dateCompleted : status === "Completed" && !current.dateCompleted ? localIsoDate() : current.dateCompleted;
 	await db
 		.update(listEntry)
 		.set({

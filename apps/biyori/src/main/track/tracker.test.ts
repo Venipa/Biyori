@@ -1,5 +1,10 @@
 import { describe, expect, test } from "bun:test";
-import { canApplyProgress, marksEpisodeAdvanced, withAppliedProgress } from "./tracker-progress";
+import { canApplyProgress, localIsoDate, marksEpisodeAdvanced, withAppliedProgress } from "./tracker-progress";
+
+test("localIsoDate uses the local day, not the UTC day", () => {
+	expect(localIsoDate(new Date(2026, 11, 10, 0, 30))).toBe("2026-12-10");
+	expect(localIsoDate(new Date(2026, 0, 5, 23, 59))).toBe("2026-01-05");
+});
 
 const completedRewatch = {
 	episodes: 12,

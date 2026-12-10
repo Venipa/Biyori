@@ -3,6 +3,11 @@ import type { HistoryChanges } from "../../lib/schemas/history-changes";
 import type { QueuePayload } from "./queue";
 import type { MatchedAnime } from "./types";
 
+/** Today's date (YYYY-MM-DD) on the user's clock; toISOString() would give the UTC day. */
+export function localIsoDate(now = new Date()): string {
+	return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+}
+
 type ProgressMatch = Pick<MatchedAnime, "episodes" | "episodesWatched" | "status" | "rewatching" | "timesRewatched" | "dateStarted" | "dateCompleted">;
 
 export function marksEpisodeAdvanced(current: { episodesWatched: number; rewatching: boolean } | undefined, payload: { progress?: number; rewatching?: boolean }): boolean {
@@ -40,8 +45,8 @@ export function progressPayload(match: ProgressMatch, episode: number): QueuePay
 		status: finished ? "Completed" : "Currently watching",
 		rewatching: completedRewatch ? false : undefined,
 		timesRewatched: completedRewatch ? match.timesRewatched + 1 : undefined,
-		dateStarted: episode >= 1 && !match.dateStarted ? new Date().toISOString().slice(0, 10) : undefined,
-		dateCompleted: finished ? new Date().toISOString().slice(0, 10) : undefined,
+		dateStarted: episode >= 1 && !match.dateStarted ? localIsoDate() : undefined,
+		dateCompleted: finished ? localIsoDate() : undefined,
 	};
 }
 
