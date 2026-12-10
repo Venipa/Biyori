@@ -1,9 +1,6 @@
 import { extendTitle } from "./extend-title";
 import type { TitleCandidate, TitleParts } from "./types";
 
-const MATCH_FLOOR = 0.72;
-const UNIQUE_MARGIN = 0.08;
-
 const SPACE_PUNCT = /[^\p{L}\p{N}]+/gu;
 const STRIP_PUNCT = /[^\p{L}\p{N}]+/gu;
 const ORDINAL_WORD = /\b(first|second|third|fourth|fifth|sixth)\b/g;
@@ -20,7 +17,6 @@ const STRIP_SEASON = /\b(?:\d+(?:st|nd|rd|th)\s+season|season\s+\d+|series\s+\d+
 const SEASON_IN_NAME = /\b(?:(\d+)(?:st|nd|rd|th)\s+season|(?:season|series)\s+(\d+)|s(\d{1,2}))\b/;
 const EXTRA_SEASON = /^(season \d+|\d+th season|s\d+)$/;
 const YEAR_SUFFIX = /^\d{4}$/;
-const LOOKUP_YEAR_TAIL = /(19|20)\d{2}$/;
 
 const lookupCache = new Map<string, string>();
 
@@ -123,47 +119,6 @@ function scoreCandidate<T extends TitleCandidate>(candidate: T, needle: string, 
 	return score >= 0.7 ? score - 0.2 : score;
 }
 
-export function matchTitle<T extends TitleCandidate>(query: string, candidates: T[], season?: number | null): T | null {
-	const needle = normalizeTitle(query);
-	if (!needle) {
-		return null;
-	}
-	const lookupKey = normalizeForLookup(query);
-	const lookupKeys = new Set([lookupKey]);
-	const withoutYear = lookupKey.replace(LOOKUP_YEAR_TAIL, "");
-	if (withoutYear) {
-		lookupKeys.add(withoutYear);
-	}
-	const exact: T[] = [];
-	for (const candidate of candidates) {
-		if (candidate.names.some((name) => lookupKeys.has(normalizeForLookup(name)))) {
-			exact.push(candidate);
-		}
-	}
-	if (exact.length === 1) {
-		return exact[0];
-	}
-	const pool = exact.length > 1 ? exact : candidates;
-	let best: { candidate: T; score: number } | null = null;
-	let second = 0;
-	for (const candidate of pool) {
-		const score = scoreCandidate(candidate, needle, lookupKey, season);
-		if (!best || score > best.score) {
-			second = best?.score ?? 0;
-			best = { candidate, score };
-		} else if (score > second) {
-			second = score;
-		}
-	}
-	if (!best || best.score < MATCH_FLOOR) {
-		return null;
-	}
-	if (best.score < 1 && best.score - second < UNIQUE_MARGIN) {
-		return null;
-	}
-	return best.candidate;
-}
-
 const SIMILAR_FLOOR = 0.25;
 const SIMILAR_LIMIT = 10;
 
@@ -191,8 +146,4 @@ export function rankTitles<T extends TitleCandidate>(query: string, candidates: 
 
 export function rankParsed<T extends TitleCandidate>(parsed: TitleParts, candidates: T[]): RankedTitle<T>[] {
 	return rankTitles(extendTitle(parsed), candidates, parsed.season);
-}
-
-export function matchParsed<T extends TitleCandidate>(parsed: TitleParts, candidates: T[]): T | null {
-	return matchTitle(extendTitle(parsed), candidates, parsed.season);
 }

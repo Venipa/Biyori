@@ -46,7 +46,7 @@ bun run dev
 | `packages/recognition` | Title matching |
 | `packages/electron-trpc` | tRPC IPC bridge |
 | `packages/logger` | Shared logging |
-| `packages/parser` | Torrent/name parsing |
+| `packages/parser` | Video extensions and player markers (shared with hana) |
 
 ## Scripts
 
