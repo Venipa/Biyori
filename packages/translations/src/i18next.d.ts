@@ -1357,6 +1357,7 @@ declare module "i18next" {
 					edit: string;
 					scanAvailable: string;
 					playEpisode: string;
+					playEpisodeNumber: string;
 					noLocalEpisodes: string;
 					playNext: string;
 					playLast: string;

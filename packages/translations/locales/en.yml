@@ -1277,6 +1277,7 @@ anime:
   edit: Edit...
   scanAvailable: Scan available episodes
   playEpisode: Play episode
+  playEpisodeNumber: "Play Episode #{{episode}}"
   noLocalEpisodes: No local episodes
   playNext: Play next episode (#{{episode}})
   playLast: Play last episode (#{{episode}})

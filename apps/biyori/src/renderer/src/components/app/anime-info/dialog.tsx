@@ -1,7 +1,7 @@
 import { t, useTranslation } from "@biyori/translations/react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import type { inferRouterOutputs } from "@trpc/server";
-import { CircleAlertIcon, FolderOpen, PlusIcon, RefreshCwIcon, XIcon } from "lucide-react";
+import { CircleAlertIcon, FolderOpen, PlayIcon, PlusIcon, RefreshCwIcon, XIcon } from "lucide-react";
 import { AnimatePresence } from "motion/react";
 import { useId, useState } from "react";
 import { Controller, FormProvider, useForm, useFormContext, useFormState, useWatch } from "react-hook-form";
@@ -187,6 +187,28 @@ export function AnimeInfoDialog({
 	);
 }
 
+/** Plays the episode after the saved progress; hidden until that file is in the library. */
+function PlayNextEpisodeButton({ animeId, episodesWatched, episodes }: { animeId: number; episodesWatched: number; episodes: number }) {
+	const { t } = useTranslation();
+	const next = episodesWatched + 1;
+	const local = trpc.library.episodes.useQuery({ animeId }, { enabled: episodes <= 0 || next <= episodes });
+	const playEpisode = trpc.library.playEpisode.useMutation();
+	if (!local.data?.some((file) => file.episode === next)) {
+		return null;
+	}
+	return (
+		<Button
+			type='button'
+			disabled={playEpisode.isPending}
+			onClick={() => {
+				void playEpisode.mutateAsync({ animeId, episode: next });
+			}}>
+			<PlayIcon className='fill-current' />
+			{t("anime.playEpisodeNumber", { episode: next })}
+		</Button>
+	);
+}
+
 function ListEditRow({
 	label,
 	htmlFor,
@@ -369,6 +391,7 @@ function AnimeInfoBody({
 								)}
 							/>
 						)}
+						{readOnly ? null : <PlayNextEpisodeButton animeId={anime.id} episodesWatched={anime.episodesWatched ?? 0} episodes={anime.episodes} />}
 						<AnimeStatusNotice
 							anime={{
 								airingStatus: anime.airingStatus,
