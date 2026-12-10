@@ -3,13 +3,13 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { logger } from "@biyori/logger";
 import { t } from "@biyori/translations/i18n";
-import { asc, count, inArray } from "drizzle-orm";
+import { asc, count, eq, inArray } from "drizzle-orm";
 import { shell } from "electron";
 import type { AppSettings } from "../lib/schemas/app-settings";
 import { fillTorrentSearchUrl, torrentSearchUrlForFeed } from "../lib/torrent-feeds";
 import { completeActivity, pushNotice } from "./activity";
 import type { DatabaseClient } from "./db";
-import { episodeFile, torrentArchive } from "./db/schema";
+import { appSetting, episodeFile, torrentArchive } from "./db/schema";
 import { trackedFetch } from "./http-stats";
 import { appFeedDir } from "./lib/app-paths";
 import { safeFileStem } from "./lib/file";
@@ -17,6 +17,7 @@ import { isTorrentLink } from "./lib/open-guard";
 import { setAppNotice } from "./notice";
 import { activeProvider } from "./providers";
 import { loadAppSettings, loadTorrentFiltersFile, patchTorrentFiltersFile, subscribeFilters, subscribeSettings } from "./settings";
+import { backoffMs, firstFetchDelay, isRateLimited } from "./torrents/feed-pace";
 import {
 	addDiscardAnimeFilter,
 	applyArchiveFilter,
@@ -329,9 +330,35 @@ async function openTorrent(link: string, title: string, settings: AppSettings, m
 	spawnTorrentClient(link, dir, settings);
 }
 
+const FEED_FETCHED_KEY = "torrents.feedFetchedAt";
+const FEED_BLOCKED_KEY = "torrents.feedBlockedUntil";
+
+/** Kept in the DB so app restarts don't reset the pace. */
+function readStamp(database: DatabaseClient, key: string): number {
+	const row = database.select({ value: appSetting.value }).from(appSetting).where(eq(appSetting.key, key)).get();
+	return Number(row?.value) || 0;
+}
+
+function writeStamp(database: DatabaseClient, key: string, at: number): void {
+	const value = String(at);
+	database.insert(appSetting).values({ key, value }).onConflictDoUpdate({ target: appSetting.key, set: { value } }).run();
+}
+
 async function ingestFeed(database: DatabaseClient, feedUrl: string, force: boolean): Promise<TorrentItem[]> {
 	const settings = loadAppSettings();
+	// even a manual refresh must not hit the host again while it asked us to back off
+	const blockedUntil = readStamp(database, FEED_BLOCKED_KEY);
+	if (Date.now() < blockedUntil) {
+		throw new Error(`RSS feed rate limited until ${new Date(blockedUntil).toLocaleTimeString()}`);
+	}
 	const response = await trackedFetch(feedUrl);
+	writeStamp(database, FEED_FETCHED_KEY, Date.now());
+	if (isRateLimited(response.status)) {
+		const until = Date.now() + backoffMs(response.headers.get("retry-after"), Date.now());
+		writeStamp(database, FEED_BLOCKED_KEY, until);
+		logger.warn(`[torrents] feed rate limited (${response.status}), pausing until ${new Date(until).toISOString()}`);
+		throw new Error(`RSS feed rate limited (${response.status})`);
+	}
 	if (!response.ok) {
 		throw new Error(`RSS feed failed (${response.status})`);
 	}
@@ -553,11 +580,14 @@ export async function restartTorrentPoll(): Promise<void> {
 			setTorrentPollStatus({ enabled: true, nextCheckAt: Date.now() + intervalMs });
 		}, intervalMs);
 	};
-	setTorrentPollStatus({ enabled: true, nextCheckAt: Date.now() + TORRENT_CHECK_DELAY_MS });
+	// restarts and settings saves must not refetch before the interval is up
+	const now = Date.now();
+	const delay = firstFetchDelay(now, readStamp(db, FEED_FETCHED_KEY), readStamp(db, FEED_BLOCKED_KEY), intervalMs, TORRENT_CHECK_DELAY_MS);
+	setTorrentPollStatus({ enabled: true, nextCheckAt: now + delay });
 	firstCheckTimer = setTimeout(() => {
 		firstCheckTimer = null;
 		startPoll();
-	}, TORRENT_CHECK_DELAY_MS);
+	}, delay);
 }
 
 function requiredDb(): DatabaseClient {
