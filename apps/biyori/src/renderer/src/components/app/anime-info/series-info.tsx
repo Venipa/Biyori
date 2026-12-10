@@ -49,7 +49,7 @@ const TITLE_FORMATS = [
 	{ language: "Native", key: "native" },
 ] as const;
 
-function titleLanguageLabel(language: string): string {
+export function titleLanguageLabel(language: string): string {
 	switch (language) {
 		case "Romaji":
 			return t("anime.romaji");
@@ -62,7 +62,7 @@ function titleLanguageLabel(language: string): string {
 	}
 }
 
-function formatTitleBadges(anime: AnimeSeriesInfoData): Array<{ language: string; title: string }> {
+export function formatTitleBadges(anime: AnimeSeriesInfoData): Array<{ language: string; title: string }> {
 	const preferred = anime.title?.trim() ?? "";
 	const seen = new Set(preferred ? [preferred.toLowerCase()] : []);
 	const badges: Array<{ language: string; title: string }> = [];

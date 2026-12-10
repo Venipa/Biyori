@@ -78,7 +78,7 @@ function readStoredSort(): SortingState {
 }
 
 type AnimeRow = inferRouterOutputs<AppRouter>["anime"]["list"][number];
-export type AnimeInfoTab = "main" | "list";
+export type AnimeInfoTab = "main" | "episodes" | "list";
 const EMPTY_ROWS: AnimeRow[] = [];
 
 function toSelected(row: AnimeRow, status: ListStatus): SelectedAnime {

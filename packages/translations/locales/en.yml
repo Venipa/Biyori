@@ -1240,7 +1240,29 @@ anime:
   scanFolder: Scan folder
   browseFolder: Browse folder
   mainInformation: Main information
-  myList: My list and settings
+  overview: Overview
+  myList: My list
+  matching: Matching
+  progressOf: "{{progress}} / {{total}}"
+  clearScore: Clear score
+  doneEditing: Done
+  "yes": "Yes"
+  "no": "No"
+  addNote: Add a note
+  noMatchingTitles: None added
+  genresAndTags: Genres and tags
+  moreChips_one: "+{{count}} more"
+  moreChips_other: "+{{count}} more"
+  showLess: Show less
+  searchLibraryFor: Search your library for “{{tag}}”?
+  searchLibrary: Search library
+  goToEpisode: "Go to #"
+  episodeNumber: "Episode {{episode}}"
+  episodeWatched: Watched
+  episodeInLibrary: In library
+  episodeAired: Aired
+  episodeUpcoming: Not aired
+  setProgressTo: "Set progress to {{episode}}"
   notInList: Not in your list yet.
   episodesWatched: Episodes watched
   score: Score

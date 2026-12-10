@@ -4,7 +4,7 @@ import { z } from "zod";
  * string->number transform makes TanStack Router rewrite in a tight loop. */
 export const animeInfoSearchSchema = z.object({
 	id: z.union([z.string(), z.number()]).optional(),
-	infoTab: z.enum(["main", "list"]).optional(),
+	infoTab: z.enum(["main", "episodes", "list"]).optional(),
 });
 
 export type AnimeInfoSearch = z.infer<typeof animeInfoSearchSchema>;

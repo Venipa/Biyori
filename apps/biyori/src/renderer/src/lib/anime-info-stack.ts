@@ -1,6 +1,6 @@
 export type AnimeInfoFrame = {
 	id: number;
-	infoTab: "main" | "list" | undefined;
+	infoTab: "main" | "episodes" | "list" | undefined;
 	title?: string;
 	coverUrl?: string;
 	season?: string;

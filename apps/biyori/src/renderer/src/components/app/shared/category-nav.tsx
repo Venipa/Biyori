@@ -29,6 +29,14 @@ function measureOverflow(el: HTMLElement): { left: boolean; right: boolean } {
 	return { left: el.scrollLeft > 1, right: el.scrollLeft < max - 1 };
 }
 
+function edgeMask(overflow: { left: boolean; right: boolean }): React.CSSProperties | undefined {
+	if (!overflow.left && !overflow.right) {
+		return undefined;
+	}
+	const mask = `linear-gradient(to right, ${overflow.left ? "transparent 0, transparent 1rem, black 2.5rem" : "black 0"}, ${overflow.right ? "black calc(100% - 2.5rem), transparent calc(100% - 1rem), transparent 100%" : "black 100%"})`;
+	return { maskImage: mask, WebkitMaskImage: mask };
+}
+
 export function CategoryNav({ items, value, onValueChange, "aria-label": ariaLabel, layoutId = "category-nav", arrows = true, compact = false }: CategoryNavProps) {
 	const scrollerRef = useRef<HTMLDivElement>(null);
 	const [overflow, setOverflow] = useState({ left: false, right: false });
@@ -69,24 +77,11 @@ export function CategoryNav({ items, value, onValueChange, "aria-label": ariaLab
 	}, [value]);
 
 	return (
-		<div className='flex min-w-0 items-stretch gap-1'>
-			{arrows ? (
-				<Button
-					type='button'
-					variant='ghost'
-					size='icon-xs'
-					className='my-auto shrink-0'
-					disabled={!overflow.left}
-					aria-label={t("settings.nav.scrollLeft")}
-					onClick={() => {
-						scrollerRef.current?.scrollBy({ left: -160, behavior: "smooth" });
-					}}>
-					<ChevronLeftIcon />
-				</Button>
-			) : null}
+		<div className='relative min-w-0'>
 			<LayoutGroup id={layoutId}>
-				<nav aria-label={ariaLabel} className='relative min-w-0 flex-1'>
-					<div ref={scrollerRef} className='flex min-w-0 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden'>
+				<nav aria-label={ariaLabel} className='relative min-w-0'>
+					{/* chevrons float over the edges, so showing one never moves the tabs; the mask fades tabs under them */}
+					<div ref={scrollerRef} className='flex min-w-0 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden' style={arrows ? edgeMask(overflow) : undefined}>
 						{items.map((item) => {
 							const isActive = item.id === value;
 							return (
@@ -118,8 +113,24 @@ export function CategoryNav({ items, value, onValueChange, "aria-label": ariaLab
 					type='button'
 					variant='ghost'
 					size='icon-xs'
-					className='my-auto shrink-0'
-					disabled={!overflow.right}
+					tabIndex={overflow.left ? undefined : -1}
+					aria-hidden={!overflow.left || undefined}
+					className={cn("absolute inset-y-0 left-0 z-20 my-auto transition-opacity duration-150", overflow.left ? "opacity-100" : "pointer-events-none opacity-0")}
+					aria-label={t("settings.nav.scrollLeft")}
+					onClick={() => {
+						scrollerRef.current?.scrollBy({ left: -160, behavior: "smooth" });
+					}}>
+					<ChevronLeftIcon />
+				</Button>
+			) : null}
+			{arrows ? (
+				<Button
+					type='button'
+					variant='ghost'
+					size='icon-xs'
+					tabIndex={overflow.right ? undefined : -1}
+					aria-hidden={!overflow.right || undefined}
+					className={cn("absolute inset-y-0 right-0 z-20 my-auto transition-opacity duration-150", overflow.right ? "opacity-100" : "pointer-events-none opacity-0")}
 					aria-label={t("settings.nav.scrollRight")}
 					onClick={() => {
 						scrollerRef.current?.scrollBy({ left: 160, behavior: "smooth" });
