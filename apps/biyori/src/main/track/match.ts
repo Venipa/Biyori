@@ -130,12 +130,13 @@ async function loadLibraryHanaCandidates(db: DatabaseClient, listed: Candidate[]
 	return [...toHanaCandidates(listed), ...extra];
 }
 
-let pushed: { rows: Candidate[]; rules: ReturnType<typeof relationRules> } | null = null;
+let pushed: { rows: Candidate[]; rules: ReturnType<typeof relationRules>; key: string } | null = null;
 let pushing: Promise<unknown> = Promise.resolve();
 
 /**
  * Makes hana's process-wide store match the current candidates and relations; await it before any hana match/recognize/scan/findEpisode.
- * Pushes only when the candidate rows or the relation rules were rebuilt since the last push (invalidateCandidateCache and a provider switch do that).
+ * Rebuilt rows (15 s TTL, invalidateCandidateCache after every scan, a provider switch) are compared by content,
+ * so hana only re-indexes (40-95 ms) when something it sees actually changed.
  */
 export function ensureHanaStore(db: DatabaseClient): Promise<void> {
 	const run = pushing.then(async () => {
@@ -144,8 +145,12 @@ export function ensureHanaStore(db: DatabaseClient): Promise<void> {
 		if (pushed?.rows === rows && pushed.rules === rules) {
 			return;
 		}
-		await hana.setCandidates({ candidates: await loadLibraryHanaCandidates(db, rows), relations: toHanaRelations() });
-		pushed = { rows, rules };
+		const input = { candidates: await loadLibraryHanaCandidates(db, rows), relations: toHanaRelations() };
+		const key = JSON.stringify(input);
+		if (key !== pushed?.key) {
+			await hana.setCandidates(input);
+		}
+		pushed = { rows, rules, key };
 	});
 	pushing = run.catch(() => undefined);
 	return run;
