@@ -1,17 +1,15 @@
 import { t, useTranslation } from "@biyori/translations/react";
-import { zodResolver } from "@hookform/resolvers/zod";
 import { useId, useState } from "react";
-import { Controller, FormProvider, useForm, useFormContext, useFormState } from "react-hook-form";
 import { profileInitials } from "@/lib/profile-initials";
-import { type AnilistToken, type AnilistTokenInput, anilistTokenSchema } from "@/lib/schemas/anilist-token";
-import type { AppSettingsInput, DefaultService } from "@/lib/schemas/app-settings";
+import type { DefaultService } from "@/lib/schemas/app-settings";
+import { AnilistTokenForm } from "@/mainview/components/app/onboarding/anilist-token-form";
+import { useSettingsForm } from "@/mainview/components/app/settings/settings-form-context";
 import { AccountAvatar } from "@/mainview/components/app/shell/account-avatar";
 import { Badge } from "@/mainview/components/ui/badge";
 import { Button } from "@/mainview/components/ui/button";
 import { Card, CardContent } from "@/mainview/components/ui/card";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/mainview/components/ui/field";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/mainview/components/ui/select";
-import { Textarea } from "@/mainview/components/ui/textarea";
 import { trpc } from "@/mainview/trpc";
 
 function serviceLabels() {
@@ -41,27 +39,25 @@ function ServiceOption({ label, detail }: { label: string; detail?: string }) {
 function DefaultServiceField({ connected, username }: { connected: boolean; username: string }) {
 	const { t } = useTranslation();
 	const serviceId = useId();
-	const settingsForm = useFormContext<AppSettingsInput>();
+	const { form } = useSettingsForm();
 	const labels = serviceLabels();
 	return (
-		<Controller
-			control={settingsForm.control}
-			name='defaultService'
-			render={({ field, fieldState }) => (
-				<Field data-invalid={fieldState.invalid || undefined}>
+		<form.Field name='defaultService'>
+			{(field) => (
+				<Field data-invalid={field.state.meta.errors.length > 0 || undefined}>
 					<FieldLabel htmlFor={serviceId}>{t("onboarding.defaultService")}</FieldLabel>
 					<Select
-						value={serviceValue(field.value)}
+						value={serviceValue(field.state.value)}
 						items={labels}
 						onValueChange={(next) => {
 							if (next === "anilist" || next === "myanimelist" || next === "kitsu") {
-								field.onChange(next);
+								field.handleChange(next);
 							}
 						}}>
 						<SelectTrigger
 							id={serviceId}
 							className='w-full whitespace-normal data-[size=default]:h-auto data-[size=default]:min-h-8 data-[size=default]:py-1.5 *:data-[slot=select-value]:items-start *:data-[slot=select-value]:line-clamp-none'
-							aria-invalid={fieldState.invalid}>
+							aria-invalid={field.state.meta.errors.length > 0 || undefined}>
 							<SelectValue>
 								{(value: unknown) => {
 									const service = serviceValue(value);
@@ -88,30 +84,18 @@ function DefaultServiceField({ connected, username }: { connected: boolean; user
 						</SelectContent>
 					</Select>
 					<FieldDescription>{connected ? t("onboarding.servicesUnavailableConnected") : t("onboarding.servicesUnavailable")}</FieldDescription>
-					<FieldError errors={[fieldState.error]} />
+					<FieldError errors={field.state.meta.errors as Array<{ message?: string }>} />
 				</Field>
 			)}
-		/>
+		</form.Field>
 	);
 }
 
 export function AniListAccountCard() {
 	const { t } = useTranslation();
-	const tokenId = useId();
 	const [pasteOpen, setPasteOpen] = useState(false);
-	const tokenForm = useForm<AnilistTokenInput, unknown, AnilistToken>({
-		resolver: zodResolver(anilistTokenSchema),
-		defaultValues: { token: "" },
-	});
 	const statusQuery = trpc.anilist.status.useQuery();
 	const authorize = trpc.anilist.authorize.useMutation();
-	const connectWithToken = trpc.anilist.connectWithToken.useMutation({
-		onSuccess: async () => {
-			tokenForm.reset({ token: "" });
-			setPasteOpen(false);
-			await statusQuery.refetch();
-		},
-	});
 	const disconnect = trpc.anilist.disconnect.useMutation({
 		onSuccess: async () => {
 			await statusQuery.refetch();
@@ -120,7 +104,7 @@ export function AniListAccountCard() {
 	const connected = Boolean(statusQuery.data?.connected);
 	const username = statusQuery.data?.username?.trim() ?? "";
 	const avatarUrl = statusQuery.data?.avatarUrl?.trim() || null;
-	const errorMessage = statusQuery.data?.loginError ?? authorize.error?.message ?? connectWithToken.error?.message ?? disconnect.error?.message ?? null;
+	const errorMessage = statusQuery.data?.loginError ?? authorize.error?.message ?? disconnect.error?.message ?? null;
 
 	return (
 		<Card>
@@ -164,56 +148,12 @@ export function AniListAccountCard() {
 							}}>
 							{t("onboarding.pasteTokenLink")}
 						</Button>
-						{pasteOpen ? (
-							<FormProvider {...tokenForm}>
-								<Controller
-									control={tokenForm.control}
-									name='token'
-									render={({ field, fieldState }) => (
-										<Field data-invalid={fieldState.invalid || undefined} className='w-full'>
-											<FieldLabel htmlFor={tokenId}>{t("onboarding.accessToken")}</FieldLabel>
-											<Textarea
-												id={tokenId}
-												rows={4}
-												placeholder={t("onboarding.tokenPlaceholder")}
-												aria-invalid={fieldState.invalid || undefined}
-												name={field.name}
-												ref={field.ref}
-												onBlur={field.onBlur}
-												value={typeof field.value === "string" ? field.value : ""}
-												onChange={field.onChange}
-											/>
-											<FieldError errors={[fieldState.error]} />
-										</Field>
-									)}
-								/>
-								<div className='flex w-full justify-end'>
-									<AniListConnectButton
-										onConnect={() => {
-											void tokenForm.handleSubmit((data) => {
-												connectWithToken.mutate(data);
-											})();
-										}}
-									/>
-								</div>
-							</FormProvider>
-						) : null}
+						{pasteOpen ? <AnilistTokenForm rows={4} buttonEnd onConnected={() => setPasteOpen(false)} /> : null}
 					</div>
 				)}
 				<DefaultServiceField connected={connected} username={username} />
 				{errorMessage ? <p className='text-sm text-destructive'>{errorMessage}</p> : null}
 			</CardContent>
 		</Card>
-	);
-}
-
-function AniListConnectButton({ onConnect }: { onConnect: () => void }) {
-	const { t } = useTranslation();
-	const { control } = useFormContext<AnilistTokenInput>();
-	const { isSubmitting } = useFormState({ control });
-	return (
-		<Button type='button' disabled={isSubmitting} onClick={onConnect}>
-			{t("onboarding.connect")}
-		</Button>
 	);
 }

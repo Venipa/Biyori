@@ -1,13 +1,14 @@
 import { useTranslation } from "@biyori/translations/react";
+import { useStore } from "@tanstack/react-form";
 import { type ColumnDef, flexRender, getCoreRowModel } from "@tanstack/react-table";
 import { FolderIcon, FolderPlusIcon, Trash2Icon } from "lucide-react";
 import { useId } from "react";
-import { Controller, useFieldArray, useFormContext, useFormState, useWatch } from "react-hook-form";
 import { folderDisplayName } from "@/lib/folder-path";
-import { type AppSettingsInput, CONTINUE_WATCHING_STALE_DAYS } from "@/lib/schemas/app-settings";
+import { CONTINUE_WATCHING_STALE_DAYS } from "@/lib/schemas/app-settings";
+import { SettingsCheckbox } from "@/mainview/components/app/settings/settings-checkbox";
 import { SettingsFieldError } from "@/mainview/components/app/settings/settings-field-error";
+import { numberInputProps, useSettingsForm } from "@/mainview/components/app/settings/settings-form-context";
 import { SettingsSectionCard } from "@/mainview/components/app/settings/settings-section-card";
-import { FormCheckbox } from "@/mainview/components/app/shared/form-checkbox";
 import { Button } from "@/mainview/components/ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/mainview/components/ui/empty";
 import { Field, FieldError, FieldLabel } from "@/mainview/components/ui/field";
@@ -18,37 +19,15 @@ import { useAppTable } from "@/mainview/lib/app-table";
 import { folderPathExists, pickLibraryFolderPath } from "@/mainview/lib/library-folder";
 
 type LibraryFolderRow = {
-	id: string;
 	path: string;
 };
 
 const libraryFolderRowModel = getCoreRowModel<LibraryFolderRow>();
 
-function LibraryFoldersError() {
-	const { control } = useFormContext<AppSettingsInput>();
-	const { errors } = useFormState({
-		control,
-		name: "libraryFolders",
-	});
-	return (
-		<FieldError
-			errors={[
-				{
-					message: errors.libraryFolders?.message ?? errors.libraryFolders?.root?.message,
-				},
-			]}
-		/>
-	);
-}
-
 function LibraryFoldersField() {
 	const { t } = useTranslation();
-	const form = useFormContext<AppSettingsInput>();
-	const folders = useFieldArray({
-		control: form.control,
-		name: "libraryFolders",
-	});
-	const rows = folders.fields as unknown as LibraryFolderRow[];
+	const { form } = useSettingsForm();
+	const rows = useStore(form.store, (state) => state.values.libraryFolders) as LibraryFolderRow[];
 
 	const columns: ColumnDef<LibraryFolderRow>[] = [
 		{
@@ -80,7 +59,7 @@ function LibraryFoldersField() {
 					aria-label={t("settings.library.removeFolder", { name: folderDisplayName(row.original.path) })}
 					className='opacity-50 group-hover:opacity-100'
 					onClick={() => {
-						folders.remove(row.index);
+						void form.removeFieldValue("libraryFolders", row.index);
 					}}>
 					<Trash2Icon />
 				</Button>
@@ -92,7 +71,7 @@ function LibraryFoldersField() {
 		data: rows,
 		columns,
 		getCoreRowModel: libraryFolderRowModel,
-		getRowId: (row) => row.id,
+		getRowId: (row, index) => `${index}:${row.path}`,
 		enableSorting: false,
 	});
 
@@ -100,7 +79,7 @@ function LibraryFoldersField() {
 		if (folderPathExists(rows, path)) {
 			return;
 		}
-		folders.append({ path });
+		form.pushFieldValue("libraryFolders", { path });
 	}
 
 	return (
@@ -143,7 +122,7 @@ function LibraryFoldersField() {
 					</Table>
 				)}
 			</Field>
-			<LibraryFoldersError />
+			<SettingsFieldError name='libraryFolders' />
 			<Field>
 				<Button
 					type='button'
@@ -175,8 +154,8 @@ export function LibraryPanel() {
 	const intervalId = useId();
 	const staleDaysId = useId();
 	const plannedId = useId();
-	const form = useFormContext<AppSettingsInput>();
-	const episodeScanEnabled = useWatch({ control: form.control, name: "episodeScanEnabled" });
+	const { form } = useSettingsForm();
+	const episodeScanEnabled = useStore(form.store, (state) => state.values.episodeScanEnabled);
 
 	return (
 		<>
@@ -184,36 +163,27 @@ export function LibraryPanel() {
 				<LibraryFoldersField />
 			</SettingsSectionCard>
 			<SettingsSectionCard title={t("settings.library.monitorTitle")} description={t("settings.library.monitorDescription")}>
-				<FormCheckbox control={form.control} name='realtimeMonitor' id={realtimeId} label={t("settings.library.detectNew")} />
+				<SettingsCheckbox name='realtimeMonitor' id={realtimeId} label={t("settings.library.detectNew")} />
 			</SettingsSectionCard>
 			<SettingsSectionCard title={t("settings.library.scanTitle")} description={t("settings.library.scanDescription")}>
-				<FormCheckbox control={form.control} name='episodeScanEnabled' id={scanId} label={t("settings.library.scanMissing")} />
+				<SettingsCheckbox name='episodeScanEnabled' id={scanId} label={t("settings.library.scanMissing")} />
 				<Field>
 					<FieldLabel htmlFor={intervalId}>{t("settings.library.interval")}</FieldLabel>
 					<InputGroup className='w-40'>
-						<InputGroupInput
-							id={intervalId}
-							type='number'
-							min={5}
-							max={1440}
-							disabled={!episodeScanEnabled}
-							{...form.register("episodeScanIntervalMinutes", {
-								valueAsNumber: true,
-							})}
-						/>
+						<form.Field name='episodeScanIntervalMinutes'>
+							{(field) => <InputGroupInput id={intervalId} type='number' min={5} max={1440} disabled={!episodeScanEnabled} {...numberInputProps(field)} />}
+						</form.Field>
 						<InputGroupAddon align='inline-end'>
 							<InputGroupText>{t("settings.library.minutes")}</InputGroupText>
 						</InputGroupAddon>
 					</InputGroup>
-					<SettingsFieldError<AppSettingsInput> name='episodeScanIntervalMinutes' />
+					<SettingsFieldError name='episodeScanIntervalMinutes' />
 				</Field>
 			</SettingsSectionCard>
 			<SettingsSectionCard title={t("settings.library.continueTitle")} description={t("settings.library.continueDescription")}>
-				<Controller
-					control={form.control}
-					name='continueWatchingStaleDays'
-					render={({ field, fieldState }) => (
-						<Field data-invalid={fieldState.invalid || undefined}>
+				<form.Field name='continueWatchingStaleDays'>
+					{(field) => (
+						<Field data-invalid={!field.state.meta.isValid || undefined}>
 							<FieldLabel htmlFor={staleDaysId}>{t("settings.library.age")}</FieldLabel>
 							<InputGroup className='w-40'>
 								<InputGroupInput
@@ -222,22 +192,21 @@ export function LibraryPanel() {
 									min={1}
 									max={365}
 									name={field.name}
-									ref={field.ref}
-									value={typeof field.value === "number" && Number.isFinite(field.value) ? field.value : ""}
-									aria-invalid={fieldState.invalid}
-									onBlur={field.onBlur}
+									value={typeof field.state.value === "number" && Number.isFinite(field.state.value) ? field.state.value : ""}
+									aria-invalid={!field.state.meta.isValid}
+									onBlur={field.handleBlur}
 									onChange={(event) => {
 										const next = event.target.valueAsNumber;
-										field.onChange(Number.isFinite(next) ? next : event.target.value);
+										field.handleChange(Number.isFinite(next) ? next : event.target.value);
 									}}
 								/>
 								<InputGroupAddon align='inline-end' className='pr-1'>
 									<Select
 										items={staleItems}
-										value={CONTINUE_WATCHING_STALE_DAYS.some((day) => day === field.value) ? String(field.value) : null}
+										value={CONTINUE_WATCHING_STALE_DAYS.some((day) => day === field.state.value) ? String(field.state.value) : null}
 										onValueChange={(next) => {
 											if (typeof next === "string") {
-												field.onChange(Number(next));
+												field.handleChange(Number(next));
 											}
 										}}>
 										<SelectTrigger
@@ -258,11 +227,11 @@ export function LibraryPanel() {
 									</Select>
 								</InputGroupAddon>
 							</InputGroup>
-							<FieldError errors={[fieldState.error]} />
+							<FieldError errors={field.state.meta.errors} />
 						</Field>
 					)}
-				/>
-				<FormCheckbox control={form.control} name='continueWatchingPlanned' id={plannedId} label={t("settings.library.showPlanned")} />
+				</form.Field>
+				<SettingsCheckbox name='continueWatchingPlanned' id={plannedId} label={t("settings.library.showPlanned")} />
 			</SettingsSectionCard>
 		</>
 	);

@@ -1,14 +1,12 @@
 import { t, useTranslation } from "@biyori/translations/react";
-import { zodResolver } from "@hookform/resolvers/zod";
 import { useNavigate } from "@tanstack/react-router";
 import { ChevronLeftIcon, FolderIcon, FolderPlusIcon, Trash2Icon } from "lucide-react";
 import { useId, useRef, useState } from "react";
-import { Controller, FormProvider, useForm, useFormContext, useFormState } from "react-hook-form";
 import AnilistIcon from "@/assets/anilist.svg?react";
 import MyAnimeListIcon from "@/assets/mal.svg?react";
 import { folderDisplayName } from "@/lib/folder-path";
-import { type AnilistToken, type AnilistTokenInput, anilistTokenSchema } from "@/lib/schemas/anilist-token";
 import { titleLanguageSchema } from "@/lib/schemas/app-settings";
+import { AnilistTokenForm } from "@/mainview/components/app/onboarding/anilist-token-form";
 import { SettingsToggleGroup } from "@/mainview/components/app/settings/settings-toggle-group";
 import { serviceLabel } from "@/mainview/components/app/shell/account-avatar";
 import Logo from "@/mainview/components/app/shell/logo";
@@ -16,9 +14,8 @@ import { Badge } from "@/mainview/components/ui/badge";
 import { Button } from "@/mainview/components/ui/button";
 import { Checkbox } from "@/mainview/components/ui/checkbox";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/mainview/components/ui/empty";
-import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/mainview/components/ui/field";
+import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/mainview/components/ui/field";
 import { Progress, ProgressLabel, ProgressValue } from "@/mainview/components/ui/progress";
-import { Textarea } from "@/mainview/components/ui/textarea";
 import { useTheme } from "@/mainview/lib/hooks/use-theme";
 import { useAddLibraryFolder } from "@/mainview/lib/library-folder";
 import { THEME_MODES, type ThemeMode } from "@/mainview/lib/theme";
@@ -293,69 +290,11 @@ function OnboardingConnectStep() {
 
 function OnboardingPasteToken() {
 	const { t } = useTranslation();
-	const tokenId = useId();
-	const tokenForm = useForm<AnilistTokenInput, unknown, AnilistToken>({
-		resolver: zodResolver(anilistTokenSchema),
-		defaultValues: { token: "" },
-	});
-	const statusQuery = trpc.anilist.status.useQuery();
-	const connectWithToken = trpc.anilist.connectWithToken.useMutation({
-		onSuccess: async () => {
-			tokenForm.reset({ token: "" });
-			await statusQuery.refetch();
-		},
-	});
-	const errorMessage = connectWithToken.error?.message ?? null;
-
 	return (
 		<details className='w-full max-w-xs'>
 			<summary className='cursor-pointer text-center text-xs text-muted-foreground'>{t("onboarding.pasteToken")}</summary>
-			<FormProvider {...tokenForm}>
-				<div className='mt-3 flex flex-col gap-3'>
-					<Controller
-						control={tokenForm.control}
-						name='token'
-						render={({ field, fieldState }) => (
-							<Field data-invalid={fieldState.invalid || undefined}>
-								<FieldLabel htmlFor={tokenId}>{t("onboarding.accessToken")}</FieldLabel>
-								<Textarea
-									id={tokenId}
-									rows={3}
-									placeholder={t("onboarding.tokenPlaceholder")}
-									aria-invalid={fieldState.invalid || undefined}
-									name={field.name}
-									ref={field.ref}
-									onBlur={field.onBlur}
-									value={typeof field.value === "string" ? field.value : ""}
-									onChange={field.onChange}
-								/>
-								<FieldError errors={[fieldState.error]} />
-							</Field>
-						)}
-					/>
-					<OnboardingPasteConnectButton
-						onConnect={() => {
-							void tokenForm.handleSubmit((data) => {
-								connectWithToken.mutate(data);
-							})();
-						}}
-					/>
-					<FieldDescription>{t("onboarding.tokenHint")}</FieldDescription>
-					{errorMessage ? <p className='text-sm text-destructive'>{errorMessage}</p> : null}
-				</div>
-			</FormProvider>
+			<AnilistTokenForm rows={3} className='mt-3' hint={<FieldDescription>{t("onboarding.tokenHint")}</FieldDescription>} />
 		</details>
-	);
-}
-
-function OnboardingPasteConnectButton({ onConnect }: { onConnect: () => void }) {
-	const { t } = useTranslation();
-	const { control } = useFormContext<AnilistTokenInput>();
-	const { isSubmitting } = useFormState({ control });
-	return (
-		<Button type='button' disabled={isSubmitting} onClick={onConnect}>
-			{t("onboarding.connect")}
-		</Button>
 	);
 }
 

@@ -1,9 +1,9 @@
 import { useTranslation } from "@biyori/translations/react";
+import { useStore } from "@tanstack/react-form";
 import { useBlocker } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { useFormContext, useFormState, useWatch } from "react-hook-form";
-import type { SettingsFormInput, SettingsFormValues } from "@/lib/schemas/app-settings";
 import { settingsFormIsDirty } from "@/lib/settings-dirty";
+import { useSettingsForm } from "@/mainview/components/app/settings/settings-form-context";
 import { useSettingsSave } from "@/mainview/components/app/settings/settings-save-bar";
 import { AlertDialog, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/mainview/components/ui/alert-dialog";
 import { Button } from "@/mainview/components/ui/button";
@@ -23,10 +23,8 @@ export function requestWindowClose(close: () => void): void {
 /** Leaving /app/settings or closing the window with unsaved changes asks Save / Discard / Cancel; moving between settings pages keeps the draft. */
 export function SettingsLeaveGuard() {
 	const { t } = useTranslation();
-	const form = useFormContext<SettingsFormInput, unknown, SettingsFormValues>();
-	const { defaultValues } = useFormState({ control: form.control });
-	const values = useWatch({ control: form.control });
-	const dirty = settingsFormIsDirty(values ?? {}, defaultValues ?? {});
+	const { form, defaultValues, setServerError } = useSettingsForm();
+	const dirty = useStore(form.store, (state) => settingsFormIsDirty(state.values, defaultValues));
 	const save = useSettingsSave();
 	const [saving, setSaving] = useState(false);
 	const [pendingClose, setPendingClose] = useState<(() => void) | null>(null);
@@ -87,7 +85,7 @@ export function SettingsLeaveGuard() {
 						variant='outline'
 						disabled={saving}
 						onClick={() => {
-							form.clearErrors("root.serverError");
+							setServerError(null);
 							form.reset();
 							leave();
 						}}>

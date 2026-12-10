@@ -1,13 +1,13 @@
 import { t, useTranslation } from "@biyori/translations/react";
 import { UI_LOCALES } from "@biyori/translations/ui-locales";
+import { useStore } from "@tanstack/react-form";
 import { useId } from "react";
-import { Controller, useFormContext } from "react-hook-form";
-import type { AppSettingsInput } from "@/lib/schemas/app-settings";
+import { SettingsCheckbox } from "@/mainview/components/app/settings/settings-checkbox";
 import { SettingsFieldError } from "@/mainview/components/app/settings/settings-field-error";
+import { textInputProps, useSettingsForm } from "@/mainview/components/app/settings/settings-form-context";
 import { SettingsPageNav } from "@/mainview/components/app/settings/settings-page-nav";
 import { SettingsSectionCard } from "@/mainview/components/app/settings/settings-section-card";
 import { SettingsSelect } from "@/mainview/components/app/settings/settings-select";
-import { FormCheckbox } from "@/mainview/components/app/shared/form-checkbox";
 import { Field, FieldError, FieldLabel } from "@/mainview/components/ui/field";
 import { Textarea } from "@/mainview/components/ui/textarea";
 import { listStatusSchema } from "@/shared/list";
@@ -65,121 +65,111 @@ export function ApplicationPanel() {
 	const sendCrashReportsId = useId();
 	const updateChannelId = useId();
 	const externalLinksId = useId();
-	const form = useFormContext<AppSettingsInput>();
+	const { form } = useSettingsForm();
 
 	return (
 		<SettingsPageNav>
 			<SettingsSectionCard id='titles' title={t("settings.application.titlesTitle")} description={t("settings.application.titlesDescription")}>
-				<Controller
-					control={form.control}
-					name='titleLanguage'
-					render={({ field, fieldState }) => (
-						<Field data-invalid={fieldState.invalid || undefined}>
+				<form.Field name='titleLanguage'>
+					{(field) => (
+						<Field data-invalid={!field.state.meta.isValid || undefined}>
 							<FieldLabel htmlFor={titleLanguageId}>{t("settings.application.titleLanguage")}</FieldLabel>
 							<SettingsSelect
 								id={titleLanguageId}
-								value={typeof field.value === "string" ? field.value : "Romaji"}
-								onValueChange={field.onChange}
+								value={typeof field.state.value === "string" ? field.state.value : "Romaji"}
+								onValueChange={(value) => field.handleChange(value as typeof field.state.value)}
 								options={titleLanguageOptions}
-								aria-invalid={fieldState.invalid}
+								aria-invalid={!field.state.meta.isValid}
 							/>
-							<FieldError errors={[fieldState.error]} />
+							<FieldError errors={field.state.meta.errors} />
 						</Field>
 					)}
-				/>
+				</form.Field>
 			</SettingsSectionCard>
 			<SettingsSectionCard id='display' title={t("settings.application.displayTitle")} description={t("settings.application.displayDescription")}>
-				<Controller
-					control={form.control}
-					name='uiLocale'
-					render={({ field, fieldState }) => (
-						<Field data-invalid={fieldState.invalid || undefined}>
+				<form.Field name='uiLocale'>
+					{(field) => (
+						<Field data-invalid={!field.state.meta.isValid || undefined}>
 							<FieldLabel htmlFor={uiLocaleId}>{t("settings.application.language")}</FieldLabel>
 							<SettingsSelect
 								id={uiLocaleId}
-								value={typeof field.value === "string" ? field.value : "en"}
-								onValueChange={field.onChange}
+								value={typeof field.state.value === "string" ? field.state.value : "en"}
+								onValueChange={field.handleChange}
 								options={localeOptions}
-								aria-invalid={fieldState.invalid}
+								aria-invalid={!field.state.meta.isValid}
 							/>
-							<FieldError errors={[fieldState.error]} />
+							<FieldError errors={field.state.meta.errors} />
 						</Field>
 					)}
-				/>
-				<Controller
-					control={form.control}
-					name='uiZoom'
-					render={({ field, fieldState }) => (
-						<Field data-invalid={fieldState.invalid || undefined}>
+				</form.Field>
+				<form.Field name='uiZoom'>
+					{(field) => (
+						<Field data-invalid={!field.state.meta.isValid || undefined}>
 							<FieldLabel htmlFor={uiZoomId}>{t("settings.application.zoom")}</FieldLabel>
 							<SettingsSelect
 								id={uiZoomId}
-								value={String(typeof field.value === "number" ? field.value : 100)}
-								onValueChange={(value) => field.onChange(Number(value))}
+								value={String(typeof field.state.value === "number" ? field.state.value : 100)}
+								onValueChange={(value) => field.handleChange(Number(value))}
 								options={UI_ZOOM_OPTIONS}
-								aria-invalid={fieldState.invalid}
+								aria-invalid={!field.state.meta.isValid}
 							/>
-							<FieldError errors={[fieldState.error]} />
+							<FieldError errors={field.state.meta.errors} />
 						</Field>
 					)}
-				/>
+				</form.Field>
 			</SettingsSectionCard>
 			<SettingsSectionCard id='addToList' title={t("settings.application.addToListTitle")} description={t("settings.application.addToListDescription")}>
-				<Controller
-					control={form.control}
-					name='defaultAddToListStatus'
-					render={({ field, fieldState }) => (
-						<Field data-invalid={fieldState.invalid || undefined}>
+				<form.Field name='defaultAddToListStatus'>
+					{(field) => (
+						<Field data-invalid={!field.state.meta.isValid || undefined}>
 							<FieldLabel htmlFor={defaultAddToListStatusId}>{t("settings.application.defaultStatus")}</FieldLabel>
 							<SettingsSelect
 								id={defaultAddToListStatusId}
-								value={typeof field.value === "string" ? field.value : "Plan to watch"}
-								onValueChange={field.onChange}
+								value={typeof field.state.value === "string" ? field.state.value : "Plan to watch"}
+								onValueChange={(value) => field.handleChange(value as typeof field.state.value)}
 								options={listStatusOptions}
-								aria-invalid={fieldState.invalid}
+								aria-invalid={!field.state.meta.isValid}
 							/>
-							<FieldError errors={[fieldState.error]} />
+							<FieldError errors={field.state.meta.errors} />
 						</Field>
 					)}
-				/>
+				</form.Field>
 			</SettingsSectionCard>
 			<SettingsSectionCard id='startup' title={t("settings.application.startupTitle")}>
-				<FormCheckbox control={form.control} name='autostart' id={autostartId} label={t("settings.application.autostart")} />
+				<SettingsCheckbox name='autostart' id={autostartId} label={t("settings.application.autostart")} />
 				<AutostartTrayField />
 			</SettingsSectionCard>
 			<SettingsSectionCard id='updates' title={t("settings.application.updatesTitle")} description={t("settings.application.updatesDescription")}>
-				<Controller
-					control={form.control}
-					name='updateChannel'
-					render={({ field, fieldState }) => (
-						<Field data-invalid={fieldState.invalid || undefined}>
+				<form.Field name='updateChannel'>
+					{(field) => (
+						<Field data-invalid={!field.state.meta.isValid || undefined}>
 							<FieldLabel htmlFor={updateChannelId}>{t("settings.application.releaseChannel")}</FieldLabel>
 							<SettingsSelect
 								id={updateChannelId}
-								value={parseUpdateChannel(field.value)}
-								onValueChange={(value) => field.onChange(parseUpdateChannel(value))}
+								value={parseUpdateChannel(field.state.value)}
+								onValueChange={(value) => field.handleChange(parseUpdateChannel(value))}
 								options={[
 									{ value: "stable", label: t("update.stable") },
 									{ value: "beta", label: t("update.beta") },
 									{ value: "alpha", label: t("update.alpha") },
 								]}
-								aria-invalid={fieldState.invalid}
+								aria-invalid={!field.state.meta.isValid}
 							/>
-							<FieldError errors={[fieldState.error]} />
+							<FieldError errors={field.state.meta.errors} />
 						</Field>
 					)}
-				/>
+				</form.Field>
 			</SettingsSectionCard>
 			<SettingsSectionCard id='tray' title={t("settings.application.trayTitle")}>
-				<FormCheckbox control={form.control} name='closeToTray' id={closeToTrayId} label={t("settings.application.closeToTray")} />
+				<SettingsCheckbox name='closeToTray' id={closeToTrayId} label={t("settings.application.closeToTray")} />
 			</SettingsSectionCard>
 			<SettingsSectionCard id='privacy' title={t("settings.application.privacyTitle")} description={t("settings.application.privacyDescription")}>
-				<FormCheckbox control={form.control} name='sendCrashReports' id={sendCrashReportsId} label={t("settings.application.sendCrashReports")} />
+				<SettingsCheckbox name='sendCrashReports' id={sendCrashReportsId} label={t("settings.application.sendCrashReports")} />
 			</SettingsSectionCard>
 			<SettingsSectionCard id='externalLinks' title={t("settings.application.externalLinksTitle")} description={t("settings.application.externalLinksDescription")}>
 				<Field>
-					<Textarea id={externalLinksId} className='min-h-28 font-mono text-xs' {...form.register("externalLinks")} />
-					<SettingsFieldError<AppSettingsInput> name='externalLinks' />
+					<form.Field name='externalLinks'>{(field) => <Textarea id={externalLinksId} className='min-h-28 font-mono text-xs' {...textInputProps(field)} />}</form.Field>
+					<SettingsFieldError name='externalLinks' />
 				</Field>
 			</SettingsSectionCard>
 		</SettingsPageNav>
@@ -189,7 +179,7 @@ export function ApplicationPanel() {
 function AutostartTrayField() {
 	const { t } = useTranslation();
 	const autostartTrayId = useId();
-	const form = useFormContext<AppSettingsInput>();
-	const autostart = form.watch("autostart");
-	return <FormCheckbox control={form.control} name='autostartTray' id={autostartTrayId} label={t("settings.application.autostartTray")} disabled={!autostart} />;
+	const { form } = useSettingsForm();
+	const autostart = useStore(form.store, (state) => state.values.autostart);
+	return <SettingsCheckbox name='autostartTray' id={autostartTrayId} label={t("settings.application.autostartTray")} disabled={!autostart} />;
 }

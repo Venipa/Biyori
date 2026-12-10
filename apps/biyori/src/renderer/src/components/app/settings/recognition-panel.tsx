@@ -1,6 +1,6 @@
 import { t, useTranslation } from "@biyori/translations/react";
+import { useStore } from "@tanstack/react-form";
 import { useId } from "react";
-import { Controller, useFormContext } from "react-hook-form";
 import { MEDIA_PLAYERS, STREAMING_PROVIDERS } from "@/lib/recognition-catalog";
 
 function playerLabel(id: string): string {
@@ -93,22 +93,20 @@ function providerLabel(id: string): string {
 	}
 }
 
-import type { AppSettingsInput } from "@/lib/schemas/app-settings";
+import { SettingsCheckbox } from "@/mainview/components/app/settings/settings-checkbox";
 import { SettingsFieldError } from "@/mainview/components/app/settings/settings-field-error";
+import { numberInputProps, textInputProps, useSettingsForm } from "@/mainview/components/app/settings/settings-form-context";
 import { SettingsPageNav } from "@/mainview/components/app/settings/settings-page-nav";
 import { SettingsSectionCard } from "@/mainview/components/app/settings/settings-section-card";
-import { FormCheckbox } from "@/mainview/components/app/shared/form-checkbox";
 import { Checkbox } from "@/mainview/components/ui/checkbox";
 import { Field, FieldLabel } from "@/mainview/components/ui/field";
 import { Input } from "@/mainview/components/ui/input";
 import { ScrollArea } from "@/mainview/components/ui/scroll-area";
 import { Textarea } from "@/mainview/components/ui/textarea";
 
-function toggleId(ids: string[], id: string, checked: boolean): string[] {
-	if (checked) {
-		return ids.includes(id) ? ids : [...ids, id];
-	}
-	return ids.filter((item) => item !== id);
+/** Keeps the options' own order, so unchecking and checking again gives back the same list (and no false unsaved change). */
+function toggleId(options: readonly { id: string }[], ids: string[], id: string, checked: boolean): string[] {
+	return options.filter((option) => (option.id === id ? checked : ids.includes(option.id))).map((option) => option.id);
 }
 
 export function RecognitionGeneralPanel() {
@@ -125,51 +123,44 @@ export function RecognitionGeneralPanel() {
 	const notifyBadId = useId();
 	const gotoBadId = useId();
 	const { t } = useTranslation();
-	const form = useFormContext<AppSettingsInput>();
+	const { form } = useSettingsForm();
 
 	return (
 		<SettingsPageNav>
 			<SettingsSectionCard id='enable' title={t("settings.recognition.title")} description={t("settings.recognition.description")}>
-				<FormCheckbox control={form.control} name='enableRecognition' id={enableId} label={t("settings.recognition.enable")} />
+				<SettingsCheckbox name='enableRecognition' id={enableId} label={t("settings.recognition.enable")} />
 			</SettingsSectionCard>
 			<SettingsSectionCard id='validation' title={t("settings.recognition.validationTitle")}>
-				<FormCheckbox control={form.control} name='ignoreOutsideLibrary' id={ignoreId} label={t("settings.recognition.ignoreOutside")} />
-				<FormCheckbox control={form.control} name='ignoreOutOfRangeEpisode' id={rangeId} label={t("settings.recognition.ignoreRange")} />
+				<SettingsCheckbox name='ignoreOutsideLibrary' id={ignoreId} label={t("settings.recognition.ignoreOutside")} />
+				<SettingsCheckbox name='ignoreOutOfRangeEpisode' id={rangeId} label={t("settings.recognition.ignoreRange")} />
 			</SettingsSectionCard>
 			<SettingsSectionCard id='recognized' title={t("settings.recognition.recognizedTitle")}>
-				<FormCheckbox control={form.control} name='notifyOnRecognized' id={notifyOkId} label={t("settings.recognition.notify")} />
-				<FormCheckbox control={form.control} name='goToNowPlayingOnRecognized' id={gotoOkId} label={t("settings.recognition.goToNowPlaying")} />
+				<SettingsCheckbox name='notifyOnRecognized' id={notifyOkId} label={t("settings.recognition.notify")} />
+				<SettingsCheckbox name='goToNowPlayingOnRecognized' id={gotoOkId} label={t("settings.recognition.goToNowPlaying")} />
 			</SettingsSectionCard>
 			<SettingsSectionCard id='unrecognized' title={t("settings.recognition.unrecognizedTitle")}>
-				<FormCheckbox control={form.control} name='notifyOnUnrecognized' id={notifyBadId} label={t("settings.recognition.notify")} />
-				<FormCheckbox control={form.control} name='goToNowPlayingOnUnrecognized' id={gotoBadId} label={t("settings.recognition.goToNowPlaying")} />
+				<SettingsCheckbox name='notifyOnUnrecognized' id={notifyBadId} label={t("settings.recognition.notify")} />
+				<SettingsCheckbox name='goToNowPlayingOnUnrecognized' id={gotoBadId} label={t("settings.recognition.goToNowPlaying")} />
 			</SettingsSectionCard>
 			<SettingsSectionCard id='updates' title={t("settings.recognition.updatesTitle")} description={t("settings.recognition.updatesDescription")}>
 				<Field>
 					<FieldLabel htmlFor={delayId}>{t("settings.recognition.delay")}</FieldLabel>
 					<div className='flex items-center gap-2'>
-						<Input
-							id={delayId}
-							type='number'
-							className='w-20'
-							{...form.register("recognitionDelaySeconds", {
-								valueAsNumber: true,
-							})}
-						/>
+						<form.Field name='recognitionDelaySeconds'>{(field) => <Input id={delayId} type='number' className='w-20' {...numberInputProps(field)} />}</form.Field>
 					</div>
-					<SettingsFieldError<AppSettingsInput> name='recognitionDelaySeconds' />
+					<SettingsFieldError name='recognitionDelaySeconds' />
 				</Field>
-				<FormCheckbox control={form.control} name='playerMustBeInFocus' id={focusId} label={t("settings.recognition.mustFocus")} />
-				<FormCheckbox control={form.control} name='waitUntilPlayerExits' id={waitId} label={t("settings.recognition.waitExit")} />
-				<FormCheckbox control={form.control} name='askToConfirmUpdate' id={confirmId} label={t("settings.recognition.confirm")} />
+				<SettingsCheckbox name='playerMustBeInFocus' id={focusId} label={t("settings.recognition.mustFocus")} />
+				<SettingsCheckbox name='waitUntilPlayerExits' id={waitId} label={t("settings.recognition.waitExit")} />
+				<SettingsCheckbox name='askToConfirmUpdate' id={confirmId} label={t("settings.recognition.confirm")} />
 			</SettingsSectionCard>
 			<SettingsSectionCard id='ignored' title={t("settings.recognition.ignoredTitle")} description={t("settings.recognition.ignoredDescription")}>
 				<Field>
 					<FieldLabel htmlFor={ignoredId} className='sr-only'>
 						{t("settings.recognition.ignoredLabel")}
 					</FieldLabel>
-					<Textarea id={ignoredId} className='min-h-20 font-mono text-xs' {...form.register("ignoredStrings")} />
-					<SettingsFieldError<AppSettingsInput> name='ignoredStrings' />
+					<form.Field name='ignoredStrings'>{(field) => <Textarea id={ignoredId} className='min-h-20 font-mono text-xs' {...textInputProps(field)} />}</form.Field>
+					<SettingsFieldError name='ignoredStrings' />
 				</Field>
 			</SettingsSectionCard>
 		</SettingsPageNav>
@@ -189,16 +180,14 @@ function MediaPlayersFields() {
 	const playersEnableId = useId();
 	const playersAllId = useId();
 	const { t } = useTranslation();
-	const form = useFormContext<AppSettingsInput>();
-	const playersEnabled = form.watch("enableMediaPlayerDetection");
+	const { form } = useSettingsForm();
+	const playersEnabled = useStore(form.store, (state) => state.values.enableMediaPlayerDetection);
 	return (
 		<SettingsSectionCard id='players' title={t("settings.recognition.playersTitle")} description={t("settings.recognition.playersDescription")}>
-			<FormCheckbox control={form.control} name='enableMediaPlayerDetection' id={playersEnableId} label={t("settings.recognition.enablePlayers")} />
-			<Controller
-				control={form.control}
-				name='enabledMediaPlayers'
-				render={({ field }) => {
-					const selected = field.value ?? [];
+			<SettingsCheckbox name='enableMediaPlayerDetection' id={playersEnableId} label={t("settings.recognition.enablePlayers")} />
+			<form.Field name='enabledMediaPlayers'>
+				{(field) => {
+					const selected = field.state.value ?? [];
 					const selectedSet = new Set(selected);
 					const allOn = MEDIA_PLAYERS.every((player) => selectedSet.has(player.id));
 					return (
@@ -211,7 +200,7 @@ function MediaPlayersFields() {
 											disabled={!playersEnabled}
 											checked={allOn}
 											onCheckedChange={(checked) => {
-												field.onChange(checked === true ? MEDIA_PLAYERS.map((player) => player.id) : []);
+												field.handleChange(checked === true ? MEDIA_PLAYERS.map((player) => player.id) : []);
 											}}
 										/>
 										<FieldLabel htmlFor={playersAllId} className='font-normal'>
@@ -229,7 +218,7 @@ function MediaPlayersFields() {
 													disabled={!playersEnabled}
 													checked={selectedSet.has(player.id)}
 													onCheckedChange={(checked) => {
-														field.onChange(toggleId(selected, player.id, checked === true));
+														field.handleChange(toggleId(MEDIA_PLAYERS, selected, player.id, checked === true));
 													}}
 												/>
 												<FieldLabel htmlFor={itemId} className='font-normal'>
@@ -243,7 +232,7 @@ function MediaPlayersFields() {
 						</ScrollArea>
 					);
 				}}
-			/>
+			</form.Field>
 		</SettingsSectionCard>
 	);
 }
@@ -252,16 +241,14 @@ function StreamingFields() {
 	const streamEnableId = useId();
 	const streamAllId = useId();
 	const { t } = useTranslation();
-	const form = useFormContext<AppSettingsInput>();
-	const streamingEnabled = form.watch("enableStreamingDetection");
+	const { form } = useSettingsForm();
+	const streamingEnabled = useStore(form.store, (state) => state.values.enableStreamingDetection);
 	return (
 		<SettingsSectionCard id='streaming' title={t("settings.recognition.streamingTitle")} description={t("settings.recognition.streamingDescription")}>
-			<FormCheckbox control={form.control} name='enableStreamingDetection' id={streamEnableId} label={t("settings.recognition.enableStreaming")} />
-			<Controller
-				control={form.control}
-				name='enabledStreamingProviders'
-				render={({ field }) => {
-					const selected = field.value ?? [];
+			<SettingsCheckbox name='enableStreamingDetection' id={streamEnableId} label={t("settings.recognition.enableStreaming")} />
+			<form.Field name='enabledStreamingProviders'>
+				{(field) => {
+					const selected = field.state.value ?? [];
 					const selectedSet = new Set(selected);
 					const allOn = STREAMING_PROVIDERS.every((provider) => selectedSet.has(provider.id));
 					return (
@@ -274,7 +261,7 @@ function StreamingFields() {
 											disabled={!streamingEnabled}
 											checked={allOn}
 											onCheckedChange={(checked) => {
-												field.onChange(checked === true ? STREAMING_PROVIDERS.map((provider) => provider.id) : []);
+												field.handleChange(checked === true ? STREAMING_PROVIDERS.map((provider) => provider.id) : []);
 											}}
 										/>
 										<FieldLabel htmlFor={streamAllId} className='font-normal'>
@@ -292,7 +279,7 @@ function StreamingFields() {
 													disabled={!streamingEnabled}
 													checked={selectedSet.has(provider.id)}
 													onCheckedChange={(checked) => {
-														field.onChange(toggleId(selected, provider.id, checked === true));
+														field.handleChange(toggleId(STREAMING_PROVIDERS, selected, provider.id, checked === true));
 													}}
 												/>
 												<FieldLabel htmlFor={itemId} className='font-normal'>
@@ -306,7 +293,7 @@ function StreamingFields() {
 						</ScrollArea>
 					);
 				}}
-			/>
+			</form.Field>
 		</SettingsSectionCard>
 	);
 }

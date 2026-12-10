@@ -1,20 +1,29 @@
-import { zodResolver } from "@hookform/resolvers/zod";
 import { Outlet } from "@tanstack/react-router";
-import { FormProvider, useForm } from "react-hook-form";
-import { type SettingsFormInput, type SettingsFormValues, settingsFormSchema } from "@/lib/schemas/app-settings";
+import { useState } from "react";
+import type { SettingsFormInput, SettingsFormValues } from "@/lib/schemas/app-settings";
 import { SettingsChrome } from "@/mainview/components/app/settings/chrome";
+import { SettingsFormContext, useSettingsFormApi } from "@/mainview/components/app/settings/settings-form-context";
 import { SettingsLeaveGuard } from "@/mainview/components/app/settings/settings-leave-guard";
 import { SettingsSaveBar } from "@/mainview/components/app/settings/settings-save-bar";
 
-export function SettingsForm({ defaultValues }: { defaultValues: SettingsFormInput | SettingsFormValues }) {
-	const form = useForm<SettingsFormInput, unknown, SettingsFormValues>({
-		resolver: zodResolver(settingsFormSchema),
-		defaultValues,
-		shouldUnregister: false,
-	});
+export function SettingsForm({ defaultValues: initialValues }: { defaultValues: SettingsFormInput | SettingsFormValues }) {
+	// held in state: useForm re-applies its options every render, so a prop/literal would undo reset(saved)
+	const [defaultValues, setDefaultValues] = useState<SettingsFormInput>(initialValues);
+	const [serverError, setServerError] = useState<string | null>(null);
+	const form = useSettingsFormApi(defaultValues);
 
 	return (
-		<FormProvider {...form}>
+		<SettingsFormContext
+			value={{
+				form,
+				defaultValues,
+				resetTo: (values) => {
+					setDefaultValues(values);
+					form.reset(values);
+				},
+				serverError,
+				setServerError,
+			}}>
 			<SettingsChrome
 				overlay={
 					<>
@@ -24,6 +33,6 @@ export function SettingsForm({ defaultValues }: { defaultValues: SettingsFormInp
 				}>
 				<Outlet />
 			</SettingsChrome>
-		</FormProvider>
+		</SettingsFormContext>
 	);
 }

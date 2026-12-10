@@ -1,11 +1,11 @@
 import { t, useTranslation } from "@biyori/translations/react";
+import { useStore } from "@tanstack/react-form";
 import { ArrowDownIcon, ArrowUpIcon, DownloadIcon, FilterIcon, FilterXIcon, MinusIcon, PlusIcon, UploadIcon, XIcon } from "lucide-react";
 import { useId, useState } from "react";
-import { useFieldArray, useFormContext } from "react-hook-form";
 import { desktopRpc } from "@/desktop-rpc";
-import type { SettingsFormInput } from "@/lib/schemas/app-settings";
 import { cloneTorrentFilter, defaultTorrentFilters, parseTorrentFilterExport, type TorrentFilter, type TorrentFilterAction } from "@/lib/schemas/torrent-filter";
-import { FormCheckbox } from "@/mainview/components/app/shared/form-checkbox";
+import { SettingsCheckbox } from "@/mainview/components/app/settings/settings-checkbox";
+import { useSettingsForm } from "@/mainview/components/app/settings/settings-form-context";
 import {
 	AlertDialog,
 	AlertDialogAction,
@@ -64,27 +64,24 @@ function FilterActionIcon({ action }: { action: TorrentFilterAction }) {
 export function TorrentFiltersTab() {
 	const { t } = useTranslation();
 	const filterId = useId();
-	const form = useFormContext<SettingsFormInput>();
-	const filters = useFieldArray({
-		control: form.control,
-		name: "torrentFilters",
-	});
-	const enabled = form.watch("torrentFilterEnabled");
+	const { form } = useSettingsForm();
+	const rows = useStore(form.store, (state) => state.values.torrentFilters);
+	const enabled = useStore(form.store, (state) => state.values.torrentFilterEnabled);
 	const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
 	const [wizard, setWizard] = useState<TorrentFilterWizardMode | null>(null);
 	const [resetOpen, setResetOpen] = useState(false);
 	const [importError, setImportError] = useState(false);
 	const selected = selectedIndex ?? -1;
 	const canMoveUp = enabled && selected > 0;
-	const canMoveDown = enabled && selected >= 0 && selected < filters.fields.length - 1;
+	const canMoveDown = enabled && selected >= 0 && selected < rows.length - 1;
 	const canRemove = enabled && selected >= 0;
 
 	function currentFilters(): TorrentFilter[] {
-		return form.getValues("torrentFilters") ?? [];
+		return form.getFieldValue("torrentFilters") ?? [];
 	}
 
 	function replaceFilters(next: TorrentFilter[]): void {
-		filters.replace(next);
+		form.setFieldValue("torrentFilters", next);
 		setSelectedIndex(next.length > 0 ? Math.min(selected, next.length - 1) : null);
 	}
 
@@ -95,7 +92,7 @@ export function TorrentFiltersTab() {
 
 	return (
 		<FieldGroup>
-			<FormCheckbox control={form.control} name='torrentFilterEnabled' id={filterId} label={t("settings.torrents.filters.enable")} />
+			<SettingsCheckbox name='torrentFilterEnabled' id={filterId} label={t("settings.torrents.filters.enable")} />
 			<FieldDescription>{t("settings.torrents.filters.hint")}</FieldDescription>
 			<div className={cn("flex flex-col gap-2", !enabled && "pointer-events-none opacity-50")}>
 				<ScrollArea className='h-auto max-h-80 rounded-md border' viewportClassName='h-auto max-h-80'>
@@ -108,7 +105,7 @@ export function TorrentFiltersTab() {
 							</TableRow>
 						</TableHeader>
 						<TableBody>
-							{filters.fields.map((row, index) => (
+							{rows.map((row, index) => (
 								<TableRow
 									key={row.id}
 									data-state={selected === index ? "selected" : undefined}
@@ -122,7 +119,7 @@ export function TorrentFiltersTab() {
 									}}
 									onKeyDown={(event) => {
 										if (event.key === "Delete" && selected === index) {
-											filters.remove(index);
+											void form.removeFieldValue("torrentFilters", index);
 											setSelectedIndex(null);
 										}
 									}}>
@@ -131,7 +128,7 @@ export function TorrentFiltersTab() {
 											aria-label={t("settings.torrents.filters.enableNamed", { name: row.name ? defaultFilterName(row.name) : t("settings.torrents.filters.filterFallback") })}
 											checked={row.enabled}
 											onCheckedChange={(checked) => {
-												filters.update(index, {
+												form.replaceFieldValue("torrentFilters", index, {
 													...row,
 													enabled: checked === true,
 												});
@@ -176,7 +173,7 @@ export function TorrentFiltersTab() {
 							if (selected < 0) {
 								return;
 							}
-							filters.remove(selected);
+							void form.removeFieldValue("torrentFilters", selected);
 							setSelectedIndex(null);
 						}}>
 						<MinusIcon data-icon='inline-start' />
@@ -220,7 +217,15 @@ export function TorrentFiltersTab() {
 									setImportError(true);
 									return;
 								}
-								replaceFilters(next.map((row) => cloneTorrentFilter(row, row.id)));
+								// row ids are React keys: a hand-edited file may repeat one
+								const seen = new Set<string>();
+								replaceFilters(
+									next.map((row) => {
+										const id = seen.has(row.id) ? crypto.randomUUID() : row.id;
+										seen.add(id);
+										return cloneTorrentFilter(row, id);
+									}),
+								);
 							});
 						}}>
 						<DownloadIcon data-icon='inline-start' />
@@ -264,10 +269,10 @@ export function TorrentFiltersTab() {
 					}}
 					onSave={(filter) => {
 						if (wizard.kind === "edit" && selected >= 0) {
-							filters.update(selected, filter);
+							form.replaceFieldValue("torrentFilters", selected, filter);
 						} else {
-							filters.append(filter);
-							setSelectedIndex(filters.fields.length);
+							form.pushFieldValue("torrentFilters", filter);
+							setSelectedIndex(rows.length);
 						}
 						setWizard(null);
 					}}

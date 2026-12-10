@@ -1,7 +1,6 @@
 import { t, useTranslation } from "@biyori/translations/react";
+import { useStore } from "@tanstack/react-form";
 import { useId } from "react";
-import { Controller, useFormContext } from "react-hook-form";
-import type { AppSettingsInput } from "@/lib/schemas/app-settings";
 import { TORRENT_RELEASE_FEEDS, TORRENT_SEARCH_FEEDS, type TorrentFeedOption, torrentSearchUrlForFeed } from "@/lib/torrent-feeds";
 
 function feedLabel(id: string): string {
@@ -25,11 +24,12 @@ function feedOptions(feeds: readonly TorrentFeedOption[]): Array<{ value: string
 	return feeds.map((feed) => ({ value: feed.value, label: feedLabel(feed.id) }));
 }
 
+import { SettingsCheckbox } from "@/mainview/components/app/settings/settings-checkbox";
 import { SettingsFieldError } from "@/mainview/components/app/settings/settings-field-error";
+import { numberInputProps, textInputProps, useSettingsForm } from "@/mainview/components/app/settings/settings-form-context";
 import { SettingsSectionCard } from "@/mainview/components/app/settings/settings-section-card";
 import { SettingsToggleGroup } from "@/mainview/components/app/settings/settings-toggle-group";
 import { EditableSelect } from "@/mainview/components/app/shared/editable-select";
-import { FormCheckbox } from "@/mainview/components/app/shared/form-checkbox";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/mainview/components/ui/field";
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput, InputGroupText } from "@/mainview/components/ui/input-group";
 import { RadioGroup, RadioGroupItem } from "@/mainview/components/ui/radio-group";
@@ -62,79 +62,67 @@ export function TorrentsGeneralPanel() {
 	const appCustomId = useId();
 	const appPathId = useId();
 	const downloadDirId = useId();
-	const form = useFormContext<AppSettingsInput>();
+	const { form } = useSettingsForm();
 
 	return (
 		<>
 			<SettingsSectionCard title={t("settings.torrents.sourcesTitle")} description={t("settings.torrents.sourcesDescription")}>
-				<Controller
-					control={form.control}
-					name='rssFeedUrl'
-					render={({ field, fieldState }) => (
-						<Field data-invalid={fieldState.invalid || undefined}>
+				<form.Field name='rssFeedUrl'>
+					{(field) => (
+						<Field data-invalid={!field.state.meta.isValid || undefined}>
 							<FieldLabel htmlFor={rssId}>{t("settings.torrents.rssCheck")}</FieldLabel>
 							<EditableSelect
 								id={rssId}
-								value={typeof field.value === "string" ? field.value : ""}
+								value={typeof field.state.value === "string" ? field.state.value : ""}
 								onChange={(next) => {
-									field.onChange(next);
-									form.setValue("rssSearchUrl", torrentSearchUrlForFeed(next), { shouldDirty: true });
+									field.handleChange(next);
+									form.setFieldValue("rssSearchUrl", torrentSearchUrlForFeed(next));
 								}}
 								options={feedOptions(TORRENT_RELEASE_FEEDS)}
-								invalid={fieldState.invalid}
+								invalid={!field.state.meta.isValid}
 							/>
-							<FieldError errors={[fieldState.error]} />
+							<FieldError errors={field.state.meta.errors} />
 						</Field>
 					)}
-				/>
-				<Controller
-					control={form.control}
-					name='rssSearchUrl'
-					render={({ field, fieldState }) => (
-						<Field data-invalid={fieldState.invalid || undefined}>
+				</form.Field>
+				<form.Field name='rssSearchUrl'>
+					{(field) => (
+						<Field data-invalid={!field.state.meta.isValid || undefined}>
 							<FieldLabel htmlFor={searchId}>{t("settings.torrents.rssSearch")}</FieldLabel>
 							<EditableSelect
 								id={searchId}
-								value={typeof field.value === "string" ? field.value : ""}
-								onChange={field.onChange}
+								value={typeof field.state.value === "string" ? field.state.value : ""}
+								onChange={field.handleChange}
 								options={feedOptions(TORRENT_SEARCH_FEEDS)}
-								invalid={fieldState.invalid}
+								invalid={!field.state.meta.isValid}
 							/>
 							<FieldDescription>{t("settings.torrents.searchHint")}</FieldDescription>
-							<FieldError errors={[fieldState.error]} />
+							<FieldError errors={field.state.meta.errors} />
 						</Field>
 					)}
-				/>
+				</form.Field>
 			</SettingsSectionCard>
 			<SettingsSectionCard title={t("settings.torrents.automationTitle")}>
-				<FormCheckbox control={form.control} name='checkTorrentsAutomatically' id={checkId} label={t("settings.torrents.checkAuto")} />
+				<SettingsCheckbox name='checkTorrentsAutomatically' id={checkId} label={t("settings.torrents.checkAuto")} />
 				<Field>
 					<FieldLabel htmlFor={intervalId}>{t("settings.torrents.interval")}</FieldLabel>
 					<InputGroup className='w-40'>
-						<InputGroupInput
-							id={intervalId}
-							type='number'
-							{...form.register("torrentCheckIntervalMinutes", {
-								valueAsNumber: true,
-							})}
-						/>
+						<form.Field name='torrentCheckIntervalMinutes'>{(field) => <InputGroupInput id={intervalId} type='number' {...numberInputProps(field)} />}</form.Field>
 						<InputGroupAddon align='inline-end'>
 							<InputGroupText>{t("settings.torrents.minutes")}</InputGroupText>
 						</InputGroupAddon>
 					</InputGroup>
-					<SettingsFieldError<AppSettingsInput> name='torrentCheckIntervalMinutes' />
+					<SettingsFieldError name='torrentCheckIntervalMinutes' />
 				</Field>
-				<Controller
-					control={form.control}
-					name='newTorrentAction'
-					render={({ field, fieldState }) => (
-						<Field data-invalid={fieldState.invalid || undefined}>
+				<form.Field name='newTorrentAction'>
+					{(field) => (
+						<Field data-invalid={!field.state.meta.isValid || undefined}>
 							<FieldLabel>{t("settings.torrents.whenNew")}</FieldLabel>
 							<RadioGroup
-								value={field.value}
+								value={field.state.value}
 								onValueChange={(value) => {
 									if (typeof value === "string") {
-										field.onChange(value);
+										field.handleChange(value as typeof field.state.value);
 									}
 								}}>
 								<Field orientation='horizontal'>
@@ -150,46 +138,42 @@ export function TorrentsGeneralPanel() {
 									</FieldLabel>
 								</Field>
 							</RadioGroup>
-							<FieldError errors={[fieldState.error]} />
+							<FieldError errors={field.state.meta.errors} />
 						</Field>
 					)}
-				/>
+				</form.Field>
 			</SettingsSectionCard>
 			<SettingsSectionCard title={t("settings.torrents.queueTitle")}>
-				<Controller
-					control={form.control}
-					name='torrentDownloadSortBy'
-					render={({ field, fieldState }) => (
-						<Field data-invalid={fieldState.invalid || undefined}>
+				<form.Field name='torrentDownloadSortBy'>
+					{(field) => (
+						<Field data-invalid={!field.state.meta.isValid || undefined}>
 							<FieldLabel htmlFor={sortById}>{t("settings.torrents.sortBy")}</FieldLabel>
 							<SettingsToggleGroup
 								id={sortById}
-								value={typeof field.value === "string" ? field.value : "episode_number"}
-								onValueChange={field.onChange}
+								value={typeof field.state.value === "string" ? field.state.value : "episode_number"}
+								onValueChange={(value) => field.handleChange(value as typeof field.state.value)}
 								options={sortByOptions}
-								aria-invalid={fieldState.invalid}
+								aria-invalid={!field.state.meta.isValid}
 							/>
-							<FieldError errors={[fieldState.error]} />
+							<FieldError errors={field.state.meta.errors} />
 						</Field>
 					)}
-				/>
-				<Controller
-					control={form.control}
-					name='torrentDownloadSortOrder'
-					render={({ field, fieldState }) => (
-						<Field data-invalid={fieldState.invalid || undefined}>
+				</form.Field>
+				<form.Field name='torrentDownloadSortOrder'>
+					{(field) => (
+						<Field data-invalid={!field.state.meta.isValid || undefined}>
 							<FieldLabel htmlFor={sortOrderId}>{t("settings.torrents.order")}</FieldLabel>
 							<SettingsToggleGroup
 								id={sortOrderId}
-								value={typeof field.value === "string" ? field.value : "ascending"}
-								onValueChange={field.onChange}
+								value={typeof field.state.value === "string" ? field.state.value : "ascending"}
+								onValueChange={(value) => field.handleChange(value as typeof field.state.value)}
 								options={sortOrderOptions}
-								aria-invalid={fieldState.invalid}
+								aria-invalid={!field.state.meta.isValid}
 							/>
-							<FieldError errors={[fieldState.error]} />
+							<FieldError errors={field.state.meta.errors} />
 						</Field>
 					)}
-				/>
+				</form.Field>
 			</SettingsSectionCard>
 			<DownloadLocationFields useAnimeFolderId={useAnimeFolderId} fallbackId={fallbackId} downloadDirId={downloadDirId} createSubId={createSubId} />
 			<TorrentClientFields appOpenId={appOpenId} appDefaultId={appDefaultId} appCustomId={appCustomId} appPathId={appPathId} />
@@ -218,20 +202,20 @@ function DownloadLocationFields({
 	createSubId: string;
 }) {
 	const { t } = useTranslation();
-	const form = useFormContext<AppSettingsInput>();
-	const useAnimeFolder = form.watch("torrentUseAnimeFolder");
-	const fallbackOnFolder = form.watch("torrentFallbackOnFolder");
+	const { form } = useSettingsForm();
+	const useAnimeFolder = useStore(form.store, (state) => state.values.torrentUseAnimeFolder);
+	const fallbackOnFolder = useStore(form.store, (state) => state.values.torrentFallbackOnFolder);
 	const folderEnabled = Boolean(useAnimeFolder && fallbackOnFolder);
 	return (
 		<SettingsSectionCard title={t("settings.torrents.locationTitle")} description={t("settings.torrents.locationDescription")}>
-			<FormCheckbox control={form.control} name='torrentUseAnimeFolder' id={useAnimeFolderId} label={t("settings.torrents.useAnimeFolder")} />
-			<FormCheckbox control={form.control} name='torrentFallbackOnFolder' id={fallbackId} label={t("settings.torrents.fallback")} />
+			<SettingsCheckbox name='torrentUseAnimeFolder' id={useAnimeFolderId} label={t("settings.torrents.useAnimeFolder")} />
+			<SettingsCheckbox name='torrentFallbackOnFolder' id={fallbackId} label={t("settings.torrents.fallback")} />
 			<Field data-disabled={!folderEnabled || undefined}>
 				<FieldLabel htmlFor={downloadDirId} className='sr-only'>
 					{t("settings.torrents.fallbackFolder")}
 				</FieldLabel>
 				<InputGroup>
-					<InputGroupInput id={downloadDirId} disabled={!folderEnabled} {...form.register("torrentDownloadDir")} />
+					<form.Field name='torrentDownloadDir'>{(field) => <InputGroupInput id={downloadDirId} disabled={!folderEnabled} {...textInputProps(field)} />}</form.Field>
 					<InputGroupAddon align='inline-end'>
 						<InputGroupButton
 							variant='outline'
@@ -239,9 +223,7 @@ function DownloadLocationFields({
 							onClick={() => {
 								void pickLibraryFolderPath().then((path) => {
 									if (path) {
-										form.setValue("torrentDownloadDir", path, {
-											shouldDirty: true,
-										});
+										form.setFieldValue("torrentDownloadDir", path);
 									}
 								});
 							}}>
@@ -249,31 +231,29 @@ function DownloadLocationFields({
 						</InputGroupButton>
 					</InputGroupAddon>
 				</InputGroup>
-				<SettingsFieldError<AppSettingsInput> name='torrentDownloadDir' />
+				<SettingsFieldError name='torrentDownloadDir' />
 			</Field>
-			<FormCheckbox control={form.control} name='torrentCreateSubfolder' id={createSubId} label={t("settings.torrents.createSubfolder")} />
+			<SettingsCheckbox name='torrentCreateSubfolder' id={createSubId} label={t("settings.torrents.createSubfolder")} />
 		</SettingsSectionCard>
 	);
 }
 
 function TorrentClientFields({ appOpenId, appDefaultId, appCustomId, appPathId }: { appOpenId: string; appDefaultId: string; appCustomId: string; appPathId: string }) {
 	const { t } = useTranslation();
-	const form = useFormContext<AppSettingsInput>();
-	const appMode = form.watch("torrentAppMode");
+	const { form } = useSettingsForm();
+	const appMode = useStore(form.store, (state) => state.values.torrentAppMode);
 	const customApp = appMode === "custom";
 	return (
 		<SettingsSectionCard title={t("settings.torrents.clientTitle")}>
-			<FormCheckbox control={form.control} name='torrentAppOpen' id={appOpenId} label={t("settings.torrents.openTorrent")} />
-			<Controller
-				control={form.control}
-				name='torrentAppMode'
-				render={({ field, fieldState }) => (
-					<Field data-invalid={fieldState.invalid || undefined}>
+			<SettingsCheckbox name='torrentAppOpen' id={appOpenId} label={t("settings.torrents.openTorrent")} />
+			<form.Field name='torrentAppMode'>
+				{(field) => (
+					<Field data-invalid={!field.state.meta.isValid || undefined}>
 						<RadioGroup
-							value={field.value}
+							value={field.state.value}
 							onValueChange={(value) => {
 								if (typeof value === "string") {
-									field.onChange(value);
+									field.handleChange(value as typeof field.state.value);
 								}
 							}}>
 							<Field orientation='horizontal'>
@@ -289,16 +269,16 @@ function TorrentClientFields({ appOpenId, appDefaultId, appCustomId, appPathId }
 								</FieldLabel>
 							</Field>
 						</RadioGroup>
-						<FieldError errors={[fieldState.error]} />
+						<FieldError errors={field.state.meta.errors} />
 					</Field>
 				)}
-			/>
+			</form.Field>
 			<Field data-disabled={!customApp || undefined}>
 				<FieldLabel htmlFor={appPathId} className='sr-only'>
 					{t("settings.torrents.clientPath")}
 				</FieldLabel>
 				<InputGroup>
-					<InputGroupInput id={appPathId} disabled={!customApp} {...form.register("torrentAppPath")} />
+					<form.Field name='torrentAppPath'>{(field) => <InputGroupInput id={appPathId} disabled={!customApp} {...textInputProps(field)} />}</form.Field>
 					<InputGroupAddon align='inline-end'>
 						<InputGroupButton
 							variant='outline'
@@ -306,9 +286,7 @@ function TorrentClientFields({ appOpenId, appDefaultId, appCustomId, appPathId }
 							onClick={() => {
 								void pickFilePath().then((path) => {
 									if (path) {
-										form.setValue("torrentAppPath", path, {
-											shouldDirty: true,
-										});
+										form.setFieldValue("torrentAppPath", path);
 									}
 								});
 							}}>
@@ -316,7 +294,7 @@ function TorrentClientFields({ appOpenId, appDefaultId, appCustomId, appPathId }
 						</InputGroupButton>
 					</InputGroupAddon>
 				</InputGroup>
-				<SettingsFieldError<AppSettingsInput> name='torrentAppPath' />
+				<SettingsFieldError name='torrentAppPath' />
 			</Field>
 		</SettingsSectionCard>
 	);
