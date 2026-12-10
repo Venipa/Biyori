@@ -1332,6 +1332,7 @@ declare module "i18next" {
 					genresAndTags: string;
 					moreChips_one: string;
 					moreChips_other: string;
+					showMore: string;
 					showLess: string;
 					searchLibraryFor: string;
 					searchLibrary: string;

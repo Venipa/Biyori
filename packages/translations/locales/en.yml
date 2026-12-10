@@ -1252,6 +1252,7 @@ anime:
   genresAndTags: Genres and tags
   moreChips_one: "+{{count}} more"
   moreChips_other: "+{{count}} more"
+  showMore: Show more
   showLess: Show less
   searchLibraryFor: Search your library for “{{tag}}”?
   searchLibrary: Search library

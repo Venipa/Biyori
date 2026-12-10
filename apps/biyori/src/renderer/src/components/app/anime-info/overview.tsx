@@ -10,6 +10,7 @@ import { airingStatusLabel } from "@/mainview/lib/anime-airing-notice";
 import { useAnimeInfoNav } from "@/mainview/lib/anime-info-nav";
 import { animeTypeLabel, genreLabel } from "@/mainview/lib/anime-list-filter";
 import { setListFilterText } from "@/mainview/lib/list-filter";
+import { cn } from "@/mainview/lib/utils";
 import { ANIME_LIST_SEARCH_TAB } from "@/shared/list";
 
 const FOLDED_CHIPS = 8;
@@ -57,6 +58,11 @@ export function AnimeOverview({ anime }: { anime: AnimeSeriesInfoData }) {
 	const { t } = useTranslation();
 	const [allChips, setAllChips] = useState(false);
 	const altTitles = formatTitleBadges(anime);
+	const [allTitles, setAllTitles] = useState(false);
+	// language titles (English, Romaji, Native) always show; synonyms fold behind show more, unless they are all there is
+	const mainTitles = altTitles.filter((item) => item.language);
+	const foldTitles = mainTitles.length > 0 && mainTitles.length < altTitles.length;
+	const shownTitles = foldTitles && !allTitles ? mainTitles : altTitles;
 	const chips = [
 		...(anime.genres ?? []).map((genre) => ({ field: "genre" as const, value: genre, label: genreLabel(genre) })),
 		...(anime.tags ?? []).map((tag) => ({ field: "tags" as const, value: tag, label: tag })),
@@ -103,22 +109,51 @@ export function AnimeOverview({ anime }: { anime: AnimeSeriesInfoData }) {
 			{anime.synopsis != null ? (
 				<section className='flex flex-col gap-1.5'>
 					<h3 className='text-sm font-semibold'>{t("anime.synopsis")}</h3>
-					<p className='cursor-text select-text whitespace-pre-line text-sm leading-relaxed text-muted-foreground'>{anime.synopsis || "-"}</p>
+					<SynopsisText text={anime.synopsis || "-"} />
 				</section>
 			) : null}
 			{altTitles.length > 0 ? (
 				<section className='flex flex-col gap-1.5'>
 					<h3 className='text-sm font-semibold'>{t("anime.alternativeTitles")}</h3>
 					<div className='flex flex-wrap gap-1'>
-						{altTitles.map((item) => (
+						{shownTitles.map((item) => (
 							<Badge key={`${item.language}:${item.title}`} variant='secondary' className='h-auto max-w-full whitespace-normal select-text'>
 								{item.language ? <span className='text-[10px] font-semibold tracking-wide text-muted-foreground uppercase'>{titleLanguageLabel(item.language)}</span> : null}
 								<span className='select-text'>{item.title}</span>
 							</Badge>
 						))}
 					</div>
+					{foldTitles ? <ShowMoreLink expanded={allTitles} onToggle={() => setAllTitles((open) => !open)} className='self-start' /> : null}
 				</section>
 			) : null}
 		</div>
+	);
+}
+
+const SYNOPSIS_LIMIT = 255;
+
+/** Long synopses start cut at SYNOPSIS_LIMIT characters with a show more / show less toggle. */
+function SynopsisText({ text }: { text: string }) {
+	const [expanded, setExpanded] = useState(false);
+	const long = text.length > SYNOPSIS_LIMIT;
+	return (
+		<p className='cursor-text select-text whitespace-pre-line text-sm leading-relaxed text-muted-foreground'>
+			{long && !expanded ? `${text.slice(0, SYNOPSIS_LIMIT).trimEnd()}…` : text}
+			{long ? (
+				<>
+					{" "}
+					<ShowMoreLink expanded={expanded} onToggle={() => setExpanded((open) => !open)} className='align-baseline' />
+				</>
+			) : null}
+		</p>
+	);
+}
+
+function ShowMoreLink({ expanded, onToggle, className }: { expanded: boolean; onToggle: () => void; className?: string }) {
+	const { t } = useTranslation();
+	return (
+		<Button type='button' variant='link' className={cn("h-auto cursor-pointer p-0 text-sm text-foreground", className)} aria-expanded={expanded} onClick={onToggle}>
+			{expanded ? t("anime.showLess") : t("anime.showMore")}
+		</Button>
 	);
 }
