@@ -788,7 +788,15 @@ function classifyWatchPath(full: string, roots: string[]): { gone?: string; scan
 			return { scan: full };
 		}
 		return { scan: parent };
-	} catch {
+	} catch (error) {
+		// only a real "not found" under a reachable root is a delete; EBUSY/EACCES or a dropped NAS mount must not unlink folders
+		if ((error as NodeJS.ErrnoException).code !== "ENOENT") {
+			return {};
+		}
+		const root = roots.find((entry) => pathUnderRoot(full, entry));
+		if (root && !existsSync(root)) {
+			return {};
+		}
 		return { gone: full };
 	}
 }
