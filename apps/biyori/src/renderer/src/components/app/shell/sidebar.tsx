@@ -301,7 +301,7 @@ function SettingsNavItems({ pathname }: { pathname: string }) {
 					);
 				}
 				return (
-					<div key={item.id} className='flex flex-col gap-px'>
+					<div key={item.id} className={cn("flex flex-col gap-px rounded-md transition-colors", active?.id === item.id && "bg-sidebar-accent/60")}>
 						<Link
 							to={settingsSectionHref(item.id, children[0].id)}
 							{...navItemProps(false)}
