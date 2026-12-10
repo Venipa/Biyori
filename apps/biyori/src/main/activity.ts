@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { logger } from "@biyori/logger";
 import { and, desc, eq, lt, or } from "drizzle-orm";
 import type { DatabaseClient } from "./db";
 import { activity } from "./db/schema";
@@ -66,7 +67,12 @@ function persistRow(row: PersistedActivity): void {
 	if (!database) {
 		return;
 	}
-	void database.insert(activity).values(row);
+	// drizzle builders are lazy: without .run() nothing is written
+	try {
+		database.insert(activity).values(row).run();
+	} catch (error) {
+		logger.warn("activity persist failed", error);
+	}
 }
 
 async function loadPersisted(): Promise<PersistedActivity[]> {
@@ -163,8 +169,13 @@ export function pushNotice(input: { source: string; title: string; body?: string
 export function dismissActivity(id?: string): void {
 	items = id ? items.filter((item) => item.id !== id) : [];
 	emit();
-	if (db) {
-		void (id ? db.delete(activity).where(eq(activity.id, id)) : db.delete(activity));
+	if (!db) {
+		return;
+	}
+	try {
+		(id ? db.delete(activity).where(eq(activity.id, id)) : db.delete(activity)).run();
+	} catch (error) {
+		logger.warn("activity dismiss failed", error);
 	}
 }
 
