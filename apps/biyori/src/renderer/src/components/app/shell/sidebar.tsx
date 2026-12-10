@@ -287,32 +287,51 @@ function AnimeListNavSection({ pathname }: { pathname: string }) {
 /** Settings sections with the app nav's row and pill style; grouped sections list their pages indented. */
 function SettingsNavItems({ pathname }: { pathname: string }) {
 	const { t } = useTranslation();
+	const reduceMotion = useReducedMotion();
 	const { section: active } = matchSettingsNav(pathname);
+	// one shared highlight per level, so group block and active row morph together instead of fading separately
+	const highlight = (id: string) => (
+		<motion.span
+			aria-hidden
+			layoutId={id}
+			className='absolute inset-0 -z-10 rounded-md bg-sidebar-accent/60'
+			transition={reduceMotion ? { duration: 0 } : { duration: 0.22, ease: layerEase }}
+		/>
+	);
+	const rowClass = cn(navItemClass, "isolate data-active:bg-transparent");
 	return (
 		<nav aria-label={t("settings.nav.sections")} className='flex flex-col gap-px'>
 			{settingsSections.map((item) => {
 				const children = "children" in item ? item.children : undefined;
+				const groupActive = active?.id === item.id;
 				if (!children?.length) {
+					const href = settingsSectionHref(item.id);
+					const isActive = pathname === href;
 					return (
-						<Link key={item.id} to={settingsSectionHref(item.id)} {...navItemProps(pathname === settingsSectionHref(item.id))}>
+						<Link key={item.id} to={href} {...navItemProps(isActive)} className={rowClass}>
+							{isActive ? highlight("settings-nav-group") : null}
+							{isActive ? highlight("settings-nav-row") : null}
 							<item.icon />
 							<span className='flex-1 truncate'>{sectionCopy(item.id).label}</span>
 						</Link>
 					);
 				}
 				return (
-					<div key={item.id} className={cn("flex flex-col gap-px rounded-md transition-colors", active?.id === item.id && "bg-sidebar-accent/60")}>
+					<div key={item.id} className='relative isolate flex flex-col gap-px'>
+						{groupActive ? highlight("settings-nav-group") : null}
 						<Link
 							to={settingsSectionHref(item.id, children[0].id)}
 							{...navItemProps(false)}
-							className={cn(navItemClass, active?.id === item.id && "text-sidebar-accent-foreground")}>
+							className={cn(navItemClass, groupActive && "text-sidebar-accent-foreground hover:bg-transparent")}>
 							<item.icon />
 							<span className='flex-1 truncate'>{sectionCopy(item.id).label}</span>
 						</Link>
 						{children.map((child) => {
 							const href = settingsSectionHref(item.id, child.id);
+							const isActive = pathname === href;
 							return (
-								<Link key={child.id} to={href} {...navItemProps(pathname === href)} className={cn(navItemClass, "pl-8.5 text-[13px]")}>
+								<Link key={child.id} to={href} {...navItemProps(isActive)} className={cn(rowClass, "pl-8.5 text-[13px]")}>
+									{isActive ? highlight("settings-nav-row") : null}
 									<span className='flex-1 truncate'>{childCopy(item.id, child.id).label}</span>
 								</Link>
 							);
