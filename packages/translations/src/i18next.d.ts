@@ -815,6 +815,15 @@ declare module "i18next" {
 					view: string;
 					compact: string;
 					posters: string;
+					posterSize: {
+						label: string;
+						s: string;
+						m: string;
+						l: string;
+						small: string;
+						medium: string;
+						large: string;
+					};
 					filter: string;
 					sort: string;
 					facet: {

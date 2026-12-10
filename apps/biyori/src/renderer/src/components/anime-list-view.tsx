@@ -14,7 +14,7 @@ import { AnimeListProgress } from "@/mainview/components/app/anime/list-progress
 import { AnimeItemCommands } from "@/mainview/components/app/anime-info/item-commands";
 import { ListClauseChips, useListClauses } from "@/mainview/components/app/anime-list/clause-filter";
 import { ListFilterMenu } from "@/mainview/components/app/anime-list/filter-bar";
-import { AnimeListPosterTile, TILE_ROW_HEIGHT, TILE_WIDTH } from "@/mainview/components/app/anime-list/poster-tile";
+import { AnimeListPosterTile, POSTER_TILE_WIDTHS, type PosterTileSize, posterRowHeight } from "@/mainview/components/app/anime-list/poster-tile";
 import { CategoryNav } from "@/mainview/components/app/shared/category-nav";
 import { DataTable, resizableTableOptions } from "@/mainview/components/app/shared/data-table";
 import { PlaceholderView } from "@/mainview/components/app/shared/placeholder-view";
@@ -309,6 +309,30 @@ function AnimeListViewToggle({ value, onValueChange }: { value: AnimeListViewAs;
 	);
 }
 
+function PosterSizeToggle({ value, onValueChange }: { value: PosterTileSize; onValueChange: (value: PosterTileSize) => void }) {
+	const { t } = useTranslation();
+	return (
+		<ToggleRadio
+			aria-label={t("list.posterSize.label")}
+			value={value}
+			onValueChange={(next) => {
+				if (next === "s" || next === "m" || next === "l") {
+					onValueChange(next);
+				}
+			}}>
+			<ToggleRadioItem value='s' aria-label={t("list.posterSize.small")}>
+				{t("list.posterSize.s")}
+			</ToggleRadioItem>
+			<ToggleRadioItem value='m' aria-label={t("list.posterSize.medium")}>
+				{t("list.posterSize.m")}
+			</ToggleRadioItem>
+			<ToggleRadioItem value='l' aria-label={t("list.posterSize.large")}>
+				{t("list.posterSize.l")}
+			</ToggleRadioItem>
+		</ToggleRadio>
+	);
+}
+
 export function AnimeListView({
 	tab,
 	openAnimeId,
@@ -363,6 +387,8 @@ export function AnimeListView({
 	const compactSizing = usePersistedColumnSizing("anime-list");
 	const viewAs: AnimeListViewAs = settingsQuery.data?.animeListViewAs ?? "compact";
 	const posters = viewAs === "posters";
+	const posterSize: PosterTileSize = settingsQuery.data?.animeListPosterSize ?? "m";
+	const tileWidth = POSTER_TILE_WIDTHS[posterSize];
 	const { columnSizing, onColumnSizingChange } = compactSizing;
 	const setSettings = trpc.settings.set.useMutation({
 		onSuccess: (settings) => {
@@ -542,14 +568,14 @@ export function AnimeListView({
 		void navigate({ search: (prev) => ({ ...prev, facet: next === "all" ? undefined : next }), replace: true });
 	}
 
-	function setViewAs(next: AnimeListViewAs): void {
+	function saveListSettings(patch: { animeListViewAs: AnimeListViewAs } | { animeListPosterSize: PosterTileSize }): void {
 		startTransition(() => {
 			const current = utils.settings.get.getData();
 			if (current) {
-				utils.settings.get.setData(undefined, { ...current, animeListViewAs: next });
+				utils.settings.get.setData(undefined, { ...current, ...patch });
 			}
 		});
-		void setSettings.mutateAsync({ animeListViewAs: next });
+		void setSettings.mutateAsync(patch);
 	}
 
 	return (
@@ -597,7 +623,8 @@ export function AnimeListView({
 						</DropdownMenuRadioGroup>
 					</DropdownMenuContent>
 				</DropdownMenu>
-				<AnimeListViewToggle value={viewAs} onValueChange={setViewAs} />
+				{posters ? <PosterSizeToggle value={posterSize} onValueChange={(next) => saveListSettings({ animeListPosterSize: next })} /> : null}
+				<AnimeListViewToggle value={viewAs} onValueChange={(next) => saveListSettings({ animeListViewAs: next })} />
 			</div>
 			<ListClauseChips />
 			<div className='min-h-0 flex-1'>
@@ -615,8 +642,9 @@ export function AnimeListView({
 									<PosterWall
 										items={sortedRows.map((row) => row.original)}
 										getKey={(row) => String(row.id)}
-										tileWidth={TILE_WIDTH}
-										rowHeight={TILE_ROW_HEIGHT}
+										key={posterSize}
+										tileWidth={tileWidth}
+										rowHeight={posterRowHeight(tileWidth)}
 										renderTile={(row) => (
 											<AnimeListPosterTile
 												row={row}

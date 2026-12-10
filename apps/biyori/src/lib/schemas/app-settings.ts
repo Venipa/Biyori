@@ -24,6 +24,7 @@ export const animeListViewAsSchema = z.preprocess((value) => (value === undefine
 export type DefaultService = z.infer<typeof defaultServiceSchema>;
 export type NowPlayingView = z.infer<typeof nowPlayingViewSchema>;
 export type AnimeListViewAs = z.infer<typeof animeListViewAsSchema>;
+export const animeListPosterSizeSchema = z.enum(["s", "m", "l"]);
 export {
 	anilistSeasonNameSchema,
 	seasonGroupBySchema,
@@ -103,6 +104,7 @@ export const appSettingsSchema = z.object({
 	seasonsViewAs: z.preprocess((value) => (value === "billboard" || value === "skyline" ? "tiles" : value), seasonViewAsSchema).default("tiles"),
 	nowPlayingView: nowPlayingViewSchema.default("cards"),
 	animeListViewAs: animeListViewAsSchema.default("compact"),
+	animeListPosterSize: animeListPosterSizeSchema.default("m"),
 	seasonsLastSeason: anilistSeasonNameSchema.nullish(),
 	seasonsLastYear: z.number().int().nullish(),
 	onboardingComplete: z.boolean(),
@@ -195,6 +197,7 @@ export const appSettingsDefaultValues: AppSettingsInput = {
 	seasonsViewAs: "tiles",
 	nowPlayingView: "cards",
 	animeListViewAs: "compact",
+	animeListPosterSize: "m",
 	seasonsLastSeason: null,
 	seasonsLastYear: null,
 	onboardingComplete: false,

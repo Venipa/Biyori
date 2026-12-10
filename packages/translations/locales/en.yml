@@ -748,6 +748,14 @@ list:
   view: View
   compact: Compact
   posters: Posters
+  posterSize:
+    label: Poster size
+    s: S
+    m: M
+    l: L
+    small: Small
+    medium: Medium
+    large: Large
   filter: Filter
   sort: Sort
   facet:
