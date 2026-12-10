@@ -4,13 +4,17 @@ import { logger } from "@biyori/logger";
 import { observable } from "@trpc/server/observable";
 import { app, dialog, Menu, shell } from "electron";
 import { z } from "zod";
+import { anime } from "../db/schema";
 import { requestQuit } from "../handlers/quit-handler";
 import { setTrayState } from "../handlers/tray-state";
 import { runFileDialog } from "../lib/file";
+import { isPathInsideAny } from "../lib/open-guard";
 import { decryptPublicData, encryptPublicData } from "../lib/store/createYmlStore";
+import { loadAppSettings } from "../settings";
 import { t } from "../trpc";
 import { downloadAppUpdate, getUpdateState } from "../updater";
 import { windowManager } from "../windows";
+import { isHttpUrl } from "../windows/renderer-url";
 
 const BIYORI_FILE_FILTERS = [{ name: "Biyori", extensions: ["biyori"] }];
 
@@ -144,7 +148,12 @@ export const desktopRouter = t.router({
 		const win = ctx.getBrowserWindow();
 		return { maximized: win?.isMaximized() ?? false };
 	}),
-	openPath: t.procedure.input(z.object({ path: z.string().min(1) })).mutation(({ ctx, input }) => {
+	openPath: t.procedure.input(z.object({ path: z.string().min(1) })).mutation(async ({ ctx, input }) => {
+		const folders = await ctx.db.select({ folder: anime.folder }).from(anime);
+		const roots = [...loadAppSettings().libraryFolders.map((entry) => entry.path), ...folders.map((row) => row.folder)];
+		if (!isPathInsideAny(input.path, roots)) {
+			throw new Error("Path is outside the library");
+		}
 		const win = ctx.getBrowserWindow();
 		void shell.openPath(input.path).finally(() => {
 			if (win && !win.isDestroyed()) {
@@ -154,6 +163,9 @@ export const desktopRouter = t.router({
 		return { ok: true as const };
 	}),
 	openExternal: t.procedure.input(z.object({ url: z.string().min(1) })).mutation(({ ctx, input }) => {
+		if (!isHttpUrl(input.url)) {
+			throw new Error("Only http(s) links can be opened");
+		}
 		const win = ctx.getBrowserWindow();
 		void shell
 			.openExternal(input.url)

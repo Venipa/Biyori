@@ -7,6 +7,7 @@ import icon from "../../../resources/logo.png?asset";
 import { attachTrpcWindow } from "../trpc-handler";
 import { attachRendererNavigationGuard } from "./navigation";
 import { ownerFollowDelta } from "./owner-follow";
+import { isHttpUrl } from "./renderer-url";
 import { attachWindowState } from "./state";
 import { attachWindowZoom, startWindowZoomSync } from "./zoom";
 
@@ -350,6 +351,9 @@ export class WindowManager<TId extends string> {
 		});
 
 		win.webContents.setWindowOpenHandler((details) => {
+			if (!isHttpUrl(details.url)) {
+				return { action: "deny" };
+			}
 			void shell
 				.openExternal(details.url)
 				.catch((error: unknown) => logger.warn("openExternal failed", error))

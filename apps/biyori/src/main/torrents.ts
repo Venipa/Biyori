@@ -13,6 +13,7 @@ import { episodeFile, torrentArchive } from "./db/schema";
 import { trackedFetch } from "./http-stats";
 import { appFeedDir } from "./lib/app-paths";
 import { safeFileStem } from "./lib/file";
+import { isTorrentLink } from "./lib/open-guard";
 import { setAppNotice } from "./notice";
 import { activeProvider } from "./providers";
 import { loadAppSettings, loadTorrentFiltersFile, patchTorrentFiltersFile, subscribeFilters, subscribeSettings } from "./settings";
@@ -297,6 +298,9 @@ function spawnTorrentClient(link: string, dir: string, settings: AppSettings): b
 }
 
 async function openTorrent(link: string, title: string, settings: AppSettings, match: MatchedAnime | null): Promise<void> {
+	if (!isTorrentLink(link)) {
+		throw new Error("Unsupported torrent link");
+	}
 	const dir = await resolveDownloadDir(settings, title, match);
 	const useMagnet = settings.torrentUseMagnet || link.startsWith("magnet:");
 	if (dir && useMagnet) {
