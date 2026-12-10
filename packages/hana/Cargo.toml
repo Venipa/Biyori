@@ -30,9 +30,17 @@ windows = { version = "0.58", features = [
 	"Win32_UI_WindowsAndMessaging",
 ] }
 
+[target.'cfg(target_os = "linux")'.dependencies]
+zbus = { version = "5", default-features = false, features = ["blocking-api", "async-io"] }
+zvariant = "5"
+
 [target.'cfg(target_os = "macos")'.dependencies]
 core-foundation = "0.10"
 core-graphics = "0.25"
+
+[dev-dependencies]
+# MPRIS metadata parsing (detect/mpris.rs) is tested on every OS
+zvariant = "5"
 
 [build-dependencies]
 napi-build = "2"

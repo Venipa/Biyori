@@ -87,6 +87,37 @@ pub fn is_idle_player_title(title: &str, process: &str) -> bool {
 		|| (squashed.len() >= 4 && process_key(process).replace(|ch: char| !ch.is_ascii_alphanumeric(), "").starts_with(&squashed))
 }
 
+/** Local path of an MPRIS `xesam:url` ("file:///home/a/%5BSub%5D%20Show%20-%2001.mkv"); None for streams (http, dvd...). */
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+pub fn file_url_to_path(url: &str) -> Option<String> {
+	let rest = url.strip_prefix("file://")?;
+	let rest = rest.strip_prefix("localhost").unwrap_or(rest);
+	let bytes = rest.as_bytes();
+	let mut out = Vec::with_capacity(bytes.len());
+	let mut i = 0;
+	while i < bytes.len() {
+		let hex = (bytes[i] == b'%' && i + 2 < bytes.len())
+			.then(|| std::str::from_utf8(&bytes[i + 1..i + 3]).ok().and_then(|h| u8::from_str_radix(h, 16).ok()))
+			.flatten();
+		if let Some(byte) = hex {
+			out.push(byte);
+			i += 3;
+		} else {
+			out.push(bytes[i]);
+			i += 1;
+		}
+	}
+	let path = String::from_utf8_lossy(&out).into_owned();
+	path.starts_with('/').then_some(path)
+}
+
+/** Player name of an MPRIS bus name: "org.mpris.MediaPlayer2.vlc" -> "vlc", "...firefox.instance_1_42" -> "firefox". */
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+pub fn mpris_player_name(bus: &str) -> Option<&str> {
+	let rest = bus.strip_prefix("org.mpris.MediaPlayer2.")?;
+	rest.split('.').next().filter(|name| !name.is_empty())
+}
+
 pub fn looks_like_playback_title(title: &str) -> bool {
 	let t = title.trim();
 	if t.len() < 8 {
@@ -513,6 +544,25 @@ pub fn query_unix_mpv(pid: u32) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
+	#[test]
+	fn mpris_file_urls_decode_to_paths() {
+		assert_eq!(
+			super::file_url_to_path("file:///home/a/Anime/%5BKuramanime%5D%20Mushoku%20no%20Eiyuu%3A%20Betsu%20-%2001.mkv").as_deref(),
+			Some("/home/a/Anime/[Kuramanime] Mushoku no Eiyuu: Betsu - 01.mkv")
+		);
+		assert_eq!(super::file_url_to_path("file://localhost/tmp/a%20b.mkv").as_deref(), Some("/tmp/a b.mkv"));
+		assert_eq!(super::file_url_to_path("file:///tmp/100%.mkv").as_deref(), Some("/tmp/100%.mkv"));
+		assert_eq!(super::file_url_to_path("file:///tmp/%E3%83%95.mkv").as_deref(), Some("/tmp/フ.mkv"));
+		assert_eq!(super::file_url_to_path("https://example.com/a.mkv"), None);
+	}
+
+	#[test]
+	fn mpris_bus_names_map_to_players() {
+		assert_eq!(super::mpris_player_name("org.mpris.MediaPlayer2.vlc"), Some("vlc"));
+		assert_eq!(super::mpris_player_name("org.mpris.MediaPlayer2.firefox.instance_1_42"), Some("firefox"));
+		assert_eq!(super::mpris_player_name("org.freedesktop.DBus"), None);
+	}
+
 	#[test]
 	fn idle_player_captions_have_no_title() {
 		for (idle, process) in [

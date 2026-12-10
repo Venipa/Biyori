@@ -1,5 +1,8 @@
 mod shared;
 
+#[cfg(any(target_os = "linux", test))]
+mod mpris;
+
 #[cfg(windows)]
 mod windows;
 #[cfg(target_os = "macos")]
