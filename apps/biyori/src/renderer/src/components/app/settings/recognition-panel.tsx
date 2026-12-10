@@ -1,7 +1,8 @@
 import { t, useTranslation } from "@biyori/translations/react";
 import { useStore } from "@tanstack/react-form";
-import { useId } from "react";
-import { MEDIA_PLAYERS, STREAMING_PROVIDERS } from "@/lib/recognition-catalog";
+import { PencilIcon, PlusIcon, Trash2Icon } from "lucide-react";
+import { type KeyboardEvent, useId, useState } from "react";
+import { cleanProcessName, cleanSiteAddress, MEDIA_PLAYERS, processOwner, STREAMING_PROVIDERS } from "@/lib/recognition-catalog";
 
 function playerLabel(id: string): string {
 	switch (id) {
@@ -52,8 +53,6 @@ function playerLabel(id: string): string {
 
 function providerLabel(id: string): string {
 	switch (id) {
-		case "animelab":
-			return t("recognition.providers.animelab");
 		case "adn":
 			return t("recognition.providers.adn");
 		case "ann":
@@ -62,8 +61,6 @@ function providerLabel(id: string): string {
 			return t("recognition.providers.bilibili");
 		case "crunchyroll":
 			return t("recognition.providers.crunchyroll");
-		case "funimation":
-			return t("recognition.providers.funimation");
 		case "hidive":
 			return t("recognition.providers.hidive");
 		case "jellyfin":
@@ -78,12 +75,6 @@ function providerLabel(id: string): string {
 			return t("recognition.providers.veoh");
 		case "viz":
 			return t("recognition.providers.viz");
-		case "vrv":
-			return t("recognition.providers.vrv");
-		case "wakanim":
-			return t("recognition.providers.wakanim");
-		case "yahoo":
-			return t("recognition.providers.yahoo");
 		case "youtube":
 			return t("recognition.providers.youtube");
 		case "netflix":
@@ -98,6 +89,8 @@ import { SettingsFieldError } from "@/mainview/components/app/settings/settings-
 import { useSettingsForm } from "@/mainview/components/app/settings/settings-form-context";
 import { SettingsPageNav } from "@/mainview/components/app/settings/settings-page-nav";
 import { SettingsSectionCard } from "@/mainview/components/app/settings/settings-section-card";
+import { Badge } from "@/mainview/components/ui/badge";
+import { Button } from "@/mainview/components/ui/button";
 import { Checkbox } from "@/mainview/components/ui/checkbox";
 import { Field, FieldLabel } from "@/mainview/components/ui/field";
 import { Input } from "@/mainview/components/ui/input";
@@ -183,6 +176,7 @@ function MediaPlayersFields() {
 	const { t } = useTranslation();
 	const { form } = useSettingsForm();
 	const playersEnabled = useStore(form.store, (state) => state.values.enableMediaPlayerDetection);
+	const customPlayers = useStore(form.store, (state) => state.values.customMediaPlayers) ?? [];
 	return (
 		<SettingsSectionCard id='players' title={t("settings.recognition.playersTitle")} description={t("settings.recognition.playersDescription")}>
 			<SettingsCheckbox name='enableMediaPlayerDetection' id={playersEnableId} label={t("settings.recognition.enablePlayers")} />
@@ -190,7 +184,8 @@ function MediaPlayersFields() {
 				{(field) => {
 					const selected = field.state.value ?? [];
 					const selectedSet = new Set(selected);
-					const allOn = MEDIA_PLAYERS.every((player) => selectedSet.has(player.id));
+					const options = [...MEDIA_PLAYERS, ...customPlayers];
+					const allOn = options.every((option) => selectedSet.has(option.id));
 					return (
 						<ScrollArea className='h-auto max-h-72 rounded-md border bg-background' viewportClassName='h-auto max-h-72'>
 							<ul className='p-2' data-disabled={!playersEnabled || undefined}>
@@ -201,7 +196,7 @@ function MediaPlayersFields() {
 											disabled={!playersEnabled}
 											checked={allOn}
 											onCheckedChange={(checked) => {
-												field.handleChange(checked === true ? MEDIA_PLAYERS.map((player) => player.id) : []);
+												field.handleChange(checked === true ? options.map((option) => option.id) : []);
 											}}
 										/>
 										<FieldLabel htmlFor={playersAllId} className='font-normal'>
@@ -219,7 +214,7 @@ function MediaPlayersFields() {
 													disabled={!playersEnabled}
 													checked={selectedSet.has(player.id)}
 													onCheckedChange={(checked) => {
-														field.handleChange(toggleId(MEDIA_PLAYERS, selected, player.id, checked === true));
+														field.handleChange(toggleId(options, selected, player.id, checked === true));
 													}}
 												/>
 												<FieldLabel htmlFor={itemId} className='font-normal'>
@@ -229,6 +224,48 @@ function MediaPlayersFields() {
 										</li>
 									);
 								})}
+								<CustomEntryRows
+									entries={customPlayers.map((player) => ({ id: player.id, name: player.name, value: player.process }))}
+									selected={selected}
+									disabled={!playersEnabled}
+									copy={{
+										header: t("settings.recognition.yourPlayers"),
+										add: t("settings.recognition.addPlayer"),
+										valueLabel: t("settings.recognition.playerProgram"),
+										emptyValue: "",
+										hint: t("settings.recognition.experimentalPlayerHint"),
+									}}
+									clean={cleanProcessName}
+									check={(draft, exceptId) => {
+										if (!draft.value) {
+											return t("settings.recognition.programRequired");
+										}
+										const others = customPlayers.filter((player) => player.id !== exceptId);
+										const owner = processOwner(draft.value, others);
+										if (owner) {
+											return owner.builtin
+												? t("settings.recognition.programSupported", {
+														name:
+															owner.builtin === "browser"
+																? t("settings.recognition.streamingTitle")
+																: MEDIA_PLAYERS.some((player) => player.id === owner.builtin)
+																	? playerLabel(owner.builtin)
+																	: providerLabel(owner.builtin),
+													})
+												: t("settings.recognition.programTaken", { name: owner.custom });
+										}
+										const names = [...MEDIA_PLAYERS.map((player) => playerLabel(player.id)), ...others.map((player) => player.name)];
+										return names.some((name) => name.toLowerCase() === draft.name.toLowerCase()) ? t("settings.recognition.playerNameTaken") : null;
+									}}
+									onEntries={(next) =>
+										form.setFieldValue(
+											"customMediaPlayers",
+											next.map((entry) => ({ id: entry.id, name: entry.name, process: entry.value })),
+										)
+									}
+									onSelected={(next) => field.handleChange(next)}
+									onToggle={(id, on) => field.handleChange(toggleId(options, selected, id, on))}
+								/>
 							</ul>
 						</ScrollArea>
 					);
@@ -244,6 +281,7 @@ function StreamingFields() {
 	const { t } = useTranslation();
 	const { form } = useSettingsForm();
 	const streamingEnabled = useStore(form.store, (state) => state.values.enableStreamingDetection);
+	const customSites = useStore(form.store, (state) => state.values.customStreamingProviders) ?? [];
 	return (
 		<SettingsSectionCard id='streaming' title={t("settings.recognition.streamingTitle")} description={t("settings.recognition.streamingDescription")}>
 			<SettingsCheckbox name='enableStreamingDetection' id={streamEnableId} label={t("settings.recognition.enableStreaming")} />
@@ -251,7 +289,8 @@ function StreamingFields() {
 				{(field) => {
 					const selected = field.state.value ?? [];
 					const selectedSet = new Set(selected);
-					const allOn = STREAMING_PROVIDERS.every((provider) => selectedSet.has(provider.id));
+					const options = [...STREAMING_PROVIDERS, ...customSites];
+					const allOn = options.every((option) => selectedSet.has(option.id));
 					return (
 						<ScrollArea className='h-auto max-h-72 rounded-md border bg-background' viewportClassName='h-auto max-h-72'>
 							<ul className='p-2'>
@@ -262,7 +301,7 @@ function StreamingFields() {
 											disabled={!streamingEnabled}
 											checked={allOn}
 											onCheckedChange={(checked) => {
-												field.handleChange(checked === true ? STREAMING_PROVIDERS.map((provider) => provider.id) : []);
+												field.handleChange(checked === true ? options.map((option) => option.id) : []);
 											}}
 										/>
 										<FieldLabel htmlFor={streamAllId} className='font-normal'>
@@ -280,7 +319,7 @@ function StreamingFields() {
 													disabled={!streamingEnabled}
 													checked={selectedSet.has(provider.id)}
 													onCheckedChange={(checked) => {
-														field.handleChange(toggleId(STREAMING_PROVIDERS, selected, provider.id, checked === true));
+														field.handleChange(toggleId(options, selected, provider.id, checked === true));
 													}}
 												/>
 												<FieldLabel htmlFor={itemId} className='font-normal'>
@@ -290,11 +329,270 @@ function StreamingFields() {
 										</li>
 									);
 								})}
+								<CustomEntryRows
+									entries={customSites.map((site) => ({ id: site.id, name: site.name, value: site.address }))}
+									selected={selected}
+									disabled={!streamingEnabled}
+									copy={{
+										header: t("settings.recognition.yourSites"),
+										add: t("settings.recognition.addSite"),
+										valueLabel: t("settings.recognition.siteAddress"),
+										emptyValue: t("settings.recognition.siteMatchesTitle"),
+										hint: t("settings.recognition.experimentalSiteHint"),
+									}}
+									clean={cleanSiteAddress}
+									check={(draft, exceptId) => {
+										const names = [
+											...STREAMING_PROVIDERS.flatMap((provider) => [providerLabel(provider.id), provider.titlePattern]),
+											...customSites.filter((site) => site.id !== exceptId).map((site) => site.name),
+										];
+										return names.some((name) => name.toLowerCase() === draft.name.toLowerCase()) ? t("settings.recognition.siteNameTaken") : null;
+									}}
+									onEntries={(next) =>
+										form.setFieldValue(
+											"customStreamingProviders",
+											next.map((entry) => ({ id: entry.id, name: entry.name, address: entry.value })),
+										)
+									}
+									onSelected={(next) => field.handleChange(next)}
+									onToggle={(id, on) => field.handleChange(toggleId(options, selected, id, on))}
+								/>
 							</ul>
 						</ScrollArea>
 					);
 				}}
 			</form.Field>
 		</SettingsSectionCard>
+	);
+}
+
+const MAX_CUSTOM_ENTRIES = 50;
+
+type CustomEntry = { id: string; name: string; value: string };
+type EntryDraft = { name: string; value: string };
+
+type CustomEntryCopy = { header: string; add: string; valueLabel: string; emptyValue: string; hint: string };
+
+/** Your own sites/players: "+ Add" opens an inline form; only these rows can be edited or removed. */
+function CustomEntryRows({
+	entries,
+	selected,
+	disabled,
+	copy,
+	clean,
+	check,
+	onEntries,
+	onSelected,
+	onToggle,
+}: {
+	entries: CustomEntry[];
+	selected: string[];
+	disabled: boolean;
+	copy: CustomEntryCopy;
+	clean: (value: string) => string;
+	/** Error text for a draft (already cleaned), or null; exceptId is the entry being edited. */
+	check: (draft: EntryDraft, exceptId?: string) => string | null;
+	onEntries: (next: CustomEntry[]) => void;
+	onSelected: (next: string[]) => void;
+	onToggle: (id: string, checked: boolean) => void;
+}) {
+	const { t } = useTranslation();
+	const baseId = useId();
+	const [editing, setEditing] = useState<string | null>(null);
+	const add = (draft: EntryDraft) => {
+		const id = `custom-${crypto.randomUUID().slice(0, 8)}`;
+		onEntries([...entries, { id, ...draft }]);
+		onSelected([...selected, id]);
+		setEditing(null);
+	};
+	const save = (id: string, draft: EntryDraft) => {
+		onEntries(entries.map((entry) => (entry.id === id ? { id, ...draft } : entry)));
+		setEditing(null);
+	};
+	const remove = (id: string) => {
+		onEntries(entries.filter((entry) => entry.id !== id));
+		onSelected(selected.filter((item) => item !== id));
+	};
+	return (
+		<>
+			{entries.length > 0 || editing === "new" ? (
+				<li className='mt-1 flex items-center justify-between border-t pt-2 pr-1 pb-0.5 pl-4 text-xs font-medium text-muted-foreground'>
+					{copy.header}
+					<ExperimentalBadge hint={copy.hint} />
+				</li>
+			) : null}
+			{entries.map((entry) => {
+				if (editing === entry.id) {
+					return (
+						<li key={entry.id} className='pl-4'>
+							<CustomEntryForm
+								initial={entry}
+								valueLabel={copy.valueLabel}
+								clean={clean}
+								check={(draft) => check(draft, entry.id)}
+								submitLabel={t("common.save")}
+								onSubmit={(draft) => save(entry.id, draft)}
+								onCancel={() => setEditing(null)}
+							/>
+						</li>
+					);
+				}
+				const itemId = `${baseId}-${entry.id}`;
+				return (
+					<li key={entry.id} className='group flex items-center gap-1 rounded-md pl-4 hover:bg-muted/50'>
+						<Field orientation='horizontal' className='flex-1'>
+							<Checkbox id={itemId} disabled={disabled} checked={selected.includes(entry.id)} onCheckedChange={(checked) => onToggle(entry.id, checked === true)} />
+							<FieldLabel htmlFor={itemId} className='flex flex-col items-start gap-0 font-normal'>
+								<span>{entry.name}</span>
+								<span className='text-xs text-muted-foreground'>{entry.value || copy.emptyValue}</span>
+							</FieldLabel>
+						</Field>
+						<div className='flex opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100'>
+							<Button
+								type='button'
+								variant='ghost'
+								size='icon-xs'
+								disabled={disabled}
+								aria-label={t("settings.recognition.editEntry", { name: entry.name })}
+								onClick={() => setEditing(entry.id)}>
+								<PencilIcon />
+							</Button>
+							<Button
+								type='button'
+								variant='ghost'
+								size='icon-xs'
+								disabled={disabled}
+								aria-label={t("settings.recognition.removeEntry", { name: entry.name })}
+								onClick={() => remove(entry.id)}>
+								<Trash2Icon />
+							</Button>
+						</div>
+					</li>
+				);
+			})}
+			{editing === "new" ? (
+				<li className='pl-4'>
+					<CustomEntryForm
+						initial={{ name: "", value: "" }}
+						valueLabel={copy.valueLabel}
+						clean={clean}
+						check={(draft) => check(draft)}
+						submitLabel={t("common.add")}
+						onSubmit={add}
+						onCancel={() => setEditing(null)}
+					/>
+				</li>
+			) : entries.length < MAX_CUSTOM_ENTRIES ? (
+				<li className='flex items-center justify-between pr-1 pl-2.5'>
+					<Button type='button' variant='ghost' size='sm' className='text-muted-foreground' disabled={disabled} onClick={() => setEditing("new")}>
+						<PlusIcon />
+						{copy.add}
+					</Button>
+					{entries.length === 0 ? <ExperimentalBadge hint={copy.hint} /> : null}
+				</li>
+			) : null}
+		</>
+	);
+}
+
+function CustomEntryForm({
+	initial,
+	valueLabel,
+	clean,
+	check,
+	submitLabel,
+	onSubmit,
+	onCancel,
+}: {
+	initial: EntryDraft;
+	valueLabel: string;
+	clean: (value: string) => string;
+	check: (draft: EntryDraft) => string | null;
+	submitLabel: string;
+	onSubmit: (draft: EntryDraft) => void;
+	onCancel: () => void;
+}) {
+	const { t } = useTranslation();
+	const nameId = useId();
+	const valueId = useId();
+	const [draft, setDraft] = useState(initial);
+	const [error, setError] = useState<string | null>(null);
+	const value = clean(draft.value);
+	const submit = () => {
+		const name = draft.name.trim();
+		const problem = name ? check({ name, value }) : t("settings.recognition.entryNameRequired");
+		if (problem) {
+			setError(problem);
+			return;
+		}
+		onSubmit({ name, value });
+	};
+	// Enter must not submit the whole settings form; Escape closes only this form.
+	const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+		if (event.key === "Enter") {
+			event.preventDefault();
+			submit();
+		} else if (event.key === "Escape") {
+			event.preventDefault();
+			event.stopPropagation();
+			onCancel();
+		}
+	};
+	return (
+		<div className='my-1 flex flex-col gap-1.5 rounded-lg bg-muted/30 p-1.5'>
+			<div className='flex gap-1.5'>
+				<label className='sr-only' htmlFor={nameId}>
+					{t("settings.recognition.entryName")}
+				</label>
+				<Input
+					id={nameId}
+					autoFocus
+					className='h-7'
+					maxLength={60}
+					placeholder={t("settings.recognition.entryName")}
+					value={draft.name}
+					aria-invalid={error ? true : undefined}
+					onChange={(event) => {
+						setDraft({ ...draft, name: event.target.value });
+						setError(null);
+					}}
+					onKeyDown={onKeyDown}
+				/>
+				<label className='sr-only' htmlFor={valueId}>
+					{valueLabel}
+				</label>
+				<Input
+					id={valueId}
+					className='h-7'
+					maxLength={200}
+					placeholder={valueLabel}
+					value={draft.value}
+					onChange={(event) => {
+						setDraft({ ...draft, value: event.target.value });
+						setError(null);
+					}}
+					onKeyDown={onKeyDown}
+				/>
+			</div>
+			{error ? <p className='text-xs text-destructive'>{error}</p> : null}
+			{value && value !== draft.value.trim() ? <p className='text-xs text-muted-foreground'>{t("settings.recognition.entrySavedAs", { value })}</p> : null}
+			<div className='flex justify-end gap-1.5'>
+				<Button type='button' variant='ghost' size='sm' onClick={onCancel}>
+					{t("common.cancel")}
+				</Button>
+				<Button type='button' size='sm' onClick={submit}>
+					{submitLabel}
+				</Button>
+			</div>
+		</div>
+	);
+}
+
+function ExperimentalBadge({ hint }: { hint: string }) {
+	const { t } = useTranslation();
+	return (
+		<Badge variant='outline' size='sm' className='h-3.5 px-1 text-[10px] leading-none border-amber-500/40 bg-amber-500/10 text-amber-600 dark:text-amber-400' title={hint}>
+			{t("settings.recognition.experimental")}
+		</Badge>
 	);
 }

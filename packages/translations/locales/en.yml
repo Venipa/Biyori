@@ -232,12 +232,10 @@ recognition:
     wmplayer: Windows Media Player
     zoomplayer: Zoom Player
   providers:
-    animelab: AnimeLab
     adn: Anime Digital Network
     ann: Anime News Network
     bilibili: Bilibili
     crunchyroll: Crunchyroll
-    funimation: Funimation
     hidive: HIDIVE
     jellyfin: Jellyfin Web App
     plex: Plex Web App
@@ -245,9 +243,6 @@ recognition:
     tubi: Tubi
     veoh: Veoh
     viz: VIZ
-    vrv: VRV
-    wakanim: Wakanim
-    yahoo: Yahoo View
     youtube: YouTube
     netflix: Netflix
 feeds:
@@ -523,6 +518,26 @@ settings:
     streamingTitle: Streaming media
     streamingDescription: Supported browsers are Google Chrome, Mozilla Firefox, and Opera. Works best with a browser in English.
     enableStreaming: Enable streaming media detection
+    yourSites: Your sites
+    yourPlayers: Your players
+    experimental: Experimental
+    experimentalSiteHint: Your sites are matched by name in the tab title and, on Windows, by address. Detection may miss or misfire.
+    experimentalPlayerHint: Your players are found by program name; the episode comes from the window title, so the title must show the file name.
+    addSite: Add site
+    addPlayer: Add player
+    entryName: Name
+    entryNameRequired: Enter a name.
+    entrySavedAs: "Saved as: {{value}}"
+    editEntry: Edit {{name}}
+    removeEntry: Remove {{name}}
+    siteAddress: Address (optional)
+    siteMatchesTitle: Matches by tab title
+    siteNameTaken: A site with this name already exists.
+    playerProgram: Program file (e.g. iina.exe)
+    programRequired: Enter the program file name.
+    programSupported: "Already supported: {{name}}"
+    programTaken: "You already added this program as {{name}}."
+    playerNameTaken: A player with this name already exists.
   sharing:
     discordTitle: Discord
     discordDescription: Requires the Discord desktop client.

@@ -34,12 +34,10 @@ export const MEDIA_PLAYERS: readonly MediaPlayerOption[] = [
 ];
 
 export const STREAMING_PROVIDERS: readonly StreamingProviderOption[] = [
-	{ id: "animelab", titlePattern: "AnimeLab", urlPattern: "animelab\\.com/player/" },
 	{ id: "adn", titlePattern: "ADN", urlPattern: "animedigitalnetwork\\.fr/video/" },
 	{ id: "ann", titlePattern: "Anime News Network", urlPattern: "animenewsnetwork\\.(?:com|cc)/video/" },
 	{ id: "bilibili", titlePattern: "Bilibili", urlPattern: "bilibili\\.tv/.+/play/" },
 	{ id: "crunchyroll", titlePattern: "Crunchyroll", urlPattern: "crunchyroll\\.com/" },
-	{ id: "funimation", titlePattern: "Funimation", urlPattern: "funimation\\.com/" },
 	{ id: "hidive", titlePattern: "HIDIVE", urlPattern: "hidive\\.com/" },
 	{
 		id: "jellyfin",
@@ -57,9 +55,6 @@ export const STREAMING_PROVIDERS: readonly StreamingProviderOption[] = [
 	{ id: "tubi", titlePattern: "Tubi", urlPattern: "tubitv\\.com/tv-shows/" },
 	{ id: "veoh", titlePattern: "Veoh", urlPattern: "veoh\\.com/watch/" },
 	{ id: "viz", titlePattern: "VIZ", urlPattern: "viz\\.com/watch/" },
-	{ id: "vrv", titlePattern: "VRV", urlPattern: "vrv\\.co/watch/" },
-	{ id: "wakanim", titlePattern: "Wakanim", urlPattern: "wakanim\\.tv/.+/catalogue/episode/" },
-	{ id: "yahoo", titlePattern: "Yahoo View", urlPattern: "view\\.yahoo\\.com/show/" },
 	{ id: "youtube", titlePattern: "YouTube", urlPattern: "youtube\\.com/watch" },
 	{ id: "netflix", titlePattern: "Netflix", urlPattern: "netflix\\.com/(?:watch|title)/" },
 ];
@@ -74,40 +69,42 @@ export function defaultStreamingProviderIds(): string[] {
 	return STREAMING_PROVIDERS.map((provider) => provider.id);
 }
 
-export function processKey(name: string): string {
-	return name.toLowerCase().replace(/\.exe$/i, "");
+/** "https://www.animex.to/watch" -> "animex.to/watch": users type plain text, never a scheme or regex. */
+export function cleanSiteAddress(value: string): string {
+	return value
+		.trim()
+		.replace(/^[a-z][a-z0-9+.-]*:\/\//i, "")
+		.replace(/^www\./i, "");
 }
 
-export function isBrowserProcess(name: string): boolean {
-	return BROWSER_PROCESSES.has(processKey(name));
+/** Address bar substring as a hana URL pattern; escaped so user text can't be a slow or broken regex. */
+export function siteAddressPattern(address: string): string {
+	return address.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-export function matchMediaPlayerId(processName: string, enabledIds: readonly string[]): string | null {
-	const key = processKey(processName);
-	for (const player of MEDIA_PLAYERS) {
-		if (!enabledIds.includes(player.id)) {
-			continue;
-		}
-		if (player.processes.some((process) => key === process || key.includes(process))) {
-			return player.id;
-		}
+/** "C:\\Apps\\IINA.exe" -> "iina": the process key hana matches on. */
+export function cleanProcessName(value: string): string {
+	return (value.trim().split(/[\\/]/).pop() ?? "")
+		.replace(/\.exe$/i, "")
+		.trim()
+		.toLowerCase();
+}
+
+/** Same rule as hana's process_matches: exact, or the name plus a version suffix ("mpc-hc64"). */
+function processCovers(key: string, want: string): boolean {
+	return key === want || (key.startsWith(want) && /^[0-9_-]+$/.test(key.slice(want.length)));
+}
+
+/** Who already detects this program: a built-in player/provider id, "browser", or one of your own players. */
+export function processOwner(process: string, custom: readonly { name: string; process: string }[]): { builtin?: string; custom?: string } | null {
+	const key = cleanProcessName(process);
+	const builtin = [...MEDIA_PLAYERS, ...STREAMING_PROVIDERS].find((item) => item.processes?.some((want) => processCovers(key, want)));
+	if (builtin) {
+		return { builtin: builtin.id };
 	}
-	return null;
-}
-
-export function matchStreamingProviderId(processName: string, windowTitle: string, enabledIds: readonly string[]): string | null {
-	const key = processKey(processName);
-	const browser = isBrowserProcess(processName);
-	for (const provider of STREAMING_PROVIDERS) {
-		if (!enabledIds.includes(provider.id)) {
-			continue;
-		}
-		if (provider.processes?.some((process) => key === process || key.includes(process))) {
-			return provider.id;
-		}
-		if (browser && windowTitle.toLowerCase().includes(provider.titlePattern.toLowerCase())) {
-			return provider.id;
-		}
+	if ([...BROWSER_PROCESSES].some((want) => processCovers(key, want))) {
+		return { builtin: "browser" };
 	}
-	return null;
+	const own = custom.find((item) => processCovers(key, cleanProcessName(item.process)) || processCovers(cleanProcessName(item.process), key));
+	return own ? { custom: own.name } : null;
 }

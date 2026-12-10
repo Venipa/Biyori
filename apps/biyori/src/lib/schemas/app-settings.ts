@@ -77,6 +77,14 @@ export const appSettingsSchema = z.object({
 	enableStreamingDetection: z.boolean().default(false),
 	enabledMediaPlayers: z.array(z.string()).default(defaultMediaPlayerIds()),
 	enabledStreamingProviders: z.array(z.string()).default(defaultStreamingProviderIds()),
+	customMediaPlayers: z
+		.array(z.object({ id: z.string().min(1).max(64), name: z.string().trim().min(1).max(60), process: z.string().trim().min(1).max(100) }))
+		.max(50)
+		.default([]),
+	customStreamingProviders: z
+		.array(z.object({ id: z.string().min(1).max(64), name: z.string().trim().min(1).max(60), address: z.string().trim().max(200) }))
+		.max(50)
+		.default([]),
 	notifyOnRecognized: z.boolean().default(true),
 	notifyOnUnrecognized: z.boolean().default(true),
 	goToNowPlayingOnRecognized: z.boolean().default(true),
@@ -173,6 +181,8 @@ export const appSettingsDefaultValues: AppSettingsInput = {
 	enableStreamingDetection: false,
 	enabledMediaPlayers: defaultMediaPlayerIds(),
 	enabledStreamingProviders: defaultStreamingProviderIds(),
+	customMediaPlayers: [],
+	customStreamingProviders: [],
 	notifyOnRecognized: true,
 	notifyOnUnrecognized: true,
 	goToNowPlayingOnRecognized: true,

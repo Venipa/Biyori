@@ -244,12 +244,10 @@ declare module "i18next" {
 						zoomplayer: string;
 					};
 					providers: {
-						animelab: string;
 						adn: string;
 						ann: string;
 						bilibili: string;
 						crunchyroll: string;
-						funimation: string;
 						hidive: string;
 						jellyfin: string;
 						plex: string;
@@ -257,9 +255,6 @@ declare module "i18next" {
 						tubi: string;
 						veoh: string;
 						viz: string;
-						vrv: string;
-						wakanim: string;
-						yahoo: string;
 						youtube: string;
 						netflix: string;
 					};
@@ -571,6 +566,26 @@ declare module "i18next" {
 						streamingTitle: string;
 						streamingDescription: string;
 						enableStreaming: string;
+						yourSites: string;
+						yourPlayers: string;
+						experimental: string;
+						experimentalSiteHint: string;
+						experimentalPlayerHint: string;
+						addSite: string;
+						addPlayer: string;
+						entryName: string;
+						entryNameRequired: string;
+						entrySavedAs: string;
+						editEntry: string;
+						removeEntry: string;
+						siteAddress: string;
+						siteMatchesTitle: string;
+						siteNameTaken: string;
+						playerProgram: string;
+						programRequired: string;
+						programSupported: string;
+						programTaken: string;
+						playerNameTaken: string;
 					};
 					sharing: {
 						discordTitle: string;

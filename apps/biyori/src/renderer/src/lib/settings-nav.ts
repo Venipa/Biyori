@@ -122,6 +122,8 @@ export const settingsFieldNav: Record<string, { section: SettingsSectionId; chil
 	enableStreamingDetection: { section: "recognition", child: "sources" },
 	enabledMediaPlayers: { section: "recognition", child: "sources" },
 	enabledStreamingProviders: { section: "recognition", child: "sources" },
+	customStreamingProviders: { section: "recognition", child: "sources" },
+	customMediaPlayers: { section: "recognition", child: "sources" },
 	notifyOnRecognized: { section: "recognition", child: "general" },
 	notifyOnUnrecognized: { section: "recognition", child: "general" },
 	goToNowPlayingOnRecognized: { section: "recognition", child: "general" },

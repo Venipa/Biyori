@@ -1,14 +1,19 @@
-import { BROWSER_PROCESSES, MEDIA_PLAYERS, STREAMING_PROVIDERS } from "../../lib/recognition-catalog";
+import { BROWSER_PROCESSES, MEDIA_PLAYERS, STREAMING_PROVIDERS, siteAddressPattern } from "../../lib/recognition-catalog";
 import type { AppSettings } from "../../lib/schemas/app-settings";
 import { hana } from "./hana-client";
 import type { NowPlayingMedia } from "./types";
 
-function processNames(settings: AppSettings): string[] {
+export function processNames(settings: AppSettings): string[] {
 	const names: string[] = [];
 	if (settings.enableMediaPlayerDetection) {
 		for (const player of MEDIA_PLAYERS) {
 			if (settings.enabledMediaPlayers.includes(player.id)) {
 				names.push(...player.processes);
+			}
+		}
+		for (const player of settings.customMediaPlayers) {
+			if (settings.enabledMediaPlayers.includes(player.id)) {
+				names.push(player.process);
 			}
 		}
 	}
@@ -26,20 +31,30 @@ function processNames(settings: AppSettings): string[] {
 	return names;
 }
 
-function titleNeedles(settings: AppSettings): string[] {
+export function titleNeedles(settings: AppSettings): string[] {
 	if (!settings.enableStreamingDetection) {
 		return [];
 	}
-	return STREAMING_PROVIDERS.filter((provider) => settings.enabledStreamingProviders.includes(provider.id)).map((provider) => provider.titlePattern);
+	const own = enabledCustomSites(settings).map((site) => site.name);
+	return [...STREAMING_PROVIDERS.filter((provider) => settings.enabledStreamingProviders.includes(provider.id)).map((provider) => provider.titlePattern), ...own];
 }
 
-function urlPatterns(settings: AppSettings): string[] {
+function enabledCustomSites(settings: AppSettings) {
+	return settings.customStreamingProviders.filter((site) => settings.enabledStreamingProviders.includes(site.id));
+}
+
+export function urlPatterns(settings: AppSettings): string[] {
 	if (!settings.enableStreamingDetection) {
 		return [];
 	}
 	return STREAMING_PROVIDERS.filter((provider) => settings.enabledStreamingProviders.includes(provider.id))
 		.map((provider) => provider.urlPattern)
-		.filter((pattern): pattern is string => Boolean(pattern));
+		.filter((pattern): pattern is string => Boolean(pattern))
+		.concat(
+			enabledCustomSites(settings)
+				.filter((site) => site.address)
+				.map((site) => siteAddressPattern(site.address)),
+		);
 }
 
 export async function getNowPlayingMedia(settings: AppSettings, preferredWindowId?: string): Promise<NowPlayingMedia | null> {
