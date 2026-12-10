@@ -1,4 +1,5 @@
-use crate::identify::{match_candidates, match_candidates_with, NameIndex};
+use crate::identify::match_in_store;
+use crate::store::Store;
 use crate::parse::parse_file_paths;
 use crate::types::{FindEpisodeInput, Parsed, ScanHit, ScanInput, ScanProgress, ScanResult, VIDEO_EXT};
 use dua_core::{walk, Options, Order};
@@ -102,7 +103,7 @@ impl ProgressGate {
 	}
 }
 
-pub fn scan_library(input: ScanInput, mut report: impl FnMut(ScanProgress)) -> ScanResult {
+pub fn scan_library(input: ScanInput, store: &Store, mut report: impl FnMut(ScanProgress)) -> ScanResult {
 	let mut files: Vec<VideoFile> = Vec::new();
 	let mut scanned_roots: Vec<String> = Vec::new();
 	let mut gate = ProgressGate::new();
@@ -141,9 +142,7 @@ pub fn scan_library(input: ScanInput, mut report: impl FnMut(ScanProgress)) -> S
 		true,
 	);
 	let parsed_files = parse_videos(&files);
-	let index = NameIndex::build(&input.candidates);
 	let mut hits: Vec<ScanHit> = Vec::new();
-	let relations = input.relations.as_deref().unwrap_or(&[]);
 	if total > 0 {
 		report(ScanProgress {
 			phase: "match".into(),
@@ -168,7 +167,7 @@ pub fn scan_library(input: ScanInput, mut report: impl FnMut(ScanProgress)) -> S
 		}
 		let display = file.path.to_string_lossy().to_string();
 		if let Some(parsed) = parsed.filter(|parsed| !parsed.extra) {
-			if let Some((anime_id, episode)) = match_candidates_with(&parsed, &input.candidates, Some(&display), relations, Some(&index)) {
+			if let Some((anime_id, episode)) = match_in_store(&parsed, store, Some(&display)) {
 				hits.push(ScanHit {
 					path: display,
 					anime_id,
@@ -202,22 +201,20 @@ pub fn scan_library(input: ScanInput, mut report: impl FnMut(ScanProgress)) -> S
 	}
 }
 
-pub fn find_episode(input: FindEpisodeInput) -> Option<String> {
+pub fn find_episode(input: FindEpisodeInput, store: &Store) -> Option<String> {
 	if input.folder.is_empty() {
 		return None;
 	}
 	let mut files: Vec<VideoFile> = Vec::new();
 	collect_files(Path::new(&input.folder), input.threshold.max(0) as u64, &mut files, |_| {});
 	let parsed_files = parse_videos(&files);
-	let candidates = input.candidates.as_deref().unwrap_or(&[]);
-	let relations = input.relations.as_deref().unwrap_or(&[]);
 	for (file, parsed) in files.iter().zip(parsed_files) {
 		let Some(parsed) = parsed.filter(|parsed| !parsed.extra) else {
 			continue;
 		};
 		if let Some(anime_id) = input.anime_id {
 			let path = file.path.to_string_lossy();
-			let Some((id, _)) = match_candidates(&parsed, candidates, Some(path.as_ref()), relations) else {
+			let Some((id, _)) = match_in_store(&parsed, store, Some(path.as_ref())) else {
 				continue;
 			};
 			if id != anime_id {
@@ -245,6 +242,16 @@ mod tests {
 	use std::io::Write;
 	use std::time::{SystemTime, UNIX_EPOCH};
 
+	fn scan(input: ScanInput, report: impl FnMut(ScanProgress)) -> ScanResult {
+		let store = Store::new(input.candidates.clone().unwrap_or_default(), input.relations.clone().unwrap_or_default());
+		scan_library(input, &store, report)
+	}
+
+	fn find(input: FindEpisodeInput) -> Option<String> {
+		let store = Store::new(input.candidates.clone().unwrap_or_default(), input.relations.clone().unwrap_or_default());
+		find_episode(input, &store)
+	}
+
 	fn write_video(dir: &Path, name: &str, bytes: usize) -> PathBuf {
 		fs::create_dir_all(dir).unwrap();
 		let path = dir.join(name);
@@ -267,12 +274,12 @@ mod tests {
 		let sao_dir = root.join("Sword Art Online Season 4");
 		let slime_file = write_video(&slime_dir, "05.mkv", 64);
 		let sao_file = write_video(&sao_dir, "05.mkv", 64);
-		let result = scan_library(
+		let result = scan(
 			ScanInput {
 				roots: vec![root.to_string_lossy().to_string()],
 				threshold: 1,
 				relations: None,
-				candidates: vec![
+				candidates: Some(vec![
 					Candidate {
 						id: 10,
 						names: vec!["tensei shitara slime datta ken 4th season".into()],
@@ -287,7 +294,7 @@ mod tests {
 						folder: Some(sao_dir.to_string_lossy().to_string()),
 						series_season: None,
 					},
-				],
+				]),
 			},
 			 |_| {},
 		);
@@ -308,18 +315,18 @@ mod tests {
 		let dir = root.join("Frieren (01-12) [Batch]");
 		let ep5 = write_video(&dir, "Frieren - 05 [1080p].mkv", 64);
 		let ep6 = write_video(&dir, "Frieren - 06 [1080p].mkv", 64);
-		let result = scan_library(
+		let result = scan(
 			ScanInput {
 				roots: vec![root.to_string_lossy().to_string()],
 				threshold: 1,
 				relations: None,
-				candidates: vec![Candidate {
+				candidates: Some(vec![Candidate {
 					id: 30,
 					names: vec!["frieren".into()],
 					episodes: 12,
 					folder: None,
 					series_season: None,
-				}],
+				}]),
 			},
 			 |_| {},
 		);
@@ -336,7 +343,7 @@ mod tests {
 		let folder = temp_root("ep");
 		write_video(&folder, "04.mkv", 32);
 		let wanted = write_video(&folder, "05.mkv", 32);
-		let found = find_episode(FindEpisodeInput {
+		let found = find(FindEpisodeInput {
 			folder: folder.to_string_lossy().to_string(),
 			episode: 5,
 			threshold: 1,
@@ -377,7 +384,7 @@ mod tests {
 				series_season: None,
 			},
 		];
-		let found_16 = find_episode(FindEpisodeInput {
+		let found_16 = find(FindEpisodeInput {
 			folder: folder.to_string_lossy().to_string(),
 			episode: 16,
 			threshold: 1,
@@ -386,7 +393,7 @@ mod tests {
 			relations: None,
 		});
 		assert_eq!(found_16, None);
-		let found_15 = find_episode(FindEpisodeInput {
+		let found_15 = find(FindEpisodeInput {
 			folder: folder.to_string_lossy().to_string(),
 			episode: 15,
 			threshold: 1,
@@ -402,18 +409,18 @@ mod tests {
 	fn scan_accepts_a_single_file_root() {
 		let folder = temp_root("one");
 		let file = write_video(&folder, "Show - 03.mkv", 32);
-		let result = scan_library(
+		let result = scan(
 			ScanInput {
 				roots: vec![file.to_string_lossy().to_string()],
 				threshold: 1,
 				relations: None,
-				candidates: vec![Candidate {
+				candidates: Some(vec![Candidate {
 					id: 40,
 					names: vec!["show".into()],
 					episodes: 12,
 					folder: None,
 					series_season: None,
-				}],
+				}]),
 			},
 			 |_| {},
 		);
@@ -429,18 +436,18 @@ mod tests {
 		write_video(&folder, "Show - 03.mkv", 32);
 		write_video(&folder, "Show - NCED 01.mkv", 32);
 		write_video(&folder, "Show - NCOP 02.mkv", 32);
-		let result = scan_library(
+		let result = scan(
 			ScanInput {
 				roots: vec![folder.to_string_lossy().to_string()],
 				threshold: 1,
 				relations: None,
-				candidates: vec![Candidate {
+				candidates: Some(vec![Candidate {
 					id: 40,
 					names: vec!["show".into()],
 					episodes: 12,
 					folder: None,
 					series_season: None,
-				}],
+				}]),
 			},
 			|_| {},
 		);
@@ -456,18 +463,18 @@ mod tests {
 		write_video(&folder, "Nope - 01.mkv", 32);
 		write_video(&folder, "Nope - 02.mkv", 32);
 		let mut examined = Vec::new();
-		let result = scan_library(
+		let result = scan(
 			ScanInput {
 				roots: vec![folder.to_string_lossy().to_string()],
 				threshold: 1,
 				relations: None,
-				candidates: vec![Candidate {
+				candidates: Some(vec![Candidate {
 					id: 1,
 					names: vec!["other show".into()],
 					episodes: 12,
 					folder: None,
 					series_season: None,
-				}],
+				}]),
 			},
 			|progress| {
 				if progress.phase == "match" {

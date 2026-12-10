@@ -1,6 +1,7 @@
 use crate::anitomy::{parse, parse_path, Element, ElementKind, Options};
-use crate::identify::match_candidates;
-use crate::types::{Candidate, Parsed, RecognizeHit, RelationRule};
+use crate::identify::match_in_store;
+use crate::store::Store;
+use crate::types::{Parsed, RecognizeHit};
 
 pub fn player_markers() -> impl Iterator<Item = &'static str> {
 	include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../parser/player-markers.txt"))
@@ -230,8 +231,7 @@ pub fn parse_together_query(input: &crate::types::ParseTogetherInput) -> Vec<Opt
 pub fn recognize_filenames(
 	titles: &[String],
 	ignored: &[String],
-	candidates: &[Candidate],
-	rules: &[RelationRule],
+	store: &Store,
 ) -> Vec<RecognizeHit> {
 	titles
 		.iter()
@@ -244,7 +244,7 @@ pub fn recognize_filenames(
 					episode: None,
 				};
 			};
-			let hit = match_candidates(&raw, candidates, None, rules);
+			let hit = match_in_store(&raw, store, None);
 			RecognizeHit {
 				parsed: Some(to_parse_result(raw)),
 				anime_id: hit.map(|(id, _)| id),
@@ -469,7 +469,7 @@ mod tests {
 			folder: None,
 			series_season: None,
 		}];
-		let hits = recognize_filenames(&titles, &[], &candidates, &[]);
+		let hits = recognize_filenames(&titles, &[], &Store::new(candidates.to_vec(), vec![]));
 		assert_eq!(hits.len(), 2);
 		assert_eq!(hits[0].parsed.as_ref().map(|item| item.episode), Some(Some(8)));
 		assert_eq!(hits[0].anime_id, Some(9));

@@ -73,6 +73,15 @@ class Hana {
 		}
 	}
 
+	/** Replaces the process-wide candidate set; resolves to the new generation number. */
+	async setCandidates(input) {
+		try {
+			return await binding().setCandidates(input);
+		} catch (error) {
+			throw toError(error);
+		}
+	}
+
 	async findEpisode(input) {
 		try {
 			return await binding().findEpisode(input);

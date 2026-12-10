@@ -43,7 +43,8 @@ export type ScanHit = {
 export type ScanInput = {
 	roots: string[];
 	threshold: number;
-	candidates: Candidate[];
+	/** Omit to use the set from `setCandidates`. */
+	candidates?: Candidate[];
 	relations?: RelationRule[];
 };
 
@@ -103,7 +104,8 @@ export type MatchInput = {
 	year?: number | null;
 	episode?: number | null;
 	path?: string | null;
-	candidates: Candidate[];
+	/** Omit to use the set from `setCandidates`. */
+	candidates?: Candidate[];
 	relations?: RelationRule[];
 };
 
@@ -115,6 +117,12 @@ export type MatchHit = {
 export type RecognizeInput = {
 	titles: string[];
 	ignored?: string[];
+	/** Omit to use the set from `setCandidates`. */
+	candidates?: Candidate[];
+	relations?: RelationRule[];
+};
+
+export type SetCandidatesInput = {
 	candidates: Candidate[];
 	relations?: RelationRule[];
 };
@@ -141,6 +149,8 @@ export type LibraryWatchHandle = {
 export declare class Hana {
 	parse(input: ParseInput): Promise<ParseResult | null>;
 	parseTogether(input: ParseTogetherInput): Promise<(ParseResult | null)[]>;
+	/** Replaces the process-wide candidate set used when `candidates` is omitted; resolves to the new generation number. */
+	setCandidates(input: SetCandidatesInput): Promise<number>;
 	scan(input: ScanInput, onProgress?: (progress: ScanProgress) => void): Promise<ScanResult>;
 	findEpisode(input: FindEpisodeInput): Promise<string | null>;
 	nowPlaying(input: NowPlayingInput): Promise<NowPlaying | null>;

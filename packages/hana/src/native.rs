@@ -1,20 +1,52 @@
 use crate::detect::now_playing;
-use crate::identify::match_candidates;
+use crate::identify::match_in_store;
 use crate::parse::{parse_query, parse_together_query, player_markers, recognize_filenames};
 use crate::scan::{find_episode, scan_library};
+use crate::store::{self, Store};
 use crate::types::{
 	FindEpisodeInput, MatchHit, MatchInput, NowPlaying, NowPlayingInput, ParseInput, Parsed, ParseTogetherInput,
-	RecognizeHit, RecognizeInput, ScanInput, ScanProgress, ScanResult,
+	RecognizeHit, RecognizeInput, ScanInput, SetCandidatesInput, ScanProgress, ScanResult,
 };
 use napi::bindgen_prelude::*;
 use napi::threadsafe_function::{ErrorStrategy, ThreadsafeFunction, ThreadsafeFunctionCallMode};
 use napi_derive::napi;
 use std::panic::{catch_unwind, AssertUnwindSafe};
+use std::sync::Arc;
 
 type ProgressFn = ThreadsafeFunction<ScanProgress, ErrorStrategy::CalleeHandled>;
 
 fn panic_to_err<T: Send>(work: impl FnOnce() -> T + Send) -> Result<T> {
 	catch_unwind(AssertUnwindSafe(work)).map_err(|_| Error::from_reason("hana panicked"))
+}
+
+/// Taken when the call is made, so a later `setCandidates` does not change a task already queued.
+fn snapshot_if(candidates: &Option<Vec<crate::types::Candidate>>) -> Option<Arc<Store>> {
+	if candidates.is_some() { None } else { store::snapshot() }
+}
+
+pub struct SetCandidatesTask {
+	input: SetCandidatesInput,
+}
+
+#[napi]
+impl Task for SetCandidatesTask {
+	type Output = u32;
+	type JsValue = u32;
+
+	fn compute(&mut self) -> Result<Self::Output> {
+		let input = std::mem::take(&mut self.input);
+		panic_to_err(move || store::set_candidates(input.candidates, input.relations.unwrap_or_default()))
+	}
+
+	fn resolve(&mut self, _env: Env, output: Self::Output) -> Result<Self::JsValue> {
+		Ok(output)
+	}
+}
+
+/// Resolves to the new generation number.
+#[napi(js_name = "setCandidates")]
+pub fn set_candidates_js(input: SetCandidatesInput) -> AsyncTask<SetCandidatesTask> {
+	AsyncTask::new(SetCandidatesTask { input })
 }
 
 pub struct ParseTask {
@@ -27,7 +59,7 @@ impl Task for ParseTask {
 	type JsValue = Option<Parsed>;
 
 	fn compute(&mut self) -> Result<Self::Output> {
-		let input = self.input.clone();
+		let input = std::mem::take(&mut self.input);
 		panic_to_err(move || parse_query(&input))
 	}
 
@@ -51,7 +83,7 @@ impl Task for ParseTogetherTask {
 	type JsValue = Vec<Option<Parsed>>;
 
 	fn compute(&mut self) -> Result<Self::Output> {
-		let input = self.input.clone();
+		let input = std::mem::take(&mut self.input);
 		panic_to_err(move || parse_together_query(&input))
 	}
 
@@ -67,6 +99,7 @@ pub fn parse_together_js(input: ParseTogetherInput) -> AsyncTask<ParseTogetherTa
 
 pub struct ScanTask {
 	input: ScanInput,
+	snapshot: Option<Arc<Store>>,
 	progress: Option<ProgressFn>,
 }
 
@@ -76,10 +109,12 @@ impl Task for ScanTask {
 	type JsValue = ScanResult;
 
 	fn compute(&mut self) -> Result<Self::Output> {
-		let input = self.input.clone();
-		let progress = self.progress.clone();
+		let mut input = std::mem::take(&mut self.input);
+		let progress = self.progress.take();
+		let snapshot = self.snapshot.take();
+		let store = store::resolve(input.candidates.take(), input.relations.take(), snapshot).map_err(Error::from_reason)?;
 		panic_to_err(move || {
-			scan_library(input, |update| {
+			scan_library(input, &store, |update| {
 				if let Some(cb) = &progress {
 					let _ = cb.call(Ok(update), ThreadsafeFunctionCallMode::NonBlocking);
 				}
@@ -95,6 +130,7 @@ impl Task for ScanTask {
 #[napi]
 pub fn scan(input: ScanInput, on_progress: Option<ProgressFn>) -> AsyncTask<ScanTask> {
 	AsyncTask::new(ScanTask {
+		snapshot: snapshot_if(&input.candidates),
 		input,
 		progress: on_progress,
 	})
@@ -102,6 +138,7 @@ pub fn scan(input: ScanInput, on_progress: Option<ProgressFn>) -> AsyncTask<Scan
 
 pub struct FindEpisodeTask {
 	input: FindEpisodeInput,
+	snapshot: Option<Arc<Store>>,
 }
 
 #[napi]
@@ -110,8 +147,15 @@ impl Task for FindEpisodeTask {
 	type JsValue = Option<String>;
 
 	fn compute(&mut self) -> Result<Self::Output> {
-		let input = self.input.clone();
-		panic_to_err(move || find_episode(input))
+		let mut input = std::mem::take(&mut self.input);
+		let snapshot = self.snapshot.take();
+		// without an anime id nothing is matched, so a missing store is not an error
+		let store = if input.anime_id.is_none() && input.candidates.is_none() && snapshot.is_none() {
+			Arc::new(Store::new(Vec::new(), Vec::new()))
+		} else {
+			store::resolve(input.candidates.take(), input.relations.take(), snapshot).map_err(Error::from_reason)?
+		};
+		panic_to_err(move || find_episode(input, &store))
 	}
 
 	fn resolve(&mut self, _env: Env, output: Self::Output) -> Result<Self::JsValue> {
@@ -121,7 +165,10 @@ impl Task for FindEpisodeTask {
 
 #[napi(js_name = "findEpisode")]
 pub fn find_episode_js(input: FindEpisodeInput) -> AsyncTask<FindEpisodeTask> {
-	AsyncTask::new(FindEpisodeTask { input })
+	AsyncTask::new(FindEpisodeTask {
+		snapshot: snapshot_if(&input.candidates),
+		input,
+	})
 }
 
 pub struct NowPlayingTask {
@@ -134,7 +181,7 @@ impl Task for NowPlayingTask {
 	type JsValue = Option<NowPlaying>;
 
 	fn compute(&mut self) -> Result<Self::Output> {
-		let input = self.input.clone();
+		let input = std::mem::take(&mut self.input);
 		panic_to_err(move || now_playing(input))
 	}
 
@@ -168,6 +215,7 @@ fn parsed_for_match(input: &MatchInput) -> Parsed {
 
 pub struct MatchTask {
 	input: MatchInput,
+	snapshot: Option<Arc<Store>>,
 }
 
 #[napi]
@@ -176,11 +224,12 @@ impl Task for MatchTask {
 	type JsValue = Option<MatchHit>;
 
 	fn compute(&mut self) -> Result<Self::Output> {
-		let input = self.input.clone();
+		let mut input = std::mem::take(&mut self.input);
+		let snapshot = self.snapshot.take();
+		let store = store::resolve(input.candidates.take(), input.relations.take(), snapshot).map_err(Error::from_reason)?;
 		panic_to_err(move || {
 			let parsed = parsed_for_match(&input);
-			let relations = input.relations.as_deref().unwrap_or(&[]);
-			match_candidates(&parsed, &input.candidates, input.path.as_deref(), relations)
+			match_in_store(&parsed, &store, input.path.as_deref())
 				.map(|(anime_id, episode)| MatchHit { anime_id, episode })
 		})
 	}
@@ -192,11 +241,15 @@ impl Task for MatchTask {
 
 #[napi(js_name = "match")]
 pub fn match_js(input: MatchInput) -> AsyncTask<MatchTask> {
-	AsyncTask::new(MatchTask { input })
+	AsyncTask::new(MatchTask {
+		snapshot: snapshot_if(&input.candidates),
+		input,
+	})
 }
 
 pub struct RecognizeTask {
 	input: RecognizeInput,
+	snapshot: Option<Arc<Store>>,
 }
 
 #[napi]
@@ -205,11 +258,12 @@ impl Task for RecognizeTask {
 	type JsValue = Vec<RecognizeHit>;
 
 	fn compute(&mut self) -> Result<Self::Output> {
-		let input = self.input.clone();
+		let mut input = std::mem::take(&mut self.input);
+		let snapshot = self.snapshot.take();
+		let store = store::resolve(input.candidates.take(), input.relations.take(), snapshot).map_err(Error::from_reason)?;
 		panic_to_err(move || {
 			let ignored = input.ignored.as_deref().unwrap_or(&[]);
-			let relations = input.relations.as_deref().unwrap_or(&[]);
-			recognize_filenames(&input.titles, ignored, &input.candidates, relations)
+			recognize_filenames(&input.titles, ignored, &store)
 		})
 	}
 
@@ -220,7 +274,10 @@ impl Task for RecognizeTask {
 
 #[napi(js_name = "recognize")]
 pub fn recognize_js(input: RecognizeInput) -> AsyncTask<RecognizeTask> {
-	AsyncTask::new(RecognizeTask { input })
+	AsyncTask::new(RecognizeTask {
+		snapshot: snapshot_if(&input.candidates),
+		input,
+	})
 }
 
 #[napi]

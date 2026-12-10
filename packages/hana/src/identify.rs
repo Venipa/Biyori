@@ -1,4 +1,5 @@
 use crate::parse::extend_title;
+use crate::store::Store;
 use crate::types::{Candidate, Parsed, RelationRule};
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
@@ -167,7 +168,7 @@ fn lookup_keys(query: &str) -> Vec<String> {
 	keys
 }
 
-fn normalize_fs_path(value: &str) -> String {
+pub(crate) fn normalize_fs_path(value: &str) -> String {
 	let mut path = value.replace('\\', "/").to_lowercase();
 	if let Some(stripped) = path.strip_prefix("//?/") {
 		path = stripped.to_string();
@@ -183,33 +184,20 @@ fn normalize_fs_path(value: &str) -> String {
 	path
 }
 
-fn path_under(file: &str, root: &str) -> bool {
-	if root.is_empty() {
-		return false;
-	}
-	let file = normalize_fs_path(file);
-	let folder = normalize_fs_path(root);
-	if folder.is_empty() {
-		return false;
-	}
-	file == folder || file.starts_with(&format!("{folder}/"))
-}
-
-fn pool_for_path<'a>(path: &str, candidates: &'a [Candidate]) -> (Vec<&'a Candidate>, bool) {
-	let mut hits: Vec<&Candidate> = candidates
-		.iter()
-		.filter(|candidate| path_under(path, candidate.folder.as_deref().unwrap_or("")))
+fn pool_for_path<'a>(path: &str, store: &'a Store) -> (Vec<&'a Candidate>, bool) {
+	let file = normalize_fs_path(path);
+	let mut hits: Vec<usize> = (0..store.candidates.len())
+		.filter(|&i| {
+			let folder = store.folders[i].as_str();
+			!folder.is_empty() && file.strip_prefix(folder).is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
+		})
 		.collect();
 	if hits.is_empty() {
-		return (candidates.iter().collect(), false);
+		return (store.candidates.iter().collect(), false);
 	}
-	let longest = hits
-		.iter()
-		.map(|candidate| candidate.folder.as_deref().unwrap_or("").len())
-		.max()
-		.unwrap_or(0);
-	hits.retain(|candidate| candidate.folder.as_deref().unwrap_or("").len() == longest);
-	(hits, true)
+	let longest = hits.iter().map(|&i| store.folders[i].len()).max().unwrap_or(0);
+	hits.retain(|&i| store.folders[i].len() == longest);
+	(hits.into_iter().map(|i| &store.candidates[i]).collect(), true)
 }
 
 fn season_from_names(names: &[String]) -> Option<i32> {
@@ -377,28 +365,21 @@ impl NameIndex {
 	}
 }
 
-fn exact_hits<'a>(query: &str, pool: &[&'a Candidate], all: &'a [Candidate], index: Option<&NameIndex>) -> Vec<&'a Candidate> {
-	if let Some(index) = index {
-		let mut hits = index.exact(query, all);
-		if pool.len() != all.len() {
-			hits.retain(|hit| pool.iter().any(|item| std::ptr::eq(*item, *hit)));
-		}
-		return hits;
+fn exact_hits<'a>(query: &str, pool: &[&'a Candidate], store: &'a Store) -> Vec<&'a Candidate> {
+	let mut hits = store.index.exact(query, &store.candidates);
+	if pool.len() != store.candidates.len() {
+		hits.retain(|hit| pool.iter().any(|item| std::ptr::eq(*item, *hit)));
 	}
-	let keys = lookup_keys(query);
-	pool.iter()
-		.copied()
-		.filter(|candidate| candidate.names.iter().any(|name| keys.iter().any(|key| normalize_for_lookup(name) == *key)))
-		.collect()
+	hits
 }
 
-fn match_title<'a>(query: &str, pool: &[&'a Candidate], season: Option<i32>, all: &'a [Candidate], index: Option<&NameIndex>) -> Option<&'a Candidate> {
+fn match_title<'a>(query: &str, pool: &[&'a Candidate], season: Option<i32>, store: &'a Store) -> Option<&'a Candidate> {
 	let needle = normalize_title(query);
 	if needle.is_empty() {
 		return None;
 	}
 	let lookup_key = normalize_for_lookup(query);
-	let exact = exact_hits(query, pool, all, index);
+	let exact = exact_hits(query, pool, store);
 	if exact.len() == 1 {
 		return Some(exact[0]);
 	}
@@ -531,9 +512,9 @@ fn pick_season_compatible<'a>(parsed: &Parsed, pool: &[&'a Candidate]) -> Option
 	}
 }
 
-fn with_redirect(hit: &Candidate, episode: i32, all: &[Candidate], rules: &[RelationRule]) -> (i64, i32) {
-	let redirected = redirect_if_out_of_range(hit, episode, rules);
-	if redirected.0 == hit.id || all.iter().any(|candidate| candidate.id == redirected.0) {
+fn with_redirect(hit: &Candidate, episode: i32, store: &Store) -> (i64, i32) {
+	let redirected = redirect_if_out_of_range(hit, episode, &store.relations);
+	if redirected.0 == hit.id || store.by_id.contains_key(&redirected.0) {
 		redirected
 	} else {
 		// target unknown: keep the file's own number rather than renumbering it onto `hit`
@@ -541,25 +522,26 @@ fn with_redirect(hit: &Candidate, episode: i32, all: &[Candidate], rules: &[Rela
 	}
 }
 
-fn resolve_on_pool(parsed: &Parsed, pool: &[&Candidate], all: &[Candidate], rules: &[RelationRule], index: Option<&NameIndex>) -> Option<(i64, i32)> {
+fn resolve_on_pool<'a>(parsed: &Parsed, pool: &[&'a Candidate], store: &'a Store) -> Option<(i64, i32)> {
+	let rules = &store.relations;
 	if pool.is_empty() {
 		return None;
 	}
 	let query = extend_title(parsed);
-	let matched = match_title(&query, pool, parsed.season, all, index);
+	let matched = match_title(&query, pool, parsed.season, store);
 	let Some(episode) = parsed.episode else {
 		return matched.map(|hit| (hit.id, 1));
 	};
 	if let Some(hit) = matched {
 		if season_compatible(parsed, hit) {
-			return Some(with_redirect(hit, episode, all, rules));
+			return Some(with_redirect(hit, episode, store));
 		}
 	}
 	if pool.len() > DICE_POOL_MAX {
-		return matched.map(|hit| with_redirect(hit, episode, all, rules));
+		return matched.map(|hit| with_redirect(hit, episode, store));
 	}
 	if let Some(season_hit) = pick_season_compatible(parsed, pool) {
-		return Some(with_redirect(season_hit, episode, all, rules));
+		return Some(with_redirect(season_hit, episode, store));
 	}
 	if parsed.season.unwrap_or(0) > 1 {
 		if let Some(hopped) = unique_redirect(episode, &relation_hop_candidates(parsed, pool), rules) {
@@ -567,28 +549,19 @@ fn resolve_on_pool(parsed: &Parsed, pool: &[&Candidate], all: &[Candidate], rule
 		}
 	}
 	let hit = matched?;
-	let redirected = with_redirect(hit, episode, all, rules);
+	let redirected = with_redirect(hit, episode, store);
 	// a season 2+ file on a fuzzy, season-less hit is another season ("Overlord S3" must not land on "Overlord")
-	if parsed.season.unwrap_or(0) > 1 && redirected.0 == hit.id && exact_hits(&query, &[hit], all, None).is_empty() {
+	if parsed.season.unwrap_or(0) > 1 && redirected.0 == hit.id && exact_hits(&query, &[hit], store).is_empty() {
 		return None;
 	}
 	Some(redirected)
 }
 
-pub fn match_candidates(parsed: &Parsed, candidates: &[Candidate], path: Option<&str>, rules: &[RelationRule]) -> Option<(i64, i32)> {
-	match_candidates_with(parsed, candidates, path, rules, None)
-}
-
-pub(crate) fn match_candidates_with(
-	parsed: &Parsed,
-	candidates: &[Candidate],
-	path: Option<&str>,
-	rules: &[RelationRule],
-	index: Option<&NameIndex>,
-) -> Option<(i64, i32)> {
+pub(crate) fn match_in_store(parsed: &Parsed, store: &Store, path: Option<&str>) -> Option<(i64, i32)> {
+	let candidates = &store.candidates;
 	let all_refs: Vec<&Candidate> = candidates.iter().collect();
 	let (folder_pool, folder_scoped) = if let Some(path) = path {
-		pool_for_path(path, candidates)
+		pool_for_path(path, store)
 	} else {
 		(all_refs.clone(), false)
 	};
@@ -604,20 +577,20 @@ pub(crate) fn match_candidates_with(
 			}
 		}
 	}
-	let mut hit = resolve_on_pool(parsed, &pool, candidates, rules, index);
+	let mut hit = resolve_on_pool(parsed, &pool, store);
 	let expanded = pool.len() != folder_pool.len();
 	if parsed.season.unwrap_or(0) > 1 && folder_scoped && expanded {
 		let season_ok = hit.is_some_and(|(id, _)| {
-			candidates
-				.iter()
-				.find(|candidate| candidate.id == id)
-				.is_some_and(|candidate| season_compatible(parsed, candidate))
+			store
+				.by_id
+				.get(&id)
+				.is_some_and(|&i| season_compatible(parsed, &candidates[i]))
 		});
 		if !season_ok {
-			hit = resolve_on_pool(parsed, &folder_pool, candidates, rules, index);
+			hit = resolve_on_pool(parsed, &folder_pool, store);
 			if hit.is_none() {
 				if let (true, Some(episode), Some(only)) = (folder_pool.len() == 1, parsed.episode, folder_pool.first().copied()) {
-					hit = Some(with_redirect(only, episode, candidates, rules));
+					hit = Some(with_redirect(only, episode, store));
 				}
 			}
 		}
@@ -628,7 +601,7 @@ pub(crate) fn match_candidates_with(
 	if pool.len() == all_refs.len() {
 		return hit;
 	}
-	resolve_on_pool(parsed, &all_refs, candidates, rules, index)
+	resolve_on_pool(parsed, &all_refs, store)
 }
 
 #[cfg(test)]
@@ -636,6 +609,10 @@ mod tests {
 	use super::*;
 	use crate::parse::parse_file_path;
 	use crate::types::Candidate;
+
+	fn match_candidates(parsed: &Parsed, candidates: &[Candidate], path: Option<&str>, rules: &[RelationRule]) -> Option<(i64, i32)> {
+		match_in_store(parsed, &Store::new(candidates.to_vec(), rules.to_vec()), path)
+	}
 
 	fn candidate(id: i64, name: &str, folder: &str) -> Candidate {
 		Candidate {

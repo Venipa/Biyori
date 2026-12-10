@@ -67,11 +67,11 @@ pub struct RelationRule {
 }
 
 #[napi(object)]
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default)]
 pub struct ScanInput {
 	pub roots: Vec<String>,
 	pub threshold: i64,
-	pub candidates: Vec<Candidate>,
+	pub candidates: Option<Vec<Candidate>>,
 	pub relations: Option<Vec<RelationRule>>,
 }
 
@@ -96,7 +96,7 @@ pub struct ScanProgress {
 }
 
 #[napi(object)]
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default)]
 pub struct FindEpisodeInput {
 	pub folder: String,
 	pub episode: i32,
@@ -108,7 +108,7 @@ pub struct FindEpisodeInput {
 }
 
 #[napi(object)]
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default)]
 pub struct ParseInput {
 	pub input: String,
 	pub path: Option<bool>,
@@ -116,14 +116,14 @@ pub struct ParseInput {
 }
 
 #[napi(object)]
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default)]
 pub struct ParseTogetherInput {
 	pub inputs: Vec<String>,
 	pub ignored: Option<Vec<String>>,
 }
 
 #[napi(object)]
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default)]
 pub struct NowPlayingInput {
 	#[napi(js_name = "processNames")]
 	pub process_names: Vec<String>,
@@ -152,14 +152,14 @@ pub struct NowPlaying {
 }
 
 #[napi(object)]
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default)]
 pub struct MatchInput {
 	pub title: String,
 	pub season: Option<i32>,
 	pub year: Option<i32>,
 	pub episode: Option<i32>,
 	pub path: Option<String>,
-	pub candidates: Vec<Candidate>,
+	pub candidates: Option<Vec<Candidate>>,
 	pub relations: Option<Vec<RelationRule>>,
 }
 
@@ -172,11 +172,11 @@ pub struct MatchHit {
 }
 
 #[napi(object)]
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default)]
 pub struct RecognizeInput {
 	pub titles: Vec<String>,
 	pub ignored: Option<Vec<String>>,
-	pub candidates: Vec<Candidate>,
+	pub candidates: Option<Vec<Candidate>>,
 	pub relations: Option<Vec<RelationRule>>,
 }
 
@@ -187,4 +187,11 @@ pub struct RecognizeHit {
 	#[napi(js_name = "animeId")]
 	pub anime_id: Option<i64>,
 	pub episode: Option<i32>,
+}
+
+#[napi(object)]
+#[derive(Debug, Clone, Default)]
+pub struct SetCandidatesInput {
+	pub candidates: Vec<Candidate>,
+	pub relations: Option<Vec<RelationRule>>,
 }
