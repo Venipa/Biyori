@@ -2,13 +2,14 @@ import { useTranslation } from "@biyori/translations/react";
 import { TriangleAlertIcon } from "lucide-react";
 import { useId } from "react";
 import { SettingsFieldError } from "@/mainview/components/app/settings/settings-field-error";
-import { numberInputProps, textInputProps, useSettingsForm } from "@/mainview/components/app/settings/settings-form-context";
+import { useSettingsForm } from "@/mainview/components/app/settings/settings-form-context";
 import { SettingsSectionCard } from "@/mainview/components/app/settings/settings-section-card";
 import { Alert, AlertDescription, AlertTitle } from "@/mainview/components/ui/alert";
 import { Checkbox } from "@/mainview/components/ui/checkbox";
 import { Field, FieldError, FieldLabel } from "@/mainview/components/ui/field";
 import { Input } from "@/mainview/components/ui/input";
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@/mainview/components/ui/input-group";
+import { numberInputProps, textInputProps } from "@/mainview/lib/form-inputs";
 import { pickLibraryFolderPath } from "@/mainview/lib/library-folder";
 
 export function AdvancedPanel() {

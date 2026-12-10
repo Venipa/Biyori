@@ -4,12 +4,13 @@ import { useStore } from "@tanstack/react-form";
 import { useId } from "react";
 import { SettingsCheckbox } from "@/mainview/components/app/settings/settings-checkbox";
 import { SettingsFieldError } from "@/mainview/components/app/settings/settings-field-error";
-import { textInputProps, useSettingsForm } from "@/mainview/components/app/settings/settings-form-context";
+import { useSettingsForm } from "@/mainview/components/app/settings/settings-form-context";
 import { SettingsPageNav } from "@/mainview/components/app/settings/settings-page-nav";
 import { SettingsSectionCard } from "@/mainview/components/app/settings/settings-section-card";
 import { SettingsSelect } from "@/mainview/components/app/settings/settings-select";
 import { Field, FieldError, FieldLabel } from "@/mainview/components/ui/field";
 import { Textarea } from "@/mainview/components/ui/textarea";
+import { textInputProps } from "@/mainview/lib/form-inputs";
 import { listStatusSchema } from "@/shared/list";
 import { parseUpdateChannel } from "@/shared/updater";
 

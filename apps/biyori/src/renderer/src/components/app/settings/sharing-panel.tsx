@@ -2,10 +2,11 @@ import { useTranslation } from "@biyori/translations/react";
 import { useId } from "react";
 import { SettingsCheckbox } from "@/mainview/components/app/settings/settings-checkbox";
 import { SettingsFieldError } from "@/mainview/components/app/settings/settings-field-error";
-import { numberInputProps, textInputProps, useSettingsForm } from "@/mainview/components/app/settings/settings-form-context";
+import { useSettingsForm } from "@/mainview/components/app/settings/settings-form-context";
 import { SettingsSectionCard } from "@/mainview/components/app/settings/settings-section-card";
 import { Field, FieldDescription, FieldLabel } from "@/mainview/components/ui/field";
 import { Input } from "@/mainview/components/ui/input";
+import { numberInputProps, textInputProps } from "@/mainview/lib/form-inputs";
 
 export function SharingPanel() {
 	const { t } = useTranslation();

@@ -7,7 +7,7 @@ import { folderDisplayName } from "@/lib/folder-path";
 import { CONTINUE_WATCHING_STALE_DAYS } from "@/lib/schemas/app-settings";
 import { SettingsCheckbox } from "@/mainview/components/app/settings/settings-checkbox";
 import { SettingsFieldError } from "@/mainview/components/app/settings/settings-field-error";
-import { numberInputProps, useSettingsForm } from "@/mainview/components/app/settings/settings-form-context";
+import { useSettingsForm } from "@/mainview/components/app/settings/settings-form-context";
 import { SettingsSectionCard } from "@/mainview/components/app/settings/settings-section-card";
 import { Button } from "@/mainview/components/ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/mainview/components/ui/empty";
@@ -16,6 +16,7 @@ import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from "@/
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/mainview/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/mainview/components/ui/table";
 import { useAppTable } from "@/mainview/lib/app-table";
+import { numberInputProps } from "@/mainview/lib/form-inputs";
 import { folderPathExists, pickLibraryFolderPath } from "@/mainview/lib/library-folder";
 
 type LibraryFolderRow = {

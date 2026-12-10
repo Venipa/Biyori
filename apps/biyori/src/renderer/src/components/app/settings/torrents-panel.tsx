@@ -26,13 +26,14 @@ function feedOptions(feeds: readonly TorrentFeedOption[]): Array<{ value: string
 
 import { SettingsCheckbox } from "@/mainview/components/app/settings/settings-checkbox";
 import { SettingsFieldError } from "@/mainview/components/app/settings/settings-field-error";
-import { numberInputProps, textInputProps, useSettingsForm } from "@/mainview/components/app/settings/settings-form-context";
+import { useSettingsForm } from "@/mainview/components/app/settings/settings-form-context";
 import { SettingsSectionCard } from "@/mainview/components/app/settings/settings-section-card";
 import { SettingsToggleGroup } from "@/mainview/components/app/settings/settings-toggle-group";
 import { EditableSelect } from "@/mainview/components/app/shared/editable-select";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/mainview/components/ui/field";
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput, InputGroupText } from "@/mainview/components/ui/input-group";
 import { RadioGroup, RadioGroupItem } from "@/mainview/components/ui/radio-group";
+import { numberInputProps, textInputProps } from "@/mainview/lib/form-inputs";
 import { pickFilePath, pickLibraryFolderPath } from "@/mainview/lib/library-folder";
 import { TorrentFiltersTab } from "./torrent-filters-tab";
 

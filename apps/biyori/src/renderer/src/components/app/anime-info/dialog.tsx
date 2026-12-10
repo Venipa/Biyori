@@ -1,10 +1,9 @@
 import { t, useTranslation } from "@biyori/translations/react";
-import { zodResolver } from "@hookform/resolvers/zod";
+import { useStore } from "@tanstack/react-form";
 import type { inferRouterOutputs } from "@trpc/server";
 import { CheckIcon, CircleAlertIcon, FolderOpen, PencilIcon, PlayIcon, PlusIcon, RefreshCwIcon, XIcon } from "lucide-react";
 import { AnimatePresence } from "motion/react";
 import { useEffect, useId, useRef, useState } from "react";
-import { Controller, FormProvider, useForm, useFormContext, useFormState, useWatch } from "react-hook-form";
 import AniDBIcon from "@/assets/anidb.png";
 import AnilistIcon from "@/assets/anilist.svg?react";
 import MyAnimeListIcon from "@/assets/mal.svg?react";
@@ -12,7 +11,7 @@ import { Image } from "@/components/ui/image";
 import { desktopRpc } from "@/desktop-rpc";
 import { formatScore } from "@/lib/anilist-score";
 import { titleStrings } from "@/lib/anime-titles";
-import { type AnimeInfoFormInput, type AnimeInfoFormValues, animeInfoFormSchema } from "@/lib/schemas/anime-list-entry";
+import type { AnimeInfoFormInput } from "@/lib/schemas/anime-list-entry";
 import { joinTitleList, splitTitleList } from "@/lib/split-title-list";
 import type { AnimeInfoTab } from "@/mainview/components/anime-list-view";
 import { AnimeCover } from "@/mainview/components/app/anime/cover";
@@ -20,6 +19,7 @@ import { EpisodeCountInput } from "@/mainview/components/app/anime/episode-count
 import { AnimeListAction, AnimeListStatusSelect, listStatusLabel } from "@/mainview/components/app/anime/list-action";
 import { AnimeInfoBackHistory } from "@/mainview/components/app/anime-info/back-history";
 import { AnimeEpisodesTab } from "@/mainview/components/app/anime-info/episodes-tab";
+import { AnimeInfoFormContext, dirtyFields, useAnimeInfoForm, useAnimeInfoFormApi } from "@/mainview/components/app/anime-info/info-form";
 import { AnimeOverview } from "@/mainview/components/app/anime-info/overview";
 import { AnimeInfoPoster } from "@/mainview/components/app/anime-info/poster";
 import { RelatedMediaSection } from "@/mainview/components/app/anime-info/related-media";
@@ -42,6 +42,7 @@ import { ScrollArea } from "@/mainview/components/ui/scroll-area";
 import { Textarea } from "@/mainview/components/ui/textarea";
 import { useAnilistScoreFormat } from "@/mainview/lib/anilist-score-format";
 import { type AnimeInfoFrame, visibleAnimeInfoSheets } from "@/mainview/lib/anime-info-stack";
+import { type InputField, numberInputProps, textInputProps } from "@/mainview/lib/form-inputs";
 import { invalidateAnimeQueries } from "@/mainview/lib/invalidate-anime";
 import { pickLibraryFolderPath } from "@/mainview/lib/library-folder";
 import { getNeighborAnimeId } from "@/mainview/lib/selected-anime";
@@ -217,8 +218,8 @@ type EditField = "progress" | "score" | "rewatching" | "timesRewatched" | "dateS
 function EntrySummary({ episodes }: { episodes: number }) {
 	const { t } = useTranslation();
 	const scoreFormat = useAnilistScoreFormat();
-	const form = useFormContext<AnimeInfoFormInput, unknown, AnimeInfoFormValues>();
-	const [progress, score, status] = useWatch({ control: form.control, name: ["progress", "score", "status"] });
+	const { form } = useAnimeInfoForm();
+	const { progress, score, status } = useStore(form.store, (state) => state.values);
 	const scored = typeof score === "number" && score > 0;
 	return (
 		<Badge variant='secondary' className='mb-1 tabular-nums'>
@@ -315,16 +316,13 @@ function formatDay(value: string | null | undefined): string | null {
 function MyListRows({ anime }: { anime: AnimeDetail }) {
 	const { t } = useTranslation();
 	const scoreFormat = useAnilistScoreFormat();
-	const form = useFormContext<AnimeInfoFormInput, unknown, AnimeInfoFormValues>();
-	const { dirtyFields, errors } = useFormState({ control: form.control });
-	const [timesRewatchedValue, notesValue, folderValue, fansubValue, synonymsValue] = useWatch({
-		control: form.control,
-		name: ["timesRewatched", "notes", "folder", "fansub", "userSynonyms"],
-	});
-	const notes = String(notesValue ?? "");
-	const folder = String(folderValue ?? "");
-	const fansub = String(fansubValue ?? "");
-	const timesRewatched = Number(timesRewatchedValue);
+	const { form, defaultValues } = useAnimeInfoForm();
+	const values = useStore(form.store, (state) => state.values);
+	const dirty = dirtyFields(values, defaultValues);
+	const notes = String(values.notes ?? "");
+	const folder = String(values.folder ?? "");
+	const fansub = String(values.fansub ?? "");
+	const timesRewatched = Number(values.timesRewatched);
 	const [editing, setEditing] = useState<EditField | null>(null);
 	const baseId = useId();
 	const parsedStatus = listStatusSchema.safeParse(anime.status);
@@ -333,58 +331,57 @@ function MyListRows({ anime }: { anime: AnimeDetail }) {
 	const row = (field: EditField) => ({
 		htmlFor: `${baseId}-${field}`,
 		editing: editing === field,
-		dirty: Boolean(dirtyFields[field]),
+		dirty: dirty.includes(field),
 		onEdit: () => setEditing(field),
 		onDone: () => setEditing(null),
 	});
-	const userTitles = splitTitleList(String(synonymsValue ?? ""));
+	const userTitles = splitTitleList(String(values.userSynonyms ?? ""));
 
 	return (
 		<div className='flex flex-col gap-0.5 pr-3 pb-3'>
-			<Controller
-				control={form.control}
-				name='progress'
-				render={({ field, fieldState }) => (
+			<form.Field name='progress'>
+				{(field) => (
 					<EditRow
 						{...row("progress")}
 						label={t("anime.episodesWatched")}
 						align='start'
-						invalid={fieldState.invalid}
-						errors={[fieldState.error]}
+						invalid={!field.state.meta.isValid}
+						errors={field.state.meta.errors}
 						display={
 							<span className='tabular-nums'>
-								{t("anime.progressOf", { progress: typeof field.value === "number" ? field.value : 0, total: anime.episodes > 0 ? anime.episodes : t("seasons.unknownMark") })}
+								{t("anime.progressOf", {
+									progress: typeof field.state.value === "number" ? field.state.value : 0,
+									total: anime.episodes > 0 ? anime.episodes : t("seasons.unknownMark"),
+								})}
 							</span>
 						}>
 						<EpisodeCountInput
 							id={`${baseId}-progress`}
-							value={typeof field.value === "number" ? field.value : 0}
+							value={typeof field.state.value === "number" ? field.state.value : 0}
 							max={episodeMax}
 							total={anime.episodes}
-							invalid={fieldState.invalid}
-							onBlur={field.onBlur}
-							onChange={field.onChange}
+							invalid={!field.state.meta.isValid}
+							onBlur={field.handleBlur}
+							onChange={field.handleChange}
 						/>
 					</EditRow>
 				)}
-			/>
-			<Controller
-				control={form.control}
-				name='score'
-				render={({ field, fieldState }) => (
+			</form.Field>
+			<form.Field name='score'>
+				{(field) => (
 					<EditRow
 						{...row("score")}
 						label={t("anime.score")}
-						invalid={fieldState.invalid}
-						errors={[fieldState.error]}
-						display={typeof field.value === "number" && field.value > 0 ? formatScore(field.value, scoreFormat) : none}>
+						invalid={!field.state.meta.isValid}
+						errors={field.state.meta.errors}
+						display={typeof field.state.value === "number" && field.state.value > 0 ? formatScore(field.state.value, scoreFormat) : none}>
 						<div className='flex items-center gap-2'>
 							<div className='min-w-0 flex-1'>
 								<AnimeScoreFields
 									id={`${baseId}-score`}
-									raw={typeof field.value === "number" && field.value > 0 ? field.value : null}
+									raw={typeof field.state.value === "number" && field.state.value > 0 ? field.state.value : null}
 									format={scoreFormat}
-									onChange={field.onChange}
+									onChange={field.handleChange}
 								/>
 							</div>
 							<Button
@@ -392,101 +389,99 @@ function MyListRows({ anime }: { anime: AnimeDetail }) {
 								variant='ghost'
 								size='icon'
 								aria-label={t("anime.clearScore")}
-								disabled={!(typeof field.value === "number" && field.value > 0)}
+								disabled={!(typeof field.state.value === "number" && field.state.value > 0)}
 								onClick={() => {
-									field.onChange(null);
+									field.handleChange(null);
 								}}>
 								<XIcon />
 							</Button>
 						</div>
 					</EditRow>
 				)}
-			/>
-			<Controller
-				control={form.control}
-				name='rewatching'
-				render={({ field }) => (
-					<EditRow {...row("rewatching")} label={t("anime.rewatching")} display={field.value ? t("anime.yes") : t("anime.no")}>
+			</form.Field>
+			<form.Field name='rewatching'>
+				{(field) => (
+					<EditRow {...row("rewatching")} label={t("anime.rewatching")} display={field.state.value ? t("anime.yes") : t("anime.no")}>
 						<Checkbox
 							id={`${baseId}-rewatching`}
-							checked={Boolean(field.value)}
+							checked={Boolean(field.state.value)}
 							onCheckedChange={(checked) => {
 								const on = checked === true;
-								field.onChange(on);
+								field.handleChange(on);
 								if (on) {
-									form.setValue("status", "Currently watching", { shouldDirty: true });
-									if (parsedStatus.success && parsedStatus.data === "Completed" && anime.episodes > 0 && form.getValues("progress") === anime.episodes) {
-										form.setValue("progress", 0, {
-											shouldDirty: true,
-										});
+									form.setFieldValue("status", "Currently watching");
+									if (parsedStatus.success && parsedStatus.data === "Completed" && anime.episodes > 0 && form.getFieldValue("progress") === anime.episodes) {
+										form.setFieldValue("progress", 0);
 									}
 									return;
 								}
 								if (parsedStatus.success) {
-									form.setValue("status", parsedStatus.data, {
-										shouldDirty: true,
-									});
+									form.setFieldValue("status", parsedStatus.data);
 								}
-								if (form.getValues("progress") === 0) {
-									form.setValue("progress", anime.episodesWatched ?? 0, { shouldDirty: true });
+								if (form.getFieldValue("progress") === 0) {
+									form.setFieldValue("progress", anime.episodesWatched ?? 0);
 								}
 							}}
 						/>
 					</EditRow>
 				)}
-			/>
-			<EditRow
-				{...row("timesRewatched")}
-				label={t("anime.timesRewatched")}
-				errors={[errors.timesRewatched]}
-				display={<span className='tabular-nums'>{Number.isFinite(timesRewatched) ? timesRewatched : 0}</span>}>
-				<Input
-					id={`${baseId}-timesRewatched`}
-					className='w-20'
-					type='number'
-					min={0}
-					{...form.register("timesRewatched", {
-						valueAsNumber: true,
-					})}
-				/>
-			</EditRow>
-			<Controller
-				control={form.control}
-				name='dateStarted'
-				render={({ field, fieldState }) => (
-					<EditRow {...row("dateStarted")} label={t("anime.started")} invalid={fieldState.invalid} errors={[fieldState.error]} display={formatDay(field.value) ?? none}>
-						<DateField id={`${baseId}-dateStarted`} value={field.value ?? ""} invalid={fieldState.invalid} onBlur={field.onBlur} onChange={field.onChange} />
+			</form.Field>
+			<form.Field name='timesRewatched'>
+				{(field) => (
+					<EditRow
+						{...row("timesRewatched")}
+						label={t("anime.timesRewatched")}
+						errors={field.state.meta.errors}
+						display={<span className='tabular-nums'>{Number.isFinite(timesRewatched) ? timesRewatched : 0}</span>}>
+						<Input id={`${baseId}-timesRewatched`} className='w-20' type='number' min={0} {...numberInputProps(field)} />
 					</EditRow>
 				)}
-			/>
-			<Controller
-				control={form.control}
-				name='dateCompleted'
-				render={({ field, fieldState }) => (
-					<EditRow {...row("dateCompleted")} label={t("anime.finished")} invalid={fieldState.invalid} errors={[fieldState.error]} display={formatDay(field.value) ?? none}>
-						<DateField id={`${baseId}-dateCompleted`} value={field.value ?? ""} invalid={fieldState.invalid} onBlur={field.onBlur} onChange={field.onChange} />
+			</form.Field>
+			<form.Field name='dateStarted'>
+				{(field) => (
+					<EditRow
+						{...row("dateStarted")}
+						label={t("anime.started")}
+						invalid={!field.state.meta.isValid}
+						errors={field.state.meta.errors}
+						display={formatDay(field.state.value) ?? none}>
+						<DateField id={`${baseId}-dateStarted`} value={field.state.value ?? ""} invalid={!field.state.meta.isValid} onBlur={field.handleBlur} onChange={field.handleChange} />
 					</EditRow>
 				)}
-			/>
-			<EditRow
-				{...row("notes")}
-				label={t("anime.notes")}
-				align='start'
-				errors={[errors.notes]}
-				displayClassName='line-clamp-3 whitespace-pre-line'
-				display={notes.trim() ? notes : <span className='text-muted-foreground'>{t("anime.addNote")}</span>}>
-				<Textarea id={`${baseId}-notes`} {...form.register("notes")} />
-			</EditRow>
+			</form.Field>
+			<form.Field name='dateCompleted'>
+				{(field) => (
+					<EditRow
+						{...row("dateCompleted")}
+						label={t("anime.finished")}
+						invalid={!field.state.meta.isValid}
+						errors={field.state.meta.errors}
+						display={formatDay(field.state.value) ?? none}>
+						<DateField id={`${baseId}-dateCompleted`} value={field.state.value ?? ""} invalid={!field.state.meta.isValid} onBlur={field.handleBlur} onChange={field.handleChange} />
+					</EditRow>
+				)}
+			</form.Field>
+			<form.Field name='notes'>
+				{(field) => (
+					<EditRow
+						{...row("notes")}
+						label={t("anime.notes")}
+						align='start'
+						errors={field.state.meta.errors}
+						displayClassName='line-clamp-3 whitespace-pre-line'
+						display={notes.trim() ? notes : <span className='text-muted-foreground'>{t("anime.addNote")}</span>}>
+						<Textarea id={`${baseId}-notes`} {...textInputProps(field)} />
+					</EditRow>
+				)}
+			</form.Field>
 			<h3 className='mt-3 mb-1 text-sm font-semibold'>{t("anime.matching")}</h3>
-			<Controller
-				name='userSynonyms'
-				control={form.control}
-				render={({ field, fieldState }) => (
+			<form.Field name='userSynonyms'>
+				{(field) => (
 					<EditRow
 						{...row("userSynonyms")}
 						label={t("anime.alternativeTitles")}
 						align='start'
-						invalid={fieldState.invalid}
+						invalid={!field.state.meta.isValid}
 						displayClassName='whitespace-normal'
 						display={
 							userTitles.length > 0 ? (
@@ -504,19 +499,27 @@ function MyListRows({ anime }: { anime: AnimeDetail }) {
 						<UserSynonymsField
 							id={`${baseId}-userSynonyms`}
 							defaultTitles={titleStrings(anime.titles).filter((title) => title.toLowerCase() !== anime.title.toLowerCase())}
-							value={field.value}
-							onChange={field.onChange}
-							error={fieldState.error}
+							value={field.state.value}
+							onChange={field.handleChange}
+							errors={field.state.meta.errors}
 						/>
 					</EditRow>
 				)}
-			/>
-			<EditRow {...row("folder")} label={t("anime.folder")} errors={[errors.folder]} display={folder.trim() ? <span title={folder}>{folder}</span> : none}>
-				<AnimeFolderInput id={`${baseId}-folder`} />
-			</EditRow>
-			<EditRow {...row("fansub")} label={t("anime.fansubGroup")} errors={[errors.fansub]} display={fansub.trim() ? fansub : none}>
-				<Input id={`${baseId}-fansub`} {...form.register("fansub")} />
-			</EditRow>
+			</form.Field>
+			<form.Field name='folder'>
+				{(field) => (
+					<EditRow {...row("folder")} label={t("anime.folder")} errors={field.state.meta.errors} display={folder.trim() ? <span title={folder}>{folder}</span> : none}>
+						<AnimeFolderInput id={`${baseId}-folder`} field={field} />
+					</EditRow>
+				)}
+			</form.Field>
+			<form.Field name='fansub'>
+				{(field) => (
+					<EditRow {...row("fansub")} label={t("anime.fansubGroup")} errors={field.state.meta.errors} display={fansub.trim() ? fansub : none}>
+						<Input id={`${baseId}-fansub`} {...textInputProps(field)} />
+					</EditRow>
+				)}
+			</form.Field>
 		</div>
 	);
 }
@@ -550,12 +553,10 @@ function ListEditRow({
 	);
 }
 
-function AnimeFolderInput({ id }: { id: string }) {
+function AnimeFolderInput({ id, field }: { id: string; field: InputField<string> }) {
 	const { t } = useTranslation();
-	const form = useFormContext<AnimeInfoFormInput, unknown, AnimeInfoFormValues>();
 	const scanFolder = trpc.library.scanFolder.useMutation();
-	const folder = useWatch({ control: form.control, name: "folder" });
-	const path = folder.trim();
+	const path = String(field.state.value).trim();
 
 	const scanIfPresent = (next: string) => {
 		const normalized = next.trim();
@@ -567,7 +568,7 @@ function AnimeFolderInput({ id }: { id: string }) {
 
 	return (
 		<InputGroup>
-			<InputGroupInput id={id} {...form.register("folder")} />
+			<InputGroupInput id={id} {...textInputProps(field)} />
 			<InputGroupAddon align='inline-end' className='gap-1'>
 				<Hint content={t("anime.scanFolderHint")}>
 					<InputGroupButton
@@ -589,7 +590,7 @@ function AnimeFolderInput({ id }: { id: string }) {
 							if (!picked) {
 								return;
 							}
-							form.setValue("folder", picked, { shouldDirty: true });
+							field.handleChange(picked);
 							scanIfPresent(picked);
 						});
 					}}>
@@ -620,31 +621,41 @@ function AnimeInfoBody({
 	const service = useActiveService();
 	const { t } = useTranslation();
 	const parsedStatus = listStatusSchema.safeParse(anime.status);
-	const form = useForm<AnimeInfoFormInput, unknown, AnimeInfoFormValues>({
-		resolver: zodResolver(animeInfoFormSchema),
-		defaultValues: {
-			status: parsedStatus.success ? parsedStatus.data : "Plan to watch",
-			progress: anime.episodesWatched ?? 0,
-			notes: anime.notes ?? "",
-			rewatching: Boolean(anime.rewatching),
-			score: anime.score && anime.score > 0 ? anime.score : null,
-			timesRewatched: anime.timesRewatched ?? 0,
-			dateStarted: toDateInput(anime.dateStarted),
-			dateCompleted: toDateInput(anime.dateCompleted),
-			folder: anime.folder ?? "",
-			fansub: anime.fansub ?? "",
-			userSynonyms: anime.userSynonyms ?? "",
-		},
-	});
+	// held in state: useForm re-applies its options every render, so a literal would undo reset(saved)
+	const [defaultValues, setDefaultValues] = useState<AnimeInfoFormInput>(() => ({
+		status: parsedStatus.success ? parsedStatus.data : "Plan to watch",
+		progress: anime.episodesWatched ?? 0,
+		notes: anime.notes ?? "",
+		rewatching: Boolean(anime.rewatching),
+		score: anime.score && anime.score > 0 ? anime.score : null,
+		timesRewatched: anime.timesRewatched ?? 0,
+		dateStarted: toDateInput(anime.dateStarted),
+		dateCompleted: toDateInput(anime.dateCompleted),
+		folder: anime.folder ?? "",
+		fansub: anime.fansub ?? "",
+		userSynonyms: anime.userSynonyms ?? "",
+	}));
+	const [serverError, setServerError] = useState<string | null>(null);
+	const form = useAnimeInfoFormApi(defaultValues);
 	const setListStatus = (onChange: (value: ListStatus) => void, value: ListStatus) => {
 		onChange(value);
 		if (value === "Completed" && anime.episodes > 0) {
-			form.setValue("progress", anime.episodes, { shouldDirty: true });
+			form.setFieldValue("progress", anime.episodes);
 		}
 	};
 
 	return (
-		<FormProvider {...form}>
+		<AnimeInfoFormContext
+			value={{
+				form,
+				defaultValues,
+				resetTo: (values) => {
+					setDefaultValues(values);
+					form.reset(values);
+				},
+				serverError,
+				setServerError,
+			}}>
 			<div className='flex min-h-0 flex-1 flex-col'>
 				<div className='relative h-40 w-full shrink-0 bg-muted'>
 					<div className='absolute inset-0 overflow-hidden'>
@@ -675,19 +686,17 @@ function AnimeInfoBody({
 						{readOnly ? (
 							<AnimeListAction mediaId={anime.id} onAdded={onAdded} />
 						) : (
-							<Controller
-								control={form.control}
-								name='status'
-								render={({ field }) => (
+							<form.Field name='status'>
+								{(field) => (
 									<AnimeListStatusSelect
-										value={field.value}
+										value={field.state.value}
 										aria-label={t("anime.listStatus")}
 										onValueChange={(value) => {
-											setListStatus(field.onChange, value);
+											setListStatus(field.handleChange, value);
 										}}
 									/>
 								)}
-							/>
+							</form.Field>
 						)}
 						{readOnly ? null : <PlayNextEpisodeButton animeId={anime.id} episodesWatched={anime.episodesWatched ?? 0} episodes={anime.episodes} />}
 						<AnimeStatusNotice
@@ -747,7 +756,7 @@ function AnimeInfoBody({
 				</div>
 			</div>
 			{!readOnly && <AnimeInfoSaveBar animeId={anime.id} />}
-		</FormProvider>
+		</AnimeInfoFormContext>
 	);
 }
 
@@ -756,13 +765,13 @@ function UserSynonymsField({
 	defaultTitles,
 	value,
 	onChange,
-	error,
+	errors,
 }: {
 	id: string;
 	defaultTitles: string[];
 	value: string;
 	onChange: (next: string) => void;
-	error?: { message?: string };
+	errors?: Array<{ message?: string } | undefined>;
 }) {
 	const { t } = useTranslation();
 	const [draft, setDraft] = useState("");
@@ -831,22 +840,21 @@ function UserSynonymsField({
 				</InputGroupAddon>
 			</InputGroup>
 			<FieldDescription>{t("anime.synonymsHint")}</FieldDescription>
-			<FieldError errors={[error]} />
+			<FieldError errors={errors} />
 		</div>
 	);
 }
 
 function AnimeInfoSaveBar({ animeId }: { animeId: number }) {
 	const { t } = useTranslation();
-	const form = useFormContext<AnimeInfoFormInput, unknown, AnimeInfoFormValues>();
-	const { isDirty, isSubmitting, errors, dirtyFields } = useFormState({
-		control: form.control,
-	});
+	const { form, defaultValues, resetTo, serverError, setServerError } = useAnimeInfoForm();
+	const isSubmitting = useStore(form.store, (state) => state.isSubmitting);
+	const values = useStore(form.store, (state) => state.values);
 	const utils = trpc.useUtils();
 	const saveEntry = trpc.anilist.saveEntry.useMutation();
 	const setLocal = trpc.anime.setLocal.useMutation();
-	const changeCount = Object.keys(dirtyFields).length;
-	const serverError = errors.root?.serverError;
+	const changeCount = dirtyFields(values, defaultValues).length;
+	const isDirty = changeCount > 0;
 	const pending = isSubmitting || saveEntry.isPending || setLocal.isPending;
 	const open = isDirty || Boolean(serverError) || pending;
 
@@ -858,7 +866,7 @@ function AnimeInfoSaveBar({ animeId }: { animeId: number }) {
 			</Badge>
 			<div className='flex min-w-0 flex-1 flex-col gap-0.5'>
 				<p className='truncate text-sm font-medium'>{serverError ? t("anime.couldNotSave") : t("anime.unsavedChange", { count: changeCount })}</p>
-				<FieldError errors={[serverError]} />
+				<FieldError errors={serverError ? [{ message: serverError }] : undefined} />
 			</div>
 			<div className='flex shrink-0 items-center gap-2'>
 				<Button
@@ -866,7 +874,7 @@ function AnimeInfoSaveBar({ animeId }: { animeId: number }) {
 					type='button'
 					disabled={pending}
 					onClick={() => {
-						form.clearErrors("root.serverError");
+						setServerError(null);
 						form.reset();
 					}}>
 					{t("common.discard")}
@@ -876,37 +884,38 @@ function AnimeInfoSaveBar({ animeId }: { animeId: number }) {
 					loading={pending}
 					disabled={!isDirty}
 					onClick={() => {
-						void form.handleSubmit(async (data) => {
-							try {
-								await saveEntry.mutateAsync({
-									animeId,
-									status: data.status,
-									progress: data.progress,
-									notes: data.notes,
-									rewatching: data.rewatching,
-									score: data.score ?? null,
-									timesRewatched: data.timesRewatched,
-									dateStarted: data.dateStarted,
-									dateCompleted: data.dateCompleted,
-								});
-								await setLocal.mutateAsync({
-									id: animeId,
-									folder: data.folder,
-									fansub: data.fansub,
-									userSynonyms: data.userSynonyms,
-								});
-								form.reset({
-									...data,
-									dateStarted: data.dateStarted ?? "",
-									dateCompleted: data.dateCompleted ?? "",
-								});
-								void invalidateAnimeQueries(utils, "entrySaved", animeId);
-							} catch (error) {
-								form.setError("root.serverError", {
-									message: error instanceof Error ? error.message : t("anime.couldNotSaveEntry"),
-								});
-							}
-						})();
+						setServerError(null);
+						void form.handleSubmit({
+							onValid: async (data) => {
+								try {
+									await saveEntry.mutateAsync({
+										animeId,
+										status: data.status,
+										progress: data.progress,
+										notes: data.notes,
+										rewatching: data.rewatching,
+										score: data.score ?? null,
+										timesRewatched: data.timesRewatched,
+										dateStarted: data.dateStarted,
+										dateCompleted: data.dateCompleted,
+									});
+									await setLocal.mutateAsync({
+										id: animeId,
+										folder: data.folder,
+										fansub: data.fansub,
+										userSynonyms: data.userSynonyms,
+									});
+									resetTo({
+										...data,
+										dateStarted: data.dateStarted ?? "",
+										dateCompleted: data.dateCompleted ?? "",
+									});
+									void invalidateAnimeQueries(utils, "entrySaved", animeId);
+								} catch (error) {
+									setServerError(error instanceof Error ? error.message : t("anime.couldNotSaveEntry"));
+								}
+							},
+						});
 					}}>
 					{t("common.save")}
 				</Button>

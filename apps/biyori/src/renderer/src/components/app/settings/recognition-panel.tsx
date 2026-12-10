@@ -95,7 +95,7 @@ function providerLabel(id: string): string {
 
 import { SettingsCheckbox } from "@/mainview/components/app/settings/settings-checkbox";
 import { SettingsFieldError } from "@/mainview/components/app/settings/settings-field-error";
-import { numberInputProps, textInputProps, useSettingsForm } from "@/mainview/components/app/settings/settings-form-context";
+import { useSettingsForm } from "@/mainview/components/app/settings/settings-form-context";
 import { SettingsPageNav } from "@/mainview/components/app/settings/settings-page-nav";
 import { SettingsSectionCard } from "@/mainview/components/app/settings/settings-section-card";
 import { Checkbox } from "@/mainview/components/ui/checkbox";
@@ -103,6 +103,7 @@ import { Field, FieldLabel } from "@/mainview/components/ui/field";
 import { Input } from "@/mainview/components/ui/input";
 import { ScrollArea } from "@/mainview/components/ui/scroll-area";
 import { Textarea } from "@/mainview/components/ui/textarea";
+import { numberInputProps, textInputProps } from "@/mainview/lib/form-inputs";
 
 /** Keeps the options' own order, so unchecking and checking again gives back the same list (and no false unsaved change). */
 function toggleId(options: readonly { id: string }[], ids: string[], id: string, checked: boolean): string[] {

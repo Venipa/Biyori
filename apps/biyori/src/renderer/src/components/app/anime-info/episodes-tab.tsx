@@ -1,9 +1,9 @@
 import { useTranslation } from "@biyori/translations/react";
+import { useStore } from "@tanstack/react-form";
 import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
-import { useFormContext, useWatch } from "react-hook-form";
-import type { AnimeInfoFormInput, AnimeInfoFormValues } from "@/lib/schemas/anime-list-entry";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from "@/mainview/components/ui/dropdown-menu";
+import { useAnimeInfoForm } from "@/mainview/components/app/anime-info/info-form";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from "@/mainview/components/ui/dropdown-menu";
 import { Input } from "@/mainview/components/ui/input";
 import { useAnimeInfoNav } from "@/mainview/lib/anime-info-nav";
 import { type EpisodeState, episodeGrid, episodeState } from "@/mainview/lib/episode-grid";
@@ -29,8 +29,8 @@ export function AnimeEpisodesTab({
 	const navigate = useNavigate();
 	const nav = useAnimeInfoNav();
 	const utils = trpc.useUtils();
-	const form = useFormContext<AnimeInfoFormInput, unknown, AnimeInfoFormValues>();
-	const progressValue = useWatch({ control: form.control, name: "progress" });
+	const { form } = useAnimeInfoForm();
+	const progressValue = useStore(form.store, (state) => state.values.progress);
 	const progress = readOnly || typeof progressValue !== "number" ? 0 : progressValue;
 	const files = trpc.library.episodes.useQuery({ animeId: anime.id });
 	const playEpisode = trpc.library.playEpisode.useMutation();
@@ -108,24 +108,26 @@ export function AnimeEpisodesTab({
 					{episode}
 				</DropdownMenuTrigger>
 				<DropdownMenuContent className='w-auto'>
-					<DropdownMenuLabel>{label}</DropdownMenuLabel>
-					{readOnly ? null : (
+					<DropdownMenuGroup>
+						<DropdownMenuLabel>{label}</DropdownMenuLabel>
+						{readOnly ? null : (
+							<DropdownMenuItem
+								onClick={() => {
+									form.setFieldValue("progress", episode);
+								}}>
+								{t("anime.setProgressTo", { episode })}
+							</DropdownMenuItem>
+						)}
 						<DropdownMenuItem
 							onClick={() => {
-								form.setValue("progress", episode, { shouldDirty: true });
+								void searchTorrents.mutateAsync({ title: anime.title }).then(() => {
+									nav.close();
+									void navigate({ to: "/app/torrents" });
+								});
 							}}>
-							{t("anime.setProgressTo", { episode })}
+							{t("anime.searchTorrents")}
 						</DropdownMenuItem>
-					)}
-					<DropdownMenuItem
-						onClick={() => {
-							void searchTorrents.mutateAsync({ title: anime.title }).then(() => {
-								nav.close();
-								void navigate({ to: "/app/torrents" });
-							});
-						}}>
-						{t("anime.searchTorrents")}
-					</DropdownMenuItem>
+					</DropdownMenuGroup>
 				</DropdownMenuContent>
 			</DropdownMenu>,
 		);
