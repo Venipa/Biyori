@@ -90,7 +90,14 @@ export function SettingsChrome({ children, overlay }: { children: ReactNode; ove
 		if (!cardSearch) {
 			return;
 		}
-		document.getElementById(settingsCardElementId(cardSearch))?.scrollIntoView({ behavior: "smooth", block: "start" });
+		const card = document.getElementById(settingsCardElementId(cardSearch));
+		const viewport = cardsRef.current?.closest<HTMLElement>("[data-slot=scroll-area-viewport]");
+		if (!card || !viewport) {
+			return;
+		}
+		// scroll only the settings viewport: scrollIntoView also scrolls the overflow-hidden shells above it when the last card can't reach the top
+		const top = card.getBoundingClientRect().top - viewport.getBoundingClientRect().top + viewport.scrollTop - Number.parseFloat(getComputedStyle(card).scrollMarginTop || "0");
+		viewport.scrollTo({ top, behavior: "smooth" });
 	}, [cardSearch]);
 
 	useEffect(() => {
