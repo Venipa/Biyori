@@ -76,6 +76,17 @@ fn contains_word(hay: &str, needle: &str) -> bool {
 	false
 }
 
+/** A player window with no media open: its caption is only the player's name ("mpv.net", "VLC media player", "SMPlayer" for smplayer.exe) or "No file - mpv". */
+pub fn is_idle_player_title(title: &str, process: &str) -> bool {
+	let rest = crate::parse::strip_player_suffix(title).to_ascii_lowercase();
+	let squashed: String = rest.chars().filter(char::is_ascii_alphanumeric).collect();
+	rest.is_empty()
+		|| rest == "no file"
+		|| crate::parse::player_markers().any(|marker| rest == marker)
+		// prefix so "PotPlayer" covers potplayermini64; 4+ chars so a short show title ("K") is never taken for kmplayer
+		|| (squashed.len() >= 4 && process_key(process).replace(|ch: char| !ch.is_ascii_alphanumeric(), "").starts_with(&squashed))
+}
+
 pub fn looks_like_playback_title(title: &str) -> bool {
 	let t = title.trim();
 	if t.len() < 8 {
@@ -502,6 +513,28 @@ pub fn query_unix_mpv(pid: u32) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
+	#[test]
+	fn idle_player_captions_have_no_title() {
+		for (idle, process) in [
+			("mpv.net", "mpvnet.exe"),
+			("mpv", "mpv"),
+			("No file - mpv", "mpv"),
+			("VLC media player", "vlc.exe"),
+			("  ", "vlc"),
+			("MPC-HC", "mpc-hc64"),
+			("SMPlayer", "smplayer.exe"),
+			("Zoom Player", "zoomplayer"),
+			("Jellyfin Media Player", "JellyfinMediaPlayer.exe"),
+			("PotPlayer", "PotPlayerMini64.exe"),
+		] {
+			assert!(super::is_idle_player_title(idle, process), "{idle}");
+		}
+		for playing in ["[Erai-raws] Show - 05.mkv - mpv.net", "Show 05 - VLC media player", "Frieren - 07", "Plex"] {
+			assert!(!super::is_idle_player_title(playing, "smplayer"), "{playing}");
+		}
+		assert!(!super::is_idle_player_title("K", "kmplayer"));
+	}
+
 	use super::{
 		browser_media_ok, choose_browser_title, extract_file_path, file_path_from_cmd,
 		looks_like_playback_title, name_allowed, normalize_browser_title, pick_hit,

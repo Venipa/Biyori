@@ -1,5 +1,5 @@
 use super::shared::{
-	browser_media_ok, choose_browser_title, classify_player, extract_file_path, pick_hit, process_key, query_mpv_json,
+	browser_media_ok, choose_browser_title, classify_player, extract_file_path, is_idle_player_title, pick_hit, process_key, query_mpv_json,
 };
 use crate::types::{NowPlaying, NowPlayingInput};
 use std::collections::HashMap;
@@ -253,7 +253,7 @@ pub fn now_playing(input: NowPlayingInput) -> Option<NowPlaying> {
 		}
 		let title = if is_browser {
 			choose_browser_title(&row.title, &[], &input)
-		} else if row.title.trim().is_empty() {
+		} else if is_idle_player_title(&row.title, &key) {
 			None
 		} else {
 			Some(row.title.clone())
@@ -270,6 +270,10 @@ pub fn now_playing(input: NowPlayingInput) -> Option<NowPlaying> {
 				}
 			})
 		};
+		// idle player (no file open): nothing to recognize, so it must not show as "Unknown title"
+		if !is_browser && title.is_none() && file_path.is_none() {
+			continue;
+		}
 		hits.push(NowPlaying {
 			player: key,
 			window_id,

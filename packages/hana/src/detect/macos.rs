@@ -1,5 +1,5 @@
 use super::shared::{
-	browser_title_ok, classify_player, extract_file_path, file_path_from_cmd, open_media_file, pick_hit, query_unix_mpv,
+	browser_title_ok, classify_player, extract_file_path, is_idle_player_title, file_path_from_cmd, open_media_file, pick_hit, query_unix_mpv,
 };
 use crate::types::{NowPlaying, NowPlayingInput};
 use core_foundation::base::{CFType, TCFType};
@@ -101,10 +101,15 @@ pub fn now_playing(input: NowPlayingInput) -> Option<NowPlaying> {
 				.or_else(|| file_path_from_cmd(proc.cmd()))
 				.or_else(|| open_media_file(row.pid))
 		};
+		let title = (is_browser || !is_idle_player_title(&row.title, &name)).then_some(row.title);
+		// idle player (no file open): nothing to recognize
+		if title.is_none() && file_path.is_none() {
+			continue;
+		}
 		hits.push(NowPlaying {
 			player: key,
 			window_id: row.id.to_string(),
-			title: Some(row.title),
+			title,
 			file_path,
 			url: None,
 			foreground: row.foreground,
@@ -131,6 +136,9 @@ pub fn now_playing(input: NowPlayingInput) -> Option<NowPlaying> {
 		let file_path = ipc
 			.or_else(|| file_path_from_cmd(proc.cmd()))
 			.or_else(|| open_media_file(pid_u32));
+		if file_path.is_none() {
+			continue;
+		}
 		hits.push(NowPlaying {
 			player: key,
 			window_id: pid_u32.to_string(),
