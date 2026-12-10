@@ -19,6 +19,7 @@ import {
 import { Button } from "@/mainview/components/ui/button";
 import { Checkbox } from "@/mainview/components/ui/checkbox";
 import { FieldDescription, FieldGroup } from "@/mainview/components/ui/field";
+import { ScrollArea } from "@/mainview/components/ui/scroll-area";
 import { Separator } from "@/mainview/components/ui/separator";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/mainview/components/ui/table";
 import { cn } from "@/mainview/lib/utils";
@@ -97,61 +98,63 @@ export function TorrentFiltersTab() {
 			<FormCheckbox control={form.control} name='torrentFilterEnabled' id={filterId} label={t("settings.torrents.filters.enable")} />
 			<FieldDescription>{t("settings.torrents.filters.hint")}</FieldDescription>
 			<div className={cn("flex flex-col gap-2", !enabled && "pointer-events-none opacity-50")}>
-				<Table containerClassName='max-h-80 overflow-y-auto rounded-md border'>
-					<TableHeader>
-						<TableRow>
-							<TableHead className='w-8' />
-							<TableHead>{t("settings.torrents.filters.name")}</TableHead>
-							<TableHead className='text-right'>{t("settings.torrents.filters.appliesTo")}</TableHead>
-						</TableRow>
-					</TableHeader>
-					<TableBody>
-						{filters.fields.map((row, index) => (
-							<TableRow
-								key={row.id}
-								data-state={selected === index ? "selected" : undefined}
-								className='cursor-pointer'
-								onClick={() => {
-									setSelectedIndex(index);
-								}}
-								onDoubleClick={() => {
-									setSelectedIndex(index);
-									setWizard({ kind: "edit", filter: row });
-								}}
-								onKeyDown={(event) => {
-									if (event.key === "Delete" && selected === index) {
-										filters.remove(index);
-										setSelectedIndex(null);
-									}
-								}}>
-								<TableCell>
-									<Checkbox
-										aria-label={t("settings.torrents.filters.enableNamed", { name: row.name ? defaultFilterName(row.name) : t("settings.torrents.filters.filterFallback") })}
-										checked={row.enabled}
-										onCheckedChange={(checked) => {
-											filters.update(index, {
-												...row,
-												enabled: checked === true,
-											});
-										}}
-										onClick={(event) => {
-											event.stopPropagation();
-										}}
-									/>
-								</TableCell>
-								<TableCell>
-									<span className='flex items-center gap-2'>
-										<FilterActionIcon action={row.action} />
-										<span className='truncate'>{row.name ? defaultFilterName(row.name) : t("settings.torrents.filters.unnamed")}</span>
-									</span>
-								</TableCell>
-								<TableCell className='text-right text-muted-foreground'>
-									{row.animeIds.length === 0 ? t("settings.torrents.filters.all") : t("settings.torrents.filters.animeCount", { count: row.animeIds.length })}
-								</TableCell>
+				<ScrollArea className='h-auto max-h-80 rounded-md border' viewportClassName='h-auto max-h-80'>
+					<Table containerClassName='overflow-visible'>
+						<TableHeader>
+							<TableRow>
+								<TableHead className='w-8' />
+								<TableHead>{t("settings.torrents.filters.name")}</TableHead>
+								<TableHead className='text-right'>{t("settings.torrents.filters.appliesTo")}</TableHead>
 							</TableRow>
-						))}
-					</TableBody>
-				</Table>
+						</TableHeader>
+						<TableBody>
+							{filters.fields.map((row, index) => (
+								<TableRow
+									key={row.id}
+									data-state={selected === index ? "selected" : undefined}
+									className='cursor-pointer'
+									onClick={() => {
+										setSelectedIndex(index);
+									}}
+									onDoubleClick={() => {
+										setSelectedIndex(index);
+										setWizard({ kind: "edit", filter: row });
+									}}
+									onKeyDown={(event) => {
+										if (event.key === "Delete" && selected === index) {
+											filters.remove(index);
+											setSelectedIndex(null);
+										}
+									}}>
+									<TableCell>
+										<Checkbox
+											aria-label={t("settings.torrents.filters.enableNamed", { name: row.name ? defaultFilterName(row.name) : t("settings.torrents.filters.filterFallback") })}
+											checked={row.enabled}
+											onCheckedChange={(checked) => {
+												filters.update(index, {
+													...row,
+													enabled: checked === true,
+												});
+											}}
+											onClick={(event) => {
+												event.stopPropagation();
+											}}
+										/>
+									</TableCell>
+									<TableCell>
+										<span className='flex items-center gap-2'>
+											<FilterActionIcon action={row.action} />
+											<span className='truncate'>{row.name ? defaultFilterName(row.name) : t("settings.torrents.filters.unnamed")}</span>
+										</span>
+									</TableCell>
+									<TableCell className='text-right text-muted-foreground'>
+										{row.animeIds.length === 0 ? t("settings.torrents.filters.all") : t("settings.torrents.filters.animeCount", { count: row.animeIds.length })}
+									</TableCell>
+								</TableRow>
+							))}
+						</TableBody>
+					</Table>
+				</ScrollArea>
 				<div className='flex items-center gap-1'>
 					<Button
 						type='button'

@@ -101,6 +101,7 @@ import { FormCheckbox } from "@/mainview/components/app/shared/form-checkbox";
 import { Checkbox } from "@/mainview/components/ui/checkbox";
 import { Field, FieldLabel } from "@/mainview/components/ui/field";
 import { Input } from "@/mainview/components/ui/input";
+import { ScrollArea } from "@/mainview/components/ui/scroll-area";
 import { Textarea } from "@/mainview/components/ui/textarea";
 
 function toggleId(ids: string[], id: string, checked: boolean): string[] {
@@ -201,43 +202,45 @@ function MediaPlayersFields() {
 					const selectedSet = new Set(selected);
 					const allOn = MEDIA_PLAYERS.every((player) => selectedSet.has(player.id));
 					return (
-						<ul className='max-h-72 overflow-auto rounded-md border bg-background p-2' data-disabled={!playersEnabled || undefined}>
-							<li className='border-b pb-1'>
-								<Field orientation='horizontal'>
-									<Checkbox
-										id={playersAllId}
-										disabled={!playersEnabled}
-										checked={allOn}
-										onCheckedChange={(checked) => {
-											field.onChange(checked === true ? MEDIA_PLAYERS.map((player) => player.id) : []);
-										}}
-									/>
-									<FieldLabel htmlFor={playersAllId} className='font-normal'>
-										{t("settings.recognition.selectAll")}
-									</FieldLabel>
-								</Field>
-							</li>
-							{MEDIA_PLAYERS.map((player) => {
-								const itemId = `${playersAllId}-${player.id}`;
-								return (
-									<li key={player.id} className='pl-4'>
-										<Field orientation='horizontal'>
-											<Checkbox
-												id={itemId}
-												disabled={!playersEnabled}
-												checked={selectedSet.has(player.id)}
-												onCheckedChange={(checked) => {
-													field.onChange(toggleId(selected, player.id, checked === true));
-												}}
-											/>
-											<FieldLabel htmlFor={itemId} className='font-normal'>
-												{playerLabel(player.id)}
-											</FieldLabel>
-										</Field>
-									</li>
-								);
-							})}
-						</ul>
+						<ScrollArea className='h-auto max-h-72 rounded-md border bg-background' viewportClassName='h-auto max-h-72'>
+							<ul className='p-2' data-disabled={!playersEnabled || undefined}>
+								<li className='border-b pb-1'>
+									<Field orientation='horizontal'>
+										<Checkbox
+											id={playersAllId}
+											disabled={!playersEnabled}
+											checked={allOn}
+											onCheckedChange={(checked) => {
+												field.onChange(checked === true ? MEDIA_PLAYERS.map((player) => player.id) : []);
+											}}
+										/>
+										<FieldLabel htmlFor={playersAllId} className='font-normal'>
+											{t("settings.recognition.selectAll")}
+										</FieldLabel>
+									</Field>
+								</li>
+								{MEDIA_PLAYERS.map((player) => {
+									const itemId = `${playersAllId}-${player.id}`;
+									return (
+										<li key={player.id} className='pl-4'>
+											<Field orientation='horizontal'>
+												<Checkbox
+													id={itemId}
+													disabled={!playersEnabled}
+													checked={selectedSet.has(player.id)}
+													onCheckedChange={(checked) => {
+														field.onChange(toggleId(selected, player.id, checked === true));
+													}}
+												/>
+												<FieldLabel htmlFor={itemId} className='font-normal'>
+													{playerLabel(player.id)}
+												</FieldLabel>
+											</Field>
+										</li>
+									);
+								})}
+							</ul>
+						</ScrollArea>
 					);
 				}}
 			/>
@@ -262,43 +265,45 @@ function StreamingFields() {
 					const selectedSet = new Set(selected);
 					const allOn = STREAMING_PROVIDERS.every((provider) => selectedSet.has(provider.id));
 					return (
-						<ul className='max-h-72 overflow-auto rounded-md border bg-background p-2'>
-							<li className='border-b pb-1'>
-								<Field orientation='horizontal'>
-									<Checkbox
-										id={streamAllId}
-										disabled={!streamingEnabled}
-										checked={allOn}
-										onCheckedChange={(checked) => {
-											field.onChange(checked === true ? STREAMING_PROVIDERS.map((provider) => provider.id) : []);
-										}}
-									/>
-									<FieldLabel htmlFor={streamAllId} className='font-normal'>
-										{t("settings.recognition.selectAll")}
-									</FieldLabel>
-								</Field>
-							</li>
-							{STREAMING_PROVIDERS.map((provider) => {
-								const itemId = `${streamAllId}-${provider.id}`;
-								return (
-									<li key={provider.id} className='pl-4'>
-										<Field orientation='horizontal'>
-											<Checkbox
-												id={itemId}
-												disabled={!streamingEnabled}
-												checked={selectedSet.has(provider.id)}
-												onCheckedChange={(checked) => {
-													field.onChange(toggleId(selected, provider.id, checked === true));
-												}}
-											/>
-											<FieldLabel htmlFor={itemId} className='font-normal'>
-												{providerLabel(provider.id)}
-											</FieldLabel>
-										</Field>
-									</li>
-								);
-							})}
-						</ul>
+						<ScrollArea className='h-auto max-h-72 rounded-md border bg-background' viewportClassName='h-auto max-h-72'>
+							<ul className='p-2'>
+								<li className='border-b pb-1'>
+									<Field orientation='horizontal'>
+										<Checkbox
+											id={streamAllId}
+											disabled={!streamingEnabled}
+											checked={allOn}
+											onCheckedChange={(checked) => {
+												field.onChange(checked === true ? STREAMING_PROVIDERS.map((provider) => provider.id) : []);
+											}}
+										/>
+										<FieldLabel htmlFor={streamAllId} className='font-normal'>
+											{t("settings.recognition.selectAll")}
+										</FieldLabel>
+									</Field>
+								</li>
+								{STREAMING_PROVIDERS.map((provider) => {
+									const itemId = `${streamAllId}-${provider.id}`;
+									return (
+										<li key={provider.id} className='pl-4'>
+											<Field orientation='horizontal'>
+												<Checkbox
+													id={itemId}
+													disabled={!streamingEnabled}
+													checked={selectedSet.has(provider.id)}
+													onCheckedChange={(checked) => {
+														field.onChange(toggleId(selected, provider.id, checked === true));
+													}}
+												/>
+												<FieldLabel htmlFor={itemId} className='font-normal'>
+													{providerLabel(provider.id)}
+												</FieldLabel>
+											</Field>
+										</li>
+									);
+								})}
+							</ul>
+						</ScrollArea>
 					);
 				}}
 			/>

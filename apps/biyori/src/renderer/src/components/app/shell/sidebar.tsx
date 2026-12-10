@@ -316,17 +316,17 @@ function SettingsNavItems({ pathname }: { pathname: string }) {
 						</Link>
 					);
 				}
+				// the group row opens its first page itself, so that page gets no row of its own
+				const firstHref = settingsSectionHref(item.id, children[0].id);
 				return (
 					<div key={item.id} className='relative isolate flex flex-col gap-px'>
 						{groupActive ? highlight("settings-nav-group") : null}
-						<Link
-							to={settingsSectionHref(item.id, children[0].id)}
-							{...navItemProps(false)}
-							className={cn(navItemClass, groupActive && "text-sidebar-accent-foreground hover:bg-transparent")}>
+						<Link to={firstHref} {...navItemProps(pathname === firstHref)} className={cn(rowClass, groupActive && "text-sidebar-accent-foreground")}>
+							{pathname === firstHref ? highlight("settings-nav-row") : null}
 							<item.icon />
 							<span className='flex-1 truncate'>{sectionCopy(item.id).label}</span>
 						</Link>
-						{children.map((child) => {
+						{children.slice(1).map((child) => {
 							const href = settingsSectionHref(item.id, child.id);
 							const isActive = pathname === href;
 							return (
