@@ -5,10 +5,11 @@ describe("parseScoreFormat", () => {
 	test("keeps known formats", () => {
 		expect(parseScoreFormat("POINT_10_DECIMAL")).toBe("POINT_10_DECIMAL");
 		expect(parseScoreFormat("POINT_5")).toBe("POINT_5");
+		expect(parseScoreFormat("POINT_3")).toBe("POINT_3");
 	});
 
-	test("maps unknown and 3-point to 100", () => {
-		expect(parseScoreFormat("POINT_3")).toBe(DEFAULT_SCORE_FORMAT);
+	test("maps unknown to 100", () => {
+		expect(parseScoreFormat("POINT_7")).toBe(DEFAULT_SCORE_FORMAT);
 		expect(parseScoreFormat(null)).toBe(DEFAULT_SCORE_FORMAT);
 	});
 });
@@ -37,6 +38,13 @@ describe("score conversion", () => {
 		expect(rawToDisplay(80, "POINT_5")).toBe(4);
 		expect(displayToRaw(4, "POINT_5")).toBe(80);
 		expect(formatScore(80, "POINT_5")).toBe("4/5");
+	});
+
+	test("roundtrips 3-point smileys on Taiga's bands", () => {
+		expect([1, 35, 36, 60, 61, 100].map((raw) => rawToDisplay(raw, "POINT_3"))).toEqual([1, 1, 2, 2, 3, 3]);
+		expect([1, 2, 3].map((display) => displayToRaw(display, "POINT_3"))).toEqual([35, 60, 85]);
+		expect([35, 60, 85].map((raw) => formatScore(raw, "POINT_3"))).toEqual([":(", ":|", ":)"]);
+		expect(scoreScale("POINT_3")).toEqual({ max: 3, step: 1 });
 	});
 
 	test("clears empty scores", () => {

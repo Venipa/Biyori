@@ -20,8 +20,18 @@ export function marksEpisodeAdvanced(current: { episodesWatched: number; rewatch
 	return payload.progress > current.episodesWatched;
 }
 
+/** Progress the next episode counts from; a rewatch of a finished series starts over at 0. */
+function baseProgress(match: ProgressMatch): number {
+	return match.rewatching && match.episodes > 0 && match.episodesWatched >= match.episodes ? 0 : match.episodesWatched;
+}
+
+/** Taiga's update_decision: a file starting past the next episode always asks, whatever askToConfirmUpdate says. */
+export function isSkipAhead(match: ProgressMatch, lowestEpisode: number): boolean {
+	return lowestEpisode > baseProgress(match) + 1;
+}
+
 export function canApplyProgress(match: ProgressMatch, episode: number, settings: Pick<AppSettings, "ignoreOutOfRangeEpisode">): boolean {
-	const progress = match.rewatching && match.episodes > 0 && match.episodesWatched >= match.episodes ? 0 : match.episodesWatched;
+	const progress = baseProgress(match);
 	if (episode <= progress) {
 		return false;
 	}
@@ -46,8 +56,14 @@ export function progressPayload(match: ProgressMatch, episode: number): QueuePay
 		rewatching: completedRewatch ? false : undefined,
 		timesRewatched: completedRewatch ? match.timesRewatched + 1 : undefined,
 		dateStarted: episode >= 1 && !match.dateStarted ? localIsoDate() : undefined,
-		dateCompleted: finished ? localIsoDate() : undefined,
+		// Taiga keeps the first completion date; a finished rewatch must not overwrite it
+		dateCompleted: finished && !match.dateCompleted ? localIsoDate() : undefined,
 	};
+}
+
+/** An extra (creditless OP/ED, PV) is never matched, and would otherwise notify on every play. */
+export function unrecognizedNotice(match: unknown, parsed: { extra: boolean }, settings: Pick<AppSettings, "notifyOnUnrecognized">): boolean {
+	return !match && !parsed.extra && settings.notifyOnUnrecognized;
 }
 
 export function withAppliedProgress<T extends ProgressMatch>(match: T, episode: number): T {

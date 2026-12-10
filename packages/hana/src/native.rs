@@ -162,6 +162,7 @@ fn parsed_for_match(input: &MatchInput) -> Parsed {
 		video_term: String::new(),
 		release_version: 1,
 		file_extension: String::new(),
+		extra: false,
 	}
 }
 

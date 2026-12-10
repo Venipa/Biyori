@@ -32,6 +32,11 @@ describe("parsePlayback", () => {
 		});
 	});
 
+	test("keeps the title of an ending but drops its episode", async () => {
+		const parsed = await parsePlayback(media({ title: "[Group] Bocchi the Rock! - NCED 01 (1080p).mkv" }));
+		expect(parsed).toMatchObject({ title: "Bocchi the Rock!", episode: null, extra: true });
+	});
+
 	test("parses a TVDB-style Bleach S17E47 filename as season 17 episode 47", async () => {
 		const parsed = await parsePlayback(
 			media({

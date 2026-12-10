@@ -37,6 +37,8 @@ pub struct Parsed {
 	pub release_version: i32,
 	#[napi(js_name = "fileExtension")]
 	pub file_extension: String,
+	/// Opening/ending/preview (NCOP, NCED, PV…): not a list episode.
+	pub extra: bool,
 }
 
 #[napi(object)]

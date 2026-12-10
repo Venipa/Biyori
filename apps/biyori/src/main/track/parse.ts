@@ -35,7 +35,9 @@ export async function parsePlayback(media: NowPlayingMedia, options: ParsePlayba
 			rawTitle: parsed.rawTitle,
 			season: parsed.season,
 			year: parsed.year,
-			episode: parsed.episode,
+			episode: parsed.extra ? null : parsed.episode,
+			episodeLow: parsed.extra ? null : parsed.episodeLow,
+			extra: parsed.extra,
 			group: parsed.group,
 			filePath: media.filePath,
 		};

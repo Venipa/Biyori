@@ -29,6 +29,8 @@ export type ParseResult = {
 	videoTerm: string;
 	releaseVersion: number;
 	fileExtension: string;
+	/** opening/ending/preview, not a list episode */
+	extra: boolean;
 };
 
 export type ScanHit = {

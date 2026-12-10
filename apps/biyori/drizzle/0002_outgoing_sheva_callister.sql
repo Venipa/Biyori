@@ -1,0 +1,1 @@
+ALTER TABLE `list_entry` ADD `private` integer DEFAULT 0 NOT NULL;

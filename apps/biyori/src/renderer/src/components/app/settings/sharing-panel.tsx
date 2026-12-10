@@ -1,11 +1,16 @@
+import { Collapsible } from "@base-ui/react/collapsible";
 import { useTranslation } from "@biyori/translations/react";
+import { ChevronRightIcon } from "lucide-react";
 import { useId } from "react";
+import { type WebhookEvent, webhookBody } from "@/lib/webhook-body";
 import { SettingsCheckbox } from "@/mainview/components/app/settings/settings-checkbox";
 import { SettingsFieldError } from "@/mainview/components/app/settings/settings-field-error";
 import { useSettingsForm } from "@/mainview/components/app/settings/settings-form-context";
 import { SettingsSectionCard } from "@/mainview/components/app/settings/settings-section-card";
 import { Field, FieldDescription, FieldLabel } from "@/mainview/components/ui/field";
 import { Input } from "@/mainview/components/ui/input";
+import { ScrollArea } from "@/mainview/components/ui/scroll-area";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/mainview/components/ui/tabs";
 import { numberInputProps, textInputProps } from "@/mainview/lib/form-inputs";
 
 export function SharingPanel() {
@@ -15,6 +20,7 @@ export function SharingPanel() {
 	const httpId = useId();
 	const portId = useId();
 	const clientId = useId();
+	const webhookId = useId();
 	const { form } = useSettingsForm();
 
 	return (
@@ -38,7 +44,62 @@ export function SharingPanel() {
 					<SettingsFieldError name='httpPort' />
 				</Field>
 				<FieldDescription>{t("settings.sharing.httpHint")}</FieldDescription>
+				<Field>
+					<FieldLabel htmlFor={webhookId}>{t("settings.sharing.webhookUrl")}</FieldLabel>
+					<form.Field name='webhookUrl'>{(field) => <Input id={webhookId} type='url' placeholder='https://example.com/hook' {...textInputProps(field)} />}</form.Field>
+					<SettingsFieldError name='webhookUrl' />
+					<FieldDescription>{t("settings.sharing.webhookHint")}</FieldDescription>
+					<WebhookExamples />
+				</Field>
 			</SettingsSectionCard>
 		</>
+	);
+}
+
+const EXAMPLE_EVENTS: WebhookEvent[] = ["playing", "stopped", "updated"];
+const EXAMPLE_ANIME = { id: 154587, title: "Sousou no Frieren", episodes: 28, coverUrl: "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx154587.jpg" };
+const EXAMPLE_NOW = new Date("2026-01-10T20:15:00Z");
+
+// built with the same function the main process posts with, so the examples can't drift from the real payload
+function exampleBody(event: WebhookEvent): string {
+	const playing = event === "playing";
+	const body = webhookBody({
+		event,
+		service: "anilist",
+		anime: EXAMPLE_ANIME,
+		entry: event === "stopped" ? undefined : { status: "Currently watching", progress: playing ? 6 : 7, rewatching: false, score: 9 },
+		episode: playing ? 7 : undefined,
+		now: EXAMPLE_NOW,
+	});
+	return JSON.stringify(body, null, 2);
+}
+
+function WebhookExamples() {
+	const { t } = useTranslation();
+	return (
+		<Collapsible.Root>
+			<Collapsible.Trigger className='group/ex inline-flex items-center gap-1 text-xs text-muted-foreground outline-none hover:text-foreground focus-visible:text-foreground'>
+				<ChevronRightIcon className='size-3.5 transition-transform group-data-[panel-open]/ex:rotate-90' />
+				{t("settings.sharing.webhookExamples")}
+			</Collapsible.Trigger>
+			<Collapsible.Panel className='pt-2'>
+				<Tabs defaultValue='playing'>
+					<TabsList>
+						{EXAMPLE_EVENTS.map((event) => (
+							<TabsTrigger key={event} value={event} className='font-mono text-xs'>
+								{event}
+							</TabsTrigger>
+						))}
+					</TabsList>
+					{EXAMPLE_EVENTS.map((event) => (
+						<TabsContent key={event} value={event}>
+							<ScrollArea className='max-h-64 rounded-md border bg-muted/40' viewportClassName='max-h-64'>
+								<pre className='p-3 font-mono text-xs leading-5'>{exampleBody(event)}</pre>
+							</ScrollArea>
+						</TabsContent>
+					))}
+				</Tabs>
+			</Collapsible.Panel>
+		</Collapsible.Root>
 	);
 }

@@ -84,13 +84,29 @@ fn episode_range(elements: &[Element]) -> (Option<i32>, Option<i32>) {
 	(Some(sorted[0]), sorted.last().copied())
 }
 
+// Taiga's isValidEpisodeType keywords
+const EXTRA_TYPES: &[&str] = &["op", "opening", "ncop", "ed", "ending", "nced", "preview", "pv"];
+
+fn is_extra(elements: &[Element]) -> bool {
+	elements
+		.iter()
+		.filter(|element| element.kind == ElementKind::Type)
+		.any(|element| EXTRA_TYPES.iter().any(|keyword| element.value.eq_ignore_ascii_case(keyword)))
+}
+
 pub fn elements_to_parsed(elements: &[Element]) -> Option<Parsed> {
 	let title = elements
 		.iter()
 		.find(|element| element.kind == ElementKind::Title)
 		.map(|element| element.value.trim().to_string())
 		.filter(|title| !title.is_empty())?;
-	let (low, high) = episode_range(elements);
+	// Taiga's moveFractionalEpisodeToTitle: "07.5" is a recap/special, so it must not count as episode 7
+	let fractional = first_kind(elements, ElementKind::Episode).filter(|number| number.contains('.'));
+	let title = match fractional {
+		Some(number) => format!("{title} Episode {number}"),
+		None => title,
+	};
+	let (low, high) = if fractional.is_some() { (None, None) } else { episode_range(elements) };
 	let season = elements
 		.iter()
 		.find(|element| element.kind == ElementKind::Season)
@@ -117,6 +133,8 @@ pub fn elements_to_parsed(elements: &[Element]) -> Option<Parsed> {
 		file_extension: first_kind(elements, ElementKind::FileExtension)
 			.unwrap_or("")
 			.to_ascii_lowercase(),
+		// flagged as an extra too: a long title would still fuzzy-match and get episode 1
+		extra: fractional.is_some() || is_extra(elements),
 	})
 }
 
@@ -180,6 +198,7 @@ fn to_parse_result(parsed: Parsed) -> Parsed {
 		video_term: parsed.video_term,
 		release_version: parsed.release_version,
 		file_extension: parsed.file_extension,
+		extra: parsed.extra,
 	}
 }
 
@@ -254,6 +273,33 @@ mod tests {
 		assert_eq!(parsed.release_version, 1);
 		assert_eq!(parsed.file_extension, "mkv");
 		assert_eq!(extend_title(&parsed), "BLACK TORCH (2026)");
+	}
+
+	#[test]
+	fn flags_opening_ending_preview_as_extra() {
+		for input in [
+			"[Group] Bocchi the Rock! - NCED 01 (1080p).mkv",
+			"[Group] Bocchi the Rock! - NCOP (1080p).mkv",
+			"[Group] Bocchi the Rock! - PV 02 (1080p).mkv",
+		] {
+			let parsed = parse_filename(input).expect("parse");
+			assert!(parsed.extra, "{input}");
+		}
+		let parsed = parse_filename("[Group] Bocchi the Rock! - 01 (1080p).mkv").expect("parse");
+		assert!(!parsed.extra);
+		assert_eq!(parsed.episode, Some(1));
+	}
+
+	#[test]
+	fn fractional_episode_moves_into_title() {
+		let parsed = parse_filename("[SubsPlease] Sousou no Frieren - 07.5 (1080p).mkv").expect("parse");
+		assert_eq!(parsed.title, "Sousou no Frieren Episode 07.5");
+		assert_eq!((parsed.episode, parsed.episode_low, parsed.episode_high), (None, None, None));
+		assert!(parsed.extra);
+		let parsed = parse_filename("[SubsPlease] Sousou no Frieren - 07 (1080p).mkv").expect("parse");
+		assert_eq!(parsed.title, "Sousou no Frieren");
+		assert_eq!(parsed.episode, Some(7));
+		assert!(!parsed.extra);
 	}
 
 	#[test]

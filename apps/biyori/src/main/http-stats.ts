@@ -1,3 +1,6 @@
+// namespace import: outside Electron (bun tests) the module has no `net` export
+import * as electron from "electron";
+
 const startedAt = Date.now();
 
 let connectionsSucceeded = 0;
@@ -19,7 +22,9 @@ export function connectionCounts(): {
 
 export async function trackedFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
 	try {
-		const response = await fetch(input, init);
+		// net.fetch uses Chromium's stack (system proxy/PAC); bun tests run outside Electron, where net is missing
+		const net = electron.net as typeof electron.net | undefined;
+		const response = net ? await net.fetch(input instanceof URL ? input.href : input, init) : await fetch(input, init);
 		if (response.ok) {
 			connectionsSucceeded += 1;
 		} else {

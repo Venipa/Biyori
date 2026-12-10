@@ -151,6 +151,7 @@ export const anilistMediaListSchema = z.object({
 	progress: z.number().nullable().optional(),
 	repeat: z.number().nullable().optional(),
 	notes: z.string().nullable().optional(),
+	private: z.boolean().nullable().optional(),
 	startedAt: fuzzyDateSchema,
 	completedAt: fuzzyDateSchema,
 	updatedAt: z.number().nullable().optional(),
@@ -481,6 +482,7 @@ export function toListEntryRow(animeId: number, entry: AnilistMediaList): ListEn
 		dateStarted: started,
 		dateCompleted: completed,
 		remoteEntryId: entry.id,
+		private: entry.private ? 1 : 0,
 	};
 }
 

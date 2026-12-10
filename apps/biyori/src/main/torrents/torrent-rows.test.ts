@@ -35,6 +35,7 @@ function candidate(id: number, title: string): Candidate {
 		episodesWatched: 0,
 		status: "Currently watching",
 		rewatching: false,
+		private: false,
 		folder: "",
 		fansub: "",
 		lastAiredEpisode: 0,
@@ -67,6 +68,7 @@ function parsed(episode: number): ParseResult {
 		videoTerm: "",
 		releaseVersion: 1,
 		fileExtension: "mkv",
+		extra: false,
 	};
 }
 

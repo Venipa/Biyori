@@ -167,7 +167,7 @@ pub fn scan_library(input: ScanInput, mut report: impl FnMut(ScanProgress)) -> S
 			);
 		}
 		let display = file.path.to_string_lossy().to_string();
-		if let Some(parsed) = parsed {
+		if let Some(parsed) = parsed.filter(|parsed| !parsed.extra) {
 			if let Some((anime_id, episode)) = match_candidates_with(&parsed, &input.candidates, Some(&display), relations, Some(&index)) {
 				hits.push(ScanHit {
 					path: display,
@@ -212,7 +212,7 @@ pub fn find_episode(input: FindEpisodeInput) -> Option<String> {
 	let candidates = input.candidates.as_deref().unwrap_or(&[]);
 	let relations = input.relations.as_deref().unwrap_or(&[]);
 	for (file, parsed) in files.iter().zip(parsed_files) {
-		let Some(parsed) = parsed else {
+		let Some(parsed) = parsed.filter(|parsed| !parsed.extra) else {
 			continue;
 		};
 		if let Some(anime_id) = input.anime_id {
@@ -418,6 +418,33 @@ mod tests {
 			 |_| {},
 		);
 		assert_eq!(result.files, 1);
+		assert_eq!(result.hits.len(), 1);
+		assert_eq!(result.hits[0].episode, 3);
+		let _ = fs::remove_dir_all(folder);
+	}
+
+	#[test]
+	fn scan_skips_opening_and_ending_files() {
+		let folder = temp_root("extras");
+		write_video(&folder, "Show - 03.mkv", 32);
+		write_video(&folder, "Show - NCED 01.mkv", 32);
+		write_video(&folder, "Show - NCOP 02.mkv", 32);
+		let result = scan_library(
+			ScanInput {
+				roots: vec![folder.to_string_lossy().to_string()],
+				threshold: 1,
+				relations: None,
+				candidates: vec![Candidate {
+					id: 40,
+					names: vec!["show".into()],
+					episodes: 12,
+					folder: None,
+					series_season: None,
+				}],
+			},
+			|_| {},
+		);
+		assert_eq!(result.files, 3);
 		assert_eq!(result.hits.len(), 1);
 		assert_eq!(result.hits[0].episode, 3);
 		let _ = fs::remove_dir_all(folder);

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { extendTitle } from "./extend-title";
-import { rankParsed, rankTitles } from "./match";
+import { normalizeForLookup, rankParsed, rankTitles } from "./match";
 import { redirectIfOutOfRange } from "./redirect";
 import type { TitleCandidate, TitleParts } from "./types";
 
@@ -139,5 +139,32 @@ describe("redirectIfOutOfRange", () => {
 		expect(redirectIfOutOfRange({ id: 2, episodes: 10 }, 47, bang)).toEqual({ id: 2, episode: 7 });
 		expect(redirectIfOutOfRange({ id: 1, episodes: 13 }, 47, bang)).toEqual({ id: 2, episode: 7 });
 		expect(redirectIfOutOfRange({ id: 2, episodes: 10 }, 5, bang)).toEqual({ id: 2, episode: 5 });
+	});
+});
+
+describe("normalizeForLookup", () => {
+	test("folds accents, roman numerals and noise words the same way as hana", () => {
+		expect(normalizeForLookup("Mahōka Kōkō no Rettōsei")).toBe(normalizeForLookup("Mahouka Koukou no Rettousei"));
+		expect(normalizeForLookup("Pokémon Horizons")).toBe(normalizeForLookup("Pokemon Horizons"));
+		expect(normalizeForLookup("Mob Psycho 100 Season 2")).toBe(normalizeForLookup("Mob Psycho 100 II"));
+		expect(normalizeForLookup("Overlord Season 3")).toBe(normalizeForLookup("overlord iii"));
+		expect(normalizeForLookup("Uma Musume Pretty Derby")).toBe(normalizeForLookup("Uma Musume: Pretty Derby (TV)"));
+		expect(normalizeForLookup("Persona 4 the Animation")).toBe(normalizeForLookup("Persona 4"));
+		expect(normalizeForLookup("Kono Oto Tomare! Third Season")).toBe(normalizeForLookup("Kono Oto Tomare! 3rd Season"));
+		expect(normalizeForLookup("Tasogare Otome × Amnesia")).toBe(normalizeForLookup("Tasogare Otome x Amnesia"));
+		expect(normalizeForLookup("Ore & Tsuki")).toBe(normalizeForLookup("Ore and Tsuki"));
+	});
+
+	test("touches whole words only", () => {
+		expect(normalizeForLookup("Vivy: Fluorite Eye's Song")).toBe("vivyfluoriteeyessong");
+		expect(normalizeForLookup("Re:Zero kara Hajimeru Isekai Seikatsu")).toBe("rezerokarahajimeruisekaiseikatsu");
+		expect(normalizeForLookup("Mix: Meisei Story")).toBe("mixmeiseistory");
+		expect(normalizeForLookup("Theatre of Darkness")).toBe("theatreofdarkness");
+	});
+
+	test("ranks the roman-numeral sequel first for a season file", () => {
+		const first: TitleCandidate = { id: 1, names: ["overlord"], episodes: 13, status: "Completed" };
+		const third: TitleCandidate = { id: 3, names: ["overlord iii"], episodes: 13, status: "Plan to watch" };
+		expect(top(parts("Overlord", 3), [first, third])).toBe(3);
 	});
 });

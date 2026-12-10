@@ -15,6 +15,7 @@ function candidate(input: { id: number; title: string; names?: string[]; episode
 		episodesWatched: 3,
 		status: "Currently watching",
 		rewatching: false,
+		private: false,
 		folder: "",
 		fansub: "",
 		lastAiredEpisode: 8,

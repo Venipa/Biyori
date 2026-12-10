@@ -520,6 +520,13 @@ declare module "i18next" {
 						language: string;
 						languageToBeAdded: string;
 						zoom: string;
+						font: string;
+						fontSystemDefault: string;
+						fontSearch: string;
+						fontLoading: string;
+						fontNoneFound: string;
+						fontNotInstalled: string;
+						fontListUnavailable: string;
 						addToListTitle: string;
 						addToListDescription: string;
 						defaultStatus: string;
@@ -577,6 +584,9 @@ declare module "i18next" {
 						enableHttp: string;
 						port: string;
 						httpHint: string;
+						webhookUrl: string;
+						webhookExamples: string;
+						webhookHint: string;
 					};
 					torrents: {
 						sourcesTitle: string;

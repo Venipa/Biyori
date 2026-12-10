@@ -17,6 +17,10 @@ export type ParsedPlayback = {
 	season: number | null;
 	year: number | null;
 	episode: number | null;
+	/** low end of a multi-episode file ("01-02"); null when single or unknown */
+	episodeLow: number | null;
+	/** opening/ending/preview: matched for now playing but never written as progress */
+	extra: boolean;
 	group: string | null;
 	filePath: string | null;
 };
@@ -28,6 +32,7 @@ export type MatchedAnime = Pick<
 	Pick<ListEntry, "episodesWatched" | "status" | "score" | "notes" | "timesRewatched" | "dateStarted" | "dateCompleted"> & {
 		titles: StoredAnimeTitles;
 		rewatching: boolean;
+		private: boolean;
 		genres: string[];
 		producers: string[];
 	};

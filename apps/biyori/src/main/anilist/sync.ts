@@ -1,5 +1,5 @@
 import { eq, inArray, isNotNull, or, sql } from "drizzle-orm";
-import { DEFAULT_SCORE_FORMAT, parseScoreFormat, rawToDisplay } from "../../lib/anilist-score";
+import { parseScoreFormat } from "../../lib/anilist-score";
 import { isAnimeStale } from "../../lib/anime-stale";
 import { stringifyMediaTitles } from "../../lib/anime-titles";
 import type { AnilistMediaCardCached } from "../../lib/schemas/anilist-media-card";
@@ -38,7 +38,6 @@ import {
 	SEARCH_MEDIA,
 	SEASON_MEDIA,
 } from "./queries";
-import { readAnilistAuth } from "./store";
 
 const INSERT_CHUNK = 40;
 
@@ -199,12 +198,8 @@ export async function saveMediaListEntry(options: {
 			mediaId: options.mediaId,
 			status: options.status,
 			progress: options.progress,
-			score:
-				options.score === undefined
-					? undefined
-					: options.score == null || options.score <= 0
-						? 0
-						: rawToDisplay(options.score, readAnilistAuth()?.scoreFormat ?? DEFAULT_SCORE_FORMAT),
+			// list_entry.score is 0-100 (read as score(format: POINT_100)); scoreRaw writes that scale whatever the user's format, like Taiga
+			scoreRaw: options.score === undefined ? undefined : Math.min(100, Math.max(0, Math.round(options.score ?? 0))),
 			repeat: options.repeat,
 			notes: options.notes,
 			startedAt: options.startedAt,
@@ -439,6 +434,7 @@ function writeListChunk(db: DatabaseClient, entries: AnilistMediaList[], titleLa
 						dateStarted: sql`excluded.date_started`,
 						dateCompleted: sql`excluded.date_completed`,
 						remoteEntryId: sql`excluded.remote_entry_id`,
+						private: sql`excluded.private`,
 					},
 				})
 				.run();

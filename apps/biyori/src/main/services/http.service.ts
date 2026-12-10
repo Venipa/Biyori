@@ -1,5 +1,6 @@
 import { loadAppSettings, subscribeSettings } from "../settings";
 import { restartHttpServer } from "../share/http";
+import { webhookSettingsChanged } from "../share/webhook";
 import { Service } from "./service";
 
 export default class HttpService extends Service {
@@ -11,6 +12,7 @@ export default class HttpService extends Service {
 		restartHttpServer(settings);
 		subscribeSettings((next) => {
 			restartHttpServer(next);
+			webhookSettingsChanged(next);
 		});
 	}
 }

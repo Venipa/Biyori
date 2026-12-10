@@ -473,6 +473,13 @@ settings:
     language: Language
     languageToBeAdded: To be added
     zoom: Zoom
+    font: Font
+    fontSystemDefault: System default
+    fontSearch: Search fonts
+    fontLoading: Loading fonts
+    fontNoneFound: No fonts found.
+    fontNotInstalled: (not installed)
+    fontListUnavailable: Could not list installed fonts.
     addToListTitle: Add to list
     addToListDescription: Status used when you add a title to your list.
     defaultStatus: Default status
@@ -528,6 +535,9 @@ settings:
     enableHttp: Enable local HTTP server
     port: Port
     httpHint: Leave this off unless another app on this machine needs now-playing data.
+    webhookUrl: Webhook URL
+    webhookExamples: Example posts
+    webhookHint: POSTs JSON when playback starts or stops and when a list update is saved. Empty turns it off; private entries are never sent.
   torrents:
     sourcesTitle: Sources
     sourcesDescription: RSS feeds used to find new releases.

@@ -8,8 +8,10 @@ import { type ListStatus, listStatusSchema } from "../../shared/list";
 import { clearActivity, completeActivity, upsertActivity } from "../activity";
 import type { DatabaseClient } from "../db";
 import { anime, history, listEntry, syncQueue } from "../db/schema";
+import { activeService } from "../lib/app-paths";
 import { setAppNotice } from "../notice";
 import { activeProvider } from "../providers";
+import { sendWebhookUpdate } from "../share/webhook";
 import { historyChanges, localIsoDate, marksEpisodeAdvanced } from "./tracker-progress";
 
 export const queuePayloadSchema = z.object({
@@ -229,6 +231,9 @@ async function flushNext(db: DatabaseClient): Promise<boolean> {
 		.select({
 			id: anime.id,
 			title: anime.title,
+			episodes: anime.episodes,
+			coverUrl: anime.coverUrl,
+			private: listEntry.private,
 			status: listEntry.status,
 			rewatching: listEntry.rewatching,
 			episodesWatched: listEntry.episodesWatched,
@@ -304,6 +309,7 @@ async function flushNext(db: DatabaseClient): Promise<boolean> {
 				completed: listRow.completed ?? row.dateCompleted,
 				lastUpdated: listRow.lastUpdated,
 				remoteEntryId: listRow.remoteEntryId,
+				private: listRow.private,
 			})
 			.where(eq(listEntry.animeId, item.animeId));
 
@@ -311,6 +317,12 @@ async function flushNext(db: DatabaseClient): Promise<boolean> {
 			.update(history)
 			.set({ kind: "history", lastModified: nowStamp() })
 			.where(and(eq(history.kind, "queued"), eq(history.animeId, item.animeId)));
+		sendWebhookUpdate({
+			service: activeService(),
+			anime: row,
+			entry: { status: listRow.status, progress: listRow.episodesWatched, rewatching: listRow.rewatching === 1, score: listRow.score ?? null },
+			private: (listRow.private ?? row.private) === 1,
+		});
 
 		const left = await countQueued(db);
 		if (left === 0) {

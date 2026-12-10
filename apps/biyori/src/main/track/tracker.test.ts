@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { canApplyProgress, localIsoDate, marksEpisodeAdvanced, withAppliedProgress } from "./tracker-progress";
+import { canApplyProgress, isSkipAhead, localIsoDate, marksEpisodeAdvanced, progressPayload, unrecognizedNotice, withAppliedProgress } from "./tracker-progress";
 
 test("localIsoDate uses the local day, not the UTC day", () => {
 	expect(localIsoDate(new Date(2026, 11, 10, 0, 30))).toBe("2026-12-10");
@@ -44,6 +44,29 @@ describe("tracker progress", () => {
 		expect(
 			canApplyProgress({ ...completedRewatch, episodes: 10, episodesWatched: 5, status: "Currently watching", rewatching: false }, 47, { ignoreOutOfRangeEpisode: false }),
 		).toBe(false);
+	});
+
+	test("asks before jumping past the next episode", () => {
+		const watching = { ...completedRewatch, episodesWatched: 3, status: "Currently watching", rewatching: false };
+		expect(isSkipAhead(watching, 4)).toBe(false);
+		expect(isSkipAhead(watching, 9)).toBe(true);
+		// "01-02" starts at the next episode
+		expect(isSkipAhead({ ...watching, episodesWatched: 0 }, 1)).toBe(false);
+		expect(isSkipAhead(completedRewatch, 1)).toBe(false);
+		expect(isSkipAhead(completedRewatch, 5)).toBe(true);
+	});
+
+	test("a finished rewatch keeps the original completion date", () => {
+		const rewatch = { ...completedRewatch, episodesWatched: 11, dateCompleted: "2020-05-01" };
+		expect(progressPayload(rewatch, 12).dateCompleted).toBeUndefined();
+		expect(withAppliedProgress(rewatch, 12).dateCompleted).toBe("2020-05-01");
+		expect(progressPayload({ ...rewatch, rewatching: false, status: "Currently watching", dateCompleted: null }, 12).dateCompleted).toBe(localIsoDate());
+	});
+
+	test("extras never raise the unrecognized notice", () => {
+		const settings = { notifyOnUnrecognized: true };
+		expect(unrecognizedNotice(null, { extra: true }, settings)).toBe(false);
+		expect(unrecognizedNotice(null, { extra: false }, settings)).toBe(true);
 	});
 
 	test("patches list progress onto the now playing match", () => {

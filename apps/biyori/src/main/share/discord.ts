@@ -116,7 +116,7 @@ export function syncDiscordPresence(snapshot: NowPlayingSnapshot | null, setting
 		if (!ok || !client?.isConnected) {
 			return;
 		}
-		if (!snapshot?.match || !snapshot.parsed) {
+		if (!snapshot?.match || !snapshot.parsed || snapshot.match.private) {
 			client.clearActivity();
 			return;
 		}

@@ -7,16 +7,108 @@ thread_local! {
 	static LOOKUP_CACHE: RefCell<HashMap<String, String>> = RefCell::new(HashMap::new());
 }
 
+// shortcut: explicit table instead of NFKD (no unicode-normalization crate in Cargo.lock; NFKD would also strip kana dakuten); mirrored in packages/recognition/src/match.ts
+const LATIN_FOLD: &[(&str, char)] = &[
+	("àáâãäåāăą", 'a'),
+	("çćĉċč", 'c'),
+	("ďđ", 'd'),
+	("èéêëēĕėęě", 'e'),
+	("ĝğġģ", 'g'),
+	("ĥħ", 'h'),
+	("ìíîïĩīĭįı", 'i'),
+	("ĵ", 'j'),
+	("ķ", 'k'),
+	("ĺļľłŀ", 'l'),
+	("ñńņňŉ", 'n'),
+	("òóôõöøŏő", 'o'),
+	("ŕŗř", 'r'),
+	("śŝşš", 's'),
+	("ţťŧ", 't'),
+	("ùúûüũŭůűų", 'u'),
+	("ŵ", 'w'),
+	("ýÿŷ", 'y'),
+	("źżž", 'z'),
+];
+
+// Taiga's transliterate (ō -> ou, ū -> uu, @, ×) plus accent stripping; value is already lower case
+fn push_folded(out: &mut String, ch: char) {
+	match ch {
+		'ō' => out.push_str("ou"),
+		'ū' => out.push_str("uu"),
+		'@' => out.push('a'),
+		'×' => out.push('x'),
+		'&' => out.push_str(" and "),
+		_ => out.push(LATIN_FOLD.iter().find(|(from, _)| from.contains(ch)).map_or(ch, |(_, to)| *to)),
+	}
+}
+
+fn tv_suffix_re() -> &'static regex::Regex {
+	use std::sync::OnceLock;
+	static RE: OnceLock<regex::Regex> = OnceLock::new();
+	#[allow(clippy::expect_used)]
+	RE.get_or_init(|| regex::Regex::new(r"(?i-u)\(tv\)").expect("tv suffix"))
+}
+
 fn normalize_title(value: &str) -> String {
+	let mut folded = String::new();
+	for ch in tv_suffix_re().replace_all(value, " ").chars().flat_map(char::to_lowercase) {
+		push_folded(&mut folded, ch);
+	}
 	let mut out = String::new();
-	for ch in value.chars() {
+	for ch in folded.chars() {
 		if ch.is_alphanumeric() {
-			out.extend(ch.to_lowercase());
+			out.push(ch);
 		} else if !out.ends_with(' ') && !out.is_empty() {
 			out.push(' ');
 		}
 	}
 	out.trim().to_string()
+}
+
+// Taiga's normalizeRomanNumbers (whole words, I and X skipped) and normalizeOrdinalNumbers
+fn lookup_word(word: &str) -> &str {
+	match word {
+		"ii" => "2",
+		"iii" => "3",
+		"iv" => "4",
+		"v" => "5",
+		"vi" => "6",
+		"vii" => "7",
+		"viii" => "8",
+		"ix" => "9",
+		"xi" => "11",
+		"xii" => "12",
+		"xiii" => "13",
+		"first" => "1st",
+		"second" => "2nd",
+		"third" => "3rd",
+		"fourth" => "4th",
+		"fifth" => "5th",
+		"sixth" => "6th",
+		"seventh" => "7th",
+		"eighth" => "8th",
+		"ninth" => "9th",
+		_ => word,
+	}
+}
+
+// drops "the" / "the animation" like Taiga's normalize
+fn lookup_words(spaced: &str) -> String {
+	let words: Vec<&str> = spaced.split(' ').collect();
+	let mut out: Vec<&str> = Vec::with_capacity(words.len());
+	let mut index = 0;
+	while index < words.len() {
+		let word = words[index];
+		index += 1;
+		if word == "the" {
+			if words.get(index) == Some(&"animation") {
+				index += 1;
+			}
+			continue;
+		}
+		out.push(lookup_word(word));
+	}
+	out.join(" ")
 }
 
 fn season_phrase_re() -> &'static regex::Regex {
@@ -50,7 +142,7 @@ pub fn normalize_for_lookup(value: &str) -> String {
 		if let Some(cached) = cache.borrow().get(value) {
 			return cached.clone();
 		}
-		let spaced = normalize_title(value);
+		let spaced = lookup_words(&normalize_title(value));
 		let seasons = replace_season_phrases(&spaced);
 		let computed: String = seasons.chars().filter(|ch| ch.is_alphanumeric()).collect();
 		cache.borrow_mut().insert(value.to_string(), computed.clone());
@@ -474,7 +566,13 @@ fn resolve_on_pool(parsed: &Parsed, pool: &[&Candidate], all: &[Candidate], rule
 			return Some(hopped);
 		}
 	}
-	matched.map(|hit| with_redirect(hit, episode, all, rules))
+	let hit = matched?;
+	let redirected = with_redirect(hit, episode, all, rules);
+	// a season 2+ file on a fuzzy, season-less hit is another season ("Overlord S3" must not land on "Overlord")
+	if parsed.season.unwrap_or(0) > 1 && redirected.0 == hit.id && exact_hits(&query, &[hit], all, None).is_empty() {
+		return None;
+	}
+	Some(redirected)
 }
 
 pub fn match_candidates(parsed: &Parsed, candidates: &[Candidate], path: Option<&str>, rules: &[RelationRule]) -> Option<(i64, i32)> {
@@ -556,6 +654,42 @@ mod tests {
 		let path = r"D:\Anime\Tensei Shitara Slime Datta Ken 4th Season\05.mkv";
 		let parsed = parse_file_path(path).expect("parse");
 		assert_eq!(match_candidates(&parsed, &[slime, sao], Some(path), &[]).map(|(id, _)| id), Some(10));
+	}
+
+	#[test]
+	fn lookup_folds_accents_roman_numerals_and_noise_words() {
+		assert_eq!(normalize_for_lookup("Mahōka Kōkō no Rettōsei"), normalize_for_lookup("Mahouka Koukou no Rettousei"));
+		assert_eq!(normalize_for_lookup("Pokémon Horizons"), normalize_for_lookup("Pokemon Horizons"));
+		assert_eq!(normalize_for_lookup("Mob Psycho 100 Season 2"), normalize_for_lookup("Mob Psycho 100 II"));
+		assert_eq!(normalize_for_lookup("Overlord Season 3"), normalize_for_lookup("overlord iii"));
+		assert_eq!(normalize_for_lookup("Uma Musume Pretty Derby"), normalize_for_lookup("Uma Musume: Pretty Derby (TV)"));
+		assert_eq!(normalize_for_lookup("Persona 4 the Animation"), normalize_for_lookup("Persona 4"));
+		assert_eq!(normalize_for_lookup("Kono Oto Tomare! Third Season"), normalize_for_lookup("Kono Oto Tomare! 3rd Season"));
+		assert_eq!(normalize_for_lookup("Tasogare Otome × Amnesia"), normalize_for_lookup("Tasogare Otome x Amnesia"));
+		assert_eq!(normalize_for_lookup("Ore & Tsuki"), normalize_for_lookup("Ore and Tsuki"));
+		// whole words only: letters inside words stay put
+		assert_eq!(normalize_for_lookup("Vivy: Fluorite Eye's Song"), "vivyfluoriteeyessong");
+		assert_eq!(normalize_for_lookup("Re:Zero kara Hajimeru Isekai Seikatsu"), "rezerokarahajimeruisekaiseikatsu");
+		assert_eq!(normalize_for_lookup("Mix: Meisei Story"), "mixmeiseistory");
+		assert_eq!(normalize_for_lookup("Theatre of Darkness"), "theatreofdarkness");
+		assert_ne!(normalize_for_lookup("Vivy"), normalize_for_lookup("6 6"));
+	}
+
+	#[test]
+	fn roman_numeral_does_not_cross_match_other_titles() {
+		let list = [listed(1, &["re:zero kara hajimeru isekai seikatsu"], 25), listed(2, &["vivy: fluorite eye's song"], 13)];
+		assert_eq!(match_candidates(&parts("Vivy - Fluorite Eye's Song", 0, 0, 5), &list, None, &[]), Some((2, 5)));
+		assert_eq!(match_candidates(&parts("Re:Zero kara Hajimeru Isekai Seikatsu", 0, 0, 5), &list, None, &[]), Some((1, 5)));
+	}
+
+	#[test]
+	fn season_file_matches_roman_sequel_not_first_season() {
+		let first = listed(1, &["overlord"], 13);
+		let third = listed(3, &["overlord iii"], 13);
+		let file = parts("Overlord", 3, 0, 5);
+		assert_eq!(match_candidates(&file, &[first.clone(), third.clone()], None, &[]), Some((3, 5)));
+		assert_eq!(match_candidates(&file, &[third], None, &[]), Some((3, 5)));
+		assert_eq!(match_candidates(&file, &[first], None, &[]), None);
 	}
 
 	#[test]
@@ -694,6 +828,7 @@ mod tests {
 			video_term: String::new(),
 			release_version: 1,
 			file_extension: String::new(),
+			extra: false,
 		}
 	}
 

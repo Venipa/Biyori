@@ -17,6 +17,7 @@ export type Candidate = {
 	episodesWatched: number;
 	status: string;
 	rewatching: boolean;
+	private: boolean;
 	folder: string;
 	fansub: string;
 	lastAiredEpisode: number;
@@ -61,6 +62,7 @@ function toMatch(candidate: Candidate): MatchedAnime {
 		episodesWatched: candidate.episodesWatched,
 		status: candidate.status,
 		rewatching: candidate.rewatching,
+		private: candidate.private,
 		folder: candidate.folder,
 		fansub: candidate.fansub,
 		lastAiredEpisode: candidate.lastAiredEpisode,

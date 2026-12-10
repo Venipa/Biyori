@@ -82,6 +82,7 @@ score(format: POINT_100)
 progress
 repeat
 notes
+private
 startedAt {
   year
   month
@@ -256,7 +257,7 @@ mutation(
   $mediaId: Int
   $status: MediaListStatus
   $progress: Int
-  $score: Float
+  $scoreRaw: Int
   $repeat: Int
   $notes: String
   $startedAt: FuzzyDateInput
@@ -266,7 +267,7 @@ mutation(
     mediaId: $mediaId
     status: $status
     progress: $progress
-    score: $score
+    scoreRaw: $scoreRaw
     repeat: $repeat
     notes: $notes
     startedAt: $startedAt
@@ -278,6 +279,7 @@ mutation(
     score(format: POINT_100)
     repeat
     notes
+    private
     startedAt {
       year
       month

@@ -16,6 +16,7 @@ import { activeProvider } from "../providers";
 import { loadAppSettings, subscribeSettings } from "../settings";
 import { syncDiscordPresence } from "../share/discord";
 import { setNowPlayingForHttp } from "../share/http";
+import { setNowPlayingForWebhook } from "../share/webhook";
 import { rememberPlaybackApplied, wasPlaybackApplied } from "./applied-playback";
 import { getNowPlayingMedia } from "./detect";
 import { hana } from "./hana-client";
@@ -24,7 +25,7 @@ import { type Candidate, invalidateCandidateCache, loadCandidates, matchById, na
 import { parsePlayback } from "./parse";
 import { enqueueUpdate, initQueueFlush } from "./queue";
 import { redirectEpisode, refreshRelations, toHanaRelations } from "./relations";
-import { canApplyProgress, progressPayload, withAppliedProgress } from "./tracker-progress";
+import { canApplyProgress, isSkipAhead, progressPayload, unrecognizedNotice, withAppliedProgress } from "./tracker-progress";
 import type { MatchedAnime, NowPlayingMedia, NowPlayingSnapshot, NowPlayingUser, PendingConfirm } from "./types";
 
 type Listener = (snapshot: NowPlayingSnapshot) => void;
@@ -89,6 +90,7 @@ const listeners = new Set<Listener>();
 function emit(next: NowPlayingSnapshot): void {
 	snapshot = next;
 	setNowPlayingForHttp(next);
+	setNowPlayingForWebhook(next);
 	for (const listener of listeners) {
 		listener(snapshot);
 	}
@@ -301,15 +303,18 @@ async function runTick(): Promise<void> {
 			season: parsed.season,
 			year: parsed.year,
 		};
-		const hit = await hana.match({
-			title: parsed.rawTitle,
-			season: parsed.season,
-			year: parsed.year,
-			episode: parsed.episode,
-			path: media.filePath ?? undefined,
-			candidates: toHanaCandidates(candidates),
-			relations: toHanaRelations(),
-		});
+		// Taiga's isValidEpisodeType: an extra (NCOP/NCED/PV/7.5 recap) is not recognised, so no now-playing anime, presence or webhook
+		const hit = parsed.extra
+			? null
+			: await hana.match({
+					title: parsed.rawTitle,
+					season: parsed.season,
+					year: parsed.year,
+					episode: parsed.episode,
+					path: media.filePath ?? undefined,
+					candidates: toHanaCandidates(candidates),
+					relations: toHanaRelations(),
+				});
 		const routed =
 			media.filePath && parsed.episode != null ? applyFolderRules(settings.folderRules, { path: media.filePath, season: parsed.season, episode: parsed.episode }) : null;
 		if (routed) {
@@ -360,7 +365,7 @@ async function runTick(): Promise<void> {
 			const title = t("main.playback.nowPlaying", { title: match.title });
 			setAppNotice(title);
 			pushNotice({ source: "playback", title: match.title, body: t("main.playback.nowPlayingBody") });
-		} else if (!match && settings.notifyOnUnrecognized) {
+		} else if (unrecognizedNotice(match, parsed, settings)) {
 			const title = t("main.playback.unrecognized", { title: parsed.title });
 			setAppNotice(title);
 			pushNotice({ source: "playback", title: parsed.title, body: t("main.playback.unrecognizedBody") });
@@ -397,6 +402,13 @@ async function runTick(): Promise<void> {
 			if (!(match.episodes > 0 && episode > match.episodes)) {
 				rememberPlaybackApplied(applyKey);
 			}
+		} else if (isSkipAhead(match, fileEpisode != null && parsed.episodeLow != null ? episode - (fileEpisode - parsed.episodeLow) : episode)) {
+			// skip-ahead asks now, also under waitUntilPlayerExits, so it is never written silently
+			pending = {
+				animeId: match.id,
+				title: match.title,
+				episode,
+			};
 		} else if (settings.waitUntilPlayerExits) {
 			pendingExit = {
 				animeId: match.id,

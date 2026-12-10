@@ -56,6 +56,8 @@ export const listEntry = sqliteTable("list_entry", {
 	dateCompleted: text("date_completed"),
 	/** provider-side list entry id when it has one (AniList) */
 	remoteEntryId: integer("remote_entry_id"),
+	/** AniList "private" entry: never shared (Discord, webhook) */
+	private: integer("private").notNull().default(0),
 });
 
 export const history = sqliteTable("history", {

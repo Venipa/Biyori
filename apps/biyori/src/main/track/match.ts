@@ -59,6 +59,7 @@ export async function loadCandidates(db: DatabaseClient): Promise<Candidate[]> {
 			timesRewatched: listEntry.timesRewatched,
 			dateStarted: listEntry.dateStarted,
 			dateCompleted: listEntry.dateCompleted,
+			private: listEntry.private,
 			related: anime.related,
 		})
 		.from(listEntry)
@@ -91,6 +92,7 @@ export async function loadCandidates(db: DatabaseClient): Promise<Candidate[]> {
 		timesRewatched: row.timesRewatched,
 		dateStarted: row.dateStarted,
 		dateCompleted: row.dateCompleted,
+		private: row.private === 1,
 		names: namesFrom(row.title, titleStrings(parseStoredTitles(row.titles) ?? titlesFromFallback(row.title)), row.userSynonyms),
 		seriesSeason: tvPrequelSeasonIndex(row.id, listed),
 	}));
