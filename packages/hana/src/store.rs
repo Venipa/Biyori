@@ -12,6 +12,8 @@ pub struct Store {
 	/// `normalize_fs_path` of each candidate folder (empty when none), parallel to `candidates`.
 	pub(crate) folders: Vec<String>,
 	pub(crate) by_id: HashMap<i64, usize>,
+	/// Search forms of each candidate's names, parallel to `candidates`.
+	pub(crate) search_names: Vec<Vec<crate::search::SearchName>>,
 }
 
 impl Store {
@@ -30,7 +32,8 @@ impl Store {
 		for (i, candidate) in candidates.iter().enumerate() {
 			by_id.entry(candidate.id).or_insert(i);
 		}
-		Self { candidates, relations, index, folders, by_id }
+		let search_names = candidates.iter().map(|candidate| candidate.names.iter().map(|name| crate::search::SearchName::new(name)).collect()).collect();
+		Self { candidates, relations, index, folders, by_id, search_names }
 	}
 }
 

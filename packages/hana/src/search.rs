@@ -48,29 +48,69 @@ fn dice(left: &str, right: &str) -> f64 {
 	(2 * hits) as f64 / ((l.len() - 1) as f64 + grams.len() as f64)
 }
 
-// tiers: exact > prefix > word prefix > any-order words > substring > typo; bonus favours shorter titles
-fn name_score(name: &str, query: &str, query_compact: &str, tokens: &[&str]) -> f64 {
-	let folded = fold_text(name);
-	let compact = folded.replace(' ', "");
-	let bonus = 0.04 * query_compact.chars().count() as f64 / compact.chars().count().max(1) as f64;
-	if folded == query || compact == query_compact {
+/// A stored name folded once (in Store::new) instead of on every keystroke.
+pub struct SearchName {
+	folded: String,
+	compact: String,
+	compact_len: usize,
+	words: Vec<String>,
+}
+
+impl SearchName {
+	pub fn new(name: &str) -> Self {
+		let folded = fold_text(name);
+		let compact = folded.replace(' ', "");
+		let compact_len = compact.chars().count().max(1);
+		let words = folded.split(' ').map(str::to_owned).collect();
+		Self { folded, compact, compact_len, words }
+	}
+}
+
+struct Query<'a> {
+	text: &'a str,
+	compact: &'a str,
+	compact_len: usize,
+	tokens: Vec<&'a str>,
+}
+
+// tiers: exact > prefix > word prefix > any-order words > substring; bonus favours shorter titles; 0 when none
+fn solid_score(name: &SearchName, query: &Query) -> f64 {
+	let bonus = 0.04 * query.compact_len as f64 / name.compact_len as f64;
+	if name.folded == query.text || name.compact == query.compact {
 		return 1.0;
 	}
-	if folded.starts_with(query) || compact.starts_with(query_compact) {
+	if name.folded.starts_with(query.text) || name.compact.starts_with(query.compact) {
 		return 0.9 + bonus;
 	}
-	if folded.contains(&format!(" {query}")) {
+	if name.folded.contains(&format!(" {}", query.text)) {
 		return 0.8 + bonus;
 	}
-	let words: Vec<&str> = folded.split(' ').collect();
-	if tokens.iter().all(|token| words.iter().any(|word| word.starts_with(token))) {
+	if query.tokens.iter().all(|token| name.words.iter().any(|word| word.starts_with(token))) {
 		return 0.7 + bonus;
 	}
-	if compact.contains(query_compact) {
+	if name.compact.contains(query.compact) {
 		return 0.6 + bonus;
 	}
-	let fuzzy = tokens.iter().map(|token| words.iter().map(|word| dice(token, word)).fold(0.0, f64::max)).sum::<f64>() / tokens.len() as f64;
+	0.0
+}
+
+// typo tier; dice passes 1 on a token with a repeated letter pair ("hunterxhunter"), lifting it over FUZZY_CAP
+fn fuzzy_score(name: &SearchName, query: &Query) -> f64 {
+	let fuzzy = query.tokens.iter().map(|token| name.words.iter().map(|word| dice(token, word)).fold(0.0, f64::max)).sum::<f64>() / query.tokens.len() as f64;
 	if fuzzy >= FUZZY_FLOOR { fuzzy * FUZZY_CAP } else { 0.0 }
+}
+
+fn any_score(name: &SearchName, query: &Query) -> f64 {
+	match solid_score(name, query) {
+		0.0 => fuzzy_score(name, query),
+		solid => solid,
+	}
+}
+
+fn has_repeated_pair(token: &str) -> bool {
+	let chars: Vec<char> = token.chars().collect();
+	let mut seen = HashSet::new();
+	chars.windows(2).any(|pair| !seen.insert((pair[0], pair[1])))
 }
 
 /// For typed queries.
@@ -79,15 +119,29 @@ pub fn search(store: &Store, raw_query: &str, limit: usize, ids: &Option<Vec<i64
 	if query.is_empty() {
 		return Vec::new();
 	}
-	let query_compact = query.replace(' ', "");
-	let tokens: Vec<&str> = query.split(' ').collect();
-	let mut ranked: Vec<ScoredHit> = restrict(store, ids)
-		.into_iter()
-		.map(|c| ScoredHit { id: c.id, score: c.names.iter().map(|name| name_score(name, &query, &query_compact, &tokens)).fold(0.0, f64::max) })
-		.filter(|hit| hit.score > 0.0)
+	let compact = query.replace(' ', "");
+	let query = Query { text: &query, compact: &compact, compact_len: compact.chars().count(), tokens: query.split(' ').collect() };
+	let keep: Option<HashSet<i64>> = ids.as_ref().map(|ids| ids.iter().copied().collect());
+	let pool: Vec<(i64, &[SearchName])> = store
+		.candidates
+		.iter()
+		.zip(&store.search_names)
+		.filter(|(c, _)| keep.as_ref().is_none_or(|keep| keep.contains(&c.id)))
+		.map(|(c, names)| (c.id, names.as_slice()))
 		.collect();
+	let score_all = |score: fn(&SearchName, &Query) -> f64| -> Vec<ScoredHit> {
+		pool.iter()
+			.map(|(id, names)| ScoredHit { id: *id, score: names.iter().map(|name| score(name, &query)).fold(0.0, f64::max) })
+			.filter(|hit| hit.score > 0.0)
+			.collect()
+	};
+	// typo matches show only when nothing scored above FUZZY_CAP; they can pass it only on a repeated letter pair,
+	// so otherwise the typo pass (most of the cost) runs only when the solid pass found nothing
+	let mut ranked = if query.tokens.iter().any(|token| has_repeated_pair(token)) { score_all(any_score) } else { score_all(solid_score) };
+	if ranked.is_empty() {
+		ranked = score_all(fuzzy_score);
+	}
 	ranked.sort_by(|a, b| b.score.partial_cmp(&a.score).unwrap_or(std::cmp::Ordering::Equal));
-	// typo matches top out at 0.5: only show them when nothing matched the text itself
 	let solid = ranked.iter().filter(|hit| hit.score > FUZZY_CAP).count();
 	ranked.truncate(if solid > 0 { solid.min(limit) } else { limit });
 	ranked
@@ -114,5 +168,8 @@ mod tests {
 		assert!(search(&s, "one", 10, &None).iter().map(|h| h.id).collect::<Vec<_>>().starts_with(&[1, 0]));
 		assert!(search(&s, "one", 10, &Some(vec![0])).iter().all(|h| h.id == 0));
 		assert!(search(&s, "  ", 10, &None).is_empty());
+		// typo pass only when nothing else matched, unless a repeated letter pair can lift a typo past the cap
+		assert_eq!(top("jujustu"), Some(2));
+		assert!(has_repeated_pair("hunterxhunter") && !has_repeated_pair("frieren"));
 	}
 }
