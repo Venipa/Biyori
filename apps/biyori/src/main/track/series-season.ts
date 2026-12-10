@@ -15,13 +15,18 @@ function relatedOf(row: ListedForSeason): RelatedMedia[] {
 	return typeof row.related === "string" ? parseRelatedMedia(row.related) : row.related;
 }
 
-export function tvPrequelSeasonIndex(animeId: number, listed: readonly ListedForSeason[]): number | null {
+/** TV rows by id; build once and pass to tvPrequelSeasonIndex when indexing many rows. */
+export function tvRowsById(listed: readonly ListedForSeason[]): Map<number, ListedForSeason> {
 	const byId = new Map<number, ListedForSeason>();
 	for (const row of listed) {
 		if (isTvSeasonFormat(row.type)) {
 			byId.set(row.id, row);
 		}
 	}
+	return byId;
+}
+
+export function tvPrequelSeasonIndex(animeId: number, listed: readonly ListedForSeason[], byId: ReadonlyMap<number, ListedForSeason> = tvRowsById(listed)): number | null {
 	if (!byId.has(animeId)) {
 		return null;
 	}

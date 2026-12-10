@@ -129,11 +129,12 @@ function applyScanHits(database: DatabaseClient, scannedRoots: string[], hits: S
 		}
 		// rule targets must not claim the folder, or hana would title-match the folder's other files to them
 		const assignedFolder = new Set<number>(loadAppSettings().folderRules.map((rule) => rule.animeId));
+		const library = libraryRoots();
 		for (const hit of matched) {
 			if (assignedFolder.has(hit.animeId)) {
 				continue;
 			}
-			const parent = seriesFolderFromFile(hit.path);
+			const parent = seriesFolderFromFile(hit.path, library);
 			if (!parent) {
 				assignedFolder.add(hit.animeId);
 				continue;
@@ -201,9 +202,8 @@ function isLibraryRoot(path: string, roots: string[]): boolean {
 	return roots.some((root) => samePath(path, root));
 }
 
-function seriesFolderFromFile(filePath: string): string | null {
+function seriesFolderFromFile(filePath: string, library: string[] = libraryRoots()): string | null {
 	const parent = dirname(filePath);
-	const library = libraryRoots();
 	if (!parent || library.length === 0 || isLibraryRoot(parent, library)) {
 		return null;
 	}

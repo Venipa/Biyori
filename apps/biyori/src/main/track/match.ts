@@ -6,7 +6,7 @@ import type { DatabaseClient } from "../db";
 import { anime, listEntry } from "../db/schema";
 import { type Candidate, namesFrom } from "./match-core";
 import { relationRules } from "./relations";
-import { tvPrequelSeasonIndex } from "./series-season";
+import { tvPrequelSeasonIndex, tvRowsById } from "./series-season";
 
 export type { Candidate } from "./match-core";
 export { matchById, namesFrom, similarParsed, suggestTitles } from "./match-core";
@@ -66,6 +66,7 @@ export async function loadCandidates(db: DatabaseClient): Promise<Candidate[]> {
 		.innerJoin(anime, eq(listEntry.animeId, anime.id));
 
 	const listed = rows.map((row) => ({ id: row.id, type: row.type, related: parseRelatedMedia(row.related) }));
+	const tvById = tvRowsById(listed);
 	const mapped = rows.map((row) => ({
 		id: row.id,
 		title: row.title,
@@ -94,7 +95,7 @@ export async function loadCandidates(db: DatabaseClient): Promise<Candidate[]> {
 		dateCompleted: row.dateCompleted,
 		private: row.private === 1,
 		names: namesFrom(row.title, titleStrings(parseStoredTitles(row.titles) ?? titlesFromFallback(row.title)), row.userSynonyms),
-		seriesSeason: tvPrequelSeasonIndex(row.id, listed),
+		seriesSeason: tvPrequelSeasonIndex(row.id, listed, tvById),
 	}));
 	candidateCache = { at: Date.now(), rows: mapped };
 	return mapped;

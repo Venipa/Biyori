@@ -22,6 +22,13 @@
       "when": 1796931991262,
       "tag": "0002_outgoing_sheva_callister",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1796936534932,
+      "tag": "0003_colorful_misty_knight",
+      "breakpoints": true
     }
   ]
 }

@@ -1,0 +1,1 @@
+CREATE INDEX `episode_file_anime_episode_idx` ON `episode_file` (`anime_id`,`episode`);

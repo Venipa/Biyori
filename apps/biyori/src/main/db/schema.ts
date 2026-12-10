@@ -1,4 +1,4 @@
-import { integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
+import { index, integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
 
 type AnimeType = string;
 /**
@@ -77,16 +77,20 @@ export const appSetting = sqliteTable("app_setting", {
 	value: text("value").notNull(),
 });
 
-export const episodeFile = sqliteTable("episode_file", {
-	id: text("id").primaryKey(),
-	animeId: integer("anime_id")
-		.notNull()
-		.references(() => anime.id),
-	episode: integer("episode").notNull(),
-	path: text("path").notNull().unique(),
-	size: integer("size").notNull(),
-	createdAt: text("created_at").notNull(),
-});
+export const episodeFile = sqliteTable(
+	"episode_file",
+	{
+		id: text("id").primaryKey(),
+		animeId: integer("anime_id")
+			.notNull()
+			.references(() => anime.id),
+		episode: integer("episode").notNull(),
+		path: text("path").notNull().unique(),
+		size: integer("size").notNull(),
+		createdAt: text("created_at").notNull(),
+	},
+	(table) => [index("episode_file_anime_episode_idx").on(table.animeId, table.episode)],
+);
 
 export const syncQueue = sqliteTable("sync_queue", {
 	animeId: integer("anime_id")

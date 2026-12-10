@@ -558,7 +558,11 @@ export function initTracker(database: DatabaseClient): void {
 	});
 }
 
+let trackerGen = 0;
+
 export async function restartTracker(): Promise<void> {
+	// a restart during the async start below must stop that start from creating its timers
+	const gen = ++trackerGen;
 	if (pollTimer) {
 		clearInterval(pollTimer);
 		pollTimer = null;
@@ -581,7 +585,13 @@ export async function restartTracker(): Promise<void> {
 		startTimer = null;
 		void (async () => {
 			await refreshRelations(database, activeProvider().relationsColumn);
+			if (gen !== trackerGen) {
+				return;
+			}
 			await tick();
+			if (gen !== trackerGen) {
+				return;
+			}
 			pollTimer = setInterval(() => {
 				void tick();
 			}, interval);
