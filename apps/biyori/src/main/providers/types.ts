@@ -31,6 +31,8 @@ export interface ListProvider {
 	importList(db: DatabaseClient, options: { signal?: AbortSignal; onProgress?: (processed: number, wrote: number) => void }): Promise<number>;
 	saveEntry(animeId: number, patch: EntryPatch): Promise<ListEntryInsert>;
 	addEntry(db: DatabaseClient, animeId: number, status: ListStatus): Promise<void>;
+	/** Removes the entry on the remote list; already-removed counts as success. */
+	deleteEntry(animeId: number, remoteEntryId: number | null): Promise<void>;
 	ensureAnime(db: DatabaseClient, id: number, signal?: AbortSignal): Promise<{ id: number }>;
 	search(query: string, page: number): Promise<{ items: AnilistMediaCard[]; hasNextPage: boolean }>;
 	seasonItems(season: AnilistSeasonName, year: number, signal?: AbortSignal): Promise<SeasonItemCached[]>;

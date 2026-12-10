@@ -12,7 +12,13 @@ export class MalApiError extends Error {
 	}
 }
 
-export async function malRequest(options: { path: string; token: string; method?: "GET" | "PATCH"; form?: Record<string, string>; signal?: AbortSignal }): Promise<unknown> {
+export async function malRequest(options: {
+	path: string;
+	token: string;
+	method?: "GET" | "PATCH" | "DELETE";
+	form?: Record<string, string>;
+	signal?: AbortSignal;
+}): Promise<unknown> {
 	const timeout = AbortSignal.timeout(20_000);
 	const response = await trackedFetch(options.path.startsWith("http") ? options.path : `${MAL_API_URL}${options.path}`, {
 		method: options.method ?? "GET",

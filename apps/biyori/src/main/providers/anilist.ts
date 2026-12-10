@@ -1,6 +1,7 @@
 import { toAnilistStatus, toFuzzyDateInput, toListEntryRow } from "../anilist/map";
 import { readAnilistAuth, writeAnilistAuth } from "../anilist/store";
 import {
+	deleteMediaListEntry,
 	ensureAnimeCached,
 	fetchAniListSeasonItems,
 	fetchViewer,
@@ -58,6 +59,10 @@ export const anilistProvider: ListProvider = {
 		if (!(await upsertMediaList(db, saved, loadAppSettings().titleLanguage))) {
 			throw new Error("Could not save the list entry locally");
 		}
+	},
+	async deleteEntry(animeId, remoteEntryId) {
+		const auth = requireAuth();
+		await deleteMediaListEntry({ token: auth.accessToken, userId: auth.userId, mediaId: animeId, entryId: remoteEntryId });
 	},
 	ensureAnime(db, id, signal) {
 		return ensureAnimeCached({ db, id, token: liveAuth()?.accessToken, titleLanguage: loadAppSettings().titleLanguage, signal });

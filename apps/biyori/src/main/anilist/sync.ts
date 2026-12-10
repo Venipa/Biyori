@@ -10,7 +10,7 @@ import type { DatabaseClient } from "../db";
 import { anime, listEntry } from "../db/schema";
 import type { Anime, AnimeInsert, ListEntryInsert } from "../db/types";
 import { loadAppSettings } from "../settings";
-import { anilistGraphql } from "./client";
+import { AnilistApiError, anilistGraphql } from "./client";
 import {
 	type AnilistMedia,
 	type AnilistMediaList,
@@ -27,7 +27,17 @@ import {
 	toRelatedMedia,
 	viewerSchema,
 } from "./map";
-import { GET_ALL_ANIMES_FROM_UID, GET_CURRENT_USER, GET_MEDIA_BY_ID, GET_MEDIA_LIVE, SAVE_MEDIA_LIST_ENTRY, SEARCH_MEDIA, SEASON_MEDIA } from "./queries";
+import {
+	DELETE_MEDIA_LIST_ENTRY,
+	GET_ALL_ANIMES_FROM_UID,
+	GET_CURRENT_USER,
+	GET_MEDIA_BY_ID,
+	GET_MEDIA_LIVE,
+	MEDIA_LIST_ENTRY_ID,
+	SAVE_MEDIA_LIST_ENTRY,
+	SEARCH_MEDIA,
+	SEASON_MEDIA,
+} from "./queries";
 import { readAnilistAuth } from "./store";
 
 const INSERT_CHUNK = 40;
@@ -146,6 +156,28 @@ export async function fetchAniListSeasonItems(options: { token?: string; season:
 			return items;
 		}
 		page += 1;
+	}
+}
+
+/** Removes the entry from the user's AniList list; an entry that is already gone counts as removed. */
+export async function deleteMediaListEntry(options: { token: string; userId: number; mediaId: number; entryId: number | null }): Promise<void> {
+	try {
+		let entryId = options.entryId;
+		if (entryId == null) {
+			const found = await anilistGraphql<{ MediaList: { id: number } | null }>({
+				query: MEDIA_LIST_ENTRY_ID,
+				variables: { mediaId: options.mediaId, userId: options.userId },
+				token: options.token,
+			});
+			entryId = found.MediaList?.id ?? null;
+		}
+		if (entryId != null) {
+			await anilistGraphql({ query: DELETE_MEDIA_LIST_ENTRY, variables: { id: entryId }, token: options.token });
+		}
+	} catch (error) {
+		if (!(error instanceof AnilistApiError && error.status === 404)) {
+			throw error;
+		}
 	}
 }
 

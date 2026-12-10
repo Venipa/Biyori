@@ -6,7 +6,7 @@ import { deleteStaleListEntries } from "../anilist/sync";
 import type { DatabaseClient } from "../db";
 import { anime, listEntry } from "../db/schema";
 import type { AnimeInsert } from "../db/types";
-import { malRequest } from "../mal/client";
+import { MalApiError, malRequest } from "../mal/client";
 import {
 	MAL_ANIME_FIELDS,
 	type MalAnimeNode,
@@ -103,6 +103,15 @@ export const myAnimeListProvider: ListProvider = {
 		await myAnimeListProvider.ensureAnime(db, animeId);
 		const entry = await saveStatus(animeId, { status: toMalStatus(status) });
 		db.insert(listEntry).values(entry).onConflictDoUpdate({ target: listEntry.animeId, set: entry }).run();
+	},
+	async deleteEntry(animeId) {
+		try {
+			await withMalToken((token) => malRequest({ path: `/anime/${animeId}/my_list_status`, token, method: "DELETE" }));
+		} catch (error) {
+			if (!(error instanceof MalApiError && error.status === 404)) {
+				throw error;
+			}
+		}
 	},
 	async ensureAnime(db, id, signal) {
 		const existing = db.select({ titles: anime.titles, staleAt: anime.staleAt }).from(anime).where(eq(anime.id, id)).get();

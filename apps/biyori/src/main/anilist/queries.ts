@@ -235,6 +235,22 @@ query($ids: [Int], $page: Int) {
 }
 `;
 
+export const DELETE_MEDIA_LIST_ENTRY = `
+mutation ($id: Int) {
+  DeleteMediaListEntry(id: $id) {
+    deleted
+  }
+}
+`;
+
+export const MEDIA_LIST_ENTRY_ID = `
+query ($mediaId: Int, $userId: Int) {
+  MediaList(mediaId: $mediaId, userId: $userId) {
+    id
+  }
+}
+`;
+
 export const SAVE_MEDIA_LIST_ENTRY = `
 mutation(
   $mediaId: Int

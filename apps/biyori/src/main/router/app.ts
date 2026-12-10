@@ -402,9 +402,20 @@ export const appRouter = trpc.router({
 				return { ok: true as const };
 			}),
 		remove: trpc.procedure.input(z.object({ id: z.number().int() })).mutation(async ({ ctx, input }) => {
-			await ctx.db.delete(episodeFile).where(eq(episodeFile.animeId, input.id));
-			await ctx.db.delete(syncQueue).where(eq(syncQueue.animeId, input.id));
-			await ctx.db.delete(listEntry).where(eq(listEntry.animeId, input.id));
+			const provider = activeProvider();
+			// remote first: a local-only delete is re-imported by the next sync
+			if (provider.isConnected()) {
+				const entry = await ctx.db.select({ remoteEntryId: listEntry.remoteEntryId }).from(listEntry).where(eq(listEntry.animeId, input.id)).limit(1);
+				await provider.deleteEntry(input.id, entry[0]?.remoteEntryId ?? null);
+			}
+			ctx.db.transaction((tx) => {
+				tx.delete(episodeFile).where(eq(episodeFile.animeId, input.id)).run();
+				tx.delete(syncQueue).where(eq(syncQueue.animeId, input.id)).run();
+				tx.delete(history)
+					.where(and(eq(history.animeId, input.id), eq(history.kind, "queued")))
+					.run();
+				tx.delete(listEntry).where(eq(listEntry.animeId, input.id)).run();
+			});
 			return { ok: true as const };
 		}),
 	}),
