@@ -155,12 +155,37 @@
 	--chart-5: oklch(0.269 0 0);
 	--sidebar: oklch(0.205 0 0);
 	--sidebar-foreground: oklch(0.985 0 0);
-	--sidebar-primary: oklch(0.488 0.243 264.376);
-	--sidebar-primary-foreground: oklch(0.985 0 0);
+	--sidebar-primary: oklch(0.985 0 0);
+	--sidebar-primary-foreground: oklch(0.205 0 0);
 	--sidebar-accent: oklch(0.269 0 0);
 	--sidebar-accent-foreground: oklch(0.985 0 0);
 	--sidebar-border: oklch(1 0 0 / 10%);
 	--sidebar-ring: oklch(0.556 0 0);
+}
+
+/* active side nav row: a 3 px bar on the leading edge that grows in (midarr's nav-pill, 1:1) */
+@utility nav-pill {
+	position: relative;
+	&::before {
+		content: "";
+		position: absolute;
+		left: 0;
+		top: 50%;
+		width: 3px;
+		height: 1rem;
+		border-radius: 9999px;
+		background: var(--sidebar-primary);
+		transform: translateY(-50%) scaleY(0);
+		transition: transform 150ms cubic-bezier(0.23, 1, 0.32, 1);
+	}
+	&:is([data-active]:not([data-active="false"]), [data-status="active"])::before {
+		transform: translateY(-50%) scaleY(1);
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	.nav-pill::before {
+		transition: none;
+	}
 }
 
 @layer base {

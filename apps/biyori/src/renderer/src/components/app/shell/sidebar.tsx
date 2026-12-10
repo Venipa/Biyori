@@ -1,8 +1,7 @@
 import { useTranslation } from "@biyori/translations/react";
 import { Link, useRouterState } from "@tanstack/react-router";
 import { BarChart3Icon, CalendarDaysIcon, DownloadIcon, FolderIcon, HistoryIcon, HomeIcon, PlayIcon, RssIcon } from "lucide-react";
-import { LayoutGroup, motion } from "motion/react";
-import { type ReactNode, useRef } from "react";
+import type { ReactNode } from "react";
 import { desktopRpc } from "@/desktop-rpc";
 import { AnimeCover } from "@/mainview/components/app/anime/cover";
 import { useAnimeInfoNav } from "@/mainview/lib/anime-info-nav";
@@ -32,15 +31,12 @@ const otherStatusNav = {
 	"Plan to watch": { labelKey: "nav.planToWatch", dot: "bg-list-planned-foreground" },
 } as const satisfies Record<(typeof otherListStatuses)[number], { labelKey: string; dot: string }>;
 
-const navDestinations: string[] = ["/app/now-playing", "/app/anime-list", "/app/search", ...listItems.map((item) => item.to), ...toolItems.map((item) => item.to)];
+// midarr's sidebar row states 1:1 (muted text at rest is biyori's); the active row also needs data-active for the pill
+const navItemClass =
+	"nav-pill flex h-8 w-full items-center gap-2 rounded-md p-2 text-left text-sm text-muted-foreground hover:bg-sidebar-accent/60 hover:text-sidebar-accent-foreground focus-visible:bg-foreground/20 active:bg-sidebar-accent active:text-sidebar-accent-foreground data-active:bg-sidebar-accent data-active:font-medium data-active:text-sidebar-accent-foreground [&_svg]:size-4 [&_svg]:shrink-0";
 
-const navPillSpring = { type: "spring", stiffness: 500, damping: 40 } as const;
-
-function navItemClass(active: boolean): string {
-	return cn(
-		"relative isolate flex w-full items-center gap-2.5 rounded-md px-2.5 py-1.5 text-left text-sm hover:bg-muted/60 hover:text-foreground focus-visible:bg-muted/60",
-		active ? "text-foreground" : "text-muted-foreground",
-	);
+function navItemProps(active: boolean) {
+	return { "aria-current": active ? ("page" as const) : undefined, "data-active": active ? "" : undefined, className: navItemClass };
 }
 
 function NavGroup({ label, children }: { label: string; children: ReactNode }) {
@@ -52,22 +48,8 @@ function NavGroup({ label, children }: { label: string; children: ReactNode }) {
 	);
 }
 
-/** Full-row active background that slides between items. */
-function NavPill({ active, isEnter }: { active: boolean; isEnter: boolean }) {
-	return active ? (
-		<motion.span
-			layoutId='app-nav-pill'
-			aria-hidden
-			className='pointer-events-none absolute inset-0 -z-10 rounded-md bg-muted'
-			initial={isEnter ? { opacity: 0 } : false}
-			animate={{ opacity: 1 }}
-			transition={navPillSpring}
-		/>
-	) : null;
-}
-
 function NavCount({ value }: { value: number | undefined }) {
-	return value ? <span className='text-xs text-muted-foreground tabular-nums'>{value}</span> : null;
+	return value ? <span className='text-xs text-muted-foreground tabular-nums in-data-active:text-sidebar-accent-foreground'>{value}</span> : null;
 }
 
 export function AppSidebar() {
@@ -80,37 +62,26 @@ export function AppSidebar() {
 	});
 	const queuedCount = historyQuery.data ?? 0;
 	const update = useUpdateStatus();
-	const hasActive = navDestinations.includes(pathname);
-	const pillShown = useRef(false);
-	if (!hasActive) {
-		pillShown.current = false;
-	}
-	const isEnter = hasActive && !pillShown.current;
-	if (hasActive) {
-		pillShown.current = true;
-	}
 
 	return (
 		<nav aria-label={t("nav.main")} className='relative z-30 flex h-full min-h-0 w-56 shrink-0 flex-col gap-2 border-r bg-sidebar p-2'>
 			<div className='flex min-h-0 flex-1 flex-col overflow-y-auto'>
-				<LayoutGroup id='app-sidebar-nav'>
-					<NowPlayingNavLink active={pathname === "/app/now-playing"} isEnter={isEnter} />
-					<NavGroup label={t("nav.library")}>
-						<AnimeListNavSection pathname={pathname} isEnter={isEnter} />
-						{listItems.map((item) => (
-							<NavLink key={item.to} {...item} active={pathname === item.to} isEnter={isEnter} badge={item.to === "/app/history" ? queuedCount : undefined} />
-						))}
-					</NavGroup>
-					<NavGroup label={t("nav.discover")}>
-						{toolItems.map((item) => (
-							<NavLink key={item.to} {...item} active={pathname === item.to} isEnter={isEnter} />
-						))}
-					</NavGroup>
-				</LayoutGroup>
+				<NowPlayingNavLink active={pathname === "/app/now-playing"} />
+				<NavGroup label={t("nav.library")}>
+					<AnimeListNavSection pathname={pathname} />
+					{listItems.map((item) => (
+						<NavLink key={item.to} {...item} active={pathname === item.to} badge={item.to === "/app/history" ? queuedCount : undefined} />
+					))}
+				</NavGroup>
+				<NavGroup label={t("nav.discover")}>
+					{toolItems.map((item) => (
+						<NavLink key={item.to} {...item} active={pathname === item.to} />
+					))}
+				</NavGroup>
 				{update.updateAvailable ? (
 					<button
 						type='button'
-						className={cn(navItemClass(false), "mt-auto")}
+						className={cn(navItemClass, "mt-auto")}
 						title={update.updateReady ? t("nav.downloaded") : undefined}
 						onClick={() => {
 							void desktopRpc.request.openUpdate({});
@@ -151,7 +122,7 @@ function nowPlayingSubLines(
 	return lines;
 }
 
-function NowPlayingNavLink({ active, isEnter }: { active: boolean; isEnter: boolean }) {
+function NowPlayingNavLink({ active }: { active: boolean }) {
 	const { t } = useTranslation();
 	const animeInfo = useAnimeInfoNav();
 	const snapshot = trpc.media.nowPlaying.useQuery().data;
@@ -166,7 +137,7 @@ function NowPlayingNavLink({ active, isEnter }: { active: boolean; isEnter: bool
 			: [latest.data?.title];
 	const coverId = playing ? snapshot?.match?.id : latest.data?.animeId;
 	const coverUrl = playing ? snapshot?.match?.coverUrl : latest.data?.coverUrl;
-	const rowClass = "flex w-full items-center gap-2.5 rounded-md px-2 py-1.5 text-left hover:bg-muted/60 focus-visible:bg-muted/60";
+	const rowClass = "flex w-full items-center gap-2.5 rounded-md px-2 py-1.5 text-left hover:bg-sidebar-accent/60 focus-visible:bg-foreground/20 active:bg-sidebar-accent";
 	const media = title ? (
 		<>
 			<AnimeCover id={coverId ?? null} coverUrl={coverUrl || undefined} alt='' className='aspect-2/3 w-10 shrink-0 overflow-hidden rounded-sm bg-muted' />
@@ -182,9 +153,8 @@ function NowPlayingNavLink({ active, isEnter }: { active: boolean; isEnter: bool
 
 	return (
 		<div className='flex flex-col gap-0.5'>
-			<Link to='/app/now-playing' aria-current={active ? "page" : undefined} className={navItemClass(active)}>
-				<NavPill active={active} isEnter={isEnter} />
-				<HomeIcon className='size-4 shrink-0' />
+			<Link to='/app/now-playing' {...navItemProps(active)}>
+				<HomeIcon />
 				<span className='flex-1 truncate'>{t("nav.home")}</span>
 			</Link>
 			{media && playing ? (
@@ -218,7 +188,7 @@ function listTabFromSearch(search: unknown): unknown {
 	return undefined;
 }
 
-function AnimeListNavSection({ pathname, isEnter }: { pathname: string; isEnter: boolean }) {
+function AnimeListNavSection({ pathname }: { pathname: string }) {
 	const { t } = useTranslation();
 	const listFilter = useListFilterText();
 	const searching = listFilter.trim().length > 0;
@@ -239,29 +209,15 @@ function AnimeListNavSection({ pathname, isEnter }: { pathname: string; isEnter:
 
 	return (
 		<>
-			<Link
-				to='/app/anime-list'
-				search={{ tab: "Currently watching" }}
-				aria-current={watchingActive ? "page" : undefined}
-				aria-label={t("nav.currentlyWatching")}
-				onClick={goToStatus}
-				className={navItemClass(watchingActive)}>
-				<NavPill active={watchingActive} isEnter={isEnter} />
-				<PlayIcon className='size-4 shrink-0' />
+			<Link to='/app/anime-list' search={{ tab: "Currently watching" }} {...navItemProps(watchingActive)} aria-label={t("nav.currentlyWatching")} onClick={goToStatus}>
+				<PlayIcon />
 				<span className='flex-1 truncate'>{t("nav.watching")}</span>
 				<NavCount value={countsQuery.data?.["Currently watching"]} />
 			</Link>
 			{otherListStatuses.map((status) => {
 				const childActive = childTab === status;
 				return (
-					<Link
-						key={status}
-						to='/app/anime-list'
-						search={{ tab: status }}
-						aria-current={childActive ? "page" : undefined}
-						onClick={goToStatus}
-						className={cn(navItemClass(childActive), "py-1 pl-8.5 text-[13px]")}>
-						<NavPill active={childActive} isEnter={isEnter} />
+					<Link key={status} to='/app/anime-list' search={{ tab: status }} {...navItemProps(childActive)} onClick={goToStatus} className={cn(navItemClass, "pl-8.5 text-[13px]")}>
 						<span aria-hidden className={cn("size-1.5 shrink-0 rounded-full", otherStatusNav[status].dot)} />
 						<span className='flex-1 truncate'>{t(otherStatusNav[status].labelKey)}</span>
 						<NavCount value={countsQuery.data?.[status]} />
@@ -278,20 +234,17 @@ function NavLink({
 	icon: Icon,
 	badge,
 	active,
-	isEnter,
 }: {
 	to: string;
 	labelKey: (typeof listItems)[number]["labelKey"] | (typeof toolItems)[number]["labelKey"];
 	icon: typeof PlayIcon;
 	badge?: number;
 	active: boolean;
-	isEnter: boolean;
 }) {
 	const { t } = useTranslation();
 	return (
-		<Link to={to} aria-current={active ? "page" : undefined} className={navItemClass(active)}>
-			<NavPill active={active} isEnter={isEnter} />
-			<Icon className='size-4 shrink-0' />
+		<Link to={to} {...navItemProps(active)}>
+			<Icon />
 			<span className='flex-1 truncate'>{t(labelKey)}</span>
 			<NavCount value={badge} />
 		</Link>
