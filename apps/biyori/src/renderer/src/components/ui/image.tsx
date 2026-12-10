@@ -72,7 +72,7 @@ function Image({ src, alt, className, skeletonClassName, imageClassName, variant
 					height={height}
 					decoding='async'
 					className={cn(
-						"relative size-full object-cover transition-[opacity,filter] duration-200 ease-out motion-reduce:transition-none",
+						"relative size-full rounded-[inherit] object-cover transition-[opacity,filter] duration-200 ease-out motion-reduce:transition-none",
 						loaded ? "opacity-100 blur-0" : "opacity-0 blur-[2px]",
 						imageClassName,
 					)}
