@@ -125,9 +125,9 @@ export function AnimeInfoDialog({
 			<DialogContent
 				from='bottom'
 				showCloseButton={false}
-				className='flex max-w-3xl flex-col items-stretch justify-start gap-0 overflow-hidden rounded-none p-0 sm:max-w-4xl'
+				className='flex max-w-[960px] flex-col items-stretch justify-start gap-0 overflow-hidden rounded-none p-0 sm:max-w-[960px]'
 				underlay={
-					<div className='pointer-events-none fixed top-8 right-0 bottom-0 left-0 z-50 mx-auto w-full max-w-3xl sm:max-w-4xl'>
+					<div className='pointer-events-none fixed top-8 right-0 bottom-0 left-0 z-50 mx-auto w-full max-w-[960px] sm:max-w-[960px]'>
 						<AnimatePresence>
 							{peeks.map((frame, index) => (
 								<AnimeInfoSheetPeek key={frame.id} frame={frame} depth={(2 - peeks.length + index) as 0 | 1} />
