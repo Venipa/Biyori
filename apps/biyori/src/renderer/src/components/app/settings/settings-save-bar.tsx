@@ -29,10 +29,53 @@ function firstErrorPath(errors: FieldErrors): string | null {
 	return null;
 }
 
-export function SettingsSaveBar() {
+/** Saves the dirty settings; resolves false when validation or the save failed (the save bar shows why). */
+export function useSettingsSave(): () => Promise<boolean> {
 	const { t } = useTranslation();
 	const navigate = useNavigate();
 	const saveSettings = trpc.settings.set.useMutation();
+	const form = useFormContext<SettingsFormInput, unknown, SettingsFormValues>();
+	return () =>
+		new Promise<boolean>((resolve) => {
+			void form.handleSubmit(
+				async (data) => {
+					try {
+						const nextPatch = pickDirtySettings(data, form.formState.defaultValues ?? {});
+						if (Object.keys(nextPatch).length === 0) {
+							form.reset(data);
+							resolve(true);
+							return;
+						}
+						const saved = await saveSettings.mutateAsync(nextPatch);
+						form.reset(saved);
+						resolve(true);
+					} catch (error) {
+						form.setError("root.serverError", {
+							message: error instanceof Error ? error.message : t("settings.saveBar.couldNotSaveSettings"),
+						});
+						resolve(false);
+					}
+				},
+				(submitErrors) => {
+					const path = firstErrorPath(submitErrors);
+					const rootKey = path?.split(".")[0] ?? "";
+					const nav = settingsFieldNav[rootKey] ?? { section: "application" as const };
+					void navigate({ to: settingsFieldHref(rootKey) });
+					if (path) {
+						void form.setFocus(path as FieldPath<SettingsFormInput>);
+					}
+					form.setError("root.serverError", {
+						message: path ? t("settings.saveBar.fixField", { path, section: nav.section }) : t("settings.saveBar.fixInvalid"),
+					});
+					resolve(false);
+				},
+			)();
+		});
+}
+
+export function SettingsSaveBar() {
+	const { t } = useTranslation();
+	const save = useSettingsSave();
 	const form = useFormContext<SettingsFormInput, unknown, SettingsFormValues>();
 	const { isSubmitting, errors, defaultValues } = useFormState({
 		control: form.control,
@@ -72,35 +115,7 @@ export function SettingsSaveBar() {
 					loading={isSubmitting}
 					disabled={!dirty}
 					onClick={() => {
-						void form.handleSubmit(
-							async (data) => {
-								try {
-									const nextPatch = pickDirtySettings(data, form.formState.defaultValues ?? {});
-									if (Object.keys(nextPatch).length === 0) {
-										form.reset(data);
-										return;
-									}
-									const saved = await saveSettings.mutateAsync(nextPatch);
-									form.reset(saved);
-								} catch (error) {
-									form.setError("root.serverError", {
-										message: error instanceof Error ? error.message : t("settings.saveBar.couldNotSaveSettings"),
-									});
-								}
-							},
-							(submitErrors) => {
-								const path = firstErrorPath(submitErrors);
-								const rootKey = path?.split(".")[0] ?? "";
-								const nav = settingsFieldNav[rootKey] ?? { section: "application" as const };
-								void navigate({ to: settingsFieldHref(rootKey) });
-								if (path) {
-									void form.setFocus(path as FieldPath<SettingsFormInput>);
-								}
-								form.setError("root.serverError", {
-									message: path ? t("settings.saveBar.fixField", { path, section: nav.section }) : t("settings.saveBar.fixInvalid"),
-								});
-							},
-						)();
+						void save();
 					}}>
 					{t("common.save")}
 				</Button>

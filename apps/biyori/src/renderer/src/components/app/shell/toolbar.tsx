@@ -2,7 +2,6 @@ import { useTranslation } from "@biyori/translations/react";
 import { useNavigate } from "@tanstack/react-router";
 import { ExternalLinkIcon, InfoIcon, LogOutIcon, RefreshCwIcon, SettingsIcon } from "lucide-react";
 import { useState } from "react";
-import { desktopRpc } from "@/desktop-rpc";
 import { profileInitials } from "@/lib/profile-initials";
 import { AccountAvatar, openServiceProfile, serviceLabel } from "@/mainview/components/app/shell/account-avatar";
 import { Button } from "@/mainview/components/ui/button";
@@ -130,7 +129,6 @@ function AccountButton() {
 				await setSettings.mutateAsync({ onboardingComplete: false });
 				await utils.account.status.invalidate();
 				await utils.anilist.status.invalidate();
-				void desktopRpc.request.closeSettings({});
 				void navigate({ to: "/onboarding" });
 			})();
 		}, 0);
@@ -174,7 +172,7 @@ function AccountButton() {
 				<DropdownMenuGroup>
 					<DropdownMenuItem
 						onClick={() => {
-							void desktopRpc.request.openSettings({});
+							void navigate({ to: "/app/settings/services" });
 						}}>
 						<SettingsIcon />
 						{t("shell.accountSettings")}
@@ -243,22 +241,6 @@ export function AppToolbar() {
 				</Tooltip>
 				<ActivityTitleButton />
 				<AccountButton />
-				<Tooltip>
-					<TooltipTrigger
-						render={
-							<Button
-								variant='ghost'
-								aria-label={t("shell.settings")}
-								className={titleButtonClass}
-								onClick={() => {
-									void desktopRpc.request.openSettings({});
-								}}
-							/>
-						}>
-						<SettingsIcon />
-					</TooltipTrigger>
-					<TooltipContent>{t("shell.settings")}</TooltipContent>
-				</Tooltip>
 			</div>
 		</TooltipProvider>
 	);

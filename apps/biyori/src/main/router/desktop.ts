@@ -56,14 +56,6 @@ function readWindowChrome(win: Electron.BrowserWindow | null): WindowChromeState
 }
 
 export const desktopRouter = t.router({
-	openSettings: t.procedure.mutation(() => {
-		windowManager.open("settings");
-		return { ok: true as const };
-	}),
-	closeSettings: t.procedure.mutation(() => {
-		windowManager.close("settings");
-		return { ok: true as const };
-	}),
 	openUpdate: t.procedure.mutation(() => {
 		windowManager.open("update");
 		const status = getUpdateState();
@@ -75,17 +67,6 @@ export const desktopRouter = t.router({
 	closeUpdate: t.procedure.mutation(() => {
 		windowManager.close("update");
 		return { ok: true as const };
-	}),
-	focusModalChild: t.procedure.mutation(() => {
-		windowManager.focusSettings();
-		return { ok: true as const };
-	}),
-	onParentDimmed: t.procedure.subscription(() => {
-		return observable<boolean>((emit) => {
-			return windowManager.subscribeSettingsOverlay((open) => {
-				emit.next(open);
-			});
-		});
 	}),
 	onWindowState: t.procedure.subscription(({ ctx }) => {
 		return observable<WindowChromeState>((emit) => {

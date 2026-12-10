@@ -67,7 +67,7 @@ export function parseSettingsCardSearch(search: Record<string, unknown>): { card
 }
 
 export function settingsSectionHref(sectionId: string, childId?: string): string {
-	return childId ? `/settings/${sectionId}/${childId}` : `/settings/${sectionId}`;
+	return childId ? `/app/settings/${sectionId}/${childId}` : `/app/settings/${sectionId}`;
 }
 
 export function settingsFirstChildHref(sectionId: string): string {

@@ -140,7 +140,6 @@ declare module "i18next" {
 					playNextEpisode: string;
 					playRandomEpisode: string;
 					restore: string;
-					returnToSettings: string;
 					scanAvailableEpisodes: string;
 					scanLibraryFolders: string;
 					shortcutPlayNext: string;
@@ -166,6 +165,7 @@ declare module "i18next" {
 					view: string;
 				};
 				nav: {
+					backToApp: string;
 					completed: string;
 					currentlyWatching: string;
 					discover: string;
@@ -277,7 +277,6 @@ declare module "i18next" {
 						quit: string;
 					};
 					window: {
-						settings: string;
 						update: string;
 					};
 					startup: {
@@ -464,8 +463,8 @@ declare module "i18next" {
 						fixInvalid: string;
 					};
 					close: {
-						discardTitle: string;
-						discardDescription: string;
+						unsavedTitle: string;
+						unsavedDescription: string;
 					};
 					services: {
 						displayTitle: string;

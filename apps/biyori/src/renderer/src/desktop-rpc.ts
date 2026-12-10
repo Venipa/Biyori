@@ -9,8 +9,6 @@ export const ipcTrpc = createTRPCClient<AppRouter>({
 
 export const desktopRpc = {
 	request: {
-		openSettings: (_input?: Record<string, never>) => ipcTrpc.desktop.openSettings.mutate(),
-		closeSettings: (_input?: Record<string, never>) => ipcTrpc.desktop.closeSettings.mutate(),
 		openUpdate: (_input?: Record<string, never>) => ipcTrpc.desktop.openUpdate.mutate(),
 		closeUpdate: (_input?: Record<string, never>) => ipcTrpc.desktop.closeUpdate.mutate(),
 		minimizeWindow: (_input?: Record<string, never>) => ipcTrpc.desktop.minimizeWindow.mutate(),

@@ -196,7 +196,7 @@ export function TopMenuBar() {
 						<MenubarSeparator />
 						<MenubarItem
 							onClick={() => {
-								void desktopRpc.request.openSettings({});
+								void navigate({ to: "/app/settings/services" });
 							}}>
 							{t("shell.settings")}
 						</MenubarItem>

@@ -3,12 +3,16 @@ import { SettingsForm } from "@/mainview/components/app/settings/form-shell";
 import { PageLoad } from "@/mainview/components/app/shell/page-load";
 import { trpc } from "@/mainview/trpc";
 
-export const Route = createFileRoute("/settings")({
-	staticData: { chrome: "child" },
+export const Route = createFileRoute("/app/settings")({
 	component: SettingsLayout,
 });
 
 function SettingsLayout() {
 	const settingsQuery = trpc.settings.get.useQuery();
-	return <PageLoad loading={!settingsQuery.data}>{settingsQuery.data ? <SettingsForm defaultValues={settingsQuery.data} /> : null}</PageLoad>;
+	return (
+		// <main> is not a flex box; this column gives the settings scroll area a real height
+		<div className='flex h-full min-h-0 flex-col'>
+			<PageLoad loading={!settingsQuery.data}>{settingsQuery.data ? <SettingsForm defaultValues={settingsQuery.data} /> : null}</PageLoad>
+		</div>
+	);
 }

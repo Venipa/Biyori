@@ -10,14 +10,6 @@ export const windowManager = new WindowManager({
 		minHeight: 800,
 		saveState: true,
 	},
-	settings: {
-		title: t("main.window.settings"),
-		width: 760,
-		height: 680,
-		minWidth: 600,
-		minHeight: 400,
-		to: "/settings/services",
-	},
 	update: {
 		title: t("main.window.update"),
 		width: 520,

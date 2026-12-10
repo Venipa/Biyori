@@ -132,7 +132,6 @@ shell:
   playNextEpisode: Play next episode
   playRandomEpisode: Play random episode
   restore: Restore
-  returnToSettings: Return to settings
   scanAvailableEpisodes: Scan available episodes
   scanLibraryFolders: Scan library folders
   shortcutPlayNext: Ctrl+N
@@ -157,6 +156,7 @@ shell:
   yesterday: Yesterday
   view: View
 nav:
+  backToApp: Back to Biyori
   completed: Completed
   currentlyWatching: Currently watching
   discover: Discover
@@ -261,7 +261,6 @@ main:
     show: Show
     quit: Quit
   window:
-    settings: Settings
     update: Update
   startup:
     checkingLibrary: Checking library
@@ -420,8 +419,8 @@ settings:
     fixField: Fix {{path}} in {{section}}
     fixInvalid: Fix invalid settings
   close:
-    discardTitle: Discard changes?
-    discardDescription: Unsaved settings will be lost.
+    unsavedTitle: Save your settings?
+    unsavedDescription: You have unsaved changes. Save them before leaving settings, or discard them.
   services:
     displayTitle: Preferences
     displayDescription: Scoring from your list service. Change it on the service's website.

@@ -1,11 +1,15 @@
 import { useTranslation } from "@biyori/translations/react";
-import { Link, useRouterState } from "@tanstack/react-router";
-import { BarChart3Icon, CalendarDaysIcon, DownloadIcon, FolderIcon, HistoryIcon, HomeIcon, PlayIcon, RssIcon } from "lucide-react";
+import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
+import { ArrowLeftIcon, BarChart3Icon, CalendarDaysIcon, DownloadIcon, FolderIcon, HistoryIcon, HomeIcon, PlayIcon, RssIcon, SettingsIcon } from "lucide-react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import type { ReactNode } from "react";
 import { desktopRpc } from "@/desktop-rpc";
 import { AnimeCover } from "@/mainview/components/app/anime/cover";
+import { childCopy, sectionCopy } from "@/mainview/components/app/settings/chrome";
+import { ScrollArea } from "@/mainview/components/ui/scroll-area";
 import { useAnimeInfoNav } from "@/mainview/lib/anime-info-nav";
 import { clearListFilterText, useListFilterText } from "@/mainview/lib/list-filter";
+import { matchSettingsNav, settingsSectionHref, settingsSections } from "@/mainview/lib/settings-nav";
 import { useUpdateStatus } from "@/mainview/lib/update-status";
 import { cn } from "@/mainview/lib/utils";
 import { trpc } from "@/mainview/trpc";
@@ -52,6 +56,22 @@ function NavCount({ value }: { value: number | undefined }) {
 	return value ? <span className='text-xs text-muted-foreground tabular-nums in-data-active:text-sidebar-accent-foreground'>{value}</span> : null;
 }
 
+/** Where the settings back button returns to: the last app page before settings opened. */
+let lastAppHref = "/app";
+
+const layerEase = [0.23, 1, 0.32, 1] as const;
+
+/** Push: settings comes in from the right over the app nav, which slides a little left; back reverses it. */
+function layerMotion(reduceMotion: boolean | null, offset: string) {
+	const hidden = reduceMotion ? { opacity: 0 } : { x: offset, opacity: offset === "100%" ? 1 : 0 };
+	return {
+		initial: hidden,
+		animate: { x: 0, opacity: 1 },
+		exit: hidden,
+		transition: { duration: reduceMotion ? 0.12 : 0.22, ease: layerEase },
+	};
+}
+
 export function AppSidebar() {
 	const { t } = useTranslation();
 	const pathname = useRouterState({
@@ -62,37 +82,73 @@ export function AppSidebar() {
 	});
 	const queuedCount = historyQuery.data ?? 0;
 	const update = useUpdateStatus();
+	const href = useRouterState({ select: (state) => state.location.href });
+	const navigate = useNavigate();
+	const reduceMotion = useReducedMotion();
+	const inSettings = pathname.startsWith("/app/settings");
+	if (!inSettings) {
+		lastAppHref = href;
+	}
 
 	return (
-		<nav aria-label={t("nav.main")} className='relative z-30 flex h-full min-h-0 w-56 shrink-0 flex-col gap-2 border-r bg-sidebar p-2'>
-			<div className='flex min-h-0 flex-1 flex-col overflow-y-auto'>
-				<NowPlayingNavLink active={pathname === "/app/now-playing"} />
-				<NavGroup label={t("nav.library")}>
-					<AnimeListNavSection pathname={pathname} />
-					{listItems.map((item) => (
-						<NavLink key={item.to} {...item} active={pathname === item.to} badge={item.to === "/app/history" ? queuedCount : undefined} />
-					))}
-				</NavGroup>
-				<NavGroup label={t("nav.discover")}>
-					{toolItems.map((item) => (
-						<NavLink key={item.to} {...item} active={pathname === item.to} />
-					))}
-				</NavGroup>
-				{update.updateAvailable ? (
-					<button
-						type='button'
-						className={cn(navItemClass, "mt-auto")}
-						title={update.updateReady ? t("nav.downloaded") : undefined}
-						onClick={() => {
-							void desktopRpc.request.openUpdate({});
-						}}>
-						<DownloadIcon className='size-4 shrink-0' />
-						<span className='flex-1 truncate'>{update.remoteVersion ? t("nav.version", { version: update.remoteVersion }) : t("nav.updateAvailable")}</span>
-						<span aria-hidden className='size-1.5 rounded-full bg-primary' />
-					</button>
-				) : null}
-			</div>
-		</nav>
+		<div className='relative z-30 h-full min-h-0 w-56 shrink-0 overflow-hidden border-r bg-sidebar'>
+			<AnimatePresence initial={false}>
+				{inSettings ? (
+					<motion.div key='settings' className='absolute inset-0 flex flex-col gap-1 p-2' {...layerMotion(reduceMotion, "100%")}>
+						<button
+							type='button'
+							className={cn(navItemClass, "shrink-0 font-medium text-foreground")}
+							aria-label={t("nav.backToApp")}
+							onClick={() => {
+								void navigate({ href: lastAppHref });
+							}}>
+							<ArrowLeftIcon />
+							<span className='flex-1 truncate'>{t("shell.settings")}</span>
+						</button>
+						<div className='mx-2 my-1 shrink-0 border-t' />
+						<ScrollArea className='min-h-0 flex-1'>
+							<SettingsNavItems pathname={pathname} />
+						</ScrollArea>
+					</motion.div>
+				) : (
+					<motion.nav key='app' aria-label={t("nav.main")} className='absolute inset-0 flex flex-col gap-2 p-2' {...layerMotion(reduceMotion, "-35%")}>
+						<div className='flex min-h-0 flex-1 flex-col overflow-y-auto'>
+							<NowPlayingNavLink active={pathname === "/app/now-playing"} />
+							<NavGroup label={t("nav.library")}>
+								<AnimeListNavSection pathname={pathname} />
+								{listItems.map((item) => (
+									<NavLink key={item.to} {...item} active={pathname === item.to} badge={item.to === "/app/history" ? queuedCount : undefined} />
+								))}
+							</NavGroup>
+							<NavGroup label={t("nav.discover")}>
+								{toolItems.map((item) => (
+									<NavLink key={item.to} {...item} active={pathname === item.to} />
+								))}
+							</NavGroup>
+							<div className='mt-auto flex flex-col gap-px pt-2'>
+								{update.updateAvailable ? (
+									<button
+										type='button'
+										className={navItemClass}
+										title={update.updateReady ? t("nav.downloaded") : undefined}
+										onClick={() => {
+											void desktopRpc.request.openUpdate({});
+										}}>
+										<DownloadIcon className='size-4 shrink-0' />
+										<span className='flex-1 truncate'>{update.remoteVersion ? t("nav.version", { version: update.remoteVersion }) : t("nav.updateAvailable")}</span>
+										<span aria-hidden className='size-1.5 rounded-full bg-primary' />
+									</button>
+								) : null}
+								<Link to='/app/settings/services' {...navItemProps(false)}>
+									<SettingsIcon />
+									<span className='flex-1 truncate'>{t("shell.settings")}</span>
+								</Link>
+							</div>
+						</div>
+					</motion.nav>
+				)}
+			</AnimatePresence>
+		</div>
 	);
 }
 
@@ -225,6 +281,46 @@ function AnimeListNavSection({ pathname }: { pathname: string }) {
 				);
 			})}
 		</>
+	);
+}
+
+/** Settings sections with the app nav's row and pill style; grouped sections list their pages indented. */
+function SettingsNavItems({ pathname }: { pathname: string }) {
+	const { t } = useTranslation();
+	const { section: active } = matchSettingsNav(pathname);
+	return (
+		<nav aria-label={t("settings.nav.sections")} className='flex flex-col gap-px'>
+			{settingsSections.map((item) => {
+				const children = "children" in item ? item.children : undefined;
+				if (!children?.length) {
+					return (
+						<Link key={item.id} to={settingsSectionHref(item.id)} {...navItemProps(pathname === settingsSectionHref(item.id))}>
+							<item.icon />
+							<span className='flex-1 truncate'>{sectionCopy(item.id).label}</span>
+						</Link>
+					);
+				}
+				return (
+					<div key={item.id} className='flex flex-col gap-px'>
+						<Link
+							to={settingsSectionHref(item.id, children[0].id)}
+							{...navItemProps(false)}
+							className={cn(navItemClass, active?.id === item.id && "text-sidebar-accent-foreground")}>
+							<item.icon />
+							<span className='flex-1 truncate'>{sectionCopy(item.id).label}</span>
+						</Link>
+						{children.map((child) => {
+							const href = settingsSectionHref(item.id, child.id);
+							return (
+								<Link key={child.id} to={href} {...navItemProps(pathname === href)} className={cn(navItemClass, "pl-8.5 text-[13px]")}>
+									<span className='flex-1 truncate'>{childCopy(item.id, child.id).label}</span>
+								</Link>
+							);
+						})}
+					</div>
+				);
+			})}
+		</nav>
 	);
 }
 

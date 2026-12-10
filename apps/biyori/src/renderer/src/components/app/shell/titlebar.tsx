@@ -3,7 +3,6 @@ import { cn } from "@renderer/lib/utils";
 import { useRouterState } from "@tanstack/react-router";
 import { useState } from "react";
 import { SearchPalette } from "@/mainview/components/app/search/palette";
-import { requestWindowClose } from "@/mainview/components/app/shell/confirm-escape";
 import Logo from "@/mainview/components/app/shell/logo";
 import { AppToolbar } from "@/mainview/components/app/shell/toolbar";
 import { TopMenuBar } from "@/mainview/components/app/shell/top-menu-bar";
@@ -24,7 +23,7 @@ export function AppTitleBar() {
 	const pathname = useRouterState({ select: (state) => state.location.pathname });
 	const isOnboarding = pathname === "/onboarding";
 	const isApp = pathname === "/app" || pathname.startsWith("/app/");
-	const title = pathname.startsWith("/settings") ? t("shell.settings") : pathname.startsWith("/update") ? t("shell.update") : t("shell.biyori");
+	const title = pathname.startsWith("/update") ? t("shell.update") : t("shell.biyori");
 	const minimizeWindow = trpc.desktop.minimizeWindow.useMutation();
 	const toggleMaximizeWindow = trpc.desktop.toggleMaximizeWindow.useMutation();
 	const closeWindow = trpc.desktop.closeWindow.useMutation();
@@ -84,9 +83,7 @@ export function AppTitleBar() {
 					inactive={inactive}
 					disabled={!chrome.closable}
 					onClick={() => {
-						requestWindowClose(() => {
-							closeWindow.mutate();
-						});
+						closeWindow.mutate();
 					}}
 				/>
 			</div>

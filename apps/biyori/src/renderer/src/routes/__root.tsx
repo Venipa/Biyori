@@ -1,6 +1,5 @@
 import { createRootRouteWithContext, Outlet, useMatches } from "@tanstack/react-router";
 import { AccountAuthSplash } from "@/mainview/components/app/onboarding/account-auth-splash";
-import { ParentWindowScrim } from "@/mainview/components/app/shell/parent-window-scrim";
 import { AppTitleBar } from "@/mainview/components/app/shell/titlebar";
 import { useSettingsSync } from "@/mainview/lib/hooks/use-settings-sync";
 import { useSyncUiLocale } from "@/mainview/lib/ui-locale";
@@ -20,12 +19,7 @@ function RootLayout() {
 			<div className='flex min-h-0 flex-1 flex-col overflow-hidden'>
 				<Outlet />
 			</div>
-			{chrome ? null : (
-				<>
-					<AccountAuthSplash />
-					<ParentWindowScrim />
-				</>
-			)}
+			{chrome ? null : <AccountAuthSplash />}
 		</div>
 	);
 }
