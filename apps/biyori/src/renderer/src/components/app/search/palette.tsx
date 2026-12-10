@@ -55,7 +55,7 @@ export function SearchPalette() {
 			<button
 				type='button'
 				onClick={() => setSearchPaletteOpen(true)}
-				className='flex h-6 w-full items-center gap-2 rounded-md border bg-background/60 px-2 text-xs text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none'>
+				className='flex h-6 w-full items-center gap-2 rounded-md border border-input bg-background/60 px-2 text-xs text-muted-foreground hover:bg-muted hover:text-foreground dark:bg-input/30 dark:hover:bg-input/50 focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none'>
 				<SearchIcon aria-hidden className='size-3.5 shrink-0' />
 				<span className='flex-1 text-left'>{t("common.search")}</span>
 				<Kbd>{t("search.shortcut")}</Kbd>
