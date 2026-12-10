@@ -30,8 +30,8 @@ import { parseRssItems } from "./torrents/rss";
 import { isTorrentPayload } from "./torrents/torrent-payload";
 import { type ParsedTorrentRow, torrentRowsFromHits } from "./torrents/torrent-rows";
 import { hana } from "./track/hana-client";
-import { loadCandidates, matchById, toHanaCandidates } from "./track/match";
-import { refreshRelations, toHanaRelations } from "./track/relations";
+import { ensureHanaStore, loadCandidates, matchById } from "./track/match";
+import { refreshRelations } from "./track/relations";
 import type { MatchedAnime } from "./track/types";
 
 export type TorrentItem = {
@@ -340,11 +340,8 @@ async function ingestFeed(database: DatabaseClient, feedUrl: string, force: bool
 	const available = await loadAvailableEpisodes(database);
 	await refreshRelations(database, activeProvider().relationsColumn);
 	const feed = parseRssItems(xml);
-	const hits = await hana.recognize({
-		titles: feed.map((entry) => entry.title),
-		candidates: toHanaCandidates(candidates),
-		relations: toHanaRelations(),
-	});
+	await ensureHanaStore(database);
+	const hits = await hana.recognize({ titles: feed.map((entry) => entry.title) });
 	const rows = torrentRowsFromHits(feed, hits, candidates);
 	const existingArchive = await database
 		.select({

@@ -4,8 +4,9 @@ import { parseJsonArray } from "../../lib/parse-json-array";
 import { parseRelatedMedia } from "../../lib/schemas/related-media";
 import type { DatabaseClient } from "../db";
 import { anime, listEntry } from "../db/schema";
+import { hana } from "./hana-client";
 import { type Candidate, namesFrom } from "./match-core";
-import { relationRules } from "./relations";
+import { relationRules, toHanaRelations } from "./relations";
 import { tvPrequelSeasonIndex, tvRowsById } from "./series-season";
 
 export type { Candidate } from "./match-core";
@@ -105,8 +106,7 @@ export async function loadCandidates(db: DatabaseClient): Promise<Candidate[]> {
  * Library scans also see off-list anime that own a folder or are a relation target of a listed one,
  * so linked NAS folders and split cours index correctly. The tracker uses `loadCandidates` only, so playback never writes these to the list.
  */
-export async function loadLibraryHanaCandidates(db: DatabaseClient): Promise<ReturnType<typeof toHanaCandidates>> {
-	const listed = await loadCandidates(db);
+async function loadLibraryHanaCandidates(db: DatabaseClient, listed: Candidate[]): Promise<ReturnType<typeof toHanaCandidates>> {
 	const listedIds = new Set(listed.map((candidate) => candidate.id));
 	const targets = new Set(
 		relationRules()
@@ -128,4 +128,25 @@ export async function loadLibraryHanaCandidates(db: DatabaseClient): Promise<Ret
 			seriesSeason: undefined,
 		}));
 	return [...toHanaCandidates(listed), ...extra];
+}
+
+let pushed: { rows: Candidate[]; rules: ReturnType<typeof relationRules> } | null = null;
+let pushing: Promise<unknown> = Promise.resolve();
+
+/**
+ * Makes hana's process-wide store match the current candidates and relations; await it before any hana match/recognize/scan/findEpisode.
+ * Pushes only when the candidate rows or the relation rules were rebuilt since the last push (invalidateCandidateCache and a provider switch do that).
+ */
+export function ensureHanaStore(db: DatabaseClient): Promise<void> {
+	const run = pushing.then(async () => {
+		const rows = await loadCandidates(db);
+		const rules = relationRules();
+		if (pushed?.rows === rows && pushed.rules === rules) {
+			return;
+		}
+		await hana.setCandidates({ candidates: await loadLibraryHanaCandidates(db, rows), relations: toHanaRelations() });
+		pushed = { rows, rules };
+	});
+	pushing = run.catch(() => undefined);
+	return run;
 }

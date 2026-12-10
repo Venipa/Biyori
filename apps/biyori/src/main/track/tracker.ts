@@ -21,10 +21,10 @@ import { rememberPlaybackApplied, wasPlaybackApplied } from "./applied-playback"
 import { getNowPlayingMedia } from "./detect";
 import { hana } from "./hana-client";
 import { assignAnimeFolderIfEmpty } from "./library";
-import { type Candidate, invalidateCandidateCache, loadCandidates, matchById, namesFrom, similarParsed, toHanaCandidates } from "./match";
+import { type Candidate, ensureHanaStore, invalidateCandidateCache, loadCandidates, matchById, namesFrom, similarParsed } from "./match";
 import { parsePlayback } from "./parse";
 import { enqueueUpdate, initQueueFlush } from "./queue";
-import { redirectEpisode, refreshRelations, toHanaRelations } from "./relations";
+import { redirectEpisode, refreshRelations } from "./relations";
 import { canApplyProgress, isSkipAhead, progressPayload, unrecognizedNotice, withAppliedProgress } from "./tracker-progress";
 import type { MatchedAnime, NowPlayingMedia, NowPlayingSnapshot, NowPlayingUser, PendingConfirm } from "./types";
 
@@ -304,6 +304,9 @@ async function runTick(): Promise<void> {
 			year: parsed.year,
 		};
 		// Taiga's isValidEpisodeType: an extra (NCOP/NCED/PV/7.5 recap) is not recognised, so no now-playing anime, presence or webhook
+		if (!parsed.extra) {
+			await ensureHanaStore(db);
+		}
 		const hit = parsed.extra
 			? null
 			: await hana.match({
@@ -312,8 +315,6 @@ async function runTick(): Promise<void> {
 					year: parsed.year,
 					episode: parsed.episode,
 					path: media.filePath ?? undefined,
-					candidates: toHanaCandidates(candidates),
-					relations: toHanaRelations(),
 				});
 		const routed =
 			media.filePath && parsed.episode != null ? applyFolderRules(settings.folderRules, { path: media.filePath, season: parsed.season, episode: parsed.episode }) : null;

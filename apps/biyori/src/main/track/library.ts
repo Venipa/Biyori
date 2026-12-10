@@ -23,8 +23,8 @@ import { loadAppSettings, patchAppSettings } from "../settings";
 import { updateStep } from "../startup-status";
 import { continueReadyEpisodes } from "./continue-ready";
 import { hana, type LibraryWatchHandle, type ScanHit, type ScanProgress } from "./hana-client";
-import { invalidateCandidateCache, loadLibraryHanaCandidates } from "./match";
-import { refreshRelations, toHanaRelations } from "./relations";
+import { ensureHanaStore, invalidateCandidateCache } from "./match";
+import { refreshRelations } from "./relations";
 
 let db: DatabaseClient | null = null;
 // fallback poll is top-level only; deeper changes are caught by episode/manual scans
@@ -599,7 +599,7 @@ async function runScan(database: DatabaseClient, roots: string[], kind: "full" |
 	}
 	const settings = loadAppSettings();
 	await refreshRelations(database, activeProvider().relationsColumn);
-	const candidates = await loadLibraryHanaCandidates(database);
+	await ensureHanaStore(database);
 	if (kind !== "watch") {
 		const title = kind === "quick" ? t("main.library.checkingKnownFolders") : t("main.library.scanningLibraryDots");
 		setAppNotice(title, { toast: false, busy: true });
@@ -614,8 +614,6 @@ async function runScan(database: DatabaseClient, roots: string[], kind: "full" |
 			{
 				roots: existing,
 				threshold: settings.fileSizeThreshold,
-				candidates,
-				relations: toHanaRelations(),
 			},
 			kind === "watch" ? undefined : (progress) => onScanProgress(kind, progress),
 		);
@@ -680,15 +678,13 @@ async function findEpisodePath(database: DatabaseClient, animeId: number, episod
 	if (!folder || !existsSync(folder)) {
 		return null;
 	}
-	const candidates = await loadLibraryHanaCandidates(database);
 	try {
+		await ensureHanaStore(database);
 		return await hana.findEpisode({
 			folder,
 			episode,
 			threshold: loadAppSettings().fileSizeThreshold,
 			animeId,
-			candidates,
-			relations: toHanaRelations(),
 		});
 	} catch {
 		return null;
