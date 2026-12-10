@@ -4,6 +4,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { scrubSentryEvent } from "../../shared/sentry-scrub";
 import { ipcTrpc } from "./desktop-rpc";
+import "@fontsource-variable/inter";
 import "./index.css";
 import { initTheme } from "./lib/theme";
 import { router } from "./router";

@@ -1,6 +1,7 @@
 import { createRootRouteWithContext, Outlet, useMatches } from "@tanstack/react-router";
 import { AccountAuthSplash } from "@/mainview/components/app/onboarding/account-auth-splash";
 import { AppTitleBar } from "@/mainview/components/app/shell/titlebar";
+import { useSyncAppFont } from "@/mainview/lib/app-font";
 import { useSettingsSync } from "@/mainview/lib/hooks/use-settings-sync";
 import { useSyncUiLocale } from "@/mainview/lib/ui-locale";
 import type { TrpcQueryUtils } from "@/mainview/trpc";
@@ -11,6 +12,7 @@ export const Route = createRootRouteWithContext<{ utils: TrpcQueryUtils }>()({
 
 function RootLayout() {
 	useSyncUiLocale();
+	useSyncAppFont();
 	useSettingsSync();
 	const chrome = useMatches({ select: (matches) => matches.findLast((match) => match.staticData.chrome)?.staticData.chrome });
 	return (

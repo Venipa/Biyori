@@ -4,6 +4,7 @@ import { useStore } from "@tanstack/react-form";
 import { useId } from "react";
 import { SettingsCheckbox } from "@/mainview/components/app/settings/settings-checkbox";
 import { SettingsFieldError } from "@/mainview/components/app/settings/settings-field-error";
+import { SettingsFontPicker } from "@/mainview/components/app/settings/settings-font-picker";
 import { useSettingsForm } from "@/mainview/components/app/settings/settings-form-context";
 import { SettingsPageNav } from "@/mainview/components/app/settings/settings-page-nav";
 import { SettingsSectionCard } from "@/mainview/components/app/settings/settings-section-card";
@@ -60,6 +61,7 @@ export function ApplicationPanel() {
 	const titleLanguageId = useId();
 	const uiLocaleId = useId();
 	const uiZoomId = useId();
+	const uiFontId = useId();
 	const defaultAddToListStatusId = useId();
 	const autostartId = useId();
 	const closeToTrayId = useId();
@@ -112,6 +114,20 @@ export function ApplicationPanel() {
 								value={String(typeof field.state.value === "number" ? field.state.value : 100)}
 								onValueChange={(value) => field.handleChange(Number(value))}
 								options={UI_ZOOM_OPTIONS}
+								aria-invalid={!field.state.meta.isValid}
+							/>
+							<FieldError errors={field.state.meta.errors} />
+						</Field>
+					)}
+				</form.Field>
+				<form.Field name='uiFont'>
+					{(field) => (
+						<Field data-invalid={!field.state.meta.isValid || undefined}>
+							<FieldLabel htmlFor={uiFontId}>{t("settings.application.font")}</FieldLabel>
+							<SettingsFontPicker
+								id={uiFontId}
+								value={typeof field.state.value === "string" ? field.state.value : ""}
+								onValueChange={field.handleChange}
 								aria-invalid={!field.state.meta.isValid}
 							/>
 							<FieldError errors={field.state.meta.errors} />
