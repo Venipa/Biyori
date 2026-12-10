@@ -240,6 +240,10 @@ async function runLiveSync(refreshAiring: NonNullable<ListProvider["refreshAirin
 		if (abortController === controller) {
 			abortController = null;
 		}
+		if (rerunAfter) {
+			rerunAfter = false;
+			void runSync();
+		}
 	}
 }
 
@@ -354,7 +358,8 @@ async function runSync(): Promise<void> {
 		if (abortController === controller) {
 			abortController = null;
 		}
-		if (rerunAfter && !signal.aborted) {
+		// abortAniListSync clears rerunAfter, so a request seen here came after the abort (e.g. a quick reconnect)
+		if (rerunAfter) {
 			rerunAfter = false;
 			void runSync();
 		}
