@@ -1,5 +1,5 @@
 import { useTranslation } from "@biyori/translations/react";
-import { type ColumnDef, flexRender, getCoreRowModel, useReactTable } from "@tanstack/react-table";
+import { type ColumnDef, flexRender, getCoreRowModel } from "@tanstack/react-table";
 import { FolderIcon, FolderPlusIcon, Trash2Icon } from "lucide-react";
 import { useId } from "react";
 import { Controller, useFieldArray, useFormContext, useFormState, useWatch } from "react-hook-form";
@@ -14,6 +14,7 @@ import { Field, FieldError, FieldLabel } from "@/mainview/components/ui/field";
 import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from "@/mainview/components/ui/input-group";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/mainview/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/mainview/components/ui/table";
+import { useAppTable } from "@/mainview/lib/app-table";
 import { folderPathExists, pickLibraryFolderPath } from "@/mainview/lib/library-folder";
 
 type LibraryFolderRow = {
@@ -87,7 +88,7 @@ function LibraryFoldersField() {
 		},
 	];
 
-	const table = useReactTable({
+	const table = useAppTable({
 		data: rows,
 		columns,
 		getCoreRowModel: libraryFolderRowModel,

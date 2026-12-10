@@ -1,6 +1,6 @@
 import { t, useTranslation } from "@biyori/translations/react";
 import { getRouteApi, Link } from "@tanstack/react-router";
-import { type ColumnDef, getCoreRowModel, getSortedRowModel, type SortingState, useReactTable } from "@tanstack/react-table";
+import { type ColumnDef, getCoreRowModel, getSortedRowModel, type SortingState } from "@tanstack/react-table";
 import type { inferRouterOutputs } from "@trpc/server";
 import { CircleAlertIcon, SearchIcon } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
@@ -28,6 +28,7 @@ import { TableRowsSkeleton } from "@/mainview/components/ui/table-rows-skeleton"
 import { rememberAnilistSearch, useAnilistSearches } from "@/mainview/lib/anilist-search-history";
 import { useAnimeInfoNav, useAnimeInfoOpen } from "@/mainview/lib/anime-info-nav";
 import { animeTypeLabel } from "@/mainview/lib/anime-list-filter";
+import { useAppTable } from "@/mainview/lib/app-table";
 import { invalidateAnimeQueries } from "@/mainview/lib/invalidate-anime";
 import { useHistoryIds } from "@/mainview/lib/recent-anime";
 import { rankWithHistory } from "@/mainview/lib/search-rank";
@@ -147,7 +148,7 @@ export function SearchPage() {
 	const [sorting, setSorting] = useState<SortingState>([]);
 	const [menuRow, setMenuRow] = useState<SearchRow | null>(null);
 	const { columnSizing, onColumnSizingChange } = usePersistedColumnSizing("search");
-	const table = useReactTable({
+	const table = useAppTable({
 		data: items,
 		columns,
 		...resizableTableOptions,

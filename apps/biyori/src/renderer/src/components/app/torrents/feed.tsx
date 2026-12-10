@@ -1,6 +1,6 @@
 import { useTranslation } from "@biyori/translations/react";
 import { useNavigate } from "@tanstack/react-router";
-import { type ColumnDef, getCoreRowModel, getSortedRowModel, type RowSelectionState, type SortingState, useReactTable } from "@tanstack/react-table";
+import { type ColumnDef, getCoreRowModel, getSortedRowModel, type RowSelectionState, type SortingState } from "@tanstack/react-table";
 import { type ReactElement, useEffect, useRef, useState } from "react";
 import { AiringStatusMark } from "@/components/app/anime/airing-status";
 import { DataTable, resizableTableOptions } from "@/mainview/components/app/shared/data-table";
@@ -22,6 +22,7 @@ import {
 import { ScrollArea } from "@/mainview/components/ui/scroll-area";
 import { TableRow } from "@/mainview/components/ui/table";
 import { useAnimeInfoNav } from "@/mainview/lib/anime-info-nav";
+import { useAppTable } from "@/mainview/lib/app-table";
 import { formatLocalDateTime } from "@/mainview/lib/format-date";
 import { usePersistedColumnSizing } from "@/mainview/lib/table-column-sizing";
 import { cn } from "@/mainview/lib/utils";
@@ -185,7 +186,7 @@ export function TorrentFeed({ items }: { items: TorrentRow[] }): ReactElement {
 		},
 	];
 
-	const table = useReactTable({
+	const table = useAppTable({
 		data: items,
 		columns,
 		...resizableTableOptions,

@@ -1,7 +1,7 @@
 import { log } from "@biyori/logger";
 import { t, useTranslation } from "@biyori/translations/react";
 import { getRouteApi } from "@tanstack/react-router";
-import { type ColumnDef, flexRender, getCoreRowModel, getFilteredRowModel, getSortedRowModel, type SortingState, useReactTable } from "@tanstack/react-table";
+import { type ColumnDef, flexRender, getCoreRowModel, getFilteredRowModel, getSortedRowModel, type SortingState } from "@tanstack/react-table";
 import type { inferRouterOutputs } from "@trpc/server";
 import { ArrowUpDownIcon, CircleAlertIcon, FilterIcon, LayoutGridIcon, ListIcon, PlayIcon, Rows3Icon } from "lucide-react";
 import { startTransition, useEffect, useMemo, useRef, useState } from "react";
@@ -39,6 +39,7 @@ import { TableRowsSkeleton } from "@/mainview/components/ui/table-rows-skeleton"
 import { ToggleRadio, ToggleRadioItem } from "@/mainview/components/ui/toggle-radio";
 import { useAnilistScoreFormat } from "@/mainview/lib/anilist-score-format";
 import { animeMatchesListFilter, animeTypeLabel } from "@/mainview/lib/anime-list-filter";
+import { useAppTable } from "@/mainview/lib/app-table";
 import { formatLocalDateTime, formatTimeAgo } from "@/mainview/lib/format-date";
 import { useListFilterText } from "@/mainview/lib/list-filter";
 import { libraryEpisodeTooltip, listProgressRatio } from "@/mainview/lib/list-progress";
@@ -368,7 +369,7 @@ export function AnimeListView({
 			utils.settings.get.setData(undefined, settings);
 		},
 	});
-	const table = useReactTable({
+	const table = useAppTable({
 		data: listQuery.data ?? EMPTY_ROWS,
 		columns,
 		...resizableTableOptions,

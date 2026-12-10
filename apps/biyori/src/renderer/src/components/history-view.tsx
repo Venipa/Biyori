@@ -1,6 +1,6 @@
 import { t, useTranslation } from "@biyori/translations/react";
 import { getRouteApi } from "@tanstack/react-router";
-import { type ColumnDef, flexRender, getCoreRowModel, getSortedRowModel, type SortingState, useReactTable } from "@tanstack/react-table";
+import { type ColumnDef, flexRender, getCoreRowModel, getSortedRowModel, type SortingState } from "@tanstack/react-table";
 import { useMemo, useState } from "react";
 import { groupHistory, HISTORY_CHANGE_TYPES, type HistoryChangeType, type HistoryGroupRow, parseHistoryTypes } from "@/lib/history-timeline";
 import { AnimeCover } from "@/mainview/components/app/anime/cover";
@@ -25,6 +25,7 @@ import { TableRow } from "@/mainview/components/ui/table";
 import { TableRowsSkeleton } from "@/mainview/components/ui/table-rows-skeleton";
 import { Toggle } from "@/mainview/components/ui/toggle";
 import { useAnimeInfoNav } from "@/mainview/lib/anime-info-nav";
+import { useAppTable } from "@/mainview/lib/app-table";
 import { usePersistedColumnSizing } from "@/mainview/lib/table-column-sizing";
 import { trpc } from "@/mainview/trpc";
 
@@ -161,7 +162,7 @@ export function HistoryView() {
 		return { rows: all, groupLabels: labels, queuedCount: queued.length, hasHistory: days.length > 0 };
 	}, [pages, t]);
 
-	const table = useReactTable({
+	const table = useAppTable({
 		data: rows,
 		columns,
 		...resizableTableOptions,

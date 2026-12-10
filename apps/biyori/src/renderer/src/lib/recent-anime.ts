@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from "react";
+import { useMemo, useSyncExternalStore } from "react";
 import { trpc } from "@/mainview/trpc";
 
 const STORAGE_KEY = "biyori.recent-anime";
@@ -46,6 +46,7 @@ export function useRecentAnimeIds(): readonly number[] {
 /** Shows you opened or played recently; search ranks them slightly higher. */
 export function useHistoryIds(): ReadonlySet<number> {
 	const opened = useRecentAnimeIds();
-	const plays = trpc.history.recentPlays.useQuery(undefined, { staleTime: 60_000 }).data?.plays ?? [];
-	return new Set([...opened, ...plays.map((play) => play.animeId)]);
+	const plays = trpc.history.recentPlays.useQuery(undefined, { staleTime: 60_000 }).data?.plays;
+	// stable identity: callers use it as a memo dependency, a new Set every render re-renders the results table forever
+	return useMemo(() => new Set([...opened, ...(plays ?? []).map((play) => play.animeId)]), [opened, plays]);
 }

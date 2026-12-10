@@ -1,6 +1,6 @@
 import { t, useTranslation } from "@biyori/translations/react";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { type ColumnDef, flexRender, getCoreRowModel, useReactTable } from "@tanstack/react-table";
+import { type ColumnDef, flexRender, getCoreRowModel } from "@tanstack/react-table";
 import { FolderIcon, FolderPlusIcon, FolderSearchIcon, HardDriveIcon } from "lucide-react";
 import { desktopRpc } from "@/desktop-rpc";
 import type { LibraryFolderRow } from "@/lib/library-summary";
@@ -10,6 +10,7 @@ import { ScrollArea } from "@/mainview/components/ui/scroll-area";
 import { Skeleton } from "@/mainview/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/mainview/components/ui/table";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/mainview/components/ui/tooltip";
+import { useAppTable } from "@/mainview/lib/app-table";
 import { useAddLibraryFolder } from "@/mainview/lib/library-folder";
 import { trpc } from "@/mainview/trpc";
 
@@ -185,7 +186,7 @@ export function LibraryView() {
 	const live = scanLive(activityQuery.data?.live ?? []);
 	const lastScan = lastScanBody(activityQuery.data?.items ?? []);
 	const scanning = live != null || scan.isPending || scanAll.isPending;
-	const table = useReactTable({
+	const table = useAppTable({
 		data: folders,
 		columns,
 		getCoreRowModel: libraryFolderRowModel,

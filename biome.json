@@ -63,7 +63,26 @@
 				"useHookAtTopLevel": "error",
 				"useExhaustiveDependencies": "warn",
 				"noUnusedImports": "warn"
+			},
+			"style": {
+				"noRestrictedImports": {
+					"level": "error",
+					"options": {
+						"paths": {
+							"@tanstack/react-table": {
+								"importNames": ["useReactTable"],
+								"message": "Use useAppTable from lib/app-table: it turns off auto resets that loop on unmemoized data."
+							}
+						}
+					}
+				}
 			}
 		}
-	}
+	},
+	"overrides": [
+		{
+			"includes": ["**/lib/app-table.ts"],
+			"linter": { "rules": { "style": { "noRestrictedImports": "off" } } }
+		}
+	]
 }
