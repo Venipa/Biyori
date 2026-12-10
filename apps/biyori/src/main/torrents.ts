@@ -7,7 +7,7 @@ import { asc, count, inArray } from "drizzle-orm";
 import { shell } from "electron";
 import type { AppSettings } from "../lib/schemas/app-settings";
 import { fillTorrentSearchUrl, torrentSearchUrlForFeed } from "../lib/torrent-feeds";
-import { pushNotice } from "./activity";
+import { completeActivity, pushNotice } from "./activity";
 import type { DatabaseClient } from "./db";
 import { episodeFile, torrentArchive } from "./db/schema";
 import { trackedFetch } from "./http-stats";
@@ -382,15 +382,14 @@ async function ingestFeed(database: DatabaseClient, feedUrl: string, force: bool
 		const newEpisode = Boolean(row.match) && episodeHigh > watched;
 		const seenAt = seenByGuid.get(row.entry.guid) ?? now;
 		const announce = state === "selected" && newEpisode;
-		await database.insert(torrentArchive).values({
-			guid: row.entry.guid,
-			title: row.entry.title,
-			link: row.entry.link,
-			matched: announce ? 1 : 0,
-			seenAt,
-		});
+		// same guid twice in one feed, or a search and a poll at once: first write wins
+		const inserted = await database
+			.insert(torrentArchive)
+			.values({ guid: row.entry.guid, title: row.entry.title, link: row.entry.link, matched: announce ? 1 : 0, seenAt })
+			.onConflictDoNothing()
+			.returning({ guid: torrentArchive.guid });
 		archivedTitles.add(row.entry.title);
-		if (announce && !force && !bootstrap) {
+		if (inserted.length > 0 && announce && !force && !bootstrap) {
 			const title = t("main.torrent.newTorrent", { title: row.entry.title });
 			setAppNotice(title);
 			pushNotice({
@@ -399,7 +398,13 @@ async function ingestFeed(database: DatabaseClient, feedUrl: string, force: bool
 				body: episodeHigh > 0 ? t("main.torrent.newTorrentEpisode", { episode: episodeHigh }) : t("main.torrent.newTorrentBody"),
 			});
 			if (settings.newTorrentAction === "download" && row.entry.link) {
-				await openTorrent(row.entry.link, row.entry.title, settings, row.match);
+				try {
+					await openTorrent(row.entry.link, row.entry.title, settings, row.match);
+				} catch (error) {
+					// one bad item must not stop the rest of the feed; it stays in the list for a manual download
+					logger.warn("torrent auto-download failed", { title: row.entry.title, error });
+					completeActivity({ source: "torrent", title: row.entry.title, body: error instanceof Error ? error.message : String(error), status: "error" });
+				}
 			}
 		}
 	}
