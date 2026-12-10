@@ -93,6 +93,20 @@ export const createYmlStore = <T extends Record<string, unknown> = Record<string
 	return store;
 };
 
+/** The next write replaces an unreadable store, so keep its bytes for recovery. */
+function backupUnreadableStore(name: string, dir: string | undefined, raw: string): void {
+	if (!raw.trim()) {
+		return;
+	}
+	const backupPath = path.join(dir ?? getStoreUserData(), `${name}.unreadable-${Date.now()}${STORE_EXTENSION}`);
+	try {
+		writeFileSync(backupPath, raw);
+		logger.error(`Unreadable store "${name}" backed up to ${backupPath}`);
+	} catch (error) {
+		logger.error(`Could not back up unreadable store "${name}"`, error);
+	}
+}
+
 export const createEncryptedStore = <T extends Record<string, unknown> = Record<string, unknown>>(name: string, options: Options<T> = {} as Options<T>) => {
 	const storeEncryptor = createEncryption(name);
 	return new Store<T>({
@@ -104,11 +118,13 @@ export const createEncryptedStore = <T extends Record<string, unknown> = Record<
 					const decrypted = storeEncryptor.decrypt(raw);
 					if (!decrypted || typeof decrypted !== "object") {
 						logger.error(`Failed to decrypt store "${name}" — file unreadable, using empty store`);
+						backupUnreadableStore(name, options.dir, raw);
 						return {} as T;
 					}
 					return decrypted as T;
 				} catch (ex) {
 					logger.error(`Failed to decrypt store "${name}" — file unreadable, using empty store`, ex);
+					backupUnreadableStore(name, options.dir, raw);
 					const newStore = options.defaults ?? ({} as T); // return empty store on encryption error
 					return newStore;
 				}
