@@ -351,6 +351,24 @@
 	transform: rotate(330deg) translate(146%);
 }
 
+/* settings tab jump: the target card's ring flashes, then fades back */
+[data-flash] {
+	animation: settings-card-flash 1.6s cubic-bezier(0.23, 1, 0.32, 1);
+}
+@keyframes settings-card-flash {
+	0%,
+	30% {
+		box-shadow:
+			0 0 0 1.5px color-mix(in oklch, var(--primary) 70%, transparent),
+			0 0 0 5px color-mix(in oklch, var(--primary) 15%, transparent);
+	}
+	100% {
+		box-shadow:
+			0 0 0 1.5px transparent,
+			0 0 0 5px transparent;
+	}
+}
+
 @keyframes spinner-fade {
 	0% {
 		opacity: 1;

@@ -77,6 +77,8 @@ export function SettingsChrome({ children, overlay }: { children: ReactNode; ove
 		setSpyCard("");
 	}
 	const activeCard = spyCard || cardFromSearch;
+	const cardSearchRef = useRef(cardSearch);
+	cardSearchRef.current = cardSearch;
 	const cardsRef = useRef<HTMLDivElement>(null);
 
 	const applyPageCards = useCallback((update: SettingsPageCardsUpdate) => {
@@ -98,7 +100,23 @@ export function SettingsChrome({ children, overlay }: { children: ReactNode; ove
 		// scroll only the settings viewport: scrollIntoView also scrolls the overflow-hidden shells above it when the last card can't reach the top
 		const top = card.getBoundingClientRect().top - viewport.getBoundingClientRect().top + viewport.scrollTop - Number.parseFloat(getComputedStyle(card).scrollMarginTop || "0");
 		viewport.scrollTo({ top, behavior: "smooth" });
+		// a jump that can't move (already at the bottom) fires no scroll event, so mark the clicked tab here
+		setSpyCard(cardSearch);
+		// flash the card the tab points at, since cards near the end can't reach the top
+		card.removeAttribute("data-flash");
+		void card.offsetWidth;
+		card.setAttribute("data-flash", "");
+		card.addEventListener("animationend", () => card.removeAttribute("data-flash"), { once: true });
 	}, [cardSearch]);
+
+	// the scroll area outlives settings page changes: a new page starts at the top unless a card link says otherwise
+	// biome-ignore lint/correctness/useExhaustiveDependencies: runs on page change, pathname is the trigger
+	useLayoutEffect(() => {
+		if (cardSearchRef.current) {
+			return;
+		}
+		cardsRef.current?.closest<HTMLElement>("[data-slot=scroll-area-viewport]")?.scrollTo({ top: 0 });
+	}, [pathname]);
 
 	useEffect(() => {
 		const ids = cards?.map((item) => item.id);
@@ -111,7 +129,7 @@ export function SettingsChrome({ children, overlay }: { children: ReactNode; ove
 			return;
 		}
 		const onScroll = () => {
-			const next = settingsCardFromViewport(ids, root);
+			const next = settingsCardFromViewport(ids, root, cardSearchRef.current);
 			setSpyCard((prev) => (prev === next ? prev : next));
 		};
 		onScroll();

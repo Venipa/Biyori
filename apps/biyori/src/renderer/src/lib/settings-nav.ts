@@ -39,14 +39,20 @@ export function settingsCardElementId(cardId: string): string {
 	return `settings-card-${cardId}`;
 }
 
-export function settingsCardFromViewport(cardIds: readonly string[], root: HTMLElement): string {
+export function settingsCardFromViewport(cardIds: readonly string[], root: HTMLElement, clicked = ""): string {
 	if (cardIds.length === 0) {
 		return "";
 	}
+	const top = root.getBoundingClientRect().top;
 	if (root.scrollTop + root.clientHeight >= root.scrollHeight - 2) {
+		// at the bottom the last cards can't reach the top: keep the tab the user clicked while its card is on screen
+		const el = clicked && cardIds.includes(clicked) ? document.getElementById(settingsCardElementId(clicked)) : null;
+		const rect = el?.getBoundingClientRect();
+		if (rect && rect.top >= top && rect.top < root.getBoundingClientRect().bottom) {
+			return clicked;
+		}
 		return cardIds[cardIds.length - 1] ?? "";
 	}
-	const top = root.getBoundingClientRect().top;
 	let current = cardIds[0] ?? "";
 	for (const id of cardIds) {
 		const el = document.getElementById(settingsCardElementId(id));
