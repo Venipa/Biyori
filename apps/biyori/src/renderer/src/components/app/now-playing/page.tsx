@@ -3,6 +3,7 @@ import { type ReactNode, useState } from "react";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { AnimeCover } from "@/mainview/components/app/anime/cover";
 import { ContinueWatchingCard, ContinueWatchingEmpty } from "@/mainview/components/app/now-playing/continue-card";
+import { IdleItemContextMenu } from "@/mainview/components/app/now-playing/item-menu";
 import { MatchedPlayback } from "@/mainview/components/app/now-playing/matched";
 import { NowPlayingSkeleton } from "@/mainview/components/app/now-playing/skeleton";
 import { UnrecognizedPlayback } from "@/mainview/components/app/now-playing/unrecognized";
@@ -114,7 +115,15 @@ function IdleNowPlaying() {
 							<IdleSection title={t("nowPlaying.olderThan", { days: staleDays, count: staleDays })}>
 								<ul className='flex flex-col'>
 									{continueWatching.older.slice(0, olderShown).map((item) => (
-										<IdleRow key={item.animeId} id={item.animeId} title={item.title} coverUrl={item.coverUrl} detail={episodeLine(item)} onClick={() => openItem(item)} />
+										<IdleRow
+											key={item.animeId}
+											id={item.animeId}
+											title={item.title}
+											coverUrl={item.coverUrl}
+											detail={episodeLine(item)}
+											onClick={() => openItem(item)}
+											menuItem={item}
+										/>
 									))}
 								</ul>
 								<LoadMore remaining={continueWatching.older.length - olderShown} onClick={() => setOlderShown((n) => n + CONTINUE_WATCHING_LIMIT)} />
@@ -196,14 +205,28 @@ function IdleSection({ title, children }: { title: string; children: ReactNode }
 	);
 }
 
-function IdleRow({ id, title, coverUrl, detail, onClick }: { id: number; title: string; coverUrl?: string; detail: string; onClick: () => void }) {
-	return (
-		<li>
-			<button type='button' onClick={onClick} className='flex w-full items-center gap-3 rounded-md px-1 py-1.5 text-left text-sm hover:bg-muted focus-visible:bg-muted'>
-				<AnimeCover id={id} coverUrl={coverUrl} alt='' className='aspect-2/3 w-7 shrink-0 overflow-hidden rounded-sm bg-muted' lazy />
-				<span className='min-w-0 flex-1 truncate'>{title}</span>
-				<span className='shrink-0 text-xs text-muted-foreground tabular-nums'>{detail}</span>
-			</button>
-		</li>
+function IdleRow({
+	id,
+	title,
+	coverUrl,
+	detail,
+	onClick,
+	menuItem,
+}: {
+	id: number;
+	title: string;
+	coverUrl?: string;
+	detail: string;
+	onClick: () => void;
+	/** list entry rows get the same context menu as the continue cards (edit, status, play next) */
+	menuItem?: ContinueWatchingItem;
+}) {
+	const row = (
+		<button type='button' onClick={onClick} className='flex w-full items-center gap-3 rounded-md px-1 py-1.5 text-left text-sm hover:bg-muted focus-visible:bg-muted'>
+			<AnimeCover id={id} coverUrl={coverUrl} alt='' className='aspect-2/3 w-7 shrink-0 overflow-hidden rounded-sm bg-muted' lazy />
+			<span className='min-w-0 flex-1 truncate'>{title}</span>
+			<span className='shrink-0 text-xs text-muted-foreground tabular-nums'>{detail}</span>
+		</button>
 	);
+	return <li>{menuItem ? <IdleItemContextMenu item={menuItem} playNextEnabled render={row} /> : row}</li>;
 }
