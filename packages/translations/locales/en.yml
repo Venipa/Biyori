@@ -1360,6 +1360,8 @@ anime:
   copy: Copy
   viewPoster: View poster
   savePosterAs: Save poster as...
+  zoomIn: Zoom in
+  zoomOut: Zoom out
   copyPoster: Copy poster
   copyPosterUrl: Copy poster URL
   openPosterUrl: Open poster in browser

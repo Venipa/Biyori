@@ -1441,6 +1441,8 @@ declare module "i18next" {
 					copy: string;
 					viewPoster: string;
 					savePosterAs: string;
+					zoomIn: string;
+					zoomOut: string;
 					copyPoster: string;
 					copyPosterUrl: string;
 					openPosterUrl: string;
