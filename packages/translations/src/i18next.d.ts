@@ -42,6 +42,7 @@ declare module "i18next" {
 					chooseOrSearch: string;
 					confirmUpdate: string;
 					continueWatching: string;
+					edit: string;
 					editList: string;
 					earlierThan_one: string;
 					earlierThan_other: string;
@@ -56,6 +57,7 @@ declare module "i18next" {
 					keyArt: string;
 					kicker: string;
 					loadMore: string;
+					moreActions: string;
 					movie: string;
 					nextEpisode: string;
 					nextEpisodeOf: string;
@@ -74,11 +76,18 @@ declare module "i18next" {
 					searchList: string;
 					similarTitles: string;
 					source: string;
+					statAiring: string;
+					statWaiting_one: string;
+					statWaiting_other: string;
+					statWatchedLastWeek_one: string;
+					statWatchedLastWeek_other: string;
+					statWatching: string;
 					table: string;
 					title: string;
 					type: string;
 					unableToMatch: string;
 					unknownTitle: string;
+					upNext: string;
 					upcoming: string;
 					updatingIn: string;
 					view: string;

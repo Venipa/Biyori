@@ -1,13 +1,9 @@
 import { t, useTranslation } from "@biyori/translations/react";
-import { PlayCircleIcon, PlayIcon } from "lucide-react";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { useState } from "react";
+import { PencilIcon, PlayCircleIcon, PlayIcon } from "lucide-react";
 import { AnimeCover } from "@/mainview/components/app/anime/cover";
-import { IdleItemContextMenu } from "@/mainview/components/app/now-playing/item-menu";
-import { lastPlayedArt } from "@/mainview/components/app/now-playing/utils";
-import { Badge } from "@/mainview/components/ui/badge";
+import { IdleItemContextMenu, IdleItemDropdown } from "@/mainview/components/app/now-playing/item-menu";
+import { episodeLine, lastPlayedArt } from "@/mainview/components/app/now-playing/utils";
 import { Button } from "@/mainview/components/ui/button";
-import { Card } from "@/mainview/components/ui/card";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia } from "@/mainview/components/ui/empty";
 import type { ContinueWatchingItem } from "@/mainview/lib/now-playing-idle";
 import { cn } from "@/mainview/lib/utils";
@@ -39,122 +35,142 @@ export function ContinueWatchingEmpty({ className, description }: { className?: 
 	);
 }
 
-const playCardSwap = { duration: 0.16, ease: [0.16, 1, 0.3, 1] } as const;
+const relativeDays = new Intl.RelativeTimeFormat(undefined, { numeric: "auto" });
 
-export function PlayCardDetail({ caption, playLabel, showPlay }: { caption: string; playLabel: string; showPlay: boolean }) {
-	const reduceMotion = useReducedMotion();
-	const transition = reduceMotion ? { duration: 0 } : playCardSwap;
-	return (
-		<span className='relative mt-0.5 block overflow-hidden'>
-			<AnimatePresence mode='popLayout' initial={false}>
-				{showPlay ? (
-					<motion.span
-						key='play'
-						className='flex items-center gap-1 text-xs font-medium leading-snug text-white'
-						initial={reduceMotion ? false : { opacity: 0, y: 6 }}
-						animate={{ opacity: 1, y: 0 }}
-						exit={{ opacity: 0, y: -4 }}
-						transition={transition}>
-						<PlayIcon className='size-3 shrink-0' />
-						{playLabel}
-					</motion.span>
-				) : (
-					<motion.span
-						key='caption'
-						className='block text-xs leading-snug wrap-break-word text-white/80'
-						initial={reduceMotion ? false : { opacity: 0, y: 6 }}
-						animate={{ opacity: 1, y: 0 }}
-						exit={{ opacity: 0, y: -4 }}
-						transition={transition}>
-						{caption}
-					</motion.span>
-				)}
-			</AnimatePresence>
-		</span>
-	);
+/** "3 days ago" from the last play, or nothing when there is no play time. */
+export function playedAgo(playedAt: number | undefined, now = Date.now()): string | null {
+	if (playedAt == null) {
+		return null;
+	}
+	return relativeDays.format(-Math.max(0, Math.floor((now - playedAt) / 86_400_000)), "day");
 }
 
-export function ContinueWatchingCard({
+function nextCaption(item: ContinueWatchingItem): string {
+	const total = item.episodes != null && item.episodes > 0 ? item.episodes : null;
+	return total != null ? t("nowPlaying.nextEpisodeOf", { episode: item.nextEpisode, total }) : t("nowPlaying.nextEpisode", { episode: item.nextEpisode });
+}
+
+/** The latest show to continue: banner art, big play button, edit and the item menu. */
+export function ContinueHero({
 	item,
+	bannerUrl,
+	playedAt,
 	disabled,
-	playNextEnabled = false,
-	description,
-	onActivate,
+	onPlay,
+	onEdit,
 }: {
 	item: ContinueWatchingItem;
+	bannerUrl?: string | null;
+	playedAt?: number;
 	disabled?: boolean;
-	playNextEnabled?: boolean;
-	description?: string;
-	onActivate: () => void;
+	onPlay: () => void;
+	onEdit: () => void;
 }) {
-	const [hovered, setHovered] = useState(false);
-	const reduceMotion = useReducedMotion();
-	const playsEpisode = playNextEnabled && !disabled;
-	const showPlay = playsEpisode && hovered;
-	const total = item.episodes != null && item.episodes > 0 ? item.episodes : null;
-	const caption = description ?? (total != null ? t("nowPlaying.nextEpisodeOf", { episode: item.nextEpisode, total }) : t("nowPlaying.nextEpisode", { episode: item.nextEpisode }));
-	const playLabel = t("nowPlaying.playEpisode", { episode: item.nextEpisode });
-	function setPlayHover(next: boolean): void {
-		if (playsEpisode) {
-			setHovered(next);
-		}
-	}
+	const { t } = useTranslation();
+	const meta = [item.type, nextCaption(item), playedAgo(playedAt)].filter(Boolean).join(" · ");
 	return (
 		<IdleItemContextMenu
 			item={item}
-			playNextEnabled={playsEpisode}
+			playNextEnabled={!disabled}
 			render={
-				<Button
-					type='button'
-					variant='ghost'
-					className='h-auto w-full min-w-0 rounded-xl p-0 text-left font-normal whitespace-normal hover:bg-transparent dark:hover:bg-transparent'
-					disabled={disabled}
-					aria-label={playsEpisode ? t("nowPlaying.playTitleEpisode", { title: item.title, episode: item.nextEpisode }) : undefined}
-					onMouseEnter={() => {
-						setPlayHover(true);
-					}}
-					onMouseLeave={() => {
-						setPlayHover(false);
-					}}
-					onFocus={() => {
-						setPlayHover(true);
-					}}
-					onBlur={() => {
-						setPlayHover(false);
-					}}
-					onClick={onActivate}>
-					<Card size='sm' className='isolate w-full overflow-clip py-0'>
-						<span className='relative block aspect-2/3 w-full overflow-clip rounded-xl bg-muted transform-gpu [-webkit-mask-image:-webkit-radial-gradient(#fff,#000)]'>
-							<AnimeCover
-								id={item.animeId}
-								kind='cover'
-								coverUrl={item.coverUrl}
-								alt=''
-								lazy
-								className='size-full [&_img]:block [&_img]:rounded-xl [&_img]:transform-gpu [&_img]:[clip-path:inset(0_round_var(--radius-xl))] [&_img]:[filter:none] [&_img]:transition-none'
-							/>
-							<motion.span
-								aria-hidden
-								className='pointer-events-none absolute inset-0 bg-black/40'
-								initial={false}
-								animate={{ opacity: showPlay ? 1 : 0 }}
-								transition={reduceMotion ? { duration: 0 } : playCardSwap}
-							/>
-							<span className='pointer-events-none absolute inset-x-0 bottom-0 bg-linear-to-t from-black/85 via-black/55 to-transparent p-2 pt-8'>
-								<span className='line-clamp-5 text-sm font-medium leading-snug wrap-break-word text-white' title={item.title}>
-									{item.title}
-								</span>
-								<PlayCardDetail caption={caption} playLabel={playLabel} showPlay={showPlay} />
-							</span>
-							{item.type ? (
-								<Badge variant='outline' className='absolute top-2 left-2 border-white/30 bg-black/50 text-white'>
-									{item.type}
-								</Badge>
-							) : null}
-						</span>
-					</Card>
-				</Button>
+				<section aria-label={t("nowPlaying.continueWatching")} className='relative isolate flex min-h-56 overflow-hidden rounded-xl border bg-muted'>
+					<AnimeCover
+						id={item.animeId}
+						kind={bannerUrl ? "banner" : "cover"}
+						sourceUrl={bannerUrl ?? undefined}
+						coverUrl={item.coverUrl}
+						alt=''
+						className='absolute inset-0 -z-10 size-full [&_img]:object-cover'
+					/>
+					<span aria-hidden className='absolute inset-0 -z-10 bg-linear-to-r from-black/85 via-black/55 to-black/10' />
+					<div className='flex w-full items-end gap-4 p-5'>
+						<AnimeCover id={item.animeId} coverUrl={item.coverUrl} alt='' className='aspect-2/3 w-20 shrink-0 overflow-hidden rounded-md bg-muted shadow-lg' />
+						<div className='flex min-w-0 flex-col gap-1 text-white'>
+							<span className='text-xs font-medium text-white/75'>{t("nowPlaying.continueWatching")}</span>
+							<h2 className='line-clamp-2 text-xl font-semibold leading-tight' title={item.title}>
+								{item.title}
+							</h2>
+							<p className='text-sm text-white/75'>{meta}</p>
+							<div className='mt-3 flex gap-2'>
+								<Button size='lg' disabled={disabled} onClick={onPlay}>
+									<PlayIcon className='fill-current' />
+									{t("nowPlaying.playEpisode", { episode: item.nextEpisode })}
+								</Button>
+								<Button size='lg' variant='secondary' onClick={onEdit}>
+									<PencilIcon />
+									{t("nowPlaying.edit")}
+								</Button>
+								<IdleItemDropdown item={item} className='size-9' />
+							</div>
+						</div>
+					</div>
+				</section>
 			}
 		/>
+	);
+}
+
+/**
+ * One show to continue. `up-next`: two lines and a labelled play button;
+ * `older`: one line and an icon play button. Row click opens the info, right-click the menu.
+ */
+export function ContinueRow({
+	item,
+	variant,
+	playedAt,
+	disabled,
+	onOpen,
+	onPlay,
+}: {
+	item: ContinueWatchingItem;
+	variant: "up-next" | "older";
+	playedAt?: number;
+	disabled?: boolean;
+	onOpen: () => void;
+	onPlay: () => void;
+}) {
+	const { t } = useTranslation();
+	const upNext = variant === "up-next";
+	const playName = t("nowPlaying.playTitleEpisode", { title: item.title, episode: item.nextEpisode });
+	return (
+		<li className='group flex items-center gap-2 rounded-md pr-1 hover:bg-muted has-focus-visible:bg-muted'>
+			<IdleItemContextMenu
+				item={item}
+				playNextEnabled={!disabled}
+				render={
+					<button type='button' onClick={onOpen} className={cn("flex min-w-0 flex-1 items-center gap-3 px-1 text-left text-sm outline-none", upNext ? "py-2" : "py-1.5")}>
+						<AnimeCover id={item.animeId} coverUrl={item.coverUrl} alt='' className={cn("aspect-2/3 shrink-0 overflow-hidden rounded-sm bg-muted", upNext ? "w-10" : "w-7")} lazy />
+						{upNext ? (
+							<span className='flex min-w-0 flex-1 flex-col'>
+								<span className='truncate font-medium'>{item.title}</span>
+								<span className='truncate text-xs text-muted-foreground'>{[nextCaption(item), playedAgo(playedAt)].filter(Boolean).join(" · ")}</span>
+							</span>
+						) : (
+							<>
+								<span className='min-w-0 flex-1 truncate'>{item.title}</span>
+								<span className='shrink-0 text-xs text-muted-foreground tabular-nums'>{episodeLine(item)}</span>
+							</>
+						)}
+					</button>
+				}
+			/>
+			{upNext ? (
+				<Button variant='outline' size='sm' disabled={disabled} aria-label={playName} onClick={onPlay}>
+					<PlayIcon className='fill-current' />
+					{t("nowPlaying.playEpisode", { episode: item.nextEpisode })}
+				</Button>
+			) : (
+				<Button
+					variant='ghost'
+					size='icon-sm'
+					disabled={disabled}
+					aria-label={playName}
+					title={t("nowPlaying.playEpisode", { episode: item.nextEpisode })}
+					className='opacity-60 group-hover:opacity-100 focus-visible:opacity-100'
+					onClick={onPlay}>
+					<PlayIcon className='fill-current' />
+				</Button>
+			)}
+		</li>
 	);
 }

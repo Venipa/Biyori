@@ -2,12 +2,11 @@ import { useTranslation } from "@biyori/translations/react";
 import { type ReactNode, useState } from "react";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { AnimeCover } from "@/mainview/components/app/anime/cover";
-import { ContinueWatchingCard, ContinueWatchingEmpty } from "@/mainview/components/app/now-playing/continue-card";
-import { IdleItemContextMenu } from "@/mainview/components/app/now-playing/item-menu";
+import { ContinueHero, ContinueRow, ContinueWatchingEmpty } from "@/mainview/components/app/now-playing/continue-card";
 import { MatchedPlayback } from "@/mainview/components/app/now-playing/matched";
 import { NowPlayingSkeleton } from "@/mainview/components/app/now-playing/skeleton";
 import { UnrecognizedPlayback } from "@/mainview/components/app/now-playing/unrecognized";
-import { airingCaption, episodeLine } from "@/mainview/components/app/now-playing/utils";
+import { airingCaption } from "@/mainview/components/app/now-playing/utils";
 import { Button } from "@/mainview/components/ui/button";
 import { useAnimeInfoNav } from "@/mainview/lib/anime-info-nav";
 import { buildAiringSoon, buildContinueWatching, buildUpcoming, CONTINUE_WATCHING_LIMIT, type ContinueWatchingItem } from "@/mainview/lib/now-playing-idle";
@@ -59,7 +58,6 @@ function IdleNowPlaying() {
 	const listed = listedQuery.data ?? [];
 	const skipStatus = new Set(listed.filter((row) => row.status === "Completed" || row.status === "Dropped").map((row) => row.id));
 	const staleDays = settingsQuery.data?.continueWatchingStaleDays ?? 30;
-	const continueLabel = t("nowPlaying.continueWatching");
 	const continueWatching = buildContinueWatching(
 		playsQuery.data?.plays ?? [],
 		listed,
@@ -74,6 +72,20 @@ function IdleNowPlaying() {
 	const airingIds = airing.flatMap((group) => group.items.map((item) => item.animeId));
 	const upcoming = buildUpcoming(listed, new Set([...skipStatus, ...airingIds]));
 	const watchedLastWeek = playsQuery.data?.watchedLastWeek ?? 0;
+	const playedAt = new Map<number, number>();
+	for (const play of playsQuery.data?.plays ?? []) {
+		const at = play.playedAt ? Date.parse(play.playedAt) : Number.NaN;
+		if (!playedAt.has(play.animeId) && !Number.isNaN(at)) {
+			playedAt.set(play.animeId, at);
+		}
+	}
+	const [hero, ...upNext] = activeContinue;
+	const stats = [
+		{ value: watchedLastWeek, label: t("nowPlaying.statWatchedLastWeek", { count: watchedLastWeek }) },
+		{ value: listed.filter((row) => row.status === "Currently watching").length, label: t("nowPlaying.statWatching") },
+		{ value: airingIds.length, label: t("nowPlaying.statAiring") },
+		{ value: continueWatching.older.length, label: t("nowPlaying.statWaiting", { days: staleDays, count: staleDays }) },
+	];
 
 	if ((playsQuery.isPending && !playsQuery.data) || (listedQuery.isPending && !listedQuery.data)) {
 		return <NowPlayingSkeleton />;
@@ -90,40 +102,52 @@ function IdleNowPlaying() {
 	return (
 		<ScrollArea className='h-full' viewportClassName='px-6 pb-8'>
 			<div className='flex w-full max-w-6xl flex-col gap-6'>
-				<header className='flex flex-col gap-1 pt-5'>
-					<h1 className='text-lg font-semibold tracking-tight'>{t("nowPlaying.idleTitle")}</h1>
-					<p className='text-sm text-muted-foreground'>
-						{t("nowPlaying.idleDescription")}
-						{watchedLastWeek > 0 ? ` · ${t("nowPlaying.watchedLastWeek", { count: watchedLastWeek })}` : ""}
-					</p>
+				<header className='pt-5'>
+					<h1 className='sr-only'>{t("nowPlaying.idleTitle")}</h1>
+					<dl className='flex flex-wrap gap-x-8 gap-y-3 border-b pb-3'>
+						{stats.map((stat) => (
+							<div key={stat.label} className='flex flex-col-reverse'>
+								<dt className='text-sm text-muted-foreground'>{stat.label}</dt>
+								<dd className='text-xl font-semibold tabular-nums'>{stat.value}</dd>
+							</div>
+						))}
+					</dl>
 				</header>
+				{hero ? (
+					<ContinueHero
+						item={hero}
+						bannerUrl={listed.find((row) => row.id === hero.animeId)?.bannerUrl}
+						playedAt={playedAt.get(hero.animeId)}
+						disabled={playNext.isPending}
+						onPlay={() => playContinue(hero)}
+						onEdit={() => animeInfo.open({ id: hero.animeId, infoTab: "list" })}
+					/>
+				) : null}
 				<div className='grid items-start gap-x-10 gap-y-6 lg:grid-cols-[minmax(0,1fr)_20rem]'>
 					<div className='flex flex-col gap-6'>
-						{activeContinue.length > 0 ? (
-							<IdleSection title={continueLabel}>
-								<ul aria-label={continueLabel} className='grid grid-cols-[repeat(auto-fill,11rem)] gap-3'>
-									{activeContinue.slice(0, activeShown).map((item) => (
-										<li key={item.animeId}>
-											<ContinueWatchingCard item={item} disabled={playNext.isPending} playNextEnabled onActivate={() => playContinue(item)} />
-										</li>
+						{upNext.length > 0 ? (
+							<IdleSection title={t("nowPlaying.upNext")}>
+								<ul className='flex flex-col'>
+									{upNext.slice(0, activeShown).map((item) => (
+										<ContinueRow
+											key={item.animeId}
+											item={item}
+											variant='up-next'
+											playedAt={playedAt.get(item.animeId)}
+											disabled={playNext.isPending}
+											onOpen={() => openItem(item)}
+											onPlay={() => playContinue(item)}
+										/>
 									))}
 								</ul>
-								<LoadMore remaining={activeContinue.length - activeShown} onClick={() => setActiveShown((n) => n + CONTINUE_WATCHING_LIMIT)} />
+								<LoadMore remaining={upNext.length - activeShown} onClick={() => setActiveShown((n) => n + CONTINUE_WATCHING_LIMIT)} />
 							</IdleSection>
 						) : null}
 						{continueWatching.older.length > 0 ? (
 							<IdleSection title={t("nowPlaying.olderThan", { days: staleDays, count: staleDays })}>
 								<ul className='flex flex-col'>
 									{continueWatching.older.slice(0, olderShown).map((item) => (
-										<IdleRow
-											key={item.animeId}
-											id={item.animeId}
-											title={item.title}
-											coverUrl={item.coverUrl}
-											detail={episodeLine(item)}
-											onClick={() => openItem(item)}
-											menuItem={item}
-										/>
+										<ContinueRow key={item.animeId} item={item} variant='older' disabled={playNext.isPending} onOpen={() => openItem(item)} onPlay={() => playContinue(item)} />
 									))}
 								</ul>
 								<LoadMore remaining={continueWatching.older.length - olderShown} onClick={() => setOlderShown((n) => n + CONTINUE_WATCHING_LIMIT)} />
@@ -205,28 +229,14 @@ function IdleSection({ title, children }: { title: string; children: ReactNode }
 	);
 }
 
-function IdleRow({
-	id,
-	title,
-	coverUrl,
-	detail,
-	onClick,
-	menuItem,
-}: {
-	id: number;
-	title: string;
-	coverUrl?: string;
-	detail: string;
-	onClick: () => void;
-	/** list entry rows get the same context menu as the continue cards (edit, status, play next) */
-	menuItem?: ContinueWatchingItem;
-}) {
-	const row = (
-		<button type='button' onClick={onClick} className='flex w-full items-center gap-3 rounded-md px-1 py-1.5 text-left text-sm hover:bg-muted focus-visible:bg-muted'>
-			<AnimeCover id={id} coverUrl={coverUrl} alt='' className='aspect-2/3 w-7 shrink-0 overflow-hidden rounded-sm bg-muted' lazy />
-			<span className='min-w-0 flex-1 truncate'>{title}</span>
-			<span className='shrink-0 text-xs text-muted-foreground tabular-nums'>{detail}</span>
-		</button>
+function IdleRow({ id, title, coverUrl, detail, onClick }: { id: number; title: string; coverUrl?: string; detail: string; onClick: () => void }) {
+	return (
+		<li>
+			<button type='button' onClick={onClick} className='flex w-full items-center gap-3 rounded-md px-1 py-1.5 text-left text-sm hover:bg-muted focus-visible:bg-muted'>
+				<AnimeCover id={id} coverUrl={coverUrl} alt='' className='aspect-2/3 w-7 shrink-0 overflow-hidden rounded-sm bg-muted' lazy />
+				<span className='min-w-0 flex-1 truncate'>{title}</span>
+				<span className='shrink-0 text-xs text-muted-foreground tabular-nums'>{detail}</span>
+			</button>
+		</li>
 	);
-	return <li>{menuItem ? <IdleItemContextMenu item={menuItem} playNextEnabled render={row} /> : row}</li>;
 }

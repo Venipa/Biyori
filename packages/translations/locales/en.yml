@@ -35,6 +35,7 @@ nowPlaying:
   chooseOrSearch: Biyori could not identify this episode. Choose the correct anime from the list below, or search AniList.
   confirmUpdate: Confirm update
   continueWatching: Continue watching
+  edit: Edit
   editList: Edit list
   earlierThan_one: Earlier than {{days}} day
   earlierThan_other: Earlier than {{days}} days
@@ -49,6 +50,7 @@ nowPlaying:
   keyArt: Key art for {{title}}
   kicker: Now playing
   loadMore: Load more
+  moreActions: More actions
   movie: Movie
   nextEpisode: Next episode {{episode}}
   nextEpisodeOf: Next episode {{episode}} of {{total}}
@@ -67,11 +69,18 @@ nowPlaying:
   searchList: Biyori could not identify this episode against your list. Search AniList and add it, or check the filename.
   similarTitles: Similar titles
   source: Source
+  statAiring: airing this week
+  statWaiting_one: waiting {{days}}+ day
+  statWaiting_other: waiting {{days}}+ days
+  statWatchedLastWeek_one: episode last week
+  statWatchedLastWeek_other: episodes last week
+  statWatching: watching
   table: Table
   title: Title
   type: Type
   unableToMatch: Unable to match this title
   unknownTitle: Unknown title
+  upNext: Up next
   upcoming: Upcoming
   updatingIn: Updating in {{seconds}}s
   view: View
