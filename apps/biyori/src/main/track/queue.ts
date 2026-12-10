@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { logger } from "@biyori/logger";
 import { t } from "@biyori/translations/i18n";
 import { and, asc, count, eq } from "drizzle-orm";
 import { z } from "zod";
@@ -324,7 +325,10 @@ async function flushNext(db: DatabaseClient): Promise<boolean> {
 			await yieldToEventLoop();
 		}
 		return true;
-	} catch {
+	} catch (error) {
+		logger.warn("list update failed", { animeId: item.animeId, error });
+		// move it behind the others so one entry the remote keeps rejecting cannot block the whole queue
+		await db.update(syncQueue).set({ createdAt: new Date().toISOString() }).where(eq(syncQueue.animeId, item.animeId));
 		const title = t("main.list.failedWillRetry");
 		setAppNotice(title);
 		completeActivity({
