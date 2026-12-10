@@ -14,7 +14,7 @@ import { folderRuleInputSchema } from "../../lib/schemas/folder-rule";
 import { parseHistoryChanges } from "../../lib/schemas/history-changes";
 import { parseRelatedMedia, type RelatedMedia } from "../../lib/schemas/related-media";
 import { listStatusSchema } from "../../shared/list";
-import { dismissActivity, getActivitySnapshot, subscribeActivity } from "../activity";
+import { completeActivity, dismissActivity, getActivitySnapshot, subscribeActivity } from "../activity";
 import { displayTitleFromRow } from "../anilist/map";
 import { clearCacheKinds, loadCacheSummary } from "../cache";
 import type { SelectDatabase } from "../db";
@@ -774,6 +774,10 @@ export const appRouter = trpc.router({
 		snapshot: trpc.procedure.query(() => getActivitySnapshot()),
 		dismiss: trpc.procedure.input(z.object({ id: z.string().optional() })).mutation(({ input }) => {
 			dismissActivity(input.id);
+		}),
+		/** A renderer action failed with nobody handling the error; record it so the user sees it. */
+		reportError: trpc.procedure.input(z.object({ message: z.string().max(500) })).mutation(({ input }) => {
+			completeActivity({ source: "ui", title: t("main.ui.actionFailed"), body: input.message, status: "error" });
 		}),
 		onChange: trpc.procedure.subscription(() => {
 			return observable<ReturnType<typeof getActivitySnapshot>>((emit) => {

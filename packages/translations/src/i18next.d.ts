@@ -294,6 +294,9 @@ declare module "i18next" {
 						failedWillRetry: string;
 						failedBody: string;
 					};
+					ui: {
+						actionFailed: string;
+					};
 					library: {
 						checkingFolders: string;
 						scanningLibrary: string;

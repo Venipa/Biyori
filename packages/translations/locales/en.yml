@@ -274,6 +274,8 @@ main:
     updateToEpisodeQueued: Update to episode {{episode}} - {{queued}} queued
     failedWillRetry: List update failed; will retry
     failedBody: Failed; will retry
+  ui:
+    actionFailed: Action failed
   library:
     checkingFolders: Checking folders
     scanningLibrary: Scanning library
