@@ -155,6 +155,10 @@ export const catalogRouter = trpc.router({
 		.input(
 			animeListEntrySchema.extend({
 				animeId: z.number().int(),
+				// omitted = keep the stored value (status-only changes from menus)
+				progress: z.coerce.number().int().min(0).optional(),
+				notes: z.string().optional(),
+				rewatching: z.boolean().optional(),
 			}),
 		)
 		.mutation(async ({ ctx, input }) => {
@@ -165,6 +169,9 @@ export const catalogRouter = trpc.router({
 						title: anime.title,
 						score: listEntry.score,
 						timesRewatched: listEntry.timesRewatched,
+						episodesWatched: listEntry.episodesWatched,
+						notes: listEntry.notes,
+						rewatching: listEntry.rewatching,
 					})
 					.from(anime)
 					.innerJoin(listEntry, eq(listEntry.animeId, anime.id))
@@ -177,16 +184,17 @@ export const catalogRouter = trpc.router({
 						message: t("main.anilist.animeNotFound"),
 					});
 				}
+				const progress = input.progress ?? row.episodesWatched;
 				await enqueueUpdate(ctx.db, {
 					animeId: input.animeId,
 					title: row.title,
-					episode: input.progress,
+					episode: progress,
 					payload: {
 						status: input.status,
-						progress: input.progress,
+						progress,
 						score: input.score === undefined ? row.score : input.score,
-						notes: input.notes,
-						rewatching: input.rewatching,
+						notes: input.notes ?? row.notes,
+						rewatching: input.rewatching ?? Boolean(row.rewatching),
 						timesRewatched: input.timesRewatched ?? row.timesRewatched,
 						...(input.dateStarted !== undefined ? { dateStarted: input.dateStarted } : {}),
 						...(input.dateCompleted !== undefined ? { dateCompleted: input.dateCompleted } : {}),

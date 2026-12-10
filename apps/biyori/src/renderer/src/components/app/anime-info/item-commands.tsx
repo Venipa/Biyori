@@ -371,13 +371,7 @@ export function AnimeItemCommands({
 										if (!anime) {
 											return;
 										}
-										void saveEntry.mutateAsync({
-											animeId: anime.id,
-											status,
-											progress: anime.episodesWatched,
-											notes: anime.notes,
-											rewatching: false,
-										});
+										void saveEntry.mutateAsync({ animeId: anime.id, status });
 									}}>
 									{listStatusLabel(status)}
 								</Item>
