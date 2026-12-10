@@ -2,6 +2,7 @@ const MARKS = /\p{M}+/gu;
 const NON_WORD = /[^\p{L}\p{N}]+/gu;
 const FUZZY_FLOOR = 0.5;
 const SEARCH_LIMIT = 10;
+const FUZZY_CAP = 0.5;
 
 /** Lowercase, strip accents, punctuation to single spaces: "Pokémon: Re-Zero!" -> "pokemon re zero". */
 export function foldText(value: string): string {
@@ -60,7 +61,7 @@ function nameScore(name: string, query: string, queryCompact: string, tokens: st
 		return 0.6 + bonus;
 	}
 	const fuzzy = tokens.reduce((sum, token) => sum + Math.max(...words.map((word) => dice(token, word))), 0) / tokens.length;
-	return fuzzy >= FUZZY_FLOOR ? fuzzy * 0.5 : 0;
+	return fuzzy >= FUZZY_FLOOR ? fuzzy * FUZZY_CAP : 0;
 }
 
 /** For typed queries; filenames go through rankTitles. */
@@ -79,5 +80,7 @@ export function searchTitles<T extends { names: string[] }>(rawQuery: string, ca
 		}
 	}
 	ranked.sort((left, right) => right.score - left.score);
-	return ranked.slice(0, limit);
+	// typo matches top out at 0.5: only show them when nothing matched the text itself
+	const solid = ranked.filter((hit) => hit.score > FUZZY_CAP);
+	return (solid.length > 0 ? solid : ranked).slice(0, limit);
 }

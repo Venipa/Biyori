@@ -2,9 +2,9 @@ import { useTranslation } from "@biyori/translations/react";
 import { cn } from "@renderer/lib/utils";
 import { useRouterState } from "@tanstack/react-router";
 import { useState } from "react";
+import { SearchPalette } from "@/mainview/components/app/search/palette";
 import { requestWindowClose } from "@/mainview/components/app/shell/confirm-escape";
 import Logo from "@/mainview/components/app/shell/logo";
-import { TitleSearch } from "@/mainview/components/app/shell/title-search";
 import { AppToolbar } from "@/mainview/components/app/shell/toolbar";
 import { TopMenuBar } from "@/mainview/components/app/shell/top-menu-bar";
 import { ControlButton } from "@/mainview/components/ui/control-button";
@@ -51,8 +51,8 @@ export function AppTitleBar() {
 					<TopMenuBar />
 					<div className='app-region-drag min-w-0 flex-1 self-stretch' onDoubleClick={maximizeFromDrag} />
 					<AppToolbar />
-					<div className='app-region-no-drag absolute top-1/2 left-1/2 z-40 w-96 max-w-[40vw] -translate-x-1/2 -translate-y-1/2'>
-						<TitleSearch />
+					<div className='app-region-no-drag absolute top-1/2 left-1/2 z-40 w-56 max-w-[30vw] -translate-x-1/2 -translate-y-1/2'>
+						<SearchPalette />
 					</div>
 				</>
 			) : (

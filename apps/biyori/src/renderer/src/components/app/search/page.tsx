@@ -10,6 +10,7 @@ import { listStatusLabel } from "@/mainview/components/app/anime/list-action";
 import { AnimeItemCommands } from "@/mainview/components/app/anime-info/item-commands";
 import { DataTable, resizableTableOptions } from "@/mainview/components/app/shared/data-table";
 import { PlaceholderView } from "@/mainview/components/app/shared/placeholder-view";
+import { Button } from "@/mainview/components/ui/button";
 import {
 	ContextMenu,
 	ContextMenuContent,
@@ -27,6 +28,9 @@ import { TableRowsSkeleton } from "@/mainview/components/ui/table-rows-skeleton"
 import { rememberAnilistSearch, useAnilistSearches } from "@/mainview/lib/anilist-search-history";
 import { useAnimeInfoNav, useAnimeInfoOpen } from "@/mainview/lib/anime-info-nav";
 import { animeTypeLabel } from "@/mainview/lib/anime-list-filter";
+import { invalidateAnimeQueries } from "@/mainview/lib/invalidate-anime";
+import { useHistoryIds } from "@/mainview/lib/recent-anime";
+import { rankWithHistory } from "@/mainview/lib/search-rank";
 import { formatSeasonLabel } from "@/mainview/lib/season-view";
 import { usePersistedColumnSizing } from "@/mainview/lib/table-column-sizing";
 import { cn } from "@/mainview/lib/utils";
@@ -37,7 +41,7 @@ import { type ListStatus, listStatusSchema } from "@/shared/list";
 const route = getRouteApi("/app/search");
 
 type SearchItem = inferRouterOutputs<AppRouter>["anilist"]["search"]["items"][number];
-type SearchRow = SearchItem & { inList: boolean };
+type SearchRow = SearchItem & { listStatus: ListStatus | null };
 
 const columns: ColumnDef<SearchRow>[] = [
 	{
@@ -73,9 +77,40 @@ const columns: ColumnDef<SearchRow>[] = [
 		header: () => t("search.season"),
 		cell: ({ row }) => formatSeasonLabel(row.original.season, row.original.seasonYear) || "-",
 	},
+	{
+		id: "list",
+		accessorFn: (row) => row.listStatus ?? "",
+		header: () => t("search.list"),
+		size: 130,
+		cell: ({ row }) => <ListCell id={row.original.id} status={row.original.listStatus} />,
+	},
 ];
 
-const SEARCH_GROUP_ORDER = ["Not in list", ...listStatusSchema.options, "In list"] as const;
+/** List status badge, or a quick add for titles not on the list. */
+function ListCell({ id, status }: { id: number; status: ListStatus | null }) {
+	const { t } = useTranslation();
+	const utils = trpc.useUtils();
+	const add = trpc.anilist.addFromSearch.useMutation({
+		onSuccess: () => {
+			void invalidateAnimeQueries(utils, "added", id);
+		},
+	});
+	if (status) {
+		return <span className='rounded-full border px-2 py-px text-xs whitespace-nowrap text-muted-foreground'>{listStatusLabel(status)}</span>;
+	}
+	return (
+		<Button
+			size='xs'
+			variant='secondary'
+			disabled={add.isPending}
+			onClick={(event) => {
+				event.stopPropagation();
+				add.mutate({ mediaId: id });
+			}}>
+			{t("search.add")}
+		</Button>
+	);
+}
 
 const commandParts = {
 	Item: ContextMenuItem,
@@ -104,12 +139,11 @@ export function SearchPage() {
 	const listedQuery = trpc.anime.listed.useQuery();
 	const listed = listedQuery.data;
 	const listedById = useMemo(() => new Map((listed ?? []).map((row) => [row.id, row.status])), [listed]);
+	const historyIds = useHistoryIds();
 	const items = useMemo(() => {
-		return (query.data?.items ?? []).map((item) => ({
-			...item,
-			inList: listedById.has(item.id),
-		}));
-	}, [listedById, query.data?.items]);
+		const rows = (query.data?.items ?? []).map((item) => ({ ...item, listStatus: parseListStatus(listedById.get(item.id)) }));
+		return rankWithHistory(rows, historyIds);
+	}, [listedById, query.data?.items, historyIds]);
 	const [sorting, setSorting] = useState<SortingState>([]);
 	const [menuRow, setMenuRow] = useState<SearchRow | null>(null);
 	const { columnSizing, onColumnSizingChange } = usePersistedColumnSizing("search");
@@ -163,9 +197,15 @@ export function SearchPage() {
 				<ContextMenu>
 					<ContextMenuTrigger className='block h-full min-h-0'>
 						<ScrollArea className='h-full'>
+							{query.data?.retriedAs ? (
+								<p className='border-b px-3 py-1.5 text-xs text-muted-foreground'>{t("search.retriedAs", { query: q, title: query.data.retriedAs })}</p>
+							) : null}
 							{!hasQuery ? <PlaceholderView icon={SearchIcon} title={t("search.searchAnilist")} description={t("search.searchHint")} /> : null}
 							{hasQuery && query.isPending && items.length === 0 ? (
-								<TableRowsSkeleton columnCount={columns.length} headers={[t("search.animeTitle"), t("search.type"), t("search.episodes"), t("search.score"), t("search.season")]} />
+								<TableRowsSkeleton
+									columnCount={columns.length}
+									headers={[t("search.animeTitle"), t("search.type"), t("search.episodes"), t("search.score"), t("search.season"), t("search.list")]}
+								/>
 							) : null}
 							{query.error ? <PlaceholderView icon={CircleAlertIcon} title={t("search.failed")} description={query.error.message} /> : null}
 							{hasQuery && !query.isPending && !query.error && items.length === 0 ? (
@@ -175,24 +215,6 @@ export function SearchPage() {
 								<DataTable
 									table={table}
 									compact
-									groupBy={(row) => {
-										if (!row.original.inList) {
-											return "Not in list";
-										}
-										const parsed = listStatusSchema.safeParse(listedById.get(row.original.id));
-										return parsed.success ? parsed.data : "In list";
-									}}
-									groupOrder={SEARCH_GROUP_ORDER}
-									groupLabel={(value) => {
-										const text = String(value);
-										if (text === "Not in list") {
-											return t("search.notInList");
-										}
-										if (text === "In list") {
-											return t("search.inList");
-										}
-										return listStatusLabel(text);
-									}}
 									renderRow={(row, cells) => (
 										<TableRow
 											data-state={openId === row.original.id ? "selected" : undefined}

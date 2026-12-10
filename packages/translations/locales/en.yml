@@ -1102,14 +1102,25 @@ search:
   season: Season
   recent: Recent AniList searches
   searchAnilist: Search AniList
-  searchHint: Type a title in the sidebar and submit.
+  searchHint: Press Ctrl+F or / to search.
   failed: Search failed
   noResults: No results
   nothingMatched: Nothing matched "{{query}}".
-  notInList: Not in list
-  inList: In list
   suggestions: Title suggestions
-  searchFor: Search AniList for "{{query}}"
+  add: + Add
+  anilist: AniList
+  hintAll: all AniList results
+  hintMove: move
+  hintOpen: open
+  list: List
+  onYourList: On your list
+  paletteHint: Type a title to search your list and AniList.
+  placeholder: Search your list and AniList…
+  recentSearches: Recent searches
+  recentlyOpened: Recently opened
+  retriedAs: Nothing matched "{{query}}", showing results for "{{title}}".
+  shortcut: Ctrl F
+  showAll: Show all AniList results for "{{query}}"
 about:
   appName: Biyori
   tagline: Anime list tracker powered by AniList.

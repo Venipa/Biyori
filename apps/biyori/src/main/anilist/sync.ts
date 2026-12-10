@@ -117,6 +117,7 @@ export async function searchAniListMedia(options: {
 		query: SEARCH_MEDIA,
 		variables: {
 			query: options.query,
+			page: options.page,
 		},
 		token: options.token,
 	});

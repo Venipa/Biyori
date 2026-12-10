@@ -1,6 +1,7 @@
 import { useNavigate } from "@tanstack/react-router";
 import { useCallback, useMemo, useSyncExternalStore } from "react";
 import { type AnimeInfoFrame, jumpAnimeInfoFrame, pushAnimeInfoFrame, replaceAnimeInfoFrame } from "@/mainview/lib/anime-info-stack";
+import { rememberOpenedAnime } from "@/mainview/lib/recent-anime";
 import { trpc } from "@/mainview/trpc";
 
 type AnimeInfoOpen = AnimeInfoFrame & {
@@ -77,6 +78,7 @@ export function useAnimeInfoNav() {
 	const open = useCallback(
 		(options: AnimeInfoFrame) => {
 			void utils.anime.byId.prefetch({ id: options.id }, PREFETCH);
+			rememberOpenedAnime(options.id);
 			applyFrame(replaceAnimeInfoFrame(options));
 		},
 		[utils],

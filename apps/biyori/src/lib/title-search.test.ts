@@ -49,4 +49,9 @@ describe("searchTitles", () => {
 	test("returns nothing for garbage", () => {
 		expect(searchTitles("zzzz", pool)).toEqual([]);
 	});
+	test("drops typo filler once the text itself matched", () => {
+		const shows = ["Sousou no Frieren", "Tomodachi Game", "Fire Force"].map((title, id) => ({ id, names: [title] }));
+		expect(searchTitles("frieren", shows).map((hit) => hit.candidate.id)).toEqual([0]);
+		expect(searchTitles("freiren", shows).length).toBeGreaterThan(0);
+	});
 });

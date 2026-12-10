@@ -7,11 +7,11 @@ let queries: string[] = readStored();
 const listeners = new Set<() => void>();
 
 function readStored(): string[] {
-	if (typeof sessionStorage === "undefined") {
+	if (typeof localStorage === "undefined") {
 		return [];
 	}
 	try {
-		const raw = sessionStorage.getItem(STORAGE_KEY);
+		const raw = localStorage.getItem(STORAGE_KEY);
 		if (!raw) {
 			return [];
 		}
@@ -45,7 +45,7 @@ export function rememberAnilistSearch(q: string): void {
 	}
 	const without = queries.filter((item) => item.toLowerCase() !== next.toLowerCase());
 	queries = [next, ...without].slice(0, MAX_SEARCHES);
-	sessionStorage.setItem(STORAGE_KEY, JSON.stringify(queries));
+	localStorage.setItem(STORAGE_KEY, JSON.stringify(queries));
 	emit();
 }
 

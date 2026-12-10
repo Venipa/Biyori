@@ -7,6 +7,7 @@ import { ListClauseFilter } from "@/mainview/components/app/anime-list/clause-fi
 import { SeasonGridSkeleton } from "@/mainview/components/app/seasons/grid-skeleton";
 import { SeasonVirtualGrid } from "@/mainview/components/app/seasons/virtual-grid";
 import { PlaceholderView } from "@/mainview/components/app/shared/placeholder-view";
+import { ListFilterInput } from "@/mainview/components/app/shell/title-search";
 import { Badge } from "@/mainview/components/ui/badge";
 import { Button } from "@/mainview/components/ui/button";
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuTrigger } from "@/mainview/components/ui/dropdown-menu";
@@ -365,7 +366,8 @@ export function SeasonsPage() {
 						</DropdownMenuCheckboxItem>
 					</DropdownMenuContent>
 				</DropdownMenu>
-				<p className='ml-auto text-xs text-muted-foreground'>
+				<ListFilterInput placeholder={t("shell.filterThisSeason")} className='ml-auto' />
+				<p className='text-xs text-muted-foreground'>
 					{t("seasons.titleCount", { count: filtered.length })}
 					{query.data?.fromCache ? t("seasons.cachedSuffix") : ""}
 				</p>

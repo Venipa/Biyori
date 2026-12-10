@@ -1182,10 +1182,21 @@ declare module "i18next" {
 					failed: string;
 					noResults: string;
 					nothingMatched: string;
-					notInList: string;
-					inList: string;
 					suggestions: string;
-					searchFor: string;
+					add: string;
+					anilist: string;
+					hintAll: string;
+					hintMove: string;
+					hintOpen: string;
+					list: string;
+					onYourList: string;
+					paletteHint: string;
+					placeholder: string;
+					recentSearches: string;
+					recentlyOpened: string;
+					retriedAs: string;
+					shortcut: string;
+					showAll: string;
 				};
 				about: {
 					appName: string;

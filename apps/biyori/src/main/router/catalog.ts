@@ -16,6 +16,7 @@ import { activeProvider } from "../providers";
 import { loadSeason } from "../providers/season";
 import { loadAppSettings } from "../settings";
 import { abortAniListSync, getSyncSnapshot, requestAniListSync, subscribeSyncStatus } from "../sync";
+import { loadCandidates, suggestTitles } from "../track/match";
 import { enqueueUpdate } from "../track/queue";
 import { noteManualListUpdate, rematchIfUnrecognized } from "../track/tracker";
 import { t as trpc } from "../trpc";
@@ -127,9 +128,18 @@ export const catalogRouter = trpc.router({
 				mapAnilistError(error);
 			}
 		}),
-	search: trpc.procedure.input(anilistSearchSchema).query(async ({ input }) => {
+	search: trpc.procedure.input(anilistSearchSchema).query(async ({ ctx, input }) => {
 		try {
-			return await activeProvider().search(input.q, input.page);
+			const result = await activeProvider().search(input.q, input.page);
+			if (result.items.length > 0 || input.page > 1) {
+				return { ...result, retriedAs: null };
+			}
+			// "sololeveling" finds nothing remotely; retry with the best title match on the list ("Solo Leveling" → its main title)
+			const local = suggestTitles(input.q, await loadCandidates(ctx.db))[0];
+			if (!local || local.score <= 0.5) {
+				return { ...result, retriedAs: null };
+			}
+			return { ...(await activeProvider().search(local.title, 1)), retriedAs: local.title };
 		} catch (error) {
 			mapAnilistError(error);
 		}

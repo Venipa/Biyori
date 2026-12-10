@@ -117,13 +117,13 @@ query($id: Int!, $chunk: Int) {
 `;
 
 export const SEARCH_MEDIA = `
-query ($query: String!) {
-  Page {
+query ($query: String!, $page: Int) {
+  Page(page: $page, perPage: 25) {
     pageInfo {
       currentPage
       hasNextPage
     }
-    media(search: $query, type: ANIME) {
+    media(search: $query, type: ANIME, sort: [SEARCH_MATCH, POPULARITY_DESC]) {
       id
       idMal
       description

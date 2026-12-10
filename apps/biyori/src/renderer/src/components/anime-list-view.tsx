@@ -19,6 +19,7 @@ import { CategoryNav } from "@/mainview/components/app/shared/category-nav";
 import { DataTable, resizableTableOptions } from "@/mainview/components/app/shared/data-table";
 import { PlaceholderView } from "@/mainview/components/app/shared/placeholder-view";
 import { PosterWall } from "@/mainview/components/app/shared/poster-wall";
+import { ListFilterInput } from "@/mainview/components/app/shell/title-search";
 import { Button } from "@/mainview/components/ui/button";
 import {
 	ContextMenu,
@@ -565,6 +566,7 @@ export function AnimeListView({
 					/>
 				</div>
 				<span className='flex-1' />
+				<ListFilterInput placeholder={t("shell.filterThisList")} />
 				<ListFilterMenu {...clauseProps}>
 					<Button type='button' variant='ghost' aria-label={t("list.filter")}>
 						<FilterIcon data-icon='inline-start' />
