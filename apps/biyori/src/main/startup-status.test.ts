@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, test } from "bun:test";
-import { beginStep, endStep, failActiveSteps, resetStartupSteps, startupSnapshot, subscribeStartup, updateStep } from "./startup-status";
+import { beginStep, endStep, failActiveSteps, planSteps, resetStartupSteps, startupSnapshot, subscribeStartup, updateStep } from "./startup-status";
 
 describe("startup status", () => {
 	beforeEach(() => resetStartupSteps());
@@ -25,6 +25,21 @@ describe("startup status", () => {
 		expect(startupSnapshot().map((step) => step.state)).toEqual(["done", "error"]);
 		expect(startupSnapshot()[1]?.detail).toBe("boom");
 		expect(seen.length).toBe(4);
+	});
+
+	test("planned steps keep their order and count from the start", () => {
+		planSteps([
+			{ id: "services", label: "Services" },
+			{ id: "library", label: "Library" },
+			{ id: "window", label: "Window" },
+		]);
+		beginStep("window", "Window");
+		beginStep("library", "Library");
+		expect(startupSnapshot().map((step) => [step.id, step.state])).toEqual([
+			["services", "pending"],
+			["library", "active"],
+			["window", "active"],
+		]);
 	});
 
 	test("ignores updates for unknown steps", () => {

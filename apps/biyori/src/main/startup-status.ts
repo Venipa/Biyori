@@ -1,4 +1,4 @@
-export type StartupStepState = "active" | "done" | "error";
+export type StartupStepState = "pending" | "active" | "done" | "error";
 
 export type StartupStep = {
 	id: string;
@@ -23,6 +23,16 @@ function emit(): void {
 
 export function startupSnapshot(): StartupStep[] {
 	return [...steps.values()];
+}
+
+/** Lists every step up front (in the order they finish) so the splash knows the total from its first frame; beginStep keeps the planned position. */
+export function planSteps(planned: Pick<StartupStep, "id" | "label">[]): void {
+	for (const { id, label } of planned) {
+		if (!steps.has(id)) {
+			steps.set(id, { id, label, state: "pending" });
+		}
+	}
+	emit();
 }
 
 export function beginStep(id: string, label: string, detail?: string): void {

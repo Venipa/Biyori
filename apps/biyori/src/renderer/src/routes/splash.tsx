@@ -12,6 +12,7 @@ export const Route = createFileRoute("/splash")({
 });
 
 const STEP_ICON = {
+	pending: <span className='size-3' aria-hidden />,
 	active: <Spinner size='xs' color='foreground' aria-hidden />,
 	done: <CheckIcon className='size-3 text-primary' />,
 	error: <CircleAlertIcon className='size-3 text-destructive' />,
@@ -26,9 +27,12 @@ function SplashPage() {
 			utils.startup.snapshot.setData(undefined, next);
 		},
 	});
-	// the window step is last; until it exists the bar can only reach half
-	const total = Math.max(2, steps.length);
-	const progress = steps.reduce((sum, step) => sum + (step.state === "active" ? (step.progress ?? 0) : 1), 0) / total;
+	// main plans every step up front, so the total never grows mid-way; the last step (window paint) is short, so it only weighs 10%
+	const progress = steps.reduce((sum, step, index) => {
+		const weight = steps.length === 1 ? 1 : index === steps.length - 1 ? 0.1 : 0.9 / (steps.length - 1);
+		const done = step.state === "pending" ? 0 : step.state === "active" ? (step.progress ?? 0) : 1;
+		return sum + weight * done;
+	}, 0);
 
 	return (
 		<div className='app-region-drag pointer-events-drag flex min-h-0 flex-1 select-none flex-col items-center justify-center gap-5 bg-background px-8'>
@@ -47,7 +51,10 @@ function SplashPage() {
 				{steps.map((step) => (
 					<li
 						key={step.id}
-						className={cn("col-span-3 grid grid-cols-subgrid items-center", step.state === "error" ? "text-destructive" : step.state === "done" && "text-muted-foreground")}>
+						className={cn(
+							"col-span-3 grid grid-cols-subgrid items-center",
+							step.state === "error" ? "text-destructive" : (step.state === "done" || step.state === "pending") && "text-muted-foreground",
+						)}>
 						{STEP_ICON[step.state]}
 						<span className='truncate' title={step.label}>
 							{step.label}

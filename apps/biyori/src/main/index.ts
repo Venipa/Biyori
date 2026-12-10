@@ -13,7 +13,7 @@ import { boot, scheduleAfterInit } from "./services";
 import { loadAppSettings } from "./settings";
 import { isStartupLaunch, syncLoginItem } from "./startup";
 import { shouldStartInTray } from "./startup-login";
-import { beginStep, endStep, failActiveSteps } from "./startup-status";
+import { beginStep, endStep, failActiveSteps, planSteps } from "./startup-status";
 import { runStartupScan } from "./track/library";
 import { initElectronTrpc } from "./trpc-handler";
 import { startUiLocaleSync } from "./ui-locale";
@@ -96,6 +96,11 @@ async function start(): Promise<void> {
 	const settings = loadAppSettings();
 	const hidden = shouldStartInTray(isStartupLaunch(), settings.autostartTray);
 
+	planSteps([
+		{ id: "services", label: t("main.startup.services") },
+		...(isStartupLaunch() ? [] : [{ id: "library", label: t("main.startup.checkingLibrary") }]),
+		{ id: "window", label: t("main.startup.window") },
+	]);
 	// trpc before services so the splash can stream their boot; tray launches skip the splash
 	initElectronTrpc();
 	if (!hidden) {
@@ -137,6 +142,8 @@ async function start(): Promise<void> {
 	endStep("window");
 	scheduleAfterInit();
 	if (!hidden) {
+		// let the splash draw the full bar (width transition ~150ms) before the main window covers it
+		await new Promise((resolve) => setTimeout(resolve, 200));
 		revealMain(mainWindow);
 	}
 	logger.info("started");
