@@ -80,6 +80,8 @@ function IdleNowPlaying() {
 		}
 	}
 	const [hero, ...upNext] = activeContinue;
+	// nothing to continue: the hero shows the soonest airing episode on the list instead
+	const nextAiring = airing[0]?.items[0] ? { day: airing[0].label, item: airing[0].items[0] } : null;
 	const stats = [
 		{ value: watchedLastWeek, label: t("nowPlaying.statWatchedLastWeek", { count: watchedLastWeek }) },
 		{ value: listed.filter((row) => row.status === "Currently watching").length, label: t("nowPlaying.statWatching") },
@@ -121,6 +123,14 @@ function IdleNowPlaying() {
 						disabled={playNext.isPending}
 						onPlay={() => playContinue(hero)}
 						onEdit={() => animeInfo.open({ id: hero.animeId, infoTab: "list" })}
+					/>
+				) : nextAiring ? (
+					<ContinueHero
+						item={nextAiring.item}
+						bannerUrl={listed.find((row) => row.id === nextAiring.item.animeId)?.bannerUrl}
+						airing={`${nextAiring.day} · ${airingCaption(nextAiring.item)}`}
+						onPlay={() => {}}
+						onEdit={() => animeInfo.open({ id: nextAiring.item.animeId, infoTab: "list" })}
 					/>
 				) : null}
 				<div className='grid items-start gap-x-10 gap-y-6 lg:grid-cols-[minmax(0,1fr)_20rem]'>

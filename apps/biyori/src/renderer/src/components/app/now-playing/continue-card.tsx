@@ -1,11 +1,12 @@
 import { t, useTranslation } from "@biyori/translations/react";
 import { PencilIcon, PlayCircleIcon, PlayIcon } from "lucide-react";
+import { useEffect, useState } from "react";
 import { AnimeCover } from "@/mainview/components/app/anime/cover";
 import { IdleItemContextMenu, IdleItemDropdown } from "@/mainview/components/app/now-playing/item-menu";
 import { episodeLine, lastPlayedArt } from "@/mainview/components/app/now-playing/utils";
 import { Button } from "@/mainview/components/ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia } from "@/mainview/components/ui/empty";
-import type { ContinueWatchingItem } from "@/mainview/lib/now-playing-idle";
+import { type ContinueWatchingItem, formatCountdown } from "@/mainview/lib/now-playing-idle";
 import { cn } from "@/mainview/lib/utils";
 import { trpc } from "@/mainview/trpc";
 
@@ -56,6 +57,7 @@ export function ContinueHero({
 	bannerUrl,
 	playedAt,
 	disabled,
+	airing,
 	onPlay,
 	onEdit,
 }: {
@@ -63,17 +65,22 @@ export function ContinueHero({
 	bannerUrl?: string | null;
 	playedAt?: number;
 	disabled?: boolean;
+	/** when set, the item is the next airing episode (nothing to play yet): this is its air time line */
+	airing?: string;
 	onPlay: () => void;
 	onEdit: () => void;
 }) {
 	const { t } = useTranslation();
-	const meta = [item.type, nextCaption(item), playedAgo(playedAt)].filter(Boolean).join(" · ");
+	const meta = [item.type, airing ?? nextCaption(item), airing ? null : playedAgo(playedAt)].filter(Boolean).join(" · ");
+	const canPlay = !disabled && airing == null;
 	return (
 		<IdleItemContextMenu
 			item={item}
-			playNextEnabled={!disabled}
+			playNextEnabled={canPlay}
 			render={
-				<section aria-label={t("nowPlaying.continueWatching")} className='relative isolate flex min-h-56 overflow-hidden rounded-xl border bg-muted'>
+				<section
+					aria-label={airing ? t("nowPlaying.nextAiring") : t("nowPlaying.continueWatching")}
+					className='relative isolate flex min-h-56 overflow-hidden rounded-xl border bg-muted'>
 					<AnimeCover
 						id={item.animeId}
 						kind={bannerUrl ? "banner" : "cover"}
@@ -86,27 +93,48 @@ export function ContinueHero({
 					<div className='flex w-full items-end gap-4 p-5'>
 						<AnimeCover id={item.animeId} coverUrl={item.coverUrl} alt='' className='aspect-2/3 w-20 shrink-0 overflow-hidden rounded-md bg-muted shadow-lg' />
 						<div className='flex min-w-0 flex-col gap-1 text-white'>
-							<span className='text-xs font-medium text-white/75'>{t("nowPlaying.continueWatching")}</span>
+							<span className='text-xs font-medium text-white/75'>{airing ? t("nowPlaying.nextAiring") : t("nowPlaying.continueWatching")}</span>
 							<h2 className='line-clamp-2 text-xl font-semibold leading-tight' title={item.title}>
 								{item.title}
 							</h2>
 							<p className='text-sm text-white/75'>{meta}</p>
 							<div className='mt-3 flex gap-2'>
-								<Button size='lg' disabled={disabled} onClick={onPlay}>
-									<PlayIcon className='fill-current' />
-									{t("nowPlaying.playEpisode", { episode: item.nextEpisode })}
-								</Button>
+								{airing ? (
+									<AiringCountdownButton episode={item.nextEpisode} airingAt={item.nextAiringAt} />
+								) : (
+									<Button size='lg' disabled={disabled} onClick={onPlay}>
+										<PlayIcon className='fill-current' />
+										{t("nowPlaying.playEpisode", { episode: item.nextEpisode })}
+									</Button>
+								)}
 								<Button size='lg' variant='secondary' onClick={onEdit}>
 									<PencilIcon />
 									{t("nowPlaying.edit")}
 								</Button>
-								<IdleItemDropdown item={item} className='size-9' />
+								<IdleItemDropdown item={item} playNextEnabled={canPlay} className='size-9' />
 							</div>
 						</div>
 					</div>
 				</section>
 			}
 		/>
+	);
+}
+
+/** Disabled play button for an episode that has not aired yet, counting down to its air time. */
+function AiringCountdownButton({ episode, airingAt }: { episode: number; airingAt?: string }) {
+	const { t } = useTranslation();
+	const [now, setNow] = useState(Date.now);
+	useEffect(() => {
+		const timer = setInterval(() => setNow(Date.now()), 1000);
+		return () => clearInterval(timer);
+	}, []);
+	const left = airingAt ? formatCountdown(Date.parse(airingAt) - now) : null;
+	return (
+		<Button size='lg' disabled className='tabular-nums'>
+			<PlayIcon className='fill-current' />
+			{left ? t("nowPlaying.playEpisodeIn", { episode, time: left }) : t("nowPlaying.playEpisodeAiring", { episode })}
+		</Button>
 	);
 }
 

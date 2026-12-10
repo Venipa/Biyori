@@ -72,7 +72,7 @@ export function IdleItemContextMenu({ item, playNextEnabled, render }: { item: C
 	);
 }
 
-export function IdleItemDropdown({ item, className }: { item: ContinueWatchingItem; className?: string }) {
+export function IdleItemDropdown({ item, playNextEnabled, className }: { item: ContinueWatchingItem; playNextEnabled: boolean; className?: string }) {
 	const { t } = useTranslation();
 	const [open, setOpen] = useState(false);
 	return (
@@ -81,7 +81,7 @@ export function IdleItemDropdown({ item, className }: { item: ContinueWatchingIt
 				<EllipsisIcon />
 			</DropdownMenuTrigger>
 			<DropdownMenuContent align='start' className='min-w-56'>
-				{open ? <IdleCommands item={item} playNextEnabled parts={dropdownParts} /> : null}
+				{open ? <IdleCommands item={item} playNextEnabled={playNextEnabled} parts={dropdownParts} /> : null}
 			</DropdownMenuContent>
 		</DropdownMenu>
 	);

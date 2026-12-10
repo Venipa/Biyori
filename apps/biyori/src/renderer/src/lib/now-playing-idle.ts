@@ -6,6 +6,22 @@ export const CONTINUE_WATCHING_LIMIT = 20;
 export const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
 export const CONTINUE_STALE_MS = 30 * 24 * 60 * 60 * 1000;
 
+/** "2d 3h", "18h 22m", "4m 05s"; null once the time has passed. */
+export function formatCountdown(ms: number): string | null {
+	if (ms <= 0) {
+		return null;
+	}
+	const s = Math.floor(ms / 1000);
+	const [d, h, m, sec] = [Math.floor(s / 86400), Math.floor(s / 3600) % 24, Math.floor(s / 60) % 60, s % 60];
+	if (d > 0) {
+		return `${d}d ${h}h`;
+	}
+	if (h > 0) {
+		return `${h}h ${m}m`;
+	}
+	return `${m}m ${String(sec).padStart(2, "0")}s`;
+}
+
 export type IdleHistoryRow = {
 	animeId: number;
 	episode: number;

@@ -58,6 +58,7 @@ declare module "i18next" {
 					kicker: string;
 					loadMore: string;
 					moreActions: string;
+					nextAiring: string;
 					movie: string;
 					nextEpisode: string;
 					nextEpisodeOf: string;
@@ -66,6 +67,8 @@ declare module "i18next" {
 					olderThan_other: string;
 					openTitle: string;
 					playEpisode: string;
+					playEpisodeAiring: string;
+					playEpisodeIn: string;
 					playTitleEpisode: string;
 					progress: string;
 					progressLine: string;

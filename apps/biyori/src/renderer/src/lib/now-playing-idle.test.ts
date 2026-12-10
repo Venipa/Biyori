@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { addDays, startOfDay } from "date-fns";
-import { buildAiringSoon, buildContinueWatching, buildUpcoming, CONTINUE_STALE_MS, CONTINUE_WATCHING_LIMIT, SEVEN_DAYS_MS } from "./now-playing-idle";
+import { buildAiringSoon, buildContinueWatching, buildUpcoming, CONTINUE_STALE_MS, CONTINUE_WATCHING_LIMIT, formatCountdown, SEVEN_DAYS_MS } from "./now-playing-idle";
 
 const now = Date.parse("2026-09-25T12:00:00.000Z");
 
@@ -163,4 +163,12 @@ describe("buildUpcoming", () => {
 			).map((item) => item.id),
 		).toEqual([2]);
 	});
+});
+
+test("formatCountdown picks the two largest units and stops at zero", () => {
+	expect(formatCountdown(((2 * 24 + 3) * 3600 + 59) * 1000)).toBe("2d 3h");
+	expect(formatCountdown((18 * 3600 + 22 * 60 + 5) * 1000)).toBe("18h 22m");
+	expect(formatCountdown((4 * 60 + 5) * 1000)).toBe("4m 05s");
+	expect(formatCountdown(0)).toBeNull();
+	expect(formatCountdown(-1000)).toBeNull();
 });
