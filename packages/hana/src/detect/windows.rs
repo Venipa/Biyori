@@ -110,6 +110,75 @@ unsafe extern "system" fn on_window(hwnd: HWND, lparam: LPARAM) -> BOOL {
 	true.into()
 }
 
+/// Browser address bar via UI Automation, like anisthesia: first editable Edit with a value pattern.
+mod uia {
+	use windows::core::{Interface, VARIANT};
+	use windows::Win32::Foundation::HWND;
+	use windows::Win32::System::Com::{CoCreateInstance, CoInitializeEx, CLSCTX_INPROC_SERVER, COINIT_MULTITHREADED};
+	use windows::Win32::UI::Accessibility::{
+		CUIAutomation, IUIAutomation, IUIAutomation2, IUIAutomationValuePattern, TreeScope_Descendants,
+		UIA_ControlTypePropertyId, UIA_EditControlTypeId, UIA_IsValuePatternAvailablePropertyId, UIA_ValueIsReadOnlyPropertyId,
+		UIA_ValuePatternId,
+	};
+
+	thread_local! {
+		static UIA: Option<IUIAutomation> = init();
+	}
+
+	fn init() -> Option<IUIAutomation> {
+		unsafe {
+			let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
+			let uia: IUIAutomation = CoCreateInstance(&CUIAutomation, None, CLSCTX_INPROC_SERVER).ok()?;
+			// A hung browser must not stall the poll.
+			if let Ok(uia2) = uia.cast::<IUIAutomation2>() {
+				let _ = uia2.SetConnectionTimeout(1000);
+				let _ = uia2.SetTransactionTimeout(1000);
+			}
+			Some(uia)
+		}
+	}
+
+	pub fn address_bar(hwnd: HWND) -> Option<String> {
+		UIA.with(|uia| {
+			let uia = uia.as_ref()?;
+			unsafe {
+				let root = uia.ElementFromHandle(hwnd).ok()?;
+				let edit = uia
+					.CreatePropertyCondition(UIA_ControlTypePropertyId, &VARIANT::from(UIA_EditControlTypeId.0))
+					.ok()?;
+				let has_value = uia
+					.CreatePropertyCondition(UIA_IsValuePatternAvailablePropertyId, &VARIANT::from(true))
+					.ok()?;
+				let writable = uia.CreatePropertyCondition(UIA_ValueIsReadOnlyPropertyId, &VARIANT::from(false)).ok()?;
+				let cond = uia.CreateAndCondition(&uia.CreateAndCondition(&edit, &has_value).ok()?, &writable).ok()?;
+				let element = root.FindFirst(TreeScope_Descendants, &cond).ok()?;
+				let pattern: IUIAutomationValuePattern = element.GetCurrentPatternAs(UIA_ValuePatternId).ok()?;
+				let value = pattern.CurrentValue().ok()?.to_string().trim().to_string();
+				(!value.is_empty()).then_some(value)
+			}
+		})
+	}
+}
+
+/// UI Automation is slow-ish and wakes browser accessibility, so read once per window + caption.
+fn cached_address_bar(hwnd: HWND, title: &str) -> Option<String> {
+	static CACHE: OnceLock<Mutex<HashMap<isize, (String, Instant, Option<String>)>>> = OnceLock::new();
+	let key = hwnd.0 as isize;
+	if let Ok(cache) = CACHE.get_or_init(|| Mutex::new(HashMap::new())).lock() {
+		if let Some((seen, at, value)) = cache.get(&key) {
+			if seen == title && at.elapsed() < Duration::from_secs(30) {
+				return value.clone();
+			}
+		}
+	}
+	let value = uia::address_bar(hwnd);
+	if let Ok(mut cache) = CACHE.get_or_init(|| Mutex::new(HashMap::new())).lock() {
+		cache.retain(|_, (_, at, _)| at.elapsed() < Duration::from_secs(60));
+		cache.insert(key, (title.to_string(), Instant::now(), value.clone()));
+	}
+	value
+}
+
 fn query_mpv_pipe(name: &str) -> Option<String> {
 	let file = std::fs::OpenOptions::new().read(true).write(true).open(name).ok()?;
 	query_mpv_json(file)
@@ -173,7 +242,13 @@ pub fn now_playing(input: NowPlayingInput) -> Option<NowPlaying> {
 		if is_browser && row.title.trim().is_empty() && !row.foreground {
 			continue;
 		}
-		if is_browser && !browser_media_ok(&row.title, None, &[], &input) {
+		let window_id = (row.hwnd.0 as isize).to_string();
+		let url = if is_browser && (row.foreground || preferred == Some(window_id.as_str())) {
+			cached_address_bar(row.hwnd, &row.title)
+		} else {
+			None
+		};
+		if is_browser && !browser_media_ok(&row.title, url.as_deref(), &[], &input) {
 			continue;
 		}
 		let title = if is_browser {
@@ -197,10 +272,10 @@ pub fn now_playing(input: NowPlayingInput) -> Option<NowPlaying> {
 		};
 		hits.push(NowPlaying {
 			player: key,
-			window_id: (row.hwnd.0 as isize).to_string(),
+			window_id,
 			title,
 			file_path,
-			url: None,
+			url,
 			foreground: row.foreground,
 			browser: Some(is_browser),
 		});

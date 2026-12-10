@@ -58,7 +58,22 @@ pub fn haystack_matches(haystack: &str, needles: &[String]) -> bool {
 	let lower = haystack.to_ascii_lowercase();
 	needles
 		.iter()
-		.any(|needle| !needle.is_empty() && lower.contains(&needle.to_ascii_lowercase()))
+		.any(|needle| !needle.is_empty() && contains_word(&lower, &needle.to_ascii_lowercase()))
+}
+
+/// Whole-word only, so "Plex" doesn't match "Perplexity" and "ADN" not "Sadness".
+fn contains_word(hay: &str, needle: &str) -> bool {
+	let edge = |c: Option<char>| c.map_or(true, |c| !c.is_alphanumeric());
+	let mut from = 0;
+	while let Some(pos) = hay[from..].find(needle) {
+		let start = from + pos;
+		let end = start + needle.len();
+		if edge(hay[..start].chars().next_back()) && edge(hay[end..].chars().next()) {
+			return true;
+		}
+		from = start + hay[start..].chars().next().map_or(1, char::len_utf8);
+	}
+	false
 }
 
 pub fn looks_like_playback_title(title: &str) -> bool {
@@ -161,6 +176,15 @@ const BROWSER_TITLE_SUFFIXES: &[&str] = &[
 	" - google chrome",
 	" - microsoft edge",
 	" - mozilla firefox",
+	" — mozilla firefox",
+	" - mozilla firefox private browsing",
+	" — mozilla firefox private browsing",
+	" — firefox developer edition",
+	" - firefox developer edition",
+	" — zen",
+	" (incognito)",
+	" (private)",
+	" - [inprivate]",
 	" - zen",
 	" - brave",
 	" - opera",
@@ -179,30 +203,73 @@ const BROWSER_TITLE_SUFFIXES: &[&str] = &[
 ];
 
 pub fn normalize_browser_title(title: &str) -> String {
-	let mut out = title.trim().to_string();
+	// Edge writes "Microsoft<U+200B> Edge"; drop invisible marks before matching suffixes.
+	let mut out: String = title
+		.chars()
+		.filter(|c| !matches!(c, '\u{200B}' | '\u{200E}' | '\u{200F}' | '\u{FEFF}'))
+		.collect::<String>()
+		.trim()
+		.to_string();
 	let lower = out.to_ascii_lowercase();
 	if lower.starts_with("http://") || lower.starts_with("https://") {
 		return String::new();
+	}
+	// Unread counters: "(47) YouTube".
+	if let Some(rest) = out.strip_prefix('(').and_then(|rest| rest.split_once(") ")) {
+		let count = rest.0.strip_suffix('+').unwrap_or(rest.0);
+		// 1-3 digits: a 4-digit "(2019)" is a year, not a counter.
+		if (1..=3).contains(&count.len()) && count.bytes().all(|b| b.is_ascii_digit()) {
+			out = rest.1.trim_start().to_string();
+		}
 	}
 	loop {
 		let current = out.to_ascii_lowercase();
 		let mut cut = None;
 		for suffix in BROWSER_TITLE_SUFFIXES {
 			if current.ends_with(suffix) {
-				cut = Some(out.len() - suffix.len());
+				cut = Some((out.len() - suffix.len(), *suffix == " - microsoft edge"));
 				break;
 			}
 		}
-		let Some(end) = cut else {
+		let Some((end, edge)) = cut else {
 			break;
 		};
 		out.truncate(end);
 		out = out.trim_end().to_string();
+		if edge {
+			strip_edge_profile(&mut out);
+		}
+		strip_more_pages(&mut out);
 	}
 	if BROWSER_TITLE_JUNK.contains(&out.to_ascii_lowercase().as_str()) {
 		return String::new();
 	}
 	out
+}
+
+/// Edge: "Page - Personal - Microsoft Edge". Keeps segments with digits ("Episode 7") unless "Profile N".
+fn strip_edge_profile(out: &mut String) {
+	let Some(at) = out.rfind(" - ") else {
+		return;
+	};
+	let seg = out[at + 3..].trim();
+	let lower = seg.to_ascii_lowercase();
+	let profile = !seg.is_empty()
+		&& seg.split_whitespace().count() <= 3
+		&& (!seg.chars().any(|c| c.is_ascii_digit()) || lower.starts_with("profile "));
+	if profile {
+		out.truncate(at);
+	}
+}
+
+/// Edge collapsed window: "Page and 3 more pages".
+fn strip_more_pages(out: &mut String) {
+	static RE: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
+	let re = RE.get_or_init(|| regex::RegexBuilder::new(r" +and [0-9]+ more pages?$").case_insensitive(true).unicode(false).build().expect("more pages regex"));
+	if let Some(m) = re.find(out) {
+		let start = m.start();
+		out.truncate(start);
+	}
 }
 
 pub fn is_brand_only_title(title: &str, needles: &[String]) -> bool {
@@ -461,6 +528,39 @@ mod tests {
 			url_patterns: None,
 			preferred_window_id: None,
 		}
+	}
+
+	#[test]
+	fn normalizes_real_edge_titles() {
+		let zw = '\u{200B}';
+		let edge = |page: &str| format!("{page} - Personal - Microsoft{zw} Edge");
+		assert_eq!(normalize_browser_title(&edge("Frieren - Crunchyroll")), "Frieren");
+		assert_eq!(normalize_browser_title(&edge("Crunchyroll")), "Crunchyroll");
+		assert_eq!(normalize_browser_title(&edge("New tab and 15 more pages")), "");
+		assert_eq!(normalize_browser_title(&edge("Frieren Episode 7 - Crunchyroll and 3 more pages")), "Frieren Episode 7");
+		assert_eq!(normalize_browser_title(&format!("Frieren - Episode 7 - Microsoft{zw} Edge")), "Frieren - Episode 7");
+		assert_eq!(normalize_browser_title("Frieren Episode 7 — Mozilla Firefox Private Browsing"), "Frieren Episode 7");
+		assert_eq!(normalize_browser_title("Frieren Episode 7 (Incognito) - Google Chrome"), "Frieren Episode 7");
+		assert_eq!(normalize_browser_title("(47) Some video - YouTube - Helium"), "Some video");
+		assert_eq!(normalize_browser_title("(47) YouTube - Helium"), "YouTube");
+		assert_eq!(normalize_browser_title("(2019) Movie - YouTube"), "(2019) Movie");
+	}
+
+	#[test]
+	fn needles_match_whole_words_only() {
+		let needles = vec!["Plex".to_string(), "ADN".to_string(), "Crunchyroll".to_string()];
+		assert!(!super::haystack_matches("Perplexity - Google Chrome", &needles));
+		assert!(!super::haystack_matches("Sadness Episode 3", &needles));
+		assert!(super::haystack_matches("Frieren - Plex", &needles));
+		assert!(super::haystack_matches("https://www.crunchyroll.com/watch/x", &needles));
+		assert!(!super::haystack_matches("perplexity.ai/search", &needles));
+	}
+
+	#[test]
+	fn edge_home_page_is_brand_only() {
+		let input = input_needles(&["Crunchyroll"]);
+		let title = "Crunchyroll - Personal - Microsoft\u{200B} Edge";
+		assert_eq!(choose_browser_title(title, &[], &input), None);
 	}
 
 	#[test]
