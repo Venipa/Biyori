@@ -156,3 +156,8 @@ export function settingsFieldHref(field: string): string {
 	const nav = settingsFieldNav[field] ?? { section: "application" };
 	return settingsSectionHref(nav.section, nav.child);
 }
+
+/** Unsaved settings block moves to other app pages; settings pages keep the draft and leaving /app (log out to onboarding) is never held. */
+export function settingsLeaveBlocked(dirty: boolean, nextPathname: string): boolean {
+	return dirty && nextPathname.startsWith("/app") && !nextPathname.startsWith("/app/settings");
+}

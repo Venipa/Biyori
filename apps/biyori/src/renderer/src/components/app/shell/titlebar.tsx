@@ -3,6 +3,7 @@ import { cn } from "@renderer/lib/utils";
 import { useRouterState } from "@tanstack/react-router";
 import { useState } from "react";
 import { SearchPalette } from "@/mainview/components/app/search/palette";
+import { requestWindowClose } from "@/mainview/components/app/settings/settings-leave-guard";
 import Logo from "@/mainview/components/app/shell/logo";
 import { AppToolbar } from "@/mainview/components/app/shell/toolbar";
 import { TopMenuBar } from "@/mainview/components/app/shell/top-menu-bar";
@@ -83,7 +84,9 @@ export function AppTitleBar() {
 					inactive={inactive}
 					disabled={!chrome.closable}
 					onClick={() => {
-						closeWindow.mutate();
+						requestWindowClose(() => {
+							closeWindow.mutate();
+						});
 					}}
 				/>
 			</div>

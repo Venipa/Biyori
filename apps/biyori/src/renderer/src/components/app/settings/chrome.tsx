@@ -117,39 +117,37 @@ export function SettingsChrome({ children, overlay }: { children: ReactNode; ove
 	return (
 		<SettingsPageCardsHost setCards={applyPageCards}>
 			<div className='flex min-h-0 w-full flex-1 flex-col overflow-hidden bg-background text-foreground'>
-				<div className='flex min-h-0 flex-1 gap-0 overflow-hidden'>
-					<div className='relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden'>
-						<ScrollArea className='min-h-0 flex-1' viewportClassName='rounded-none pb-20'>
-							<div className='sticky top-0 z-10 border-b bg-card/80 py-1 backdrop-blur-md'>
-								<div className='mx-auto w-full max-w-3xl px-2'>
-									{cards?.length ? (
-										<SettingsCategoryNav
-											key={pathname}
-											layoutId='settings-category-nav'
-											aria-label={heading?.label ?? t("settings.nav.title")}
-											items={cards}
-											value={activeCard}
-											onValueChange={(id) => {
-												void navigate({
-													href: `${pathname}?card=${encodeURIComponent(id)}`,
-													replace: true,
-												});
-											}}
-										/>
-									) : (
-										<div className='flex flex-col gap-0.5 px-2 py-2'>
-											<h2 className='text-lg font-semibold tracking-tight'>{heading?.label ?? t("settings.nav.title")}</h2>
-											{heading?.description ? <p className='text-sm text-muted-foreground'>{heading.description}</p> : null}
-										</div>
-									)}
-								</div>
+				<div className='relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden'>
+					<ScrollArea className='min-h-0 flex-1' viewportClassName='rounded-none pb-20'>
+						<div className='sticky top-0 z-10 border-b bg-card/80 py-1 backdrop-blur-md'>
+							<div className='mx-auto w-full max-w-3xl px-2'>
+								{cards?.length ? (
+									<SettingsCategoryNav
+										key={pathname}
+										layoutId='settings-category-nav'
+										aria-label={heading?.label ?? t("settings.nav.title")}
+										items={cards}
+										value={activeCard}
+										onValueChange={(id) => {
+											void navigate({
+												href: `${pathname}?card=${encodeURIComponent(id)}`,
+												replace: true,
+											});
+										}}
+									/>
+								) : (
+									<div className='flex flex-col gap-0.5 px-2 py-2'>
+										<h2 className='text-lg font-semibold tracking-tight'>{heading?.label ?? t("settings.nav.title")}</h2>
+										{heading?.description ? <p className='text-sm text-muted-foreground'>{heading.description}</p> : null}
+									</div>
+								)}
 							</div>
-							<div ref={cardsRef} className='mx-auto flex w-full max-w-3xl flex-col gap-4 p-4'>
-								{children}
-							</div>
-						</ScrollArea>
-						{overlay}
-					</div>
+						</div>
+						<div ref={cardsRef} className='mx-auto flex w-full max-w-3xl flex-col gap-4 p-4'>
+							{children}
+						</div>
+					</ScrollArea>
+					{overlay}
 				</div>
 			</div>
 		</SettingsPageCardsHost>

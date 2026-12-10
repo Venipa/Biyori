@@ -57,7 +57,7 @@ function NavCount({ value }: { value: number | undefined }) {
 }
 
 /** Where the settings back button returns to: the last app page before settings opened. */
-let lastAppHref = "/app";
+let lastAppHref = "/app/now-playing";
 
 const layerEase = [0.23, 1, 0.32, 1] as const;
 
