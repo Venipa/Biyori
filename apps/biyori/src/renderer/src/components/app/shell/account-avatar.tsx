@@ -39,6 +39,18 @@ export function useActiveService(): AccountService {
 	return trpc.account.status.useQuery().data?.service ?? "anilist";
 }
 
+/** Manga page on the service the related ids came from. */
+export function serviceMangaUrl(service: AccountService, id: number): string {
+	switch (service) {
+		case "myanimelist":
+			return `https://myanimelist.net/manga/${id}`;
+		case "kitsu":
+			return `https://kitsu.app/manga/${id}`;
+		default:
+			return `https://anilist.co/manga/${id}`;
+	}
+}
+
 export function serviceAnimeUrl(service: AccountService, id: number): string {
 	switch (service) {
 		case "myanimelist":

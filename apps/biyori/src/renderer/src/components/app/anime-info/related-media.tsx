@@ -3,6 +3,7 @@ import { ExternalLinkIcon } from "lucide-react";
 import { desktopRpc } from "@/desktop-rpc";
 import type { RelatedMedia } from "@/lib/schemas/related-media";
 import { AnimeCover } from "@/mainview/components/app/anime/cover";
+import { serviceMangaUrl, useActiveService } from "@/mainview/components/app/shell/account-avatar";
 import { useAnimeInfoNav } from "@/mainview/lib/anime-info-nav";
 import type { AnimeInfoFrame } from "@/mainview/lib/anime-info-stack";
 import { relationLabel } from "@/mainview/lib/relation-label";
@@ -45,6 +46,7 @@ function RelatedMediaCard({ item, onOpen }: RelatedMediaCardProps) {
 export function RelatedMediaSection({ items, from }: { items: RelatedMedia[]; from: Pick<AnimeInfoFrame, "title" | "coverUrl" | "season"> }) {
 	const animeInfo = useAnimeInfoNav();
 	const { t } = useTranslation();
+	const service = useActiveService();
 	if (items.length === 0) {
 		return null;
 	}
@@ -58,7 +60,7 @@ export function RelatedMediaSection({ items, from }: { items: RelatedMedia[]; fr
 						item={item}
 						onOpen={() => {
 							if (item.mediaType === "MANGA") {
-								void desktopRpc.request.openExternal({ url: `https://anilist.co/manga/${item.id}` });
+								void desktopRpc.request.openExternal({ url: serviceMangaUrl(service, item.id) });
 								return;
 							}
 							animeInfo.push(
