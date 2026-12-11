@@ -1353,9 +1353,7 @@ declare module "i18next" {
 					wikipedia: string;
 					youtube: string;
 					google: string;
-					shortAl: string;
-					shortMal: string;
-					shortAdb: string;
+					moreLinks: string;
 					folder: string;
 					scanFolderHint: string;
 					scanFolder: string;

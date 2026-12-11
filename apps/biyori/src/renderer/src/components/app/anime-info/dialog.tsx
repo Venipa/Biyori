@@ -1,13 +1,11 @@
 import { t, useTranslation } from "@biyori/translations/react";
 import { useStore } from "@tanstack/react-form";
 import type { inferRouterOutputs } from "@trpc/server";
-import { CheckIcon, CircleAlertIcon, FolderOpen, PencilIcon, PlayIcon, PlusIcon, RefreshCwIcon, XIcon } from "lucide-react";
+import { CheckIcon, CircleAlertIcon, EllipsisIcon, FolderOpen, PencilIcon, PlayIcon, PlusIcon, RefreshCwIcon, XIcon } from "lucide-react";
 import { AnimatePresence } from "motion/react";
 import { useEffect, useId, useRef, useState } from "react";
-import AniDBIcon from "@/assets/anidb.png";
 import AnilistIcon from "@/assets/anilist.svg?react";
 import MyAnimeListIcon from "@/assets/mal.svg?react";
-import { Image } from "@/components/ui/image";
 import { desktopRpc } from "@/desktop-rpc";
 import { formatScore } from "@/lib/anilist-score";
 import { titleStrings } from "@/lib/anime-titles";
@@ -20,6 +18,7 @@ import { AnimeListAction, AnimeListStatusSelect, listStatusLabel } from "@/mainv
 import { AnimeInfoBackHistory } from "@/mainview/components/app/anime-info/back-history";
 import { AnimeEpisodesTab } from "@/mainview/components/app/anime-info/episodes-tab";
 import { AnimeInfoFormContext, dirtyFields, useAnimeInfoForm, useAnimeInfoFormApi } from "@/mainview/components/app/anime-info/info-form";
+import { externalItems, externalLabel, externalUrl } from "@/mainview/components/app/anime-info/item-commands";
 import { AnimeOverview } from "@/mainview/components/app/anime-info/overview";
 import { AnimeInfoPoster } from "@/mainview/components/app/anime-info/poster";
 import { RelatedMediaSection } from "@/mainview/components/app/anime-info/related-media";
@@ -28,12 +27,13 @@ import { AnimeInfoSheetPeek } from "@/mainview/components/app/anime-info/sheet-p
 import { AnimeStatusNotice } from "@/mainview/components/app/anime-info/status-notice";
 import { CategoryNav } from "@/mainview/components/app/shared/category-nav";
 import { SaveBar } from "@/mainview/components/app/shared/save-bar";
-import { type AccountService, serviceAnimeUrl, useActiveService } from "@/mainview/components/app/shell/account-avatar";
+import { useActiveService } from "@/mainview/components/app/shell/account-avatar";
 import { Badge } from "@/mainview/components/ui/badge";
 import { Button } from "@/mainview/components/ui/button";
 import { Checkbox } from "@/mainview/components/ui/checkbox";
 import { DateField } from "@/mainview/components/ui/date-field";
 import { Dialog, DialogClose, DialogContent, DialogFooter, DialogTitle } from "@/mainview/components/ui/dialog";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/mainview/components/ui/dropdown-menu";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/mainview/components/ui/field";
 import { Hint } from "@/mainview/components/ui/hint";
 import { Input } from "@/mainview/components/ui/input";
@@ -51,30 +51,19 @@ import { trpc } from "@/mainview/trpc";
 import type { AppRouter } from "@/shared/app-router";
 import { type ListStatus, listStatusSchema } from "@/shared/list";
 
-/** ids belong to the active service; other sites get a title search */
-function posterExternalLinks(id: number, title: string, service: AccountService): Array<{ label: string; short: string; url: string; icon?: React.ReactNode }> {
-	const q = encodeURIComponent(title);
-	return [
-		{
-			label: t("anime.anilist"),
-			short: t("anime.shortAl"),
-			url: service === "anilist" ? serviceAnimeUrl(service, id) : `https://anilist.co/search/anime?search=${q}`,
-			icon: <AnilistIcon className='size-4' />,
-		},
-		{
-			label: t("anime.myAnimeList"),
-			short: t("anime.shortMal"),
-			url: service === "myanimelist" ? serviceAnimeUrl(service, id) : `https://myanimelist.net/anime.php?q=${q}`,
-			icon: <MyAnimeListIcon className='size-4' />,
-		},
-		{
-			label: t("anime.anidb"),
-			short: t("anime.shortAdb"),
-			url: `https://anidb.net/anime/?adb.search=${q}`,
-			icon: <Image src={AniDBIcon} alt={t("anime.anidb")} className='size-6' />,
-		},
-	];
+/** ids belong to the active service; the other list sites get a title search */
+const POSTER_LINK_KINDS = ["anilist", "mal", "kitsu"] as const;
+function posterLinkIcon(kind: (typeof POSTER_LINK_KINDS)[number]): React.ReactNode {
+	switch (kind) {
+		case "anilist":
+			return <AnilistIcon className='size-4' />;
+		case "mal":
+			return <MyAnimeListIcon className='size-4' />;
+		default:
+			return <span className='text-[0.625rem] font-semibold'>{t("anime.kitsu")}</span>;
+	}
 }
+const MORE_LINK_KINDS = externalItems.map((item) => item.kind).filter((kind) => !(POSTER_LINK_KINDS as readonly string[]).includes(kind));
 
 type AnimeDetail = NonNullable<inferRouterOutputs<AppRouter>["anime"]["byId"]>;
 const EMPTY_HISTORY: AnimeInfoFrame[] = [];
@@ -668,20 +657,42 @@ function AnimeInfoBody({
 				<div className='relative z-10 -mt-14 flex min-h-0 flex-1 gap-4 px-4'>
 					<div className='flex w-56 shrink-0 flex-col gap-2 self-start'>
 						<AnimeInfoPoster id={anime.id} title={anime.title} coverUrl={anime.coverUrl} />
-						<div className='grid grid-cols-2 md:grid-cols-3 gap-1'>
-							{posterExternalLinks(anime.id, anime.title, service).map((link) => (
+						<div className='grid grid-cols-4 gap-1'>
+							{POSTER_LINK_KINDS.map((kind) => (
 								<Button
-									key={link.label}
+									key={kind}
 									type='button'
 									variant='outline'
-									title={link.label}
-									aria-label={link.label}
+									title={externalLabel(kind)}
+									aria-label={externalLabel(kind)}
 									onClick={() => {
-										void desktopRpc.request.openExternal({ url: link.url });
+										const url = externalUrl(kind, anime.title, anime.id, service);
+										if (url) {
+											void desktopRpc.request.openExternal({ url });
+										}
 									}}>
-									{link.icon ? link.icon : <span className='text-[0.625rem] font-semibold'>{link.short}</span>}
+									{posterLinkIcon(kind)}
 								</Button>
 							))}
+							<DropdownMenu>
+								<DropdownMenuTrigger render={<Button type='button' variant='outline' title={t("anime.moreLinks")} aria-label={t("anime.moreLinks")} />}>
+									<EllipsisIcon />
+								</DropdownMenuTrigger>
+								<DropdownMenuContent align='end'>
+									{MORE_LINK_KINDS.map((kind) => (
+										<DropdownMenuItem
+											key={kind}
+											onClick={() => {
+												const url = externalUrl(kind, anime.title, anime.id, service);
+												if (url) {
+													void desktopRpc.request.openExternal({ url });
+												}
+											}}>
+											{externalLabel(kind)}
+										</DropdownMenuItem>
+									))}
+								</DropdownMenuContent>
+							</DropdownMenu>
 						</div>
 						{readOnly ? (
 							<AnimeListAction mediaId={anime.id} onAdded={onAdded} />

@@ -57,13 +57,7 @@ export type DiscoverAnimeTarget = {
 	listStatus?: ListStatus | null;
 };
 
-function externalUrl(
-	kind: "anilist" | "anidb" | "ann" | "mal" | "reddit" | "wikipedia" | "youtube" | "google",
-	title: string,
-	id: number | null,
-	service: AccountService,
-	trailerId?: string | null,
-): string | null {
+export function externalUrl(kind: (typeof externalItems)[number]["kind"], title: string, id: number | null, service: AccountService, trailerId?: string | null): string | null {
 	const q = encodeURIComponent(title);
 	switch (kind) {
 		case "anilist":
@@ -80,6 +74,11 @@ function externalUrl(
 				return serviceAnimeUrl(service, id);
 			}
 			return `https://myanimelist.net/anime.php?q=${q}`;
+		case "kitsu":
+			if (id != null && service === "kitsu") {
+				return serviceAnimeUrl(service, id);
+			}
+			return `https://kitsu.app/anime?text=${q}`;
 		case "reddit":
 			return `https://www.reddit.com/search?q=${encodeURIComponent(`subreddit:anime title:${title} episode discussion`)}&sort=new`;
 		case "wikipedia":
@@ -94,7 +93,7 @@ function externalUrl(
 	}
 }
 
-function externalLabel(kind: (typeof externalItems)[number]["kind"]): string {
+export function externalLabel(kind: (typeof externalItems)[number]["kind"]): string {
 	switch (kind) {
 		case "anilist":
 			return t("anime.anilist");
@@ -104,6 +103,8 @@ function externalLabel(kind: (typeof externalItems)[number]["kind"]): string {
 			return t("anime.animeNewsNetwork");
 		case "mal":
 			return t("anime.myAnimeList");
+		case "kitsu":
+			return t("anime.kitsu");
 		case "reddit":
 			return t("anime.reddit");
 		case "wikipedia":
@@ -115,11 +116,12 @@ function externalLabel(kind: (typeof externalItems)[number]["kind"]): string {
 	}
 }
 
-const externalItems = [
+export const externalItems = [
 	{ kind: "anilist" as const },
+	{ kind: "mal" as const },
+	{ kind: "kitsu" as const },
 	{ kind: "anidb" as const },
 	{ kind: "ann" as const },
-	{ kind: "mal" as const },
 	{ kind: "reddit" as const },
 	{ kind: "wikipedia" as const },
 	{ kind: "youtube" as const },
@@ -155,8 +157,8 @@ export function AnimeItemCommands({
 }) {
 	const { Item, Sub, SubTrigger, SubContent, Separator, Shortcut } = parts;
 	const { t } = useTranslation();
-	const serviceName = serviceLabel(useActiveService());
 	const service = useActiveService();
+	const serviceName = serviceLabel(service);
 	const navigate = useNavigate();
 	const utils = trpc.useUtils();
 	const isList = mode === "list";
@@ -424,7 +426,9 @@ export function AnimeItemCommands({
 					<Item
 						disabled={disabled || id == null}
 						onClick={() => {
-							openExternal("anilist");
+							if (id != null) {
+								void desktopRpc.request.openExternal({ url: serviceAnimeUrl(service, id) });
+							}
 						}}>
 						{t("anime.viewOnAnilist", { service: serviceName })}
 					</Item>
