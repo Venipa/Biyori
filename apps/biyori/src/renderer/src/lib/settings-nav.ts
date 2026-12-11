@@ -44,20 +44,23 @@ export function settingsCardFromViewport(cardIds: readonly string[], root: HTMLE
 		return "";
 	}
 	const top = root.getBoundingClientRect().top;
-	if (root.scrollTop + root.clientHeight >= root.scrollHeight - 2) {
+	const maxScroll = root.scrollHeight - root.clientHeight;
+	if (maxScroll > 0 && root.scrollTop >= maxScroll - 2) {
 		// at the bottom the last cards can't reach the top: keep the tab the user clicked while its card is on screen
 		const el = clicked && cardIds.includes(clicked) ? document.getElementById(settingsCardElementId(clicked)) : null;
 		const rect = el?.getBoundingClientRect();
 		if (rect && rect.top >= top && rect.top < root.getBoundingClientRect().bottom) {
 			return clicked;
 		}
-		return cardIds[cardIds.length - 1] ?? "";
 	}
+	// the last cards can't scroll to the top, so over the final stretch of scroll the trigger line slides from the top to the bottom of the viewport
+	const slide = maxScroll > 0 ? 1 - Math.min(1, (maxScroll - root.scrollTop) / Math.min(root.clientHeight, maxScroll)) : 0;
+	const line = top + slide * root.clientHeight;
 	let current = cardIds[0] ?? "";
 	for (const id of cardIds) {
 		const el = document.getElementById(settingsCardElementId(id));
 		// Same line scrollIntoView lands the card on (its scroll-margin-top), so a clicked card is active.
-		if (el && el.getBoundingClientRect().top <= top + (Number.parseFloat(getComputedStyle(el).scrollMarginTop) || 0) + 1) {
+		if (el && el.getBoundingClientRect().top <= line + (Number.parseFloat(getComputedStyle(el).scrollMarginTop) || 0) + 1) {
 			current = id;
 		}
 	}
