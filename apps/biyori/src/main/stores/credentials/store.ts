@@ -12,7 +12,7 @@ export type AccountToken = {
 	scoreFormat?: string;
 };
 
-export type AccountService = Exclude<DefaultService, "kitsu">;
+export type AccountService = DefaultService;
 
 export type AccountRef = {
 	service: AccountService;

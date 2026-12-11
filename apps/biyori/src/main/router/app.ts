@@ -555,10 +555,10 @@ export const appRouter = trpc.router({
 		}),
 	}),
 	statistics: trpc.router({
-		summary: trpc.procedure.input(z.object({ scope: z.enum(["all", "anilist", "myanimelist"]).optional() }).optional()).query(async ({ ctx, input }) => {
+		summary: trpc.procedure.input(z.object({ scope: z.enum(["all", "anilist", "myanimelist", "kitsu"]).optional() }).optional()).query(async ({ ctx, input }) => {
 			const active = activeService();
 			const scope = input?.scope ?? active;
-			const services: AccountService[] = scope === "all" ? ["anilist", "myanimelist"] : [scope];
+			const services: AccountService[] = scope === "all" ? ["anilist", "myanimelist", "kitsu"] : [scope];
 			const sources = services.flatMap((service) => {
 				const db = service === active ? ctx.db : openServiceDatabaseReadonly(service);
 				return db ? [{ db, path: serviceDatabasePath(service) }] : [];

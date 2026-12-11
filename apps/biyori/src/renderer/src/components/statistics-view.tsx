@@ -346,7 +346,7 @@ export function StatisticsView(): ReactElement {
 								...Object.fromEntries(accounts.map((account) => [account.service, `${account.username || serviceLabel(account.service)} · ${serviceLabel(account.service)}`])),
 							}}
 							onValueChange={(next) => {
-								if (next === "all" || next === "anilist" || next === "myanimelist") {
+								if (next === "all" || next === "anilist" || next === "myanimelist" || next === "kitsu") {
 									setScope(next);
 								}
 							}}>

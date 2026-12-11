@@ -13,7 +13,7 @@ export function AccountAvatar({ initials, avatarUrl, className }: { initials: st
 	);
 }
 
-export type AccountService = "anilist" | "myanimelist";
+export type AccountService = "anilist" | "myanimelist" | "kitsu";
 
 export function openServiceProfile(service: AccountService, username: string): void {
 	const name = encodeURIComponent(username);
@@ -22,7 +22,14 @@ export function openServiceProfile(service: AccountService, username: string): v
 }
 
 export function serviceLabel(service: AccountService): string {
-	return service === "myanimelist" ? t("anime.myAnimeList") : t("anime.anilist");
+	switch (service) {
+		case "myanimelist":
+			return t("anime.myAnimeList");
+		case "kitsu":
+			return t("anime.kitsu");
+		default:
+			return t("anime.anilist");
+	}
 }
 
 /** Service whose DB (and anime ids) the app is running on. */
@@ -31,5 +38,12 @@ export function useActiveService(): AccountService {
 }
 
 export function serviceAnimeUrl(service: AccountService, id: number): string {
-	return service === "myanimelist" ? `https://myanimelist.net/anime/${id}` : `https://anilist.co/anime/${id}`;
+	switch (service) {
+		case "myanimelist":
+			return `https://myanimelist.net/anime/${id}`;
+		case "kitsu":
+			return `https://kitsu.app/anime/${id}`;
+		default:
+			return `https://anilist.co/anime/${id}`;
+	}
 }

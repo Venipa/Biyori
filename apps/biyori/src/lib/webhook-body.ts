@@ -1,11 +1,20 @@
-export type WebhookService = "anilist" | "myanimelist";
+import type { DefaultService } from "./schemas/app-settings";
+
+export type WebhookService = DefaultService;
 export type WebhookEvent = "playing" | "stopped" | "updated";
 
 export type WebhookAnime = { id: number; title: string; episodes: number; coverUrl: string };
 export type WebhookEntry = { status: string; progress: number; rewatching: boolean; score: number | null };
 
 function animeUrl(service: WebhookService, id: number): string {
-	return service === "myanimelist" ? `https://myanimelist.net/anime/${id}` : `https://anilist.co/anime/${id}`;
+	switch (service) {
+		case "myanimelist":
+			return `https://myanimelist.net/anime/${id}`;
+		case "kitsu":
+			return `https://kitsu.app/anime/${id}`;
+		default:
+			return `https://anilist.co/anime/${id}`;
+	}
 }
 
 export function webhookBody(input: { event: WebhookEvent; service: WebhookService; anime: WebhookAnime; entry?: WebhookEntry; episode?: number | null; now?: Date }) {

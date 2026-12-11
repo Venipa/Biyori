@@ -23,10 +23,6 @@ async function post(url: string, body: ReturnType<typeof webhookBody>): Promise<
 	}
 }
 
-function serviceOf(snapshot: NowPlayingSnapshot): WebhookService {
-	return snapshot.user.provider === "myanimelist" ? "myanimelist" : "anilist";
-}
-
 // what the receiver last heard was playing; stopped goes to the same URL even if the setting changed since
 let sent: { key: string; url: string; service: WebhookService; anime: WebhookAnime } | null = null;
 let latest: NowPlayingSnapshot | null = null;
@@ -57,7 +53,7 @@ function settle(): void {
 	if (!snapshot || !match) {
 		return;
 	}
-	const service = serviceOf(snapshot);
+	const service: WebhookService = snapshot.user.provider;
 	sent = { key, url, service, anime: match };
 	void post(
 		url,
