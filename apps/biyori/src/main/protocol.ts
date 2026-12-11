@@ -1,7 +1,6 @@
 import path from "node:path";
 import { log } from "@biyori/logger";
 import { app } from "electron";
-import { isProduction } from "@/utils";
 import { handleBiyoriDeepLink } from "./anilist/connect";
 import { setTrayState } from "./handlers/tray-state";
 import { handleMalDeepLink } from "./mal/connect";
@@ -11,9 +10,9 @@ const PROTOCOL = "biyori";
 let pending: string | null = null;
 let live = false;
 
-function redactDeepLink(raw: string): string {
-	if (isProduction) return raw.replace(/(access_token|code)=[^&"'#]+/gi, "$1=<redacted>");
-	return raw;
+// tokens never go to the log, dev builds included (dev logs get shared too)
+export function redactDeepLink(raw: string): string {
+	return raw.replace(/(access_token|refresh_token|code)=[^&"'#]+/gi, "$1=<redacted>");
 }
 
 export function urlFromArgv(argv: string[]): string | null {
