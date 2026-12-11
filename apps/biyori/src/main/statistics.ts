@@ -40,9 +40,10 @@ async function sqliteFootprintBytes(dbPath: string): Promise<number> {
 	return total;
 }
 
-export type StatisticsSource = { db: DatabaseClient; path: string };
+/** account: filter history to it (unclaimed rows included); unset reads all of the DB's history */
+export type StatisticsSource = { db: DatabaseClient; path: string; account?: string };
 
-async function loadSourceRows(database: DatabaseClient, activitySince: string) {
+async function loadSourceRows(database: DatabaseClient, activitySince: string, account: string | undefined) {
 	const [rows, localRows, images, fileRows, historyRows] = await Promise.all([
 		database
 			.select({
@@ -74,7 +75,14 @@ async function loadSourceRows(database: DatabaseClient, activitySince: string) {
 			.select({ lastModified: history.lastModified, episode: history.episode, durationMinutes: anime.durationMinutes })
 			.from(history)
 			.leftJoin(anime, eq(history.animeId, anime.id))
-			.where(and(eq(history.kind, "history"), gt(history.episode, 0), gte(history.lastModified, activitySince))),
+			.where(
+				and(
+					eq(history.kind, "history"),
+					gt(history.episode, 0),
+					gte(history.lastModified, activitySince),
+					account === undefined ? undefined : or(eq(history.account, account), eq(history.account, "")),
+				),
+			),
 	]);
 	return { rows, localCount: localRows[0]?.value ?? 0, images, fileRows, historyRows };
 }
@@ -83,7 +91,7 @@ async function loadSourceRows(database: DatabaseClient, activitySince: string) {
 export async function loadStatistics(sources: StatisticsSource[]): Promise<StatisticsResult> {
 	// same "YYYY-MM-DD HH:mm" UTC format as history stamps, so the string compare works
 	const activitySince = new Date(Date.now() - ACTIVITY_WEEKS * 7 * 24 * 60 * 60 * 1000).toISOString().replace("T", " ").slice(0, 16);
-	const perSource = await Promise.all(sources.map((source) => loadSourceRows(source.db, activitySince)));
+	const perSource = await Promise.all(sources.map((source) => loadSourceRows(source.db, activitySince, source.account)));
 	const rows = perSource.flatMap((source) => source.rows);
 	const fileRows = perSource.flatMap((source) => source.fileRows);
 	const historyRows = perSource.flatMap((source) => source.historyRows);

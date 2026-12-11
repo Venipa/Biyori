@@ -1,10 +1,11 @@
 import { readdir, stat, unlink } from "node:fs/promises";
 import { extname, join } from "node:path";
-import { count, eq } from "drizzle-orm";
+import { and, count, eq } from "drizzle-orm";
 import type { CacheKind } from "../lib/schemas/cache-kind";
 import type { DatabaseClient } from "./db";
 import { history, mediaCache, torrentArchive } from "./db/schema";
 import { appCacheDir, appFeedDir } from "./lib/app-paths";
+import { ownHistory } from "./track/history-account";
 
 export type FileTotals = {
 	count: number;
@@ -52,7 +53,10 @@ export async function totalTorrentFiles(directory: string): Promise<FileTotals> 
 
 export async function loadCacheSummary(database: DatabaseClient): Promise<CacheSummary> {
 	const [historyRows, images, archiveRows] = await Promise.all([
-		database.select({ value: count() }).from(history).where(eq(history.kind, "history")),
+		database
+			.select({ value: count() })
+			.from(history)
+			.where(and(eq(history.kind, "history"), ownHistory())),
 		database.select({ fileName: mediaCache.fileName }).from(mediaCache),
 		database.select({ value: count() }).from(torrentArchive),
 	]);
@@ -98,7 +102,7 @@ export async function clearCacheKinds(database: DatabaseClient, kinds: CacheKind
 		await unlinkNamedFiles(directory, await listTorrentFileNames(directory));
 	}
 	if (selected.has("history")) {
-		await database.delete(history).where(eq(history.kind, "history"));
+		await database.delete(history).where(and(eq(history.kind, "history"), ownHistory()));
 	}
 	if (selected.has("torrentHistory")) {
 		await database.delete(torrentArchive);

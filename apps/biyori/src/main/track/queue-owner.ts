@@ -1,7 +1,7 @@
 import { log } from "@biyori/logger";
 import { eq } from "drizzle-orm";
 import type { DatabaseClient } from "../db";
-import { appSetting, syncQueue } from "../db/schema";
+import { appSetting, history, syncQueue } from "../db/schema";
 import { accountKey, credentialsStore } from "../stores";
 
 const QUEUE_OWNER_KEY = "sync.queueOwner";
@@ -26,6 +26,7 @@ export function dropForeignQueue(db: Db): void {
 	if (owner !== accountKey(active)) {
 		log.info("dropping unsent list edits of another account", { owner, active: accountKey(active) });
 		db.delete(syncQueue).run();
+		db.delete(history).where(eq(history.kind, "queued")).run();
 	}
 	db.delete(appSetting).where(eq(appSetting.key, QUEUE_OWNER_KEY)).run();
 }

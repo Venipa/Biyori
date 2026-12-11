@@ -12,6 +12,7 @@ import { activeService } from "../lib/app-paths";
 import { setAppNotice } from "../notice";
 import { activeProvider } from "../providers";
 import { sendWebhookUpdate } from "../share/webhook";
+import { historyAccount, ownHistory } from "./history-account";
 import { dropForeignQueue } from "./queue-owner";
 import { historyChanges, localIsoDate, marksEpisodeAdvanced } from "./tracker-progress";
 
@@ -148,7 +149,7 @@ export async function enqueueUpdate(
 	const queued = await db
 		.select()
 		.from(history)
-		.where(and(eq(history.kind, "queued"), eq(history.animeId, options.animeId)))
+		.where(and(eq(history.kind, "queued"), eq(history.animeId, options.animeId), ownHistory()))
 		.limit(1);
 	if (queued[0]) {
 		await db
@@ -171,6 +172,7 @@ export async function enqueueUpdate(
 			kind: "queued",
 			advanced: replay || !advancedNow ? 0 : 1,
 			changes: JSON.stringify(changes),
+			account: historyAccount(),
 		});
 	}
 	scheduleFlush(db);

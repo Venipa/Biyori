@@ -45,6 +45,7 @@ import {
 	subscribeTorrentPollStatus,
 } from "../torrents";
 import { hanaVersion } from "../track/hana-client";
+import { historyAccount, ownHistory } from "../track/history-account";
 import {
 	addFolderRule,
 	assignFolder,
@@ -428,14 +429,14 @@ export const appRouter = trpc.router({
 			const rows = await ctx.db
 				.select({ animeId: history.animeId, episode: history.episode, playedAt })
 				.from(history)
-				.where(and(eq(history.kind, "history"), eq(history.advanced, 1), gt(history.animeId, 0)))
+				.where(and(eq(history.kind, "history"), eq(history.advanced, 1), gt(history.animeId, 0), ownHistory()))
 				.groupBy(history.animeId)
 				.orderBy(desc(playedAt));
 			const weekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString().replace("T", " ").slice(0, 16);
 			const [week] = await ctx.db
 				.select({ value: count() })
 				.from(history)
-				.where(and(eq(history.kind, "history"), eq(history.advanced, 1), gt(history.episode, 0), gte(history.lastModified, weekAgo)));
+				.where(and(eq(history.kind, "history"), eq(history.advanced, 1), gt(history.episode, 0), gte(history.lastModified, weekAgo), ownHistory()));
 			return {
 				plays: rows.map((row) => {
 					const time = parseHistoryStamp(row.playedAt);
@@ -470,6 +471,7 @@ export const appRouter = trpc.router({
 					.where(
 						and(
 							eq(history.kind, "history"),
+							ownHistory(),
 							typeFilter,
 							stamp != null && id != null ? or(lt(history.lastModified, stamp), and(eq(history.lastModified, stamp), lt(history.id, id))) : undefined,
 						),
@@ -494,7 +496,7 @@ export const appRouter = trpc.router({
 								.select(fields)
 								.from(history)
 								.leftJoin(anime, eq(anime.id, history.animeId))
-								.where(and(eq(history.kind, "queued"), typeFilter))
+								.where(and(eq(history.kind, "queued"), ownHistory(), typeFilter))
 								.orderBy(desc(history.lastModified))
 						).map(shape);
 				return { queued, items, nextCursor: rows.length > input.limit && last ? `${last.lastModified}|${last.id}` : null };
@@ -520,7 +522,7 @@ export const appRouter = trpc.router({
 				})
 				.from(history)
 				.leftJoin(anime, eq(anime.id, history.animeId))
-				.where(and(eq(history.kind, "history"), eq(history.advanced, 1)))
+				.where(and(eq(history.kind, "history"), eq(history.advanced, 1), ownHistory()))
 				.orderBy(desc(history.lastModified))
 				.limit(1);
 			const row = rows[0];
@@ -550,7 +552,7 @@ export const appRouter = trpc.router({
 			if (input.kind === "queued") {
 				await ctx.db.delete(syncQueue);
 			}
-			await ctx.db.delete(history).where(eq(history.kind, input.kind));
+			await ctx.db.delete(history).where(and(eq(history.kind, input.kind), ownHistory()));
 			return { ok: true as const };
 		}),
 	}),
@@ -561,7 +563,8 @@ export const appRouter = trpc.router({
 			const services: AccountService[] = scope === "all" ? ["anilist", "myanimelist", "kitsu"] : [scope];
 			const sources = services.flatMap((service) => {
 				const db = service === active ? ctx.db : openServiceDatabaseReadonly(service);
-				return db ? [{ db, path: serviceDatabasePath(service) }] : [];
+				// other service DBs may predate the account column, so only the open one is filtered
+				return db ? [{ db, path: serviceDatabasePath(service), account: service === active ? historyAccount() : undefined }] : [];
 			});
 			return loadStatistics(sources);
 		}),

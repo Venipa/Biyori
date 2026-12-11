@@ -70,6 +70,8 @@ export const history = sqliteTable("history", {
 	advanced: integer("advanced").notNull().default(0),
 	/** JSON `HistoryChanges`: what this update changed; "{}" for rows written before it existed */
 	changes: text("changes").notNull().default("{}"),
+	/** `<service>:<id>` that recorded it (one DB per service, not per account); "" = before accounts were tracked, claimed at startup */
+	account: text("account").notNull().default(""),
 });
 
 export const appSetting = sqliteTable("app_setting", {

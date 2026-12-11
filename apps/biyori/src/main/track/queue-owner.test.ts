@@ -16,6 +16,8 @@ function testDb() {
 	sqlite.run("create table list_entry (anime_id integer primary key)");
 	sqlite.run("create table sync_queue (anime_id integer primary key, mode text not null, payload text not null, created_at text not null)");
 	sqlite.run("insert into sync_queue values (5, 'update', '{}', '2026-12-11')");
+	sqlite.run("create table history (id text primary key, kind text not null)");
+	sqlite.run("insert into history values ('q', 'queued'), ('h', 'history')");
 	// biome-ignore lint/suspicious/noExplicitAny: bun-sqlite drizzle stands in for the app's better-sqlite3 client
 	return { sqlite, db: drizzle(sqlite) as any };
 }
@@ -28,6 +30,7 @@ describe("queue owner", () => {
 		creds.activeAccount = { service: "anilist", id: 2 };
 		dropForeignQueue(db);
 		expect(queued(sqlite).n).toBe(0);
+		expect(sqlite.query("select id from history").all()).toEqual([{ id: "h" }]);
 	});
 
 	test("the same account signing back in keeps them, and the mark is cleared", () => {

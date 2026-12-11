@@ -2,6 +2,7 @@ import { applyPendingAccountSwitch } from "../accounts/switch";
 import { initActivityCenter } from "../activity";
 import type { DatabaseClient } from "../db";
 import { initDatabase } from "../db";
+import { claimLegacyHistory } from "../track/history-account";
 import { Service } from "./service";
 
 let db: DatabaseClient | undefined;
@@ -20,6 +21,7 @@ export default class DatabaseService extends Service {
 	async beforeLoad(): Promise<void> {
 		applyPendingAccountSwitch();
 		db = await initDatabase();
+		claimLegacyHistory(db);
 		await initActivityCenter(db);
 	}
 }

@@ -1,0 +1,1 @@
+ALTER TABLE `history` ADD `account` text DEFAULT '' NOT NULL;
