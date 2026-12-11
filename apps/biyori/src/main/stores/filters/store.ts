@@ -1,6 +1,7 @@
 import type { Conf } from "electron-conf/main";
 import { parseTorrentFiltersFile, type TorrentFiltersFile, torrentFiltersFileDefaultValues, torrentFiltersFileSchema } from "../../../lib/schemas/torrent-filter";
 import { createYmlStore } from "../../lib/store/createYmlStore";
+import { omitUndefined } from "../app/store";
 import { filtersStoreMigrations } from "./migrations";
 
 export const filtersStore: Conf<TorrentFiltersFile> = createYmlStore<TorrentFiltersFile>("filters", {
@@ -13,16 +14,6 @@ export const filtersStore: Conf<TorrentFiltersFile> = createYmlStore<TorrentFilt
 type FiltersListener = (filters: TorrentFiltersFile) => void;
 
 const listeners = new Set<FiltersListener>();
-
-function omitUndefined(patch: Record<string, unknown>): Record<string, unknown> {
-	const next: Record<string, unknown> = {};
-	for (const [key, value] of Object.entries(patch)) {
-		if (value !== undefined) {
-			next[key] = value;
-		}
-	}
-	return next;
-}
 
 export function loadTorrentFiltersFile(): TorrentFiltersFile {
 	return parseTorrentFiltersFile(filtersStore.store);

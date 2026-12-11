@@ -27,7 +27,7 @@ type SettingsListener = (settings: AppSettings) => void;
 
 const listeners = new Set<SettingsListener>();
 
-function omitUndefined(patch: Record<string, unknown>): Record<string, unknown> {
+export function omitUndefined(patch: Record<string, unknown>): Record<string, unknown> {
 	const next: Record<string, unknown> = {};
 	for (const [key, value] of Object.entries(patch)) {
 		if (value !== undefined) {
