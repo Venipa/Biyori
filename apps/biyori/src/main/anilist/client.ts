@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { markReauthRequired } from "../accounts/reauth";
 import { addTransferBytes, trackedFetch } from "../http-stats";
 import { waitRetryAfter } from "../lib/retry-after";
 
@@ -23,6 +24,11 @@ export class AnilistApiError extends Error {
 		this.name = "AnilistApiError";
 		this.status = status;
 	}
+}
+
+/** A rejected token (not a rate limit or a missing entry) means the user must sign in again. */
+function rejectsToken(message: string, status: number): boolean {
+	return status === 401 || status === 403 || message === "Invalid token";
 }
 
 export async function anilistGraphql<T>(options: { query: string; variables?: Record<string, unknown>; token?: string; signal?: AbortSignal }): Promise<T> {
@@ -75,10 +81,16 @@ export async function anilistGraphql<T>(options: { query: string; variables?: Re
 
 		const firstError = parsed.data.errors?.[0];
 		if (firstError) {
+			if (options.token && rejectsToken(firstError.message, firstError.status ?? response.status)) {
+				markReauthRequired("anilist");
+			}
 			throw new AnilistApiError(firstError.message, firstError.status ?? response.status);
 		}
 
 		if (!response.ok) {
+			if (options.token && rejectsToken("", response.status)) {
+				markReauthRequired("anilist");
+			}
 			throw new AnilistApiError(`AniList request failed (${response.status})`, response.status);
 		}
 

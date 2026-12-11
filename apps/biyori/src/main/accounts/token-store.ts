@@ -1,4 +1,5 @@
 import { type AccountRef, type AccountService, accountKey, credentialsStore } from "../stores";
+import { markReauthRequired } from "./reauth";
 
 type Tokens = { accessToken: string; refreshToken: string; expiresAt: number };
 export type ServiceAuth = Tokens & { userId: number; username: string; avatarUrl: string };
@@ -72,6 +73,7 @@ export function createTokenStore(options: {
 				// invalid_grant: the refresh token is revoked or expired; drop it so the account shows as disconnected
 				if (error instanceof ApiError && (error.status === 400 || error.status === 401)) {
 					write({ ...auth, accessToken: "", refreshToken: "", expiresAt: 0 });
+					markReauthRequired(service);
 					throw new ApiError(`${label} login expired, connect the account again`, 401);
 				}
 				throw error;
@@ -96,9 +98,17 @@ export function createTokenStore(options: {
 			}
 			const refreshed = await accessToken(true);
 			if (!refreshed) {
+				markReauthRequired(service);
 				throw error;
 			}
-			return call(refreshed);
+			try {
+				return await call(refreshed);
+			} catch (retryError) {
+				if (retryError instanceof ApiError && retryError.status === 401) {
+					markReauthRequired(service);
+				}
+				throw retryError;
+			}
 		}
 	}
 

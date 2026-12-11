@@ -5,6 +5,7 @@ import { parseScoreFormat } from "../../lib/anilist-score";
 import { defaultServiceSchema } from "../../lib/schemas/app-settings";
 import { kitsuLoginSchema } from "../../lib/schemas/kitsu-login";
 import { type AuthEvent, subscribeAuthEvents } from "../accounts/auth-events";
+import { isReauthFlagged } from "../accounts/reauth";
 import { getAnilistLoginError } from "../anilist/oauth";
 import { clearAnilistAuth, readAnilistAuth, toPublicStatus } from "../anilist/store";
 import { requestAppRelaunch } from "../handlers/quit-handler";
@@ -14,7 +15,7 @@ import { activeService, serviceDatabasePath } from "../lib/app-paths";
 import { getMalLoginError } from "../mal/connect";
 import { isMalConfigured, openMalLogin } from "../mal/oauth";
 import { activeProvider } from "../providers";
-import { accountKey, credentialsStore } from "../stores";
+import { type AccountService, accountKey, credentialsStore } from "../stores";
 import { abortAniListSync } from "../sync";
 import { markQueueOwner } from "../track/queue-owner";
 import { t as trpc } from "../trpc";
@@ -24,11 +25,14 @@ export const accountRouter = trpc.router({
 	status: trpc.procedure.query(() => {
 		const service = activeService();
 		const loginError = getMalLoginError() ?? getAnilistLoginError();
+		// flagged after a rejected request, or an account exists whose tokens were dropped
+		const needsReauth = (connected: boolean) => isReauthFlagged(service) || (credentialsStore.get("activeAccount") != null && !connected);
 		if (service === "anilist") {
 			const anilist = toPublicStatus(readAnilistAuth());
 			return {
 				service,
 				connected: anilist.connected,
+				needsReauth: needsReauth(anilist.connected),
 				id: anilist.userId,
 				username: anilist.username,
 				avatarUrl: anilist.avatarUrl,
@@ -43,6 +47,7 @@ export const accountRouter = trpc.router({
 		return {
 			service,
 			connected: activeProvider().isConnected(),
+			needsReauth: needsReauth(activeProvider().isConnected()),
 			id: active?.id ?? null,
 			username: token?.username ?? null,
 			avatarUrl: token?.avatarUrl || null,
@@ -91,7 +96,25 @@ export const accountRouter = trpc.router({
 		}
 		return [...byService.values()].toSorted((left, right) => Number(right.active) - Number(left.active));
 	}),
-	onAuth: trpc.procedure.subscription(() => observable<AuthEvent>((emit) => subscribeAuthEvents((event) => emit.next(event)))),
+	// "expired" has its own stream so the login splash never sees it
+	onAuth: trpc.procedure.subscription(() =>
+		observable<Exclude<AuthEvent, { phase: "expired" }>>((emit) =>
+			subscribeAuthEvents((event) => {
+				if (event.phase !== "expired") {
+					emit.next(event);
+				}
+			}),
+		),
+	),
+	onReauth: trpc.procedure.subscription(() =>
+		observable<{ service: AccountService }>((emit) =>
+			subscribeAuthEvents((event) => {
+				if (event.phase === "expired") {
+					emit.next({ service: event.service });
+				}
+			}),
+		),
+	),
 	disconnect: trpc.procedure.mutation(({ ctx }) => {
 		abortAniListSync();
 		const active = credentialsStore.get("activeAccount");

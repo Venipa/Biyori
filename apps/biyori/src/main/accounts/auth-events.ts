@@ -3,7 +3,9 @@ import type { AccountService } from "../stores/credentials/store";
 export type AuthEvent =
 	| { phase: "loading"; service: AccountService }
 	| { phase: "success"; service: AccountService; username: string }
-	| { phase: "error"; service: AccountService; message: string };
+	| { phase: "error"; service: AccountService; message: string }
+	/** credentials were rejected (revoked or expired); not shown by the login splash */
+	| { phase: "expired"; service: AccountService };
 
 const listeners = new Set<(event: AuthEvent) => void>();
 

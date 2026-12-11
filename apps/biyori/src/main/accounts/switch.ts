@@ -1,6 +1,7 @@
 import { log } from "@biyori/logger";
 import { requestAppRelaunch } from "../handlers/quit-handler";
 import { type AccountRef, accountKey, credentialsStore } from "../stores";
+import { clearReauth } from "./reauth";
 
 /**
  * Call after a login wrote `ref`'s tokens. Activates in place when the open DB already
@@ -8,6 +9,7 @@ import { type AccountRef, accountKey, credentialsStore } from "../stores";
  * account active and relaunches into the switch.
  */
 export function activateAccount(ref: AccountRef, previous: AccountRef | null | undefined): "active" | "relaunching" {
+	clearReauth(ref.service);
 	if (previous ? accountKey(previous) === accountKey(ref) : ref.service === "anilist") {
 		credentialsStore.set("activeAccount", ref);
 		return "active";
