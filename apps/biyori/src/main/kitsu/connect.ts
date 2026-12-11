@@ -8,15 +8,8 @@ import { docList, KITSU_SELF_PATH, kitsuDocSchema, toKitsuUser } from "./map";
 import { kitsuPasswordLogin } from "./oauth";
 import { writeKitsuAuth } from "./store";
 
-let loginError: string | null = null;
-
-export function getKitsuLoginError(): string | null {
-	return loginError;
-}
-
 /** Signs in with the password grant; only the returned tokens are kept. */
 export async function connectKitsu(username: string, password: string): Promise<{ username: string; relaunching: boolean }> {
-	loginError = null;
 	emitAuthEvent({ phase: "loading", service: "kitsu" });
 	try {
 		const tokens = await kitsuPasswordLogin(username, password);
@@ -34,9 +27,10 @@ export async function connectKitsu(username: string, password: string): Promise<
 		}
 		return { username: user.name, relaunching: state === "relaunching" };
 	} catch (error) {
-		loginError = error instanceof Error ? error.message : String(error);
-		log.warn("kitsu connect failed", loginError);
-		emitAuthEvent({ phase: "error", service: "kitsu", message: loginError });
+		// no stored error: the dialog shows the thrown one, and it must not show up under other services
+		const message = error instanceof Error ? error.message : String(error);
+		log.warn("kitsu connect failed", message);
+		emitAuthEvent({ phase: "error", service: "kitsu", message });
 		throw error;
 	}
 }

@@ -12,6 +12,7 @@ import { activeService } from "../lib/app-paths";
 import { setAppNotice } from "../notice";
 import { activeProvider } from "../providers";
 import { sendWebhookUpdate } from "../share/webhook";
+import { dropForeignQueue } from "./queue-owner";
 import { historyChanges, localIsoDate, marksEpisodeAdvanced } from "./tracker-progress";
 
 export const queuePayloadSchema = z.object({
@@ -220,6 +221,7 @@ async function flushNext(db: DatabaseClient): Promise<boolean> {
 	if (!provider.isConnected()) {
 		return false;
 	}
+	dropForeignQueue(db);
 
 	const items = await db.select().from(syncQueue).orderBy(asc(syncQueue.createdAt)).limit(1);
 	const item = items[0];

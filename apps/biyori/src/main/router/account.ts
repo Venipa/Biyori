@@ -9,20 +9,21 @@ import { getAnilistLoginError } from "../anilist/oauth";
 import { clearAnilistAuth, readAnilistAuth, toPublicStatus } from "../anilist/store";
 import { requestAppRelaunch } from "../handlers/quit-handler";
 import { KitsuApiError } from "../kitsu/client";
-import { connectKitsu, getKitsuLoginError } from "../kitsu/connect";
+import { connectKitsu } from "../kitsu/connect";
 import { activeService, serviceDatabasePath } from "../lib/app-paths";
 import { getMalLoginError } from "../mal/connect";
 import { isMalConfigured, openMalLogin } from "../mal/oauth";
 import { activeProvider } from "../providers";
 import { accountKey, credentialsStore } from "../stores";
 import { abortAniListSync } from "../sync";
+import { markQueueOwner } from "../track/queue-owner";
 import { t as trpc } from "../trpc";
 
 /** Service-neutral view of whichever list account is active. */
 export const accountRouter = trpc.router({
 	status: trpc.procedure.query(() => {
 		const service = activeService();
-		const loginError = getKitsuLoginError() ?? getMalLoginError() ?? getAnilistLoginError();
+		const loginError = getMalLoginError() ?? getAnilistLoginError();
 		if (service === "anilist") {
 			const anilist = toPublicStatus(readAnilistAuth());
 			return {
@@ -91,9 +92,13 @@ export const accountRouter = trpc.router({
 		return [...byService.values()].toSorted((left, right) => Number(right.active) - Number(left.active));
 	}),
 	onAuth: trpc.procedure.subscription(() => observable<AuthEvent>((emit) => subscribeAuthEvents((event) => emit.next(event)))),
-	disconnect: trpc.procedure.mutation(() => {
+	disconnect: trpc.procedure.mutation(({ ctx }) => {
 		abortAniListSync();
 		const active = credentialsStore.get("activeAccount");
+		if (active) {
+			// the same account signing back in still sends its unsent edits; another account drops them
+			markQueueOwner(ctx.db, accountKey(active));
+		}
 		if (active && active.service !== "anilist") {
 			const tokens = { ...credentialsStore.get("tokens") };
 			delete tokens[accountKey(active)];

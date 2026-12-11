@@ -456,10 +456,12 @@ export function queuedAnimeIds(db: DatabaseClient): Set<number> {
 	);
 }
 
+/** Drops local rows the service no longer lists; rows with an unsent edit stay (a new title is not on the remote list until it is sent). */
 export function deleteStaleListEntries(db: DatabaseClient, keepIds: number[]): void {
+	const notQueued = sql`${listEntry.animeId} not in (select ${syncQueue.animeId} from ${syncQueue})`;
 	db.transaction((tx) => {
 		if (keepIds.length === 0) {
-			tx.delete(listEntry).run();
+			tx.delete(listEntry).where(notQueued).run();
 			return;
 		}
 		tx.run(sql`create temp table if not exists anilist_list_keep (id integer primary key)`);
@@ -472,7 +474,7 @@ export function deleteStaleListEntries(db: DatabaseClient, keepIds: number[]): v
 				)}`,
 			);
 		}
-		tx.delete(listEntry).where(sql`${listEntry.animeId} not in (select id from anilist_list_keep)`).run();
+		tx.delete(listEntry).where(sql`${listEntry.animeId} not in (select id from anilist_list_keep) and ${notQueued}`).run();
 	});
 }
 
