@@ -1,6 +1,7 @@
 import { existsSync } from "node:fs";
 import { TRPCError } from "@trpc/server";
 import { observable } from "@trpc/server/observable";
+import type { AnilistScoreFormat } from "../../lib/anilist-score";
 import { type AuthEvent, subscribeAuthEvents } from "../accounts/auth-events";
 import { getAnilistLoginError } from "../anilist/oauth";
 import { clearAnilistAuth, readAnilistAuth, toPublicStatus } from "../anilist/store";
@@ -25,6 +26,7 @@ export const accountRouter = trpc.router({
 				avatarUrl: mal.avatarUrl || null,
 				loginError: getMalLoginError(),
 				malAvailable: isMalConfigured(),
+				scoreFormat: "POINT_10" as AnilistScoreFormat,
 			};
 		}
 		const anilist = toPublicStatus(readAnilistAuth());
@@ -35,6 +37,7 @@ export const accountRouter = trpc.router({
 			avatarUrl: anilist.avatarUrl,
 			loginError: getMalLoginError() ?? getAnilistLoginError(),
 			malAvailable: isMalConfigured(),
+			scoreFormat: anilist.scoreFormat,
 		};
 	}),
 	connectMal: trpc.procedure.mutation(() => {
