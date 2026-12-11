@@ -38,6 +38,8 @@ export interface ListProvider {
 	ensureAnime(db: DatabaseClient, id: number, signal?: AbortSignal): Promise<{ id: number }>;
 	search(query: string, page: number): Promise<{ items: AnilistMediaCard[]; hasNextPage: boolean }>;
 	seasonItems(season: AnilistSeasonName, year: number, signal?: AbortSignal): Promise<SeasonItemCached[]>;
+	/** Imports only entries changed since `since` (deletions need a full import); returns the list size. Providers without it always import in full. */
+	importChanges?(db: DatabaseClient, since: string, options: { signal?: AbortSignal; onProgress?: (processed: number, wrote: number) => void }): Promise<number>;
 	/** Exact airing times; providers without them omit this. */
 	refreshAiring?(db: DatabaseClient, signal?: AbortSignal): Promise<number>;
 }

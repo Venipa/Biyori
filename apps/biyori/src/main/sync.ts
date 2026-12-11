@@ -1,6 +1,7 @@
 import { t } from "@biyori/translations/i18n";
 import { eq } from "drizzle-orm";
 import { ANIME_STALE_MS, isAnimeStale } from "../lib/anime-stale";
+import { listDeltaSince } from "../lib/list-sync-delta";
 import { clearActivity, completeActivity, upsertActivity } from "./activity";
 import type { DatabaseClient } from "./db";
 import { appSetting } from "./db/schema";
@@ -11,6 +12,7 @@ import { shouldBumpListRevision } from "./list-revision";
 import { setAppNotice } from "./notice";
 import { activeProvider, type ListProvider } from "./providers";
 import { credentialsStore } from "./stores";
+import { dropForeignQueue } from "./track/queue-owner";
 
 export type SyncPhase = "idle" | "running" | "error";
 
@@ -29,6 +31,8 @@ const LIST_SYNCED_AT_KEY = "anilist.listSyncedAt";
 
 type ListSyncStamp = {
 	at: string;
+	/** last full import; delta syncs keep it */
+	fullAt?: string;
 	count: number;
 	seconds?: string;
 	size?: string;
@@ -54,7 +58,8 @@ function readListSyncStamp(database: DatabaseClient, userId: number | string): L
 			const count = "count" in parsed && typeof parsed.count === "number" ? parsed.count : 0;
 			const seconds = "seconds" in parsed && typeof parsed.seconds === "string" ? parsed.seconds : undefined;
 			const size = "size" in parsed && typeof parsed.size === "string" ? parsed.size : undefined;
-			return { at: parsed.at, count, seconds, size };
+			const fullAt = "fullAt" in parsed && typeof parsed.fullAt === "string" ? parsed.fullAt : undefined;
+			return { at: parsed.at, fullAt, count, seconds, size };
 		}
 	} catch {
 		return { at: row.value, count: 0 };
@@ -308,15 +313,19 @@ async function runSync(): Promise<void> {
 			emitRunning(synchronizingMessage(processed), processed, null, bumpList);
 		};
 
+		const stamp = readListSyncStamp(db, stampId);
+		const since = provider.importChanges ? listDeltaSince(stamp) : null;
 		await provider.refreshProfile(signal);
-		const synced = await provider.importList(db, { signal, onProgress });
+		dropForeignQueue(db);
+		const synced = since && provider.importChanges ? await provider.importChanges(db, since, { signal, onProgress }) : await provider.importList(db, { signal, onProgress });
 
 		if (signal.aborted) {
 			return;
 		}
 
 		const stats = syncStats();
-		writeListSyncStamp(db, stampId, { at: new Date().toISOString(), count: synced, ...stats });
+		const at = new Date().toISOString();
+		writeListSyncStamp(db, stampId, { at, fullAt: since ? stamp?.fullAt : at, count: synced, ...stats });
 		const done = t("main.sync.finished", { count: synced, ...stats });
 		emit({
 			phase: "idle",

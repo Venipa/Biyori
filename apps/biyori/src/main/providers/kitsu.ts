@@ -1,8 +1,9 @@
-import { eq } from "drizzle-orm";
+import { count, eq } from "drizzle-orm";
 import { isAnimeStale } from "../../lib/anime-stale";
 import { parseStoredTitles } from "../../lib/anime-titles";
 import { withMediaCardTitle } from "../anilist/map";
 import { deleteStaleListEntries, queuedAnimeIds } from "../anilist/sync";
+import type { DatabaseClient } from "../db";
 import { anime, listEntry } from "../db/schema";
 import type { ListEntryInsert } from "../db/types";
 import { KitsuApiError, kitsuRequest } from "../kitsu/client";
@@ -114,6 +115,39 @@ async function saveAttributes(animeId: number, remoteEntryId: number | null, att
 	return entryId ? patchEntry(animeId, entryId, attributes) : createEntry(animeId, attributes);
 }
 
+function listPath(): string {
+	return `/library-entries?filter[userId]=${requireUserId()}&filter[kind]=anime&include=anime&fields[libraryEntries]=${KITSU_ENTRY_FIELDS}&${ANIME_FIELDS}&page[limit]=${LIST_LIMIT}`;
+}
+
+/** Upserts every listed entry (queued local edits win); returns the anime ids seen. */
+async function importPages(db: DatabaseClient, first: string, options: { signal?: AbortSignal; onProgress?: (processed: number, wrote: number) => void }): Promise<number[]> {
+	const { titleLanguage } = loadAppSettings();
+	const keep: number[] = [];
+	const queued = queuedAnimeIds(db);
+	for await (const doc of pages(first, options.signal)) {
+		const entries = docList(doc);
+		db.transaction((tx) => {
+			for (const resource of entries) {
+				const animeId = kitsuEntryAnimeId(resource);
+				const included = doc.included?.find((item) => item.type === "anime" && Number(item.id) === animeId);
+				if (animeId == null || !included) {
+					continue;
+				}
+				// the list call has no genres: keep the ones a detail load stored
+				const { genres: _genres, ...row } = toKitsuAnimeRow(toKitsuAnime(included), titleLanguage);
+				upsertAnimeRow(tx, row);
+				if (!queued.has(animeId)) {
+					const entry = kitsuListEntryRow(animeId, resource.id, parseKitsuEntry(resource));
+					tx.insert(listEntry).values(entry).onConflictDoUpdate({ target: listEntry.animeId, set: entry }).run();
+				}
+				keep.push(animeId);
+			}
+		});
+		options.onProgress?.(keep.length, entries.length);
+	}
+	return keep;
+}
+
 export const kitsuProvider: ListProvider = {
 	service: "kitsu",
 	relationsColumn: 1,
@@ -131,33 +165,13 @@ export const kitsuProvider: ListProvider = {
 		writeKitsuAuth({ ...(readKitsuAuth() ?? auth), username: user.name, avatarUrl: user.avatarUrl });
 	},
 	async importList(db, options) {
-		const { titleLanguage } = loadAppSettings();
-		const keep: number[] = [];
-		const queued = queuedAnimeIds(db);
-		const first = `/library-entries?filter[userId]=${requireUserId()}&filter[kind]=anime&include=anime&fields[libraryEntries]=${KITSU_ENTRY_FIELDS}&${ANIME_FIELDS}&page[limit]=${LIST_LIMIT}`;
-		for await (const doc of pages(first, options.signal)) {
-			const entries = docList(doc);
-			db.transaction((tx) => {
-				for (const resource of entries) {
-					const animeId = kitsuEntryAnimeId(resource);
-					const included = doc.included?.find((item) => item.type === "anime" && Number(item.id) === animeId);
-					if (animeId == null || !included) {
-						continue;
-					}
-					// the list call has no genres: keep the ones a detail load stored
-					const { genres: _genres, ...row } = toKitsuAnimeRow(toKitsuAnime(included), titleLanguage);
-					upsertAnimeRow(tx, row);
-					if (!queued.has(animeId)) {
-						const entry = kitsuListEntryRow(animeId, resource.id, parseKitsuEntry(resource));
-						tx.insert(listEntry).values(entry).onConflictDoUpdate({ target: listEntry.animeId, set: entry }).run();
-					}
-					keep.push(animeId);
-				}
-			});
-			options.onProgress?.(keep.length, entries.length);
-		}
+		const keep = await importPages(db, listPath(), options);
 		deleteStaleListEntries(db, keep);
 		return keep.length;
+	},
+	async importChanges(db, since, options) {
+		await importPages(db, `${listPath()}&filter[since]=${encodeURIComponent(since)}`, options);
+		return db.select({ total: count() }).from(listEntry).get()?.total ?? 0;
 	},
 	saveEntry: (animeId, patch) => saveAttributes(animeId, patch.remoteEntryId, kitsuEntryAttributes(patch)),
 	async addEntry(db, animeId, status) {
