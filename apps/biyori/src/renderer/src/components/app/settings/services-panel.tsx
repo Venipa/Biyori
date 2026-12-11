@@ -1,6 +1,9 @@
 import { t, useTranslation } from "@biyori/translations/react";
 import { ExternalLinkIcon } from "lucide-react";
 import { useId, useState } from "react";
+import AnilistIcon from "@/assets/anilist.svg?react";
+import KitsuIcon from "@/assets/kitsu.svg?react";
+import MyAnimeListIcon from "@/assets/mal.svg?react";
 import { type AnilistScoreFormat, parseScoreFormat } from "@/lib/anilist-score";
 import { profileInitials } from "@/lib/profile-initials";
 import { ConfirmDialog } from "@/mainview/components/app/confirm/dialog";
@@ -14,6 +17,11 @@ import { Card, CardContent } from "@/mainview/components/ui/card";
 import { Field, FieldLabel } from "@/mainview/components/ui/field";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/mainview/components/ui/select";
 import { trpc } from "@/mainview/trpc";
+
+function ServiceLogo({ service }: { service: AccountService }) {
+	const Logo = service === "myanimelist" ? MyAnimeListIcon : service === "kitsu" ? KitsuIcon : AnilistIcon;
+	return <Logo className='size-4 shrink-0' aria-hidden />;
+}
 
 function scoreFormatLabel(format: AnilistScoreFormat): string {
 	switch (format) {
@@ -150,18 +158,30 @@ export function ServicesPanel() {
 								}
 							}}>
 							<SelectTrigger id={serviceId} className='w-full sm:w-64' disabled={waitingFor != null}>
-								<SelectValue />
+								<SelectValue>
+									{(value: AccountService) => (
+										<span className='flex items-center gap-2'>
+											<ServiceLogo service={value} />
+											{serviceLabel(value)}
+										</span>
+									)}
+								</SelectValue>
 							</SelectTrigger>
 							<SelectContent align='start'>
 								<SelectGroup>
-									<SelectItem value='anilist'>{serviceLabel("anilist")}</SelectItem>
+									<SelectItem value='anilist'>
+										<ServiceLogo service='anilist' />
+										{serviceLabel("anilist")}
+									</SelectItem>
 									<SelectItem value='myanimelist' disabled={!status.malAvailable}>
+										<ServiceLogo service='myanimelist' />
 										{serviceLabel("myanimelist")}
 										<Badge variant='outline' size='sm' className='ml-auto'>
 											{t("onboarding.beta")}
 										</Badge>
 									</SelectItem>
 									<SelectItem value='kitsu'>
+										<ServiceLogo service='kitsu' />
 										{serviceLabel("kitsu")}
 										<Badge variant='outline' size='sm' className='ml-auto'>
 											{t("onboarding.beta")}
