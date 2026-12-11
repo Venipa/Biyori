@@ -3,6 +3,9 @@ import { trackedFetch } from "../http-stats";
 import { KITSU_USER_AGENT, KitsuApiError } from "./client";
 
 const TOKEN_URL = "https://kitsu.app/api/oauth/token";
+// Kitsu's public app credentials (the ones its own clients and Taiga send); not a secret
+const CLIENT_ID = "dd031b32d2f56c990b1425efe6c42ad847e7fe3ab46bf1299f05ecd856bdb7dd";
+const CLIENT_SECRET = "54d7307928f63414defd96399fc31ba847961ceaecef3a5fd93144e960c0e151";
 
 const tokenResponseSchema = z.object({
 	access_token: z.string(),
@@ -39,8 +42,8 @@ export function kitsuTokenError(status: number, text: string): KitsuApiError {
 async function requestToken(body: Record<string, string>): Promise<KitsuTokens> {
 	const response = await trackedFetch(TOKEN_URL, {
 		method: "POST",
-		headers: { "User-Agent": KITSU_USER_AGENT, "Content-Type": "application/json", Accept: "application/json" },
-		body: JSON.stringify(body),
+		headers: { "User-Agent": KITSU_USER_AGENT, "Content-Type": "application/x-www-form-urlencoded", Accept: "application/json" },
+		body: new URLSearchParams({ ...body, client_id: CLIENT_ID, client_secret: CLIENT_SECRET }),
 		signal: AbortSignal.timeout(20_000),
 	});
 	const text = await response.text();
