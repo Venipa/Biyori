@@ -52,6 +52,10 @@ export function CategoryNav({ items, value, onValueChange, "aria-label": ariaLab
 		update();
 		const observer = new ResizeObserver(update);
 		observer.observe(el);
+		// tabs can change width without the scroller resizing (root font size change)
+		for (const child of el.children) {
+			observer.observe(child);
+		}
 		el.addEventListener("scroll", update, { passive: true });
 		return () => {
 			observer.disconnect();
