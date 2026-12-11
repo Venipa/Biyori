@@ -12,6 +12,7 @@ import { connectAnilistAccessToken } from "../anilist/connect";
 import { clearAnilistLoginError, getAnilistClientId, getAnilistLoginError, openAnilistLogin, setAnilistLoginError } from "../anilist/oauth";
 import { clearAnilistAuth, readAnilistAuth, toPublicStatus } from "../anilist/store";
 import { anime, listEntry } from "../db/schema";
+import { serviceName } from "../lib/service-label";
 import { activeProvider } from "../providers";
 import { loadSeason } from "../providers/season";
 import { loadAppSettings } from "../settings";
@@ -39,7 +40,7 @@ function mapAnilistError(error: unknown): never {
 	}
 	throw new TRPCError({
 		code: "INTERNAL_SERVER_ERROR",
-		message: t("main.anilist.requestFailed"),
+		message: t("main.anilist.requestFailed", { service: serviceName() }),
 	});
 }
 

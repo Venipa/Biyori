@@ -3,6 +3,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { SearchIcon } from "lucide-react";
 import { AnimeCover } from "@/mainview/components/app/anime/cover";
 import { formatNowPlayingLine, type NowPlayingSnapshot } from "@/mainview/components/app/now-playing/utils";
+import { serviceLabel, useActiveService } from "@/mainview/components/app/shell/account-avatar";
 import { Button } from "@/mainview/components/ui/button";
 import { useAnimeInfoNav } from "@/mainview/lib/anime-info-nav";
 import { trpc } from "@/mainview/trpc";
@@ -19,6 +20,7 @@ export function UnrecognizedPlayback({ snapshot }: { snapshot: NowPlayingSnapsho
 		},
 	});
 	const { t } = useTranslation();
+	const serviceName = serviceLabel(useActiveService());
 	const title = snapshot.parsed?.title ?? snapshot.media?.title ?? t("nowPlaying.unknownTitle");
 	const episode = snapshot.parsed?.episode;
 	const group = snapshot.parsed?.group;
@@ -33,7 +35,9 @@ export function UnrecognizedPlayback({ snapshot }: { snapshot: NowPlayingSnapsho
 				<h1 className='text-balance text-lg font-semibold tracking-tight'>{title}</h1>
 				<p className='text-sm text-muted-foreground'>{[t("nowPlaying.notRecognized"), formatNowPlayingLine(episode, group), snapshot.media?.player].filter(Boolean).join(" · ")}</p>
 				{filePath ? <p className='break-all font-mono text-xs text-muted-foreground'>{filePath}</p> : null}
-				<p className='mt-2 text-sm text-muted-foreground'>{similar.length > 0 ? t("nowPlaying.chooseOrSearch") : t("nowPlaying.searchList")}</p>
+				<p className='mt-2 text-sm text-muted-foreground'>
+					{similar.length > 0 ? t("nowPlaying.chooseOrSearch", { service: serviceName }) : t("nowPlaying.searchList", { service: serviceName })}
+				</p>
 				{searchQuery ? (
 					<Button
 						type='button'

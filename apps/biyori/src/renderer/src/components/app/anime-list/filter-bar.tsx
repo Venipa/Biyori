@@ -2,6 +2,7 @@ import { t, useTranslation } from "@biyori/translations/react";
 import { CheckIcon } from "lucide-react";
 import { type KeyboardEvent, type ReactElement, useEffect, useId, useState } from "react";
 import { ListFilterChip } from "@/mainview/components/app/anime-list/filter-chip";
+import { serviceLabel, useActiveService } from "@/mainview/components/app/shell/account-avatar";
 import {
 	DropdownMenu,
 	DropdownMenuCheckboxItem,
@@ -291,7 +292,8 @@ function GenreEditor({ value, onChange }: { value: string; onChange: (next: stri
 
 function TagEditor({ value, names, onChange }: { value: string; names: string[]; onChange: (next: string) => void }) {
 	const { t } = useTranslation();
-	return <NamedListEditor label={t("list.tags")} names={names} value={value} empty={t("list.noTags")} onChange={onChange} />;
+	const serviceName = serviceLabel(useActiveService());
+	return <NamedListEditor label={t("list.tags")} names={names} value={value} empty={t("list.noTags", { service: serviceName })} onChange={onChange} />;
 }
 
 function TextEditor({ label, value, onChange }: { label: string; value: string; onChange: (next: string) => void }) {

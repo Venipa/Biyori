@@ -2,10 +2,11 @@ import { t } from "@biyori/translations/i18n";
 import { eq } from "drizzle-orm";
 import { ANIME_STALE_MS, isAnimeStale } from "../lib/anime-stale";
 import { clearActivity, completeActivity, upsertActivity } from "./activity";
-import { getAnilistTransferBytes, resetAnilistTransferBytes } from "./anilist/client";
 import type { DatabaseClient } from "./db";
 import { appSetting } from "./db/schema";
 import { formatElapsedSeconds } from "./format-duration";
+import { getTransferBytes, resetTransferBytes } from "./http-stats";
+import { serviceName } from "./lib/service-label";
 import { shouldBumpListRevision } from "./list-revision";
 import { setAppNotice } from "./notice";
 import { activeProvider, type ListProvider } from "./providers";
@@ -100,7 +101,7 @@ function synchronizingMessage(processed?: number): string {
 }
 
 function taggedStatus(message: string): string {
-	return t("main.sync.tagged", { message });
+	return t("main.sync.tagged", { service: serviceName(), message });
 }
 
 function stampStatus(stamp: ListSyncStamp): string {
@@ -128,7 +129,7 @@ function emitRunning(message: string, processed: number | null, total: number | 
 	});
 	upsertActivity({
 		source: "anilist-sync",
-		title: t("shell.anilist"),
+		title: serviceName(),
 		body: message,
 	});
 	setAppNotice(taggedStatus(message), { toast: false, busy: true });
@@ -262,7 +263,7 @@ function formatTransferSize(bytes: number): string {
 function syncStats(): { seconds: string; size: string } {
 	return {
 		seconds: formatElapsedSeconds(Date.now() - syncStartedAt),
-		size: formatTransferSize(getAnilistTransferBytes()),
+		size: formatTransferSize(getTransferBytes()),
 	};
 }
 
@@ -273,7 +274,7 @@ async function runSync(): Promise<void> {
 	running = true;
 	rerunAfter = false;
 	syncStartedAt = Date.now();
-	resetAnilistTransferBytes();
+	resetTransferBytes();
 	const controller = new AbortController();
 	abortController = controller;
 	const { signal } = controller;
@@ -290,7 +291,7 @@ async function runSync(): Promise<void> {
 				phase: "error",
 				message: taggedStatus(title),
 			});
-			completeActivity({ source: "anilist-sync", title: t("shell.anilist"), body: title, status: "error" });
+			completeActivity({ source: "anilist-sync", title: serviceName(), body: title, status: "error" });
 			setAppNotice(taggedStatus(title));
 			return;
 		}
@@ -328,7 +329,7 @@ async function runSync(): Promise<void> {
 		setAppNotice(taggedStatus(done));
 		completeActivity({
 			source: "anilist-sync",
-			title: t("shell.anilist"),
+			title: serviceName(),
 			body: done,
 			status: "ok",
 		});
@@ -348,7 +349,7 @@ async function runSync(): Promise<void> {
 		});
 		completeActivity({
 			source: "anilist-sync",
-			title: t("shell.anilist"),
+			title: serviceName(),
 			body: title,
 			status: "error",
 		});

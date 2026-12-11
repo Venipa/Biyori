@@ -2,6 +2,7 @@ import { t } from "@biyori/translations/i18n";
 import type { AppSettings, DefaultService } from "../../lib/schemas/app-settings";
 import DiscordClient from "../lib/discord-rpc";
 import { type DiscordActivity, DiscordActivityStatusDisplayType, DiscordActivityType } from "../lib/discord-rpc/discord-rpc";
+import { serviceAnimeUrl, serviceName } from "../lib/service-label";
 import type { NowPlayingSnapshot } from "../track/types";
 
 const CONNECT_RETRY_MS = 5_000;
@@ -143,8 +144,8 @@ export function syncDiscordPresence(snapshot: NowPlayingSnapshot | null, setting
 			buttons: snapshot.match
 				? [
 						{
-							label: t("anime.anilist"),
-							url: `https://anilist.co/anime/${snapshot.match.id}`,
+							label: serviceName(),
+							url: serviceAnimeUrl(snapshot.match.id),
 						},
 					]
 				: undefined,

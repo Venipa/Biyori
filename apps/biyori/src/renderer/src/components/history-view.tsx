@@ -6,6 +6,7 @@ import { groupHistory, HISTORY_CHANGE_TYPES, type HistoryChangeType, type Histor
 import { AnimeCover } from "@/mainview/components/app/anime/cover";
 import { listStatusLabel } from "@/mainview/components/app/anime/list-action";
 import { DataTable, resizableTableOptions } from "@/mainview/components/app/shared/data-table";
+import { serviceLabel, useActiveService } from "@/mainview/components/app/shell/account-avatar";
 import {
 	AlertDialog,
 	AlertDialogAction,
@@ -128,6 +129,7 @@ const columns: ColumnDef<HistoryTableRow>[] = [
 
 export function HistoryView() {
 	const { t } = useTranslation();
+	const serviceName = serviceLabel(useActiveService());
 	const search = route.useSearch();
 	const navigate = route.useNavigate();
 	const types = parseHistoryTypes(search.types);
@@ -152,7 +154,7 @@ export function HistoryView() {
 	const { rows, groupLabels, queuedCount, hasHistory } = useMemo(() => {
 		const labels = new Map<string, string>();
 		const queued = groupHistory(pages?.[0]?.queued ?? []).flatMap((day) => day.rows);
-		labels.set(QUEUED_GROUP, t("history.queuedSummary", { count: queued.length }));
+		labels.set(QUEUED_GROUP, t("history.queuedSummary", { count: queued.length, service: serviceName }));
 		const days = groupHistory(pages?.flatMap((page) => page.items) ?? []);
 		const all: HistoryTableRow[] = queued.map((row) => ({ ...row, group: QUEUED_GROUP }));
 		for (const day of days) {
@@ -160,7 +162,7 @@ export function HistoryView() {
 			all.push(...day.rows.map((row) => ({ ...row, group: day.key })));
 		}
 		return { rows: all, groupLabels: labels, queuedCount: queued.length, hasHistory: days.length > 0 };
-	}, [pages, t]);
+	}, [pages, t, serviceName]);
 
 	const table = useAppTable({
 		data: rows,
@@ -305,7 +307,7 @@ export function HistoryView() {
 				<AlertDialogContent>
 					<AlertDialogHeader>
 						<AlertDialogTitle>{clearKind === "queued" ? t("history.clearQueueTitle") : t("history.clearHistoryTitle")}</AlertDialogTitle>
-						<AlertDialogDescription>{clearKind === "queued" ? t("history.discardQueued") : t("history.removeHistory")}</AlertDialogDescription>
+						<AlertDialogDescription>{clearKind === "queued" ? t("history.discardQueued", { service: serviceName }) : t("history.removeHistory")}</AlertDialogDescription>
 					</AlertDialogHeader>
 					<AlertDialogFooter>
 						<AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>

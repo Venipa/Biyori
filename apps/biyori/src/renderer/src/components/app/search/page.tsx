@@ -10,6 +10,7 @@ import { listStatusLabel } from "@/mainview/components/app/anime/list-action";
 import { AnimeItemCommands } from "@/mainview/components/app/anime-info/item-commands";
 import { DataTable, resizableTableOptions } from "@/mainview/components/app/shared/data-table";
 import { PlaceholderView } from "@/mainview/components/app/shared/placeholder-view";
+import { serviceLabel, useActiveService } from "@/mainview/components/app/shell/account-avatar";
 import { Button } from "@/mainview/components/ui/button";
 import {
 	ContextMenu,
@@ -132,6 +133,7 @@ function parseListStatus(value: string | undefined): ListStatus | null {
 
 export function SearchPage() {
 	const { t } = useTranslation();
+	const serviceName = serviceLabel(useActiveService());
 	const { q, id: openIdRaw } = route.useSearch();
 	const openId = useAnimeInfoOpen()?.id ?? parseAnimeInfoId(openIdRaw);
 	const animeInfo = useAnimeInfoNav();
@@ -174,7 +176,7 @@ export function SearchPage() {
 	return (
 		<div className='flex h-full min-h-0 flex-col'>
 			{searchTabs.length > 0 ? (
-				<div className='flex shrink-0 gap-1 overflow-x-auto border-b px-2 py-1' role='tablist' aria-label={t("search.recent")}>
+				<div className='flex shrink-0 gap-1 overflow-x-auto border-b px-2 py-1' role='tablist' aria-label={t("search.recent", { service: serviceName })}>
 					{searchTabs.map((query) => {
 						const selected = currentQuery.toLowerCase() === query.toLowerCase();
 						return (
@@ -201,7 +203,7 @@ export function SearchPage() {
 							{query.data?.retriedAs ? (
 								<p className='border-b px-3 py-1.5 text-xs text-muted-foreground'>{t("search.retriedAs", { query: q, title: query.data.retriedAs })}</p>
 							) : null}
-							{!hasQuery ? <PlaceholderView icon={SearchIcon} title={t("search.searchAnilist")} description={t("search.searchHint")} /> : null}
+							{!hasQuery ? <PlaceholderView icon={SearchIcon} title={t("search.searchAnilist", { service: serviceName })} description={t("search.searchHint")} /> : null}
 							{hasQuery && query.isPending && items.length === 0 ? (
 								<TableRowsSkeleton
 									columnCount={columns.length}

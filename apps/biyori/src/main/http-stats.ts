@@ -20,6 +20,21 @@ export function connectionCounts(): {
 	};
 }
 
+let transferBytes = 0;
+
+/** Bytes sent and received by list-service API calls since the last reset (sync status size). */
+export function addTransferBytes(bytes: number): void {
+	transferBytes += bytes;
+}
+
+export function getTransferBytes(): number {
+	return transferBytes;
+}
+
+export function resetTransferBytes(): void {
+	transferBytes = 0;
+}
+
 export async function trackedFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
 	try {
 		// net.fetch uses Chromium's stack (system proxy/PAC); bun tests run outside Electron, where net is missing

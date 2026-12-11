@@ -1,4 +1,4 @@
-import { trackedFetch } from "../http-stats";
+import { addTransferBytes, trackedFetch } from "../http-stats";
 
 const MAL_API_URL = "https://api.myanimelist.net/v2";
 
@@ -31,6 +31,7 @@ export async function malRequest(options: {
 		signal: options.signal ? AbortSignal.any([options.signal, timeout]) : timeout,
 	});
 	const text = await response.text();
+	addTransferBytes(Buffer.byteLength(text));
 	if (!response.ok) {
 		throw new MalApiError(`MyAnimeList ${response.status}: ${text.slice(0, 200)}`, response.status);
 	}

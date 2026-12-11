@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { trackedFetch } from "../http-stats";
+import { addTransferBytes, trackedFetch } from "../http-stats";
 import { waitRetryAfter } from "../lib/retry-after";
 
 const ANILIST_GRAPHQL_URL = "https://graphql.anilist.co";
@@ -25,16 +25,6 @@ export class AnilistApiError extends Error {
 	}
 }
 
-let transferBytes = 0;
-
-export function resetAnilistTransferBytes(): void {
-	transferBytes = 0;
-}
-
-export function getAnilistTransferBytes(): number {
-	return transferBytes;
-}
-
 export async function anilistGraphql<T>(options: { query: string; variables?: Record<string, unknown>; token?: string; signal?: AbortSignal }): Promise<T> {
 	const headers: Record<string, string> = {
 		Accept: "application/json",
@@ -55,7 +45,7 @@ export async function anilistGraphql<T>(options: { query: string; variables?: Re
 			query: options.query,
 			variables: options.variables ?? {},
 		});
-		transferBytes += Buffer.byteLength(requestBody);
+		addTransferBytes(Buffer.byteLength(requestBody));
 		const response = await trackedFetch(ANILIST_GRAPHQL_URL, {
 			method: "POST",
 			headers,
@@ -71,7 +61,7 @@ export async function anilistGraphql<T>(options: { query: string; variables?: Re
 		}
 
 		const text = await response.text();
-		transferBytes += Buffer.byteLength(text);
+		addTransferBytes(Buffer.byteLength(text));
 		let json: unknown;
 		try {
 			json = JSON.parse(text) as unknown;

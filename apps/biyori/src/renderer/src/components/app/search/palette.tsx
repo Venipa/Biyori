@@ -4,6 +4,7 @@ import { HistoryIcon, SearchIcon } from "lucide-react";
 import { type ReactNode, useEffect, useLayoutEffect, useState } from "react";
 import { AnimeCover } from "@/mainview/components/app/anime/cover";
 import { listStatusLabel } from "@/mainview/components/app/anime/list-action";
+import { serviceLabel, useActiveService } from "@/mainview/components/app/shell/account-avatar";
 import { Button } from "@/mainview/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/mainview/components/ui/dialog";
 import { ScrollArea } from "@/mainview/components/ui/scroll-area";
@@ -76,6 +77,7 @@ function Kbd({ children }: { children: ReactNode }) {
 
 function PaletteBody() {
 	const { t } = useTranslation();
+	const serviceName = serviceLabel(useActiveService());
 	const navigate = useNavigate();
 	const animeInfo = useAnimeInfoNav();
 	const utils = trpc.useUtils();
@@ -178,7 +180,7 @@ function PaletteBody() {
 					autoFocus
 					value={q}
 					onChange={(event) => setQ(event.target.value)}
-					placeholder={t("search.placeholder")}
+					placeholder={t("search.placeholder", { service: serviceName })}
 					aria-label={t("common.search")}
 					role='combobox'
 					aria-expanded
@@ -217,7 +219,7 @@ function PaletteBody() {
 									<Badge>{listStatusLabel(item.status)}</Badge>,
 								);
 							})}
-							{remoteHits.length > 0 ? <Section title={t("search.anilist")} /> : null}
+							{remoteHits.length > 0 ? <Section title={t("search.anilist", { service: serviceName })} /> : null}
 							{remoteHits.map((item) =>
 								row(
 									`r${item.id}`,
@@ -254,7 +256,7 @@ function PaletteBody() {
 								{ kind: "all" },
 								<>
 									<SearchIcon aria-hidden className='size-3.5 shrink-0 text-muted-foreground' />
-									<span className='min-w-0 flex-1 truncate text-muted-foreground'>{t("search.showAll", { query: trimmed })}</span>
+									<span className='min-w-0 flex-1 truncate text-muted-foreground'>{t("search.showAll", { query: trimmed, service: serviceName })}</span>
 								</>,
 								<Kbd>Ctrl ↵</Kbd>,
 							)}
@@ -274,14 +276,16 @@ function PaletteBody() {
 							)}
 							{recentIds.length > 0 ? <Section title={t("search.recentlyOpened")} /> : null}
 							{recentIds.map((id) => row(`o${id}`, { kind: "anime", id }, <RecentHit id={id} />))}
-							{recentSearches.length === 0 && recentIds.length === 0 ? <p className='px-2 py-3 text-sm text-muted-foreground'>{t("search.paletteHint")}</p> : null}
+							{recentSearches.length === 0 && recentIds.length === 0 ? (
+								<p className='px-2 py-3 text-sm text-muted-foreground'>{t("search.paletteHint", { service: serviceName })}</p>
+							) : null}
 						</>
 					)}
 				</div>
 			</ScrollArea>
 			<div className='flex items-center gap-1.5 border-t bg-muted/30 px-3 py-2 text-[0.6875rem] text-muted-foreground'>
 				<Kbd>↑</Kbd>
-				<Kbd>↓</Kbd> {t("search.hintMove")} · <Kbd>↵</Kbd> {t("search.hintOpen")} · <Kbd>Ctrl ↵</Kbd> {t("search.hintAll")}
+				<Kbd>↓</Kbd> {t("search.hintMove")} · <Kbd>↵</Kbd> {t("search.hintOpen")} · <Kbd>Ctrl ↵</Kbd> {t("search.hintAll", { service: serviceName })}
 			</div>
 		</div>
 	);

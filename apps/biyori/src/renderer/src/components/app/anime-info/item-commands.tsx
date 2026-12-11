@@ -3,7 +3,7 @@ import { useNavigate } from "@tanstack/react-router";
 import type { ComponentType, ReactNode } from "react";
 import { desktopRpc } from "@/desktop-rpc";
 import { listStatusLabel } from "@/mainview/components/app/anime/list-action";
-import { type AccountService, serviceAnimeUrl, useActiveService } from "@/mainview/components/app/shell/account-avatar";
+import { type AccountService, serviceAnimeUrl, serviceLabel, useActiveService } from "@/mainview/components/app/shell/account-avatar";
 import { invalidateAnimeQueries } from "@/mainview/lib/invalidate-anime";
 import type { SelectedAnime } from "@/mainview/lib/selected-anime";
 import { trpc } from "@/mainview/trpc";
@@ -155,6 +155,7 @@ export function AnimeItemCommands({
 }) {
 	const { Item, Sub, SubTrigger, SubContent, Separator, Shortcut } = parts;
 	const { t } = useTranslation();
+	const serviceName = serviceLabel(useActiveService());
 	const service = useActiveService();
 	const navigate = useNavigate();
 	const utils = trpc.useUtils();
@@ -425,7 +426,7 @@ export function AnimeItemCommands({
 						onClick={() => {
 							openExternal("anilist");
 						}}>
-						{t("anime.viewOnAnilist")}
+						{t("anime.viewOnAnilist", { service: serviceName })}
 					</Item>
 				</>
 			) : null}

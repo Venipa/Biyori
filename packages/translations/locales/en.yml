@@ -34,7 +34,7 @@ nowPlaying:
   airingToday: "Today, {{date}}"
   airingTomorrow: "Tomorrow, {{date}}"
   cards: Cards
-  chooseOrSearch: Biyori could not identify this episode. Choose the correct anime from the list below, or search AniList.
+  chooseOrSearch: Biyori could not identify this episode. Choose the correct anime from the list below, or search {{service}}.
   confirmUpdate: Confirm update
   continueWatching: Continue watching
   edit: Edit
@@ -69,7 +69,7 @@ nowPlaying:
   progressValue: "{{watched}} / {{total}}"
   rewatching: Rewatching
   schedule: Schedule
-  searchList: Biyori could not identify this episode against your list. Search AniList and add it, or check the filename.
+  searchList: Biyori could not identify this episode against your list. Search {{service}} and add it, or check the filename.
   similarTitles: Similar titles
   source: Source
   statAiring: airing this week
@@ -310,7 +310,7 @@ main:
   sync:
     synchronizingBody: Synchronizing
     synchronizingBodyCount: Synchronizing ({{processed}})
-    tagged: "[AniList] {{message}}"
+    tagged: "[{{service}}] {{message}}"
     titles_one: "{{count}} title"
     titles_other: "{{count}} titles"
     notConnected: Not connected
@@ -346,7 +346,7 @@ main:
     noRelease: No production GitHub release found for this channel
     viewOnGitHub: View on GitHub
   anilist:
-    requestFailed: AniList request failed
+    requestFailed: "{{service}} request failed"
     notConnected: AniList is not connected
     clientIdMissing: VITE_ANILIST_CLIENT_ID is not set
     couldNotOpenLogin: Could not open AniList login
@@ -818,7 +818,7 @@ list:
   yes: Yes
   no: No
   noGenres: No genres
-  noTags: No tags yet. Sync AniList to fill them.
+  noTags: No tags yet. Sync {{service}} to fill them.
   searchField: Search {{field}}
   value: Value
   mostPopular: Most popular
@@ -860,8 +860,8 @@ history:
   notes: Notes
   rewatch: Rewatch
   dates: Dates
-  queuedSummary_one: "{{count}} update waiting to sync to AniList"
-  queuedSummary_other: "{{count}} updates waiting to sync to AniList"
+  queuedSummary_one: "{{count}} update waiting to sync to {{service}}"
+  queuedSummary_other: "{{count}} updates waiting to sync to {{service}}"
   loadOlder: Load older
   noHistory: No history
   emptyDescription: Watched episodes show up here.
@@ -872,7 +872,7 @@ history:
   clearQueueMenu: Clear queue...
   clearHistoryTitle: Clear history
   clearQueueTitle: Clear queue
-  discardQueued: Discard all pending list updates? They will not be sent to AniList.
+  discardQueued: Discard all pending list updates? They will not be sent to {{service}}.
   removeHistory: Remove all history entries?
   clear: Clear
   filterEpisodes: Episodes
@@ -1140,27 +1140,27 @@ search:
   episodes: Episodes
   score: Score
   season: Season
-  recent: Recent AniList searches
-  searchAnilist: Search AniList
+  recent: Recent {{service}} searches
+  searchAnilist: "Search {{service}}"
   searchHint: Press Ctrl+F or / to search.
   failed: Search failed
   noResults: No results
   nothingMatched: Nothing matched "{{query}}".
   suggestions: Title suggestions
   add: + Add
-  anilist: AniList
-  hintAll: all AniList results
+  anilist: "{{service}}"
+  hintAll: all {{service}} results
   hintMove: move
   hintOpen: open
   list: List
   onYourList: On your list
-  paletteHint: Type a title to search your list and AniList.
-  placeholder: Search your list and AniList…
+  paletteHint: Type a title to search your list and {{service}}.
+  placeholder: Search your list and {{service}}…
   recentSearches: Recent searches
   recentlyOpened: Recently opened
   retriedAs: Nothing matched "{{query}}", showing results for "{{title}}".
   shortcut: Ctrl F
-  showAll: Show all AniList results for "{{query}}"
+  showAll: Show all {{service}} results for "{{query}}"
 about:
   appName: Biyori
   tagline: Anime list tracker powered by AniList.
@@ -1363,7 +1363,7 @@ anime:
   deleteFromListMenu: Delete from list...
   onList: "On list: {{status}}"
   watchTrailer: Watch trailer
-  viewOnAnilist: View on AniList
+  viewOnAnilist: View on {{service}}
   torrents: Torrents
   copy: Copy
   viewPoster: View poster

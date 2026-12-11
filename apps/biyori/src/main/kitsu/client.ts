@@ -1,4 +1,4 @@
-import { trackedFetch } from "../http-stats";
+import { addTransferBytes, trackedFetch } from "../http-stats";
 import { waitRetryAfter } from "../lib/retry-after";
 
 export const KITSU_USER_AGENT = "Biyori/1.0";
@@ -71,6 +71,7 @@ async function send(options: KitsuRequest): Promise<unknown> {
 			continue;
 		}
 		const text = await response.text();
+		addTransferBytes(Buffer.byteLength(text));
 		if (!response.ok) {
 			throw new KitsuApiError(kitsuErrorMessage(response.status, text), response.status);
 		}
