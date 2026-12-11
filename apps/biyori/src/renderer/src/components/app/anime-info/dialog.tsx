@@ -1,10 +1,11 @@
-import { t, useTranslation } from "@biyori/translations/react";
+import { useTranslation } from "@biyori/translations/react";
 import { useStore } from "@tanstack/react-form";
 import type { inferRouterOutputs } from "@trpc/server";
 import { CheckIcon, CircleAlertIcon, EllipsisIcon, FolderOpen, PencilIcon, PlayIcon, PlusIcon, RefreshCwIcon, XIcon } from "lucide-react";
 import { AnimatePresence } from "motion/react";
 import { useEffect, useId, useRef, useState } from "react";
 import AnilistIcon from "@/assets/anilist.svg?react";
+import KitsuIcon from "@/assets/kitsu.svg?react";
 import MyAnimeListIcon from "@/assets/mal.svg?react";
 import { desktopRpc } from "@/desktop-rpc";
 import { formatScore } from "@/lib/anilist-score";
@@ -60,7 +61,7 @@ function posterLinkIcon(kind: (typeof POSTER_LINK_KINDS)[number]): React.ReactNo
 		case "mal":
 			return <MyAnimeListIcon className='size-4' />;
 		default:
-			return <span className='text-[0.625rem] font-semibold'>{t("anime.kitsu")}</span>;
+			return <KitsuIcon className='size-4' />;
 	}
 }
 const MORE_LINK_KINDS = externalItems.map((item) => item.kind).filter((kind) => !(POSTER_LINK_KINDS as readonly string[]).includes(kind));
