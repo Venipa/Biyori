@@ -284,5 +284,12 @@ export function parseAppSettings(value: unknown): AppSettings {
 	if (parsed.success) {
 		return parsed.data;
 	}
+	// Reset only the invalid keys to defaults so one bad scalar does not wipe libraryFolders/folderRules.
+	const bad = new Set(parsed.error.issues.map((i) => i.path[0]).filter((k): k is string => typeof k === "string"));
+	const pruned = Object.fromEntries(Object.entries(merged).map(([k, v]) => [k, bad.has(k) ? (appSettingsDefaultValues as Record<string, unknown>)[k] : v]));
+	const retry = appSettingsSchema.safeParse(pruned);
+	if (retry.success) {
+		return retry.data;
+	}
 	return appSettingsSchema.parse(appSettingsDefaultValues);
 }

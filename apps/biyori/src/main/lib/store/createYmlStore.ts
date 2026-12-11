@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { logger } from "@biyori/logger";
 import { app } from "electron";
@@ -23,11 +23,17 @@ const getStoreUserData = () => app.getPath("userData");
 if (!statSync(getStoreUserData(), { throwIfNoEntry: false })) mkdirSync(getStoreUserData(), { recursive: true });
 logger.debug("getStoreUserData", getStoreUserData());
 /** Persistent secret for a named encryptor (key file next to userData). */
+// stays in the legacy format: stores load before app ready, when safeStorage cannot decrypt yet, so a safeStorage key would be unreadable on the next start
 export function getOrCreateEncryptionSecret(name: string): string {
 	const encryptionKeyPath = path.join(getStoreUserData(), `${slugify(name, slugifyOptions)}.key`);
 	const storeMasterSecret = base64.encode(name.padStart(32, "0"));
 	const enc = new Encryption({ secret: storeMasterSecret, algorithm: ENCRYPTION_ALGORITHM }); // secret requires 32 characters
-	if (!existsSync(encryptionKeyPath)) writeFileSync(encryptionKeyPath, enc.encrypt({ name, secret: generateRandom(32) }));
+	if (!existsSync(encryptionKeyPath)) {
+		// temp file + rename so a crash never leaves a truncated key file
+		const tmp = `${encryptionKeyPath}.tmp`;
+		writeFileSync(tmp, enc.encrypt({ name, secret: generateRandom(32) }));
+		renameSync(tmp, encryptionKeyPath);
+	}
 	const encryptionKey = readFileSync(encryptionKeyPath).toString("utf8");
 	const payload = enc.decrypt<{ name: string; secret: string }>(encryptionKey);
 	if (!payload || name !== payload?.name) throw new Error("Invalid encryption key");
@@ -78,7 +84,14 @@ export const createYmlStore = <T extends Record<string, unknown> = Record<string
 				if (!raw.trim()) {
 					return {} as T;
 				}
-				return parse(raw) as T;
+				try {
+					const value = parse(raw);
+					if (value && typeof value === "object" && !Array.isArray(value)) return value as T;
+				} catch (error) {
+					logger.error(`Failed to parse store "${name}"`, error);
+				}
+				backupUnreadableStore(name, confOptions.dir, raw);
+				return {} as T;
 			},
 			write(value) {
 				const yaml = stringify(value);

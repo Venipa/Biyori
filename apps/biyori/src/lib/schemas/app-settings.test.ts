@@ -2,6 +2,14 @@ import { describe, expect, test } from "bun:test";
 import { parseAppSettings } from "./app-settings";
 import { defaultTorrentFilters, parseTorrentFilterExport, parseTorrentFiltersFile } from "./torrent-filter";
 
+describe("parseAppSettings invalid keys", () => {
+	test("keeps other keys when one scalar is invalid", () => {
+		const parsed = parseAppSettings({ torrentCheckIntervalMinutes: 5, libraryFolders: [{ path: "D:/anime" }] });
+		expect(parsed.libraryFolders).toHaveLength(1);
+		expect(parsed.torrentCheckIntervalMinutes).toBeGreaterThanOrEqual(10);
+	});
+});
+
 describe("parseAppSettings torrent filters", () => {
 	test("does not convert legacy torrent flags into rules", () => {
 		const parsed = parseAppSettings({
