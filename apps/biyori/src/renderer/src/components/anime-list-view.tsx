@@ -3,7 +3,7 @@ import { t, useTranslation } from "@biyori/translations/react";
 import { getRouteApi } from "@tanstack/react-router";
 import { type ColumnDef, flexRender, getCoreRowModel, getFilteredRowModel, getSortedRowModel, type SortingState } from "@tanstack/react-table";
 import type { inferRouterOutputs } from "@trpc/server";
-import { ArrowUpDownIcon, CircleAlertIcon, FilterIcon, LayoutGridIcon, ListIcon, PlayIcon, Rows3Icon } from "lucide-react";
+import { ArrowUpDownIcon, ChevronDownIcon, CircleAlertIcon, FilterIcon, LayoutGridIcon, ListIcon, PlayIcon, Rows3Icon } from "lucide-react";
 import { startTransition, useEffect, useMemo, useRef, useState } from "react";
 import { AiringStatusMark } from "@/components/app/anime/airing-status";
 import { desktopRpc } from "@/desktop-rpc";
@@ -288,8 +288,19 @@ const commandParts = {
 	Shortcut: ContextMenuShortcut,
 };
 
-function AnimeListViewToggle({ value, onValueChange }: { value: AnimeListViewAs; onValueChange: (value: AnimeListViewAs) => void }) {
+function AnimeListViewToggle({
+	value,
+	onValueChange,
+	posterSize,
+	onPosterSizeChange,
+}: {
+	value: AnimeListViewAs;
+	onValueChange: (value: AnimeListViewAs) => void;
+	posterSize: PosterTileSize;
+	onPosterSizeChange: (value: PosterTileSize) => void;
+}) {
 	const { t } = useTranslation();
+	const [sizeOpen, setSizeOpen] = useState(false);
 	return (
 		<ToggleRadio
 			aria-label={t("list.view")}
@@ -299,35 +310,28 @@ function AnimeListViewToggle({ value, onValueChange }: { value: AnimeListViewAs;
 					onValueChange(next);
 				}
 			}}>
-			<ToggleRadioItem value='posters' aria-label={t("list.posters")}>
-				<LayoutGridIcon />
-			</ToggleRadioItem>
+			{/* the grid button opens the size menu only once grid view is active; the first click just switches view */}
+			<DropdownMenu open={sizeOpen} onOpenChange={(open) => setSizeOpen(open && value === "posters")}>
+				<DropdownMenuTrigger render={<ToggleRadioItem value='posters' aria-label={t("list.posters")} />}>
+					<LayoutGridIcon />
+					{value === "posters" ? <ChevronDownIcon className='-ml-0.5 size-3' /> : null}
+				</DropdownMenuTrigger>
+				<DropdownMenuContent align='end'>
+					<DropdownMenuRadioGroup
+						value={posterSize}
+						onValueChange={(next) => {
+							if (next === "s" || next === "m" || next === "l") {
+								onPosterSizeChange(next);
+							}
+						}}>
+						<DropdownMenuRadioItem value='s'>{t("list.posterSize.small")}</DropdownMenuRadioItem>
+						<DropdownMenuRadioItem value='m'>{t("list.posterSize.medium")}</DropdownMenuRadioItem>
+						<DropdownMenuRadioItem value='l'>{t("list.posterSize.large")}</DropdownMenuRadioItem>
+					</DropdownMenuRadioGroup>
+				</DropdownMenuContent>
+			</DropdownMenu>
 			<ToggleRadioItem value='compact' aria-label={t("list.compact")}>
 				<Rows3Icon />
-			</ToggleRadioItem>
-		</ToggleRadio>
-	);
-}
-
-function PosterSizeToggle({ value, onValueChange }: { value: PosterTileSize; onValueChange: (value: PosterTileSize) => void }) {
-	const { t } = useTranslation();
-	return (
-		<ToggleRadio
-			aria-label={t("list.posterSize.label")}
-			value={value}
-			onValueChange={(next) => {
-				if (next === "s" || next === "m" || next === "l") {
-					onValueChange(next);
-				}
-			}}>
-			<ToggleRadioItem value='s' aria-label={t("list.posterSize.small")}>
-				{t("list.posterSize.s")}
-			</ToggleRadioItem>
-			<ToggleRadioItem value='m' aria-label={t("list.posterSize.medium")}>
-				{t("list.posterSize.m")}
-			</ToggleRadioItem>
-			<ToggleRadioItem value='l' aria-label={t("list.posterSize.large")}>
-				{t("list.posterSize.l")}
 			</ToggleRadioItem>
 		</ToggleRadio>
 	);
@@ -597,14 +601,14 @@ export function AnimeListView({
 				<ListFilterMenu {...clauseProps}>
 					<Button type='button' variant='ghost' aria-label={t("list.filter")}>
 						<FilterIcon data-icon='inline-start' />
-						{t("list.filter")}
+						<span className='max-lg:hidden'>{t("list.filter")}</span>
 						{clauseProps.clauses.length > 0 ? <span className='tabular-nums text-muted-foreground'>{clauseProps.clauses.length}</span> : null}
 					</Button>
 				</ListFilterMenu>
 				<DropdownMenu>
 					<DropdownMenuTrigger render={<Button type='button' variant='ghost' aria-label={t("list.sort")} />}>
 						<ArrowUpDownIcon data-icon='inline-start' />
-						{sortOption ? sortOption.label() : t("list.sort")}
+						<span className='max-lg:hidden'>{sortOption ? sortOption.label() : t("list.sort")}</span>
 					</DropdownMenuTrigger>
 					<DropdownMenuContent align='end'>
 						<DropdownMenuRadioGroup
@@ -623,8 +627,12 @@ export function AnimeListView({
 						</DropdownMenuRadioGroup>
 					</DropdownMenuContent>
 				</DropdownMenu>
-				{posters ? <PosterSizeToggle value={posterSize} onValueChange={(next) => saveListSettings({ animeListPosterSize: next })} /> : null}
-				<AnimeListViewToggle value={viewAs} onValueChange={(next) => saveListSettings({ animeListViewAs: next })} />
+				<AnimeListViewToggle
+					value={viewAs}
+					onValueChange={(next) => saveListSettings({ animeListViewAs: next })}
+					posterSize={posterSize}
+					onPosterSizeChange={(next) => saveListSettings({ animeListPosterSize: next })}
+				/>
 			</div>
 			<ListClauseChips />
 			<div className='min-h-0 flex-1'>

@@ -843,9 +843,6 @@ declare module "i18next" {
 					posters: string;
 					posterSize: {
 						label: string;
-						s: string;
-						m: string;
-						l: string;
 						small: string;
 						medium: string;
 						large: string;

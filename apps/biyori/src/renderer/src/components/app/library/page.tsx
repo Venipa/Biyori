@@ -336,7 +336,7 @@ export function LibraryRootPage() {
 				<DropdownMenu>
 					<DropdownMenuTrigger render={<Button type='button' variant='ghost' aria-label={t("library.sortBy")} />}>
 						<ArrowUpDownIcon data-icon='inline-start' />
-						{t(sort === "name" ? "library.name" : "library.files")}
+						<span className='max-lg:hidden'>{t(sort === "name" ? "library.name" : "library.files")}</span>
 					</DropdownMenuTrigger>
 					<DropdownMenuContent align='end'>
 						<DropdownMenuRadioGroup value={sort} onValueChange={(value) => setSort(value as SortKey)}>

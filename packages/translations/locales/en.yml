@@ -776,9 +776,6 @@ list:
   posters: Posters
   posterSize:
     label: Poster size
-    s: S
-    m: M
-    l: L
     small: Small
     medium: Medium
     large: Large
