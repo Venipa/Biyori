@@ -4,6 +4,7 @@ import { observable } from "@trpc/server/observable";
 import { type AuthEvent, subscribeAuthEvents } from "../accounts/auth-events";
 import { getAnilistLoginError } from "../anilist/oauth";
 import { clearAnilistAuth, readAnilistAuth, toPublicStatus } from "../anilist/store";
+import { requestAppRelaunch } from "../handlers/quit-handler";
 import { activeService, serviceDatabasePath } from "../lib/app-paths";
 import { getMalLoginError } from "../mal/connect";
 import { isMalConfigured, openMalLogin } from "../mal/oauth";
@@ -68,11 +69,13 @@ export const accountRouter = trpc.router({
 	disconnect: trpc.procedure.mutation(() => {
 		abortAniListSync();
 		const active = credentialsStore.get("activeAccount");
-		if (active?.service === "myanimelist") {
+		if (active && active.service !== "anilist") {
 			const tokens = { ...credentialsStore.get("tokens") };
 			delete tokens[accountKey(active)];
 			credentialsStore.set("tokens", tokens);
 			credentialsStore.set("activeAccount", null);
+			// the open DB belongs to this service; signed out uses the AniList DB, so reopen on restart
+			void requestAppRelaunch();
 		} else {
 			clearAnilistAuth();
 		}
