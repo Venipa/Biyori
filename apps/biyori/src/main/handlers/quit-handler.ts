@@ -60,7 +60,12 @@ export async function requestQuit(forceQuit: boolean = false): Promise<void> {
 /** Persist cleanup, then relaunch. Skips tray minimize. */
 export async function requestAppRelaunch(): Promise<void> {
 	await finishQuit(() => {
-		app.relaunch();
+		// dev: the relaunched process would load a dev server that exits with this one (gray window); the switch applies on the next `bun dev`
+		if (is.dev) {
+			log.info("restart needed: run `bun dev` again to continue");
+		} else {
+			app.relaunch();
+		}
 		app.exit(0);
 	});
 }
