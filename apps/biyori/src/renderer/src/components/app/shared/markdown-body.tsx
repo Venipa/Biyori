@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { type ComponentProps, useEffect, useRef } from "react";
 import { desktopRpc } from "@/desktop-rpc";
+import { ScrollArea, ScrollBar } from "@/mainview/components/ui/scroll-area";
 import { Skeleton } from "@/mainview/components/ui/skeleton";
 import { type MDXContent, parseReleaseMarkdown } from "@/mainview/lib/markdown-parser";
 import { cn } from "@/mainview/lib/utils";
@@ -19,6 +20,17 @@ const mdxComponents = {
 	h3: (props: ComponentProps<"h3">) => <h4 {...props} className={cn("text-sm font-medium text-foreground", props.className)} />,
 	code: (props: ComponentProps<"code">) => <code {...props} className={cn("rounded bg-muted px-1 py-0.5 font-mono text-[0.7rem]", props.className)} />,
 	hr: (props: ComponentProps<"hr">) => <hr {...props} className={cn("border-border", props.className)} />,
+	// GFM tables: same text scale as the notes, scrolls sideways when the notes column is narrow
+	table: (props: ComponentProps<"table">) => (
+		<ScrollArea className='my-1 rounded-md border'>
+			<table {...props} className={cn("w-full border-collapse text-sm", props.className)} />
+			<ScrollBar orientation='horizontal' />
+		</ScrollArea>
+	),
+	th: (props: ComponentProps<"th">) => (
+		<th {...props} className={cn("border-b bg-muted/40 px-2.5 py-1.5 text-left font-medium whitespace-nowrap text-foreground", props.className)} />
+	),
+	td: (props: ComponentProps<"td">) => <td {...props} className={cn("border-b px-2.5 py-1.5 text-muted-foreground tabular-nums [tr:last-child_&]:border-b-0", props.className)} />,
 };
 
 export function MarkdownBody({ markdown, className }: { markdown: string; className?: string }) {

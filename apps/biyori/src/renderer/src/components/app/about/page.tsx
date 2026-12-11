@@ -10,6 +10,7 @@ import { Badge } from "@/mainview/components/ui/badge";
 import { Button } from "@/mainview/components/ui/button";
 import { Card, CardContent } from "@/mainview/components/ui/card";
 import { Progress, ProgressLabel, ProgressValue } from "@/mainview/components/ui/progress";
+import { REPO_URL } from "@/mainview/lib/repo";
 import { useUpdateStatus } from "@/mainview/lib/update-status";
 import { cn } from "@/mainview/lib/utils";
 import { trpc } from "@/mainview/trpc";
@@ -18,7 +19,6 @@ import hanaRender from "../../../../../../resources/biyori-render.png";
 
 const AUTHOR = "Venipa";
 const CONTRIBUTORS = [AUTHOR];
-const REPO_URL = "https://github.com/Venipa/biyori";
 
 const channelLabel = { stable: "update.stable", beta: "update.beta", alpha: "update.alpha" } as const;
 
