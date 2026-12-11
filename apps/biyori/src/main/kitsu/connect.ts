@@ -4,7 +4,7 @@ import { activateAccount } from "../accounts/switch";
 import { credentialsStore } from "../stores";
 import { requestAniListSync } from "../sync";
 import { kitsuRequest } from "./client";
-import { docList, kitsuDocSchema, toKitsuUser } from "./map";
+import { docList, KITSU_SELF_PATH, kitsuDocSchema, toKitsuUser } from "./map";
 import { kitsuPasswordLogin } from "./oauth";
 import { writeKitsuAuth } from "./store";
 
@@ -13,8 +13,6 @@ let loginError: string | null = null;
 export function getKitsuLoginError(): string | null {
 	return loginError;
 }
-
-export const KITSU_SELF_PATH = "/users?filter[self]=true&fields[users]=name,avatar";
 
 /** Signs in with the password grant; only the returned tokens are kept. */
 export async function connectKitsu(username: string, password: string): Promise<{ username: string; relaunching: boolean }> {

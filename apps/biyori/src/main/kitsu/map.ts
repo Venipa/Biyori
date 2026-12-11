@@ -12,6 +12,7 @@ import type { EntryPatch } from "../providers/types";
 /** Every anime attribute the unified anime row and discover cards use. */
 export const KITSU_ANIME_FIELDS =
 	"canonicalTitle,titles,abbreviatedTitles,description,synopsis,averageRating,userCount,popularityRank,ratingRank,startDate,endDate,nextRelease,ageRating,subtype,status,posterImage,coverImage,episodeCount,episodeLength,nsfw,youtubeVideoId";
+export const KITSU_SELF_PATH = "/users?filter[self]=true&fields[users]=name,avatar";
 export const KITSU_ENTRY_FIELDS = "status,progress,reconsuming,reconsumeCount,notes,private,ratingTwenty,startedAt,finishedAt,progressedAt,updatedAt,anime";
 
 const refSchema = z.object({ type: z.string(), id: z.string() });

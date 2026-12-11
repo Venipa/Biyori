@@ -1,11 +1,9 @@
 import { eq } from "drizzle-orm";
 import { isAnimeStale } from "../../lib/anime-stale";
-import { parseStoredTitles, stringifyMediaTitles } from "../../lib/anime-titles";
+import { parseStoredTitles } from "../../lib/anime-titles";
 import { withMediaCardTitle } from "../anilist/map";
 import { deleteStaleListEntries, queuedAnimeIds } from "../anilist/sync";
-import type { DatabaseClient } from "../db";
 import { anime, listEntry } from "../db/schema";
-import type { AnimeInsert } from "../db/types";
 import { MalApiError, malRequest } from "../mal/client";
 import {
 	MAL_ANIME_FIELDS,
@@ -23,6 +21,7 @@ import {
 } from "../mal/map";
 import { readMalAuth, withMalToken, writeMalAuth } from "../mal/store";
 import { loadAppSettings } from "../settings";
+import { insertRelatedStubs, upsertAnimeRow } from "./anime-rows";
 import type { ListProvider } from "./types";
 
 const LIST_FIELDS = `${MAL_ANIME_FIELDS},list_status{status,score,num_episodes_watched,is_rewatching,start_date,finish_date,num_times_rewatched,comments,updated_at}`;
@@ -32,12 +31,6 @@ const MAL_SEASON: Record<string, string> = { WINTER: "winter", SPRING: "spring",
 
 function get(path: string, signal?: AbortSignal): Promise<unknown> {
 	return withMalToken((token) => malRequest({ path, token, signal }));
-}
-
-/** Catalog columns only, so library links (folder, fansub, synonyms) survive refreshes. */
-function upsertAnimeRow(db: Pick<DatabaseClient, "insert">, row: AnimeInsert & { id: number }): void {
-	const { id: _id, ...catalog } = row;
-	db.insert(anime).values(row).onConflictDoUpdate({ target: anime.id, set: catalog }).run();
 }
 
 async function* pages(first: string, signal?: AbortSignal): AsyncGenerator<MalAnimeNode[]> {
@@ -112,23 +105,7 @@ export const myAnimeListProvider: ListProvider = {
 		const node = malAnimeNodeSchema.parse(await get(`/anime/${id}?fields=${MAL_ANIME_FIELDS},related_anime`, signal));
 		const related = toMalRelated(node);
 		upsertAnimeRow(db, { ...toMalAnimeRow(node, loadAppSettings().titleLanguage), related: JSON.stringify(related), staleAt: new Date().toISOString() });
-		// stub rows so related titles open; full data loads when visited
-		for (const item of related) {
-			db.insert(anime)
-				.values({
-					id: item.id,
-					title: item.title,
-					titles: stringifyMediaTitles({ romaji: item.title }),
-					type: "TV",
-					episodes: 0,
-					averageScore: 0,
-					season: "",
-					airingStatus: "Finished airing",
-					coverUrl: item.coverUrl,
-				})
-				.onConflictDoNothing()
-				.run();
-		}
+		insertRelatedStubs(db, related);
 		return { id };
 	},
 	async search(query, page) {

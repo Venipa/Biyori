@@ -1,7 +1,7 @@
 import { describe, expect, mock, test } from "bun:test";
 
 // outside Electron: http-stats falls back to global fetch
-mock.module("electron", () => ({}));
+mock.module("electron", () => ({ shell: { openExternal: () => Promise.resolve() } }));
 const { kitsuTokenError, toKitsuTokens } = await import("./oauth");
 
 describe("kitsu oauth", () => {

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, mock, test } from "bun:test";
 
 // outside Electron: http-stats falls back to global fetch
-mock.module("electron", () => ({}));
+mock.module("electron", () => ({ shell: { openExternal: () => Promise.resolve() } }));
 const { KitsuApiError, kitsuErrorMessage, kitsuRequest } = await import("./client");
 
 const realFetch = globalThis.fetch;
