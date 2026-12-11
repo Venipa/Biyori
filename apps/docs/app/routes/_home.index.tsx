@@ -26,7 +26,7 @@ export const Route = createFileRoute("/_home/")({
 			title: homeTitle,
 			description: appDescription,
 			path: "/",
-			image: { url: absoluteFileUrl("/opengraph-image.png"), width: 2400, height: 1260, alt: `${appName} - ${appTagline}` },
+			image: { url: absoluteFileUrl("/opengraph-image.png"), width: 1200, height: 630, alt: `${appName} - ${appTagline}` },
 		}),
 	component: HomePage,
 });
