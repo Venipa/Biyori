@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process";
+import { createHash } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { logger } from "@biyori/logger";
@@ -279,23 +280,34 @@ async function resolveDownloadDir(settings: AppSettings, title: string, match: M
 	return fileDir;
 }
 
-function spawnTorrentClient(link: string, dir: string, settings: AppSettings): boolean {
+async function spawnTorrentClient(link: string, dir: string, settings: AppSettings): Promise<void> {
 	if (!settings.torrentAppOpen) {
-		return true;
+		return;
 	}
 	const custom = settings.torrentAppMode === "custom" && settings.torrentAppPath.trim();
 	if (custom) {
 		const appPath = settings.torrentAppPath.trim();
 		const args = dir ? [appPath, "--save-path", dir, link] : [appPath, link];
-		spawn(args[0], args.slice(1), {
-			stdio: "ignore",
-			detached: true,
-			windowsHide: true,
-		}).unref();
-		return true;
+		await new Promise<void>((resolve, reject) => {
+			const child = spawn(args[0], args.slice(1), {
+				stdio: "ignore",
+				detached: true,
+				windowsHide: true,
+			});
+			child.once("error", reject);
+			child.once("spawn", () => {
+				child.unref();
+				resolve();
+			});
+		});
+		return;
 	}
 	void shell.openExternal(link).catch((error: unknown) => logger.warn("openExternal failed", error));
-	return true;
+}
+
+// a short hash keeps long titles that differ only at the end from overwriting each other
+function torrentFileStem(title: string, link: string): string {
+	return `${safeFileStem(title, "torrent")}-${createHash("sha256").update(link).digest("hex").slice(0, 6)}`;
 }
 
 async function openTorrent(link: string, title: string, settings: AppSettings, match: MatchedAnime | null): Promise<void> {
@@ -305,8 +317,8 @@ async function openTorrent(link: string, title: string, settings: AppSettings, m
 	const dir = await resolveDownloadDir(settings, title, match);
 	const useMagnet = settings.torrentUseMagnet || link.startsWith("magnet:");
 	if (dir && useMagnet) {
-		await writeFile(join(dir, `${safeFileStem(title, "torrent")}.magnet`), link, "utf8");
-		spawnTorrentClient(link, dir, settings);
+		await writeFile(join(dir, `${torrentFileStem(title, link)}.magnet`), link, "utf8");
+		await spawnTorrentClient(link, dir, settings);
 		return;
 	}
 	if (!useMagnet && link.startsWith("http")) {
@@ -322,12 +334,12 @@ async function openTorrent(link: string, title: string, settings: AppSettings, m
 		}
 		const folder = appFeedDir();
 		await mkdir(folder, { recursive: true });
-		const filePath = join(folder, `${safeFileStem(title, "torrent")}.torrent`);
+		const filePath = join(folder, `${torrentFileStem(title, link)}.torrent`);
 		await writeFile(filePath, bytes);
-		spawnTorrentClient(filePath, dir, settings);
+		await spawnTorrentClient(filePath, dir, settings);
 		return;
 	}
-	spawnTorrentClient(link, dir, settings);
+	await spawnTorrentClient(link, dir, settings);
 }
 
 const FEED_FETCHED_KEY = "torrents.feedFetchedAt";

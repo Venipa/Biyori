@@ -30,6 +30,7 @@ let retries = 0;
 let retryTimer: ReturnType<typeof setTimeout> | null = null;
 let connectPromise: Promise<boolean> | null = null;
 let lastClientId = "";
+let lastAttempt = 0;
 
 function clientIdFrom(settings: AppSettings): string {
 	return settings.discordApplicationId.trim() || DISCORD_CLIENT_ID || "";
@@ -78,6 +79,11 @@ async function ensureConnected(settings: AppSettings): Promise<boolean> {
 	if (connectPromise) {
 		return connectPromise;
 	}
+	// snapshots arrive ~1/s: don't build a new client while a retry is pending or the last try was recent
+	if (retryTimer || Date.now() - lastAttempt < CONNECT_RETRY_MS) {
+		return false;
+	}
+	lastAttempt = Date.now();
 	connectPromise = (async () => {
 		retries += 1;
 		destroyClient();

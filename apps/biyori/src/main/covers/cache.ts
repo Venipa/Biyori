@@ -1,11 +1,12 @@
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import { readFile, rm, writeFile } from "node:fs/promises";
-import { join } from "node:path";
-import { eq } from "drizzle-orm";
+import { basename, join } from "node:path";
+import { logger } from "@biyori/logger";
+import { and, eq, inArray, lt, notInArray } from "drizzle-orm";
 import type { MediaImageKind } from "../../lib/schemas/media-image";
 import type { DatabaseClient } from "../db";
-import { anime, mediaCache } from "../db/schema";
+import { anime, listEntry, mediaCache } from "../db/schema";
 import { trackedFetch } from "../http-stats";
 import { appCacheDir } from "../lib/app-paths";
 import { isAllowedMediaUrl } from "./allowed-url";
@@ -35,6 +36,7 @@ async function downloadImage(kind: MediaImageKind, url: string): Promise<CachedM
 	}
 	const response = await trackedFetch(url, {
 		headers: { Accept: "image/*", "User-Agent": "Biyori/1.0" },
+		signal: AbortSignal.timeout(15_000),
 	});
 	if (!response.ok) {
 		throw new MediaCacheError(`${kind} download failed (${response.status})`);
@@ -44,6 +46,33 @@ async function downloadImage(kind: MediaImageKind, url: string): Promise<CachedM
 		throw new MediaCacheError(`Unsupported ${kind} type: ${mime}`);
 	}
 	return { mime, bytes: Buffer.from(await response.arrayBuffer()) };
+}
+
+const PRUNE_AGE_MS = 60 * 24 * 3600_000;
+const PRUNE_EVERY_MS = 3600_000;
+let lastPrune = 0;
+
+/** Drops cache rows and files older than 60 days for titles that are not on the list. */
+export async function pruneMediaCache(db: DatabaseClient, dir = appCacheDir(), now = Date.now()): Promise<number> {
+	const stale = await db
+		.select({ id: mediaCache.id, fileName: mediaCache.fileName })
+		.from(mediaCache)
+		.where(and(lt(mediaCache.fetchedAt, new Date(now - PRUNE_AGE_MS).toISOString()), notInArray(mediaCache.animeId, db.select({ id: listEntry.animeId }).from(listEntry))));
+	for (const row of stale) {
+		// only plain names, so a bad row can never reach outside the cache dir
+		if (row.fileName && basename(row.fileName) === row.fileName) {
+			await rm(join(dir, row.fileName), { force: true });
+		}
+	}
+	if (stale.length) {
+		await db.delete(mediaCache).where(
+			inArray(
+				mediaCache.id,
+				stale.map((row) => row.id),
+			),
+		);
+	}
+	return stale.length;
 }
 
 /**
@@ -77,5 +106,9 @@ export async function resolveMediaImage(db: DatabaseClient, input: { animeId: nu
 		.insert(mediaCache)
 		.values({ id, kind: input.kind, animeId: input.animeId, sourceUrl, mime: downloaded.mime, fileName, fetchedAt })
 		.onConflictDoUpdate({ target: mediaCache.id, set: { sourceUrl, mime: downloaded.mime, fileName, fetchedAt } });
+	if (Date.now() - lastPrune > PRUNE_EVERY_MS) {
+		lastPrune = Date.now();
+		void pruneMediaCache(db).catch((error: unknown) => logger.warn("media cache prune failed", error));
+	}
 	return downloaded;
 }

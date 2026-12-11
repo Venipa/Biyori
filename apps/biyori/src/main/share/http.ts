@@ -1,4 +1,5 @@
 import { createServer, type Server } from "node:http";
+import { logger } from "@biyori/logger";
 import type { AppSettings } from "../../lib/schemas/app-settings";
 import type { NowPlayingSnapshot } from "../track/types";
 
@@ -22,18 +23,27 @@ export function restartHttpServer(settings: AppSettings): void {
 	if (!settings.enableHttp) {
 		return;
 	}
-	server = createServer((_req, res) => {
+	const next = createServer((_req, res) => {
 		res.setHeader("content-type", "application/json");
+		const match = snapshot?.match && !snapshot.match.private ? snapshot.match : null;
 		res.end(
 			JSON.stringify({
-				playing: Boolean(snapshot?.match),
-				title: snapshot?.match?.title ?? null,
-				episode: snapshot?.parsed?.episode ?? null,
-				player: snapshot?.media?.player ?? null,
-				id: snapshot?.match?.id ?? null,
+				playing: Boolean(match),
+				title: match?.title ?? null,
+				episode: match ? (snapshot?.parsed?.episode ?? null) : null,
+				player: match ? (snapshot?.media?.player ?? null) : null,
+				id: match?.id ?? null,
 			}),
 		);
 	});
-	server.listen(settings.httpPort, "127.0.0.1");
+	next.on("error", (error) => {
+		logger.warn("http share server failed", error);
+		if (server === next) {
+			server = null;
+			boundPort = 0;
+		}
+	});
+	server = next;
+	next.listen(settings.httpPort, "127.0.0.1");
 	boundPort = settings.httpPort;
 }
