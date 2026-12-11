@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { trackedFetch } from "../http-stats";
+import { waitRetryAfter } from "../lib/retry-after";
 
 const ANILIST_GRAPHQL_URL = "https://graphql.anilist.co";
 const USER_AGENT = "Biyori/1.0";
@@ -34,12 +35,6 @@ export function getAnilistTransferBytes(): number {
 	return transferBytes;
 }
 
-async function sleep(ms: number): Promise<void> {
-	await new Promise((resolve) => {
-		setTimeout(resolve, ms);
-	});
-}
-
 export async function anilistGraphql<T>(options: { query: string; variables?: Record<string, unknown>; token?: string; signal?: AbortSignal }): Promise<T> {
 	const headers: Record<string, string> = {
 		Accept: "application/json",
@@ -51,10 +46,11 @@ export async function anilistGraphql<T>(options: { query: string; variables?: Re
 	}
 
 	let retriedRateLimit = false;
-	const timeout = AbortSignal.timeout(20_000);
-	const signal = options.signal ? AbortSignal.any([options.signal, timeout]) : timeout;
 
 	for (;;) {
+		// per attempt, so a long Retry-After wait does not use up the retry's time
+		const timeout = AbortSignal.timeout(20_000);
+		const signal = options.signal ? AbortSignal.any([options.signal, timeout]) : timeout;
 		const requestBody = JSON.stringify({
 			query: options.query,
 			variables: options.variables ?? {},
@@ -69,8 +65,8 @@ export async function anilistGraphql<T>(options: { query: string; variables?: Re
 
 		if (response.status === 429 && !retriedRateLimit) {
 			retriedRateLimit = true;
-			const retryAfter = Number(response.headers.get("Retry-After"));
-			await sleep(Number.isFinite(retryAfter) ? Math.min(retryAfter, 5) * 1000 : 5_000);
+			// AniList sends Retry-After: 60; retrying sooner lands in the same window
+			await waitRetryAfter(response, options.signal);
 			continue;
 		}
 
