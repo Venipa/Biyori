@@ -1,31 +1,33 @@
 ---
 title: Overview
-description: Desktop anime list tracker for AniList, MyAnimeList and Kitsu, with a library scan, playback matching, and torrent releases.
+description: Desktop anime list tracker for AniList, MyAnimeList and Kitsu, with a library scan, playback recognition, and torrent releases.
 ---
 
-**Biyori** is an Electron app for tracking anime: AniList, MyAnimeList and Kitsu lists, a local library scan, playback matching, torrent RSS, Discord presence, and a local now-playing HTTP endpoint.
+**Biyori** is a desktop app for tracking anime. It keeps your AniList, MyAnimeList or Kitsu list in sync, finds the episodes on your disks, notices what you are watching, and lists new torrent releases.
 
 ![Biyori watching list with progress, airing dates, and scores](/app-1.png)
 
-## Quick links
+## What it does
 
-<Cards>
-  <Card title="Install" href="/docs/install" />
-  <Card title="AniList" href="/docs/anilist" />
-  <Card title="Library" href="/docs/library" />
-  <Card title="Now playing" href="/docs/now-playing" />
-  <Card title="Torrents" href="/docs/torrents" />
-  <Card title="Sharing" href="/docs/sharing" />
-  <Card title="Build from source" href="/docs/build" />
-  <Card title="Changelog" href="/changelog" />
-</Cards>
+- **List.** Your watching, completed, on hold, dropped and plan to watch lists, as a compact table or a poster wall. Open any title for its overview, episodes and your own entry.
+- **Library.** Scan folders, match series folders to anime, and play the next episode from Biyori.
+- **Recognition.** Reads your media player or a streaming site and updates your list when you finish an episode.
+- **Torrents.** Follows RSS feeds for new releases and hands them to your BitTorrent client.
+- **Sharing.** Discord presence, a webhook, and a local now-playing HTTP endpoint.
+- **History and statistics.** Every list change, the updates still waiting to sync, and totals for your list.
+
+## Chapters
+
+<ChapterMap />
+
+See also the [Changelog](/changelog).
 
 ## Stack
 
 - Electron + React (renderer)
 - tRPC for main to renderer IPC
 - SQLite (Drizzle) for local data
-- Hana native worker/core
+- Hana native worker/core (Rust) for file parsing, matching and player detection
 
 ## License
 

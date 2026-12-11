@@ -1,12 +1,41 @@
 ---
 title: Now playing
-description: Detect the media player and confirm the episode match in Biyori.
+description: How Biyori detects what you watch and updates your list, including players, streaming sites and custom entries.
 ---
 
-The **Now playing** view shows the current media player title, parsed episode, and the matched series when recognition succeeds.
+When something plays, the **Now playing** view shows the parsed title, the episode, and the anime Biyori matched it to. After a delay Biyori writes the new progress to your list.
 
-Confirm or correct a match when the dialog appears so list progress stays accurate.
+If Biyori cannot identify the episode it says "Unable to match this title". Pick the right anime from the list, search your service, or use **Link** to tie that file to an anime.
 
-## HTTP snapshot
+Idle players are ignored: an open player with no file loaded does not show up as "Unknown title".
 
-If **Settings -> Sharing** has the local HTTP server enabled, `GET http://127.0.0.1:<port>/` returns JSON for the current snapshot (`playing`, `title`, `episode`, `player`, `id`). Bind is localhost only.
+## What Biyori reads
+
+Turn each source on under **Settings -> Recognition -> Sources**.
+
+- **Media players.** **Enable media player detection**, then select the players you use. On Linux players are read over MPRIS (VLC, mpv with mpv-mpris, SMPlayer and others), so playlist items are recognized too.
+- **Streaming media.** **Enable streaming media detection**. Supported browsers are Google Chrome, Mozilla Firefox, and Opera; it works best with the browser in English. On Windows Biyori also reads the address bar, and it cleans up tab titles.
+- **Your sites and your players** (experimental). Add a streaming site with **Add site**: a **Name** that Biyori looks for in the tab title and an optional **Address** (Windows). Add a player with **Add player**: a **Name** and its **Program file** (for example `iina.exe`). The episode comes from the window title, so that title must show the file name. Detection may miss or misfire.
+
+## Rules
+
+Under **Settings -> Recognition -> General**:
+
+| Setting | Effect |
+| --- | --- |
+| **Enable media recognition** | Master switch. |
+| **Ignore files outside of library folders** | Only update for files under a library folder. |
+| **Ignore if episode number is greater than next episode** | Skip files that jump ahead of your progress. |
+| **Delay (seconds)** | Wait this long before writing progress. |
+| **Media player must be in focus** | Only count the player you are looking at. |
+| **Wait for media player to close** | Write progress when the player closes. |
+| **Ask for confirmation** | Show "Update list?" before writing. |
+| **Ignored strings** | Stripped from titles before matching, one per line. |
+
+You can also be notified, or sent to Now Playing, when an episode is recognized or not recognized. Matching is checked against a candidate list kept in the native core, so a check takes well under a millisecond on a large library.
+
+Library folder rules ([episode rules](/docs/library-rules)) apply to playback too.
+
+## Share what you play
+
+Playback can go to Discord, a webhook and a local HTTP endpoint. See [Sharing](/docs/sharing).

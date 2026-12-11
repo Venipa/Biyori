@@ -1,10 +1,35 @@
 ---
 title: Torrents
-description: Follow RSS and search feeds for new episode releases in Biyori.
+description: Follow RSS and search feeds for new episode releases, filter them, and hand them to your BitTorrent client.
 ---
 
-**Settings -> Torrents** configures RSS feeds, search feeds, sort order, download directory, and the app used to open a torrent.
+Biyori does not bundle a BitTorrent client. It reads RSS feeds, lists releases that match your list, and sends the files or magnets to the app you choose.
 
-The **Torrents** page lists items from those feeds. Filters live in the same settings panel.
+The **Torrents** page lists the releases. **Check new torrents** fetches now; the page also shows when the next check runs. Use the row actions to download, discard, search for more torrents with that title, or select a fansub group for that anime.
 
-Biyori does not bundle a BitTorrent client. It finds releases and hands files or magnets to the app you choose.
+## Feeds
+
+Under **Settings -> Torrents -> General -> Sources**:
+
+- **RSS feed for checking new releases**: the feed Biyori polls.
+- **RSS feed for searching a title**: used when you search from a title. Put `%title%` where the title goes.
+- **FlareSolverr URL**: leave it empty unless a feed sits behind a bot check (DDoS-Guard, Cloudflare). Enter your own FlareSolverr address, for example `http://localhost:8191`; Biyori then uses it to fetch the feed and download `.torrent` files. Biyori does not include FlareSolverr.
+
+## Automation
+
+- **Check new torrents automatically**, with an **Interval** in minutes.
+- **When there are new torrents**: **Notify me** or **Download immediately**.
+
+Biyori fetches a feed at most once per interval, also across restarts and after saving settings, so feed hosts are not hammered. If the host answers 429 or 503, Biyori pauses that feed until the time given in its `Retry-After` header (between 5 minutes and 24 hours, one hour when the header is missing). A manual check waits too.
+
+## Download queue and location
+
+- **Sort by** episode number or release date, **Ascending** or **Descending**.
+- **Use anime folders as the download folder**, with a **Fallback download folder** and **Create a subfolder using the anime title as its name**.
+- **BitTorrent client**: use the default application for `.torrent` files, or a custom path. Supported clients: aria2, Deluge, PicoTorrent, qBittorrent, Transmission, uTorrent.
+
+**Settings -> Advanced -> General** has **Use magnet links if available**, the **Download path for .torrent files** and the **Archive limit**.
+
+## Filters
+
+**Settings -> Torrents -> Filters** decides what is selected or discarded. Turn on **Enable torrent filters**, then add filters from a preset (select currently watching, prefer high-resolution files, discard bad video keywords, prefer new versions, a fansub group for one anime) or build your own from conditions on the anime, episode and file. Filters run in order. You can import, export and reset them.

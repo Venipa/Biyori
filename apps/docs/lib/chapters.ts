@@ -12,7 +12,7 @@ export interface Chapter {
 }
 
 /** Decoration only: always rendered next to the English chapter name. */
-export const chapterKanji: Record<string, string> = { Start: "始", Use: "使", Sources: "配", Build: "作" };
+export const chapterKanji: Record<string, string> = { Start: "始", Home: "家", Library: "庫", Torrents: "配", "Settings & help": "設", Build: "作" };
 
 export const normalizePath = (path: string) => path.split("#")[0].replace(/\/+$/, "") || "/";
 

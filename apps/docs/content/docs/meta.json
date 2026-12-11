@@ -1,4 +1,26 @@
 {
 	"title": "Documentation",
-	"pages": ["---Start---", "index", "install", "---Use---", "anilist", "library", "library-rules", "now-playing", "---Sources---", "torrents", "sharing", "---Build---", "build"]
+	"pages": [
+		"---Start---",
+		"index",
+		"install",
+		"---Home---",
+		"home",
+		"search",
+		"history",
+		"statistics",
+		"---Library---",
+		"library",
+		"library-rules",
+		"now-playing",
+		"---Torrents---",
+		"torrents",
+		"---Settings & help---",
+		"settings",
+		"anilist",
+		"sharing",
+		"troubleshooting",
+		"---Build---",
+		"build"
+	]
 }

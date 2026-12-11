@@ -2,6 +2,7 @@ import { Image, type ImageProps } from "fumadocs-core/framework";
 import defaultMdxComponents from "fumadocs-ui/mdx";
 import type { MDXComponents } from "mdx/types";
 import type { ImgHTMLAttributes } from "react";
+import { ChapterMap } from "@/components/chapter-map";
 import { cn } from "@/lib/cn";
 import { assetPath } from "@/lib/paths";
 
@@ -33,6 +34,7 @@ export function getMDXComponents(components?: MDXComponents): MDXComponents {
 	return {
 		...defaultMdxComponents,
 		img: MdxImage,
+		ChapterMap,
 		...components,
 	};
 }

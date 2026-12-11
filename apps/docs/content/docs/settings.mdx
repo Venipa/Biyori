@@ -1,0 +1,40 @@
+---
+title: Settings
+description: Where each setting lives, how saving works, and the Application, Advanced and Cache options.
+---
+
+Open **Settings** at the bottom of the sidebar (or from the top menu). The sidebar then lists the sections, and the back button (**Back to Biyori**) returns you to the page you came from.
+
+## Sections
+
+| Section | What it holds | Page |
+| --- | --- | --- |
+| **Services** | List providers and account login. | [Accounts](/docs/anilist) |
+| **Library** | Folders Biyori scans for episodes. | [Library](/docs/library) |
+| **Application** | Titles, startup, updates and tray. | Below |
+| **Recognition** | **General** (matching, validation, notifications) and **Sources** (players and streaming sites). | [Now playing](/docs/now-playing) |
+| **Sharing** | Discord presence, webhook and local HTTP. | [Sharing](/docs/sharing) |
+| **Torrents** | **General** (feeds, downloads, client) and **Filters**. | [Torrents](/docs/torrents) |
+| **Advanced** | Low-level options. **General** and **Cache**. | Below |
+
+## Saving
+
+Edits on a page are collected in a bar at the bottom ("N unsaved changes"): **Save** or **Discard**. Biyori asks before you leave settings with unsaved changes. If saving fails, the bar says which field to fix and in which section. Account changes under **Services** apply at once and are not part of the bar.
+
+## Application
+
+- **Titles.** **Title language**: Romaji, English or Native.
+- **Display.** **Language**, **Zoom** and **Font** (any installed font, or **System default**). **Font size** from 10px to 16px.
+- **Add to list.** **Default status** used when you add a title, for example from [Search](/docs/search).
+- **Startup.** **Autostart** and **Autostart in tray**.
+- **Updates.** **Release channel** (stable, beta or alpha), the channel the updater checks.
+- **Tray.** **Close to tray** keeps Biyori running when you close the window.
+- **Privacy.** **Send crash reports**. Reports go to the Biyori Sentry project and carry no AniList name or token.
+- **External links.** One URL template per line, used from title details.
+
+## Advanced
+
+Biyori warns to leave these alone unless you know what they do.
+
+- **General**: **UI theme**, the **File size threshold** for library files, the **Media detection interval**, **Use magnet links if available**, the **Download path for .torrent files** and the **Archive limit** for torrents.
+- **Cache**: tick what to delete (**History**, **Image files**, **Torrent files**, **Torrent history**; images and torrents show their disk size) and press **Clear selected**. This cannot be undone.

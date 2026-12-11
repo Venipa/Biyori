@@ -5,20 +5,29 @@ description: Download Biyori for Windows, macOS, and Linux and install the deskt
 
 ## Downloads
 
-Grab the latest build from the [landing page](/) (OS is auto-detected) or from GitHub Releases.
+Grab the latest build from the [landing page](/) (your OS is detected) or from GitHub Releases.
 
-| Platform | Artifact | Notes |
-| --- | --- | --- |
-| Windows | `*-setup.exe` (NSIS) | Current releases |
-| macOS | `.dmg` / `.zip` | Shown when published |
-| Linux | `.AppImage` / `.deb` | Shown when published |
+| Platform | Artifact |
+| --- | --- |
+| Windows (x64) | `Biyori-<version>-setup.exe` (NSIS) |
+| macOS (Apple silicon) | `Biyori-<version>-mac-arm64.dmg` or `.zip` |
+| Linux (x64) | `Biyori-<version>-linux-x64.AppImage` |
 
 ## First launch
 
-1. Install the Windows setup (or unpack another OS build when available).
-2. Open **Settings -> Services** and connect AniList.
-3. Add library folders under **Settings -> Library** if you keep local files.
+Biyori opens a get-started wizard.
+
+1. **Sign in.** Pick **Continue with AniList** or **Continue with MyAnimeList** (beta). The browser opens and returns to Biyori when you approve. The wizard continues on its own once you are connected. See [Accounts](/docs/anilist).
+2. **Library folders.** Add the folders that hold your episodes, or **Skip** and add them later under **Settings -> Library**.
+3. **Preferences.** Theme, title language, media recognition, player detection, and whether Biyori asks before updating your list.
+4. **Crash reports.** Choose **Send reports** or **Don't send**. You can change this later under **Settings -> Application**.
+
+Kitsu is not in the wizard. Connect it from **Settings -> Services**.
+
+## Settings
+
+**Settings** opens inside the main window. Use **Back to Biyori** in the sidebar to return. Changes are collected in a bar at the bottom: **Save** them or discard them. Biyori asks before you leave with unsaved changes. Account changes under **Settings -> Services** apply right away and are not part of that bar.
 
 ## Updates
 
-Official builds use electron-updater against GitHub Releases. Pick **stable**, **beta**, or **alpha** in Settings or About.
+Official builds update through GitHub Releases. Pick the **Release channel** (stable, beta or alpha) under **Settings -> Application -> Updates**, or in About.

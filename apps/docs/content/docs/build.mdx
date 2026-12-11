@@ -5,14 +5,16 @@ description: Build and package Biyori from source with Bun.
 
 ## Requirements
 
-- [Bun](https://bun.sh/) 1.4+
-- Node.js 24.x (Electron toolchain)
-- Rust (Hana native worker/core on Windows pack)
+- [Bun](https://bun.sh/) 1.4.4+
+- Node.js 24.22.1+ (Electron toolchain)
+- Rust (builds the Hana native core; `bun run dev` builds it first)
 
 ```bash
 bun install
 bun run dev
 ```
+
+`bun run dev` exposes the Chrome DevTools protocol on port 9333.
 
 ## Workspace layout
 
@@ -22,6 +24,13 @@ bun run dev
 | `apps/docs` | This documentation site |
 | `packages/hana` | Native worker/core |
 | `packages/recognition` | Title matching |
+| `packages/parser` | Filename parsing |
+| `packages/translations` | UI strings (`locales/en.yml`) |
+| `packages/logger`, `packages/electron-trpc` | Shared helpers |
+
+## Environment
+
+Sign-in needs client ids at build time: `VITE_ANILIST_CLIENT_ID` (AniList) and `VITE_MAL_CLIENT_ID` (MyAnimeList). `VITE_DISCORD_CLIENT_ID` is the default Discord application. Kitsu needs none.
 
 ## Useful scripts
 
@@ -35,7 +44,7 @@ bun run typecheck
 
 ```bash
 bun run release:compile
-bun run --cwd apps/biyori release:pack:win
+bun run --cwd apps/biyori release:pack:win     # also :pack:mac, :pack:linux
 ```
 
-GitHub Actions (`.github/workflows/release.yml`) compiles once, then packs Windows with electron-builder.
+GitHub Actions (`.github/workflows/release.yml`) compiles once, then packs Windows, macOS (arm64) and Linux (x64) with electron-builder.

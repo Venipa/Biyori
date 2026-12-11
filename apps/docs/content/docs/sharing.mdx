@@ -1,12 +1,24 @@
 ---
 title: Sharing
-description: Share playback with Discord rich presence and a local now-playing HTTP endpoint.
+description: Share playback with Discord rich presence, a webhook, and a local now-playing HTTP endpoint.
 ---
+
+All options are under **Settings -> Sharing**. Titles you marked private on your list are never shared.
 
 ## Discord
 
-**Settings -> Sharing** can update Discord rich presence. The Discord desktop client must be running. Optional application ID overrides the build-time `VITE_DISCORD_CLIENT_ID`.
+**Update rich presence** shows what you watch in Discord. The Discord desktop client must be running. **Application ID** overrides the build-time `VITE_DISCORD_CLIENT_ID`. **Display elapsed time** adds a timer.
 
 ## Local HTTP
 
-Enable the server and set a port. Only `127.0.0.1` is bound. The JSON body is the now-playing snapshot; leave this off unless another app on the same machine needs it.
+**Enable local HTTP server** and set a **Port**. Biyori binds `127.0.0.1` only. `GET http://127.0.0.1:<port>/` returns the current snapshot:
+
+```json
+{ "playing": true, "title": "Sousou no Frieren", "episode": 7, "player": "mpv", "id": 154587 }
+```
+
+When nothing is playing, `playing` is `false` and the other fields are `null`. Leave this off unless another app on the same machine needs it.
+
+## Webhook
+
+Set a **Webhook URL** and Biyori sends a JSON `POST` when playback starts (`playing`), when it stops (`stopped`), and when a list update is saved (`updated`). An empty URL turns it off. The payload has `version`, `event`, `timestamp`, `service`, `anime` (`id`, `title`, `url`, optionally `episodes` and `image`), and, when known, `entry` (`status`, `progress`, `rewatching`, `score`) and `episode`. **Example posts** in the settings shows each event. A failed post is logged and not retried.

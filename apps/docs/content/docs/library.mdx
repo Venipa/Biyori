@@ -1,21 +1,43 @@
 ---
 title: Library
-description: Scan local folders and match anime files to AniList series in Biyori.
+description: Scan local folders, match series folders to anime, and play episodes from Biyori.
 ---
 
-Add folders under **Settings -> Library**. Biyori scans those paths, uses Hana (native worker/core) to parse filenames, and matches files to AniList series.
+Biyori scans your library folders, reads the file names with Hana (the native core), and matches each series folder to an anime on your list.
 
-## Folders
+## Add folders
 
-- Use the folder picker on each row. Remove a folder with the trash button on that row (not a context menu).
-- Recreate missing paths before expecting matches.
+Under **Settings -> Library** press **Add library folder** and pick a folder. Remove one with the button on its row. Removing a folder only changes settings; no files are deleted. You can also add folders from **Library** with **Add folder**.
+
+Other options on that page:
+
+- **Real-time monitor.** **Detect new files and folders under library folders** without waiting for a scan.
+- **Episode scan.** On a timer (**Interval**, in minutes), check series that are missing the next episode. Watching, completed and plan to watch titles qualify when that episode has aired or airs within 7 days.
+- **Continue watching.** A next episode indexed longer ago than **Age** (days), or a list update older than that, moves into the older list. **Show Plan to watch titles** adds those to the row.
+
+## Scan
+
+**Library** lists your folders. **Scan folders** rescans all of them; each row also has its own scan. Progress shows in the title bar and in the activity center. A folder whose path is missing shows **Folder is missing**. Recreate or reconnect it, then scan again.
+
+## Fix matches
+
+Open a folder from **Library** to see its series folders. Tabs filter them: **All**, **Needs a match**, **Matched**, **Ignored**. For a series folder you can:
+
+- **Assign anime** (search your list, or search online for a title that is not on your list; **Show details** previews a result),
+- **Rematch**,
+- **Ignore folder** (**Unignore** brings it back),
+- **Open folder**.
+
+When one folder holds episodes of more than one anime (split cours, absolute numbering, `S00` specials), add an [episode rule](/docs/library-rules).
+
+## Play from the list
+
+Right-click an anime (or use the top menu) for **Play next episode** (Ctrl+N), **Play random episode** (Ctrl+R) and **Scan available episodes**. They work on your local files. The info dialog's **Episodes** tab marks each episode **In library** or **Watched**.
+
+## Anime list
+
+**View** switches the list between **Compact** and **Posters**. In poster view, **Poster size** is Small, Medium or Large. **Filter** and **Sort** are in the toolbar; the **Status** tabs are All, Airing, Next episode and Behind. In the anime info dialog, **View poster** opens the lightbox: zoom with the mouse wheel, pinch or +/-, drag to pan, and 0 or a double-click to reset.
 
 ## Recognition
 
-**Settings -> Recognition** controls how parsed titles map to list entries. After changing folders or rules, wait for a scan to finish before judging matches.
-
-## Fixing matches
-
-Open a library folder from **Library** to see which anime each series folder is matched to. From the folder sheet you can assign an anime (also ones not on your list), rematch, or ignore a folder.
-
-When one folder holds episodes of more than one AniList entry (split cours, absolute numbering, `S00` specials), add an [episode rule](/docs/library-rules).
+How playback maps to your list is covered under [Now playing](/docs/now-playing).

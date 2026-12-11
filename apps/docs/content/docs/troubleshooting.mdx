@@ -1,0 +1,50 @@
+---
+title: Troubleshooting
+description: Fixes for sign in, recognition, library, torrent, sharing and update problems, and what to send when you report a bug.
+---
+
+## Sign in
+
+- **The browser does not return to Biyori.** Use **or paste access token/redirect url** under **Settings -> Services** and paste the token or the full redirect URL ([Accounts](/docs/anilist#connect-anilist)).
+- **Connect MyAnimeList is disabled.** The build has no MyAnimeList client id. Official builds include it ([Accounts](/docs/anilist#connect-myanimelist)).
+- **Kitsu says wrong email, username or password.** Kitsu needs a password. If you signed up with Google or Facebook, set one on kitsu.app first.
+- **Biyori asks you to sign in again.** The service rejected your login. Press **Sign in**; your edits stay queued and are sent afterwards.
+
+## Episodes are not recognized
+
+When Biyori shows "Unable to match this title", pick the anime from the list, search your service, or use **Link** ([Now playing](/docs/now-playing)). If nothing shows up at all, check under **Settings -> Recognition**:
+
+- **General -> Enable media recognition** is on.
+- **Sources**: **Enable media player detection** is on and your player is selected, or **Enable streaming media detection** is on and you use Chrome, Firefox or Opera.
+- **Ignore files outside of library folders** is off, or the file is under a library folder.
+- **Media player must be in focus** is off, or the player is the window you are using.
+- A player with no file loaded is ignored by design.
+- For a player or site you added yourself, the window title must show the file name or the site name. These are experimental.
+
+Progress is written after the **Delay (seconds)**. With **Wait for media player to close** or **Ask for confirmation** on, it waits for the player to close or for your answer to "Update list?".
+
+## Library
+
+- **Folder is missing.** The path no longer exists. Reconnect or recreate it, then scan again ([Library](/docs/library#scan)).
+- **Episodes land on the wrong anime.** Reassign the series folder, or add an [episode rule](/docs/library-rules).
+- **New files are not picked up.** Turn on **Real-time monitor**, or press **Scan folders**.
+
+## Torrents
+
+- **A feed fails behind a bot check** (DDoS-Guard, Cloudflare). Run your own FlareSolverr and enter its address in **FlareSolverr URL**.
+- **A feed stays quiet for a while.** When the host answers 429 or 503 Biyori pauses that feed, up to 24 hours ([Torrents](/docs/torrents)).
+
+## Sharing
+
+- **Discord shows nothing.** The Discord desktop client must be running ([Sharing](/docs/sharing#discord)).
+- **The local HTTP endpoint does not answer.** **Enable local HTTP server** is off, or you use another **Port**. It listens on 127.0.0.1 only.
+
+## Updates and settings
+
+- **No update is found.** Dev builds skip updates. "No production GitHub release found for this channel" means the **Release channel** has no release: switch it under **Settings -> Application -> Updates**.
+- **Settings do not save.** The save bar names the field to fix and its section ([Settings](/docs/settings#saving)).
+- **A part of the window says "This part failed to render."** Press **Retry**; the rest of the app keeps working.
+
+## Report a bug
+
+Open **Help -> About Biyori**. **Copy debug info** puts the Biyori version and channel, build, Hana version, Electron version and OS on the clipboard; **Report issue** opens a new issue on GitHub. Paste the debug info and say what you did.
