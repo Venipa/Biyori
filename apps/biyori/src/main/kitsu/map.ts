@@ -166,22 +166,15 @@ export function fromRatingTwenty(rating: number | null | undefined): number | nu
 	return rating ? rating * 5 : null;
 }
 
-/** Kitsu dates are timestamps; the list keeps the user's local day. */
+/** Kitsu stores list dates as UTC midnight; the date part is the day (same as Taiga and the Kitsu site). */
 export function kitsuLocalDay(value: string | null | undefined): string | null {
-	if (!value) {
-		return null;
-	}
-	const date = new Date(value);
-	if (Number.isNaN(date.getTime())) {
-		return null;
-	}
-	return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+	const day = value?.slice(0, 10) ?? "";
+	return /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : null;
 }
 
-/** Local noon, so the day survives a server that keeps only the UTC date. */
+/** "YYYY-MM-DD" -> UTC midnight, the form Kitsu itself writes. */
 export function toKitsuDate(day: string | null): string | null {
-	const match = day ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(day) : null;
-	return match ? new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]), 12).toISOString() : null;
+	return day && /^\d{4}-\d{2}-\d{2}$/.test(day) ? `${day}T00:00:00.000Z` : null;
 }
 
 export function kitsuListEntryRow(animeId: number, entryId: string, entry: KitsuEntryAttributes): ListEntryInsert & { animeId: number } {

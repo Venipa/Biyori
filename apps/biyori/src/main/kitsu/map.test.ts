@@ -224,6 +224,9 @@ describe("kitsu dates", () => {
 		for (const day of ["2024-01-01", "2024-03-05", "2024-12-31"]) {
 			expect(kitsuLocalDay(toKitsuDate(day))).toBe(day);
 		}
+		expect(toKitsuDate("2024-05-03")).toBe("2024-05-03T00:00:00.000Z");
+		// a date Kitsu stored as UTC midnight is that day, whatever the local time zone
+		expect(kitsuLocalDay("2024-05-03T00:00:00.000Z")).toBe("2024-05-03");
 		expect(toKitsuDate(null)).toBeNull();
 		expect(kitsuLocalDay(null)).toBeNull();
 		expect(kitsuLocalDay("nope")).toBeNull();
