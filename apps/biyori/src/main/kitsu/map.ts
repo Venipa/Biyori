@@ -1,0 +1,390 @@
+import { z } from "zod";
+import { stringifyMediaTitles } from "../../lib/anime-titles";
+import type { AnilistMediaCardCached } from "../../lib/schemas/anilist-media-card";
+import type { TitleLanguage } from "../../lib/schemas/app-settings";
+import type { RelatedMedia } from "../../lib/schemas/related-media";
+import type { AnilistSeasonName } from "../../lib/schemas/seasons";
+import type { ListStatus } from "../../shared/list";
+import { isAdultMedia, pickTitle } from "../anilist/map";
+import type { AnimeInsert, ListEntryInsert } from "../db/types";
+import type { EntryPatch } from "../providers/types";
+
+/** Every anime attribute the unified anime row and discover cards use. */
+export const KITSU_ANIME_FIELDS =
+	"canonicalTitle,titles,abbreviatedTitles,description,synopsis,averageRating,userCount,popularityRank,ratingRank,startDate,endDate,nextRelease,ageRating,subtype,status,posterImage,coverImage,episodeCount,episodeLength,nsfw,youtubeVideoId";
+export const KITSU_ENTRY_FIELDS = "status,progress,reconsuming,reconsumeCount,notes,private,ratingTwenty,startedAt,finishedAt,progressedAt,updatedAt,anime";
+
+const refSchema = z.object({ type: z.string(), id: z.string() });
+
+const resourceSchema = z.object({
+	id: z.string(),
+	type: z.string(),
+	attributes: z.record(z.string(), z.unknown()).optional(),
+	relationships: z
+		.record(
+			z.string(),
+			z.object({
+				data: z
+					.union([refSchema, z.array(refSchema)])
+					.nullable()
+					.optional(),
+			}),
+		)
+		.optional(),
+});
+
+export type KitsuResource = z.infer<typeof resourceSchema>;
+
+/** One JSON:API document: `data` plus side-loaded `included` and the next page link. */
+export const kitsuDocSchema = z.object({
+	data: z.union([resourceSchema, z.array(resourceSchema)]),
+	included: z.array(resourceSchema).optional(),
+	links: z.object({ next: z.string().nullable().optional() }).optional(),
+});
+
+export type KitsuDoc = z.infer<typeof kitsuDocSchema>;
+
+export function docList(doc: KitsuDoc): KitsuResource[] {
+	return Array.isArray(doc.data) ? doc.data : [doc.data];
+}
+
+const imageSchema = z
+	.object({ tiny: z.string().nullish(), small: z.string().nullish(), medium: z.string().nullish(), large: z.string().nullish(), original: z.string().nullish() })
+	.nullish();
+
+const animeAttributesSchema = z.object({
+	canonicalTitle: z.string().nullish(),
+	titles: z.record(z.string(), z.string().nullish()).nullish(),
+	abbreviatedTitles: z.array(z.string()).nullish(),
+	description: z.string().nullish(),
+	synopsis: z.string().nullish(),
+	averageRating: z.string().nullish(),
+	userCount: z.number().nullish(),
+	popularityRank: z.number().nullish(),
+	ratingRank: z.number().nullish(),
+	startDate: z.string().nullish(),
+	endDate: z.string().nullish(),
+	nextRelease: z.string().nullish(),
+	ageRating: z.string().nullish(),
+	subtype: z.string().nullish(),
+	status: z.string().nullish(),
+	posterImage: imageSchema,
+	coverImage: imageSchema,
+	episodeCount: z.number().nullish(),
+	episodeLength: z.number().nullish(),
+	nsfw: z.boolean().nullish(),
+	youtubeVideoId: z.string().nullish(),
+});
+
+export type KitsuAnime = z.infer<typeof animeAttributesSchema> & { id: number; genres: string[] };
+
+const entryAttributesSchema = z.object({
+	status: z.enum(["current", "planned", "completed", "on_hold", "dropped"]).nullish(),
+	progress: z.number().nullish(),
+	reconsuming: z.boolean().nullish(),
+	reconsumeCount: z.number().nullish(),
+	notes: z.string().nullish(),
+	private: z.boolean().nullish(),
+	ratingTwenty: z.number().nullish(),
+	startedAt: z.string().nullish(),
+	finishedAt: z.string().nullish(),
+	progressedAt: z.string().nullish(),
+	updatedAt: z.string().nullish(),
+});
+
+export type KitsuEntryAttributes = z.infer<typeof entryAttributesSchema>;
+
+const userAttributesSchema = z.object({ name: z.string().nullish(), avatar: imageSchema });
+
+export type KitsuUser = { id: number; name: string; avatarUrl: string };
+
+export function toKitsuUser(resource: KitsuResource): KitsuUser {
+	const attributes = userAttributesSchema.parse(resource.attributes ?? {});
+	const avatar = attributes.avatar;
+	return { id: Number(resource.id), name: attributes.name ?? "", avatarUrl: avatar?.medium ?? avatar?.small ?? avatar?.original ?? "" };
+}
+
+function refs(resource: KitsuResource, name: string): z.infer<typeof refSchema>[] {
+	const data = resource.relationships?.[name]?.data;
+	return data ? (Array.isArray(data) ? data : [data]) : [];
+}
+
+function findIncluded(included: KitsuResource[] | undefined, ref: { type: string; id: string }): KitsuResource | undefined {
+	return included?.find((item) => item.type === ref.type && item.id === ref.id);
+}
+
+/** Anime with genres from side-loaded `categories` (empty when not included). */
+export function toKitsuAnime(resource: KitsuResource, included?: KitsuResource[]): KitsuAnime {
+	const genres = refs(resource, "categories").flatMap((ref) => {
+		const title = findIncluded(included, ref)?.attributes?.title;
+		return typeof title === "string" ? [title] : [];
+	});
+	return { ...animeAttributesSchema.parse(resource.attributes ?? {}), id: Number(resource.id), genres };
+}
+
+export function mapKitsuStatus(status: KitsuEntryAttributes["status"]): ListStatus {
+	switch (status) {
+		case "completed":
+			return "Completed";
+		case "on_hold":
+			return "On hold";
+		case "dropped":
+			return "Dropped";
+		case "planned":
+			return "Plan to watch";
+		default:
+			return "Currently watching";
+	}
+}
+
+/** Rewatching is `current` + `reconsuming` on Kitsu. */
+export function toKitsuStatus(status: ListStatus, rewatching: boolean): NonNullable<KitsuEntryAttributes["status"]> {
+	if (rewatching) {
+		return "current";
+	}
+	switch (status) {
+		case "Completed":
+			return "completed";
+		case "On hold":
+			return "on_hold";
+		case "Dropped":
+			return "dropped";
+		case "Plan to watch":
+			return "planned";
+		default:
+			return "current";
+	}
+}
+
+/** app 0-100 -> Kitsu ratingTwenty (2-20, null = unrated) */
+export function toRatingTwenty(score: number | null): number | null {
+	return score ? Math.min(20, Math.max(2, Math.round(score / 5))) : null;
+}
+
+export function fromRatingTwenty(rating: number | null | undefined): number | null {
+	return rating ? rating * 5 : null;
+}
+
+/** Kitsu dates are timestamps; the list keeps the user's local day. */
+export function kitsuLocalDay(value: string | null | undefined): string | null {
+	if (!value) {
+		return null;
+	}
+	const date = new Date(value);
+	if (Number.isNaN(date.getTime())) {
+		return null;
+	}
+	return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+}
+
+/** Local noon, so the day survives a server that keeps only the UTC date. */
+export function toKitsuDate(day: string | null): string | null {
+	const match = day ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(day) : null;
+	return match ? new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]), 12).toISOString() : null;
+}
+
+export function kitsuListEntryRow(animeId: number, entryId: string, entry: KitsuEntryAttributes): ListEntryInsert & { animeId: number } {
+	const started = kitsuLocalDay(entry.startedAt);
+	const completed = kitsuLocalDay(entry.finishedAt);
+	const updated = entry.progressedAt ?? entry.updatedAt;
+	return {
+		animeId,
+		status: mapKitsuStatus(entry.status),
+		episodesWatched: entry.progress ?? 0,
+		score: fromRatingTwenty(entry.ratingTwenty),
+		started,
+		completed,
+		lastUpdated: updated ? new Date(updated).toISOString() : new Date().toISOString(),
+		timesRewatched: entry.reconsumeCount ?? 0,
+		rewatching: entry.reconsuming ? 1 : 0,
+		notes: entry.notes ?? "",
+		dateStarted: started,
+		dateCompleted: completed,
+		remoteEntryId: Number(entryId),
+		private: entry.private ? 1 : 0,
+	};
+}
+
+export function parseKitsuEntry(resource: KitsuResource): KitsuEntryAttributes {
+	return entryAttributesSchema.parse(resource.attributes ?? {});
+}
+
+export function kitsuEntryAnimeId(resource: KitsuResource): number | null {
+	const ref = refs(resource, "anime")[0];
+	return ref ? Number(ref.id) : null;
+}
+
+/** PATCH/POST attributes; patch.score is 0-100. */
+export function kitsuEntryAttributes(patch: EntryPatch) {
+	return {
+		status: toKitsuStatus(patch.status, patch.rewatching),
+		progress: patch.progress,
+		reconsuming: patch.rewatching,
+		reconsumeCount: patch.timesRewatched,
+		notes: patch.notes,
+		ratingTwenty: toRatingTwenty(patch.score),
+		startedAt: toKitsuDate(patch.dateStarted),
+		finishedAt: toKitsuDate(patch.dateCompleted),
+	};
+}
+
+const SEASON_BY_MONTH: AnilistSeasonName[] = ["WINTER", "WINTER", "SPRING", "SPRING", "SPRING", "SUMMER", "SUMMER", "SUMMER", "FALL", "FALL", "FALL", "WINTER"];
+
+/** Kitsu's own split (checked against filter[season]): Dec-Feb is winter of the next year. */
+export function kitsuSeason(startDate: string | null | undefined): { season: AnilistSeasonName; year: number } | null {
+	const match = startDate ? /^(\d{4})-(\d{2})/.exec(startDate) : null;
+	if (!match) {
+		return null;
+	}
+	const month = Number(match[2]);
+	return { season: SEASON_BY_MONTH[month - 1] ?? "WINTER", year: Number(match[1]) + (month === 12 ? 1 : 0) };
+}
+
+function mapKitsuFormat(subtype: string | null | undefined): string {
+	switch (subtype) {
+		case "movie":
+			return "Movie";
+		case "OVA":
+			return "OVA";
+		case "ONA":
+			return "ONA";
+		case "special":
+			return "Special";
+		case "music":
+			return "Music";
+		default:
+			return "TV";
+	}
+}
+
+function mapKitsuAiringStatus(status: string | null | undefined): string {
+	switch (status) {
+		case "current":
+			return "Currently airing";
+		case "upcoming":
+		case "unreleased":
+		case "tba":
+			return "Not yet released";
+		default:
+			return "Finished airing";
+	}
+}
+
+function kitsuTitles(anime: KitsuAnime) {
+	const titles = anime.titles ?? {};
+	return { romaji: titles.en_jp ?? anime.canonicalTitle ?? "", english: titles.en ?? titles.en_us ?? "", native: titles.ja_jp ?? "" };
+}
+
+function averageScore(anime: KitsuAnime): number {
+	const value = Math.round(Number(anime.averageRating ?? 0));
+	return Number.isFinite(value) ? value : 0;
+}
+
+function isAdult(anime: KitsuAnime): boolean {
+	return isAdultMedia(anime.ageRating === "R18" || anime.nsfw === true, anime.genres);
+}
+
+function posterUrl(anime: KitsuAnime): string {
+	return anime.posterImage?.large ?? anime.posterImage?.medium ?? "";
+}
+
+function bannerUrl(anime: KitsuAnime): string {
+	return anime.coverImage?.large ?? anime.coverImage?.original ?? "";
+}
+
+function isoOrNull(value: string | null | undefined): string | null {
+	const date = value ? new Date(value) : null;
+	return date && !Number.isNaN(date.getTime()) ? date.toISOString() : null;
+}
+
+export function toKitsuAnimeRow(anime: KitsuAnime, titleLanguage: TitleLanguage): AnimeInsert & { id: number } {
+	const titles = kitsuTitles(anime);
+	const season = kitsuSeason(anime.startDate);
+	return {
+		id: anime.id,
+		title: pickTitle(titles, titleLanguage),
+		titles: stringifyMediaTitles(titles, anime.abbreviatedTitles ?? []),
+		type: mapKitsuFormat(anime.subtype),
+		episodes: anime.episodeCount ?? 0,
+		durationMinutes: anime.episodeLength ?? 0,
+		averageScore: averageScore(anime),
+		popularity: anime.userCount ?? 0,
+		isAdult: isAdult(anime) ? 1 : 0,
+		ratedRank: anime.ratingRank ?? null,
+		popularRank: anime.popularityRank ?? null,
+		season: season ? `${season.season.charAt(0)}${season.season.slice(1).toLowerCase()} ${season.year}` : "",
+		airingStatus: mapKitsuAiringStatus(anime.status),
+		genres: JSON.stringify(anime.genres),
+		tags: "[]",
+		producers: "[]",
+		synopsis: anime.description ?? anime.synopsis ?? "",
+		nextAiringAt: isoOrNull(anime.nextRelease),
+		broadcast: null,
+		startDate: anime.startDate ?? null,
+		endDate: anime.endDate ?? null,
+		coverUrl: posterUrl(anime),
+		bannerUrl: bannerUrl(anime),
+	};
+}
+
+export function toKitsuCard(anime: KitsuAnime): AnilistMediaCardCached {
+	const season = kitsuSeason(anime.startDate);
+	return {
+		id: anime.id,
+		titles: kitsuTitles(anime),
+		coverUrl: posterUrl(anime),
+		bannerUrl: bannerUrl(anime),
+		episodes: anime.episodeCount ?? 0,
+		format: mapKitsuFormat(anime.subtype),
+		status: mapKitsuAiringStatus(anime.status),
+		season: season?.season ?? "",
+		seasonYear: season?.year ?? null,
+		averageScore: averageScore(anime),
+		popularity: anime.userCount ?? 0,
+		genres: anime.genres,
+		tags: [],
+		ratedRank: anime.ratingRank ?? null,
+		popularRank: anime.popularityRank ?? null,
+		producers: [],
+		synopsis: anime.description ?? anime.synopsis ?? "",
+		startDate: anime.startDate ?? null,
+		endDate: anime.endDate ?? null,
+		trailerId: anime.youtubeVideoId ?? null,
+		isAdult: isAdult(anime),
+	};
+}
+
+const RELATION_TYPE: Record<string, string> = {
+	parent_story: "PARENT",
+	full_story: "PARENT",
+	spinoff: "SPIN_OFF",
+	alternative_setting: "ALTERNATIVE",
+	alternative_version: "ALTERNATIVE",
+};
+
+/** Related titles from side-loaded `mediaRelationships.destination`. */
+export function toKitsuRelated(resource: KitsuResource, included: KitsuResource[] | undefined): RelatedMedia[] {
+	return refs(resource, "mediaRelationships").flatMap((ref) => {
+		const relation = findIncluded(included, ref);
+		const role = relation?.attributes?.role;
+		const target = relation ? refs(relation, "destination")[0] : undefined;
+		if (!relation || typeof role !== "string" || !target || (target.type !== "anime" && target.type !== "manga")) {
+			return [];
+		}
+		const destination = findIncluded(included, target);
+		const attributes = animeAttributesSchema.safeParse(destination?.attributes ?? {});
+		const media = attributes.success ? attributes.data : {};
+		return [
+			{
+				id: Number(target.id),
+				mediaType: target.type === "anime" ? ("ANIME" as const) : ("MANGA" as const),
+				relationType: RELATION_TYPE[role] ?? role.toUpperCase(),
+				title: media.canonicalTitle ?? "",
+				coverUrl: media.posterImage?.large ?? media.posterImage?.medium ?? "",
+				format: target.type === "anime" ? mapKitsuFormat(media.subtype) : "",
+				episodes: media.episodeCount ?? 0,
+				chapters: null,
+			},
+		];
+	});
+}
