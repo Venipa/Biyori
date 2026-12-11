@@ -620,6 +620,8 @@ declare module "i18next" {
 						rssCheck: string;
 						rssSearch: string;
 						searchHint: string;
+						flareSolverr: string;
+						flareSolverrHint: string;
 						automationTitle: string;
 						checkAuto: string;
 						interval: string;

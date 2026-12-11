@@ -11,7 +11,6 @@ import { fillTorrentSearchUrl, torrentSearchUrlForFeed } from "../lib/torrent-fe
 import { completeActivity, pushNotice } from "./activity";
 import type { DatabaseClient } from "./db";
 import { appSetting, episodeFile, torrentArchive } from "./db/schema";
-import { trackedFetch } from "./http-stats";
 import { appFeedDir } from "./lib/app-paths";
 import { safeFileStem } from "./lib/file";
 import { isTorrentLink } from "./lib/open-guard";
@@ -28,6 +27,7 @@ import {
 	type TorrentFilterItem,
 	type TorrentFilterSubject,
 } from "./torrents/filter";
+import { fetchPastCloudflare } from "./torrents/flaresolverr";
 import { parseRssItems } from "./torrents/rss";
 import { isTorrentPayload } from "./torrents/torrent-payload";
 import { type ParsedTorrentRow, torrentRowsFromHits } from "./torrents/torrent-rows";
@@ -322,9 +322,7 @@ async function openTorrent(link: string, title: string, settings: AppSettings, m
 		return;
 	}
 	if (!useMagnet && link.startsWith("http")) {
-		const response = await trackedFetch(link, {
-			headers: { Accept: "application/x-bittorrent, */*" },
-		});
+		const response = await fetchPastCloudflare(link, { headers: { Accept: "application/x-bittorrent, */*" } }, settings.torrentFlareSolverrUrl);
 		if (!response.ok) {
 			throw new Error(`Torrent download failed (${response.status})`);
 		}
@@ -363,7 +361,7 @@ async function ingestFeed(database: DatabaseClient, feedUrl: string, force: bool
 	if (Date.now() < blockedUntil) {
 		throw new Error(`RSS feed rate limited until ${new Date(blockedUntil).toLocaleTimeString()}`);
 	}
-	const response = await trackedFetch(feedUrl);
+	const response = await fetchPastCloudflare(feedUrl, undefined, settings.torrentFlareSolverrUrl);
 	writeStamp(database, FEED_FETCHED_KEY, Date.now());
 	if (isRateLimited(response.status)) {
 		const until = Date.now() + backoffMs(response.headers.get("retry-after"), Date.now());

@@ -63,6 +63,7 @@ export function TorrentsGeneralPanel() {
 	const appCustomId = useId();
 	const appPathId = useId();
 	const downloadDirId = useId();
+	const flareId = useId();
 	const { form } = useSettingsForm();
 
 	return (
@@ -102,6 +103,14 @@ export function TorrentsGeneralPanel() {
 						</Field>
 					)}
 				</form.Field>
+				<Field>
+					<FieldLabel htmlFor={flareId}>{t("settings.torrents.flareSolverr")}</FieldLabel>
+					<InputGroup>
+						<form.Field name='torrentFlareSolverrUrl'>{(field) => <InputGroupInput id={flareId} placeholder='http://localhost:8191' {...textInputProps(field)} />}</form.Field>
+					</InputGroup>
+					<FieldDescription>{t("settings.torrents.flareSolverrHint")}</FieldDescription>
+					<SettingsFieldError name='torrentFlareSolverrUrl' />
+				</Field>
 			</SettingsSectionCard>
 			<SettingsSectionCard title={t("settings.torrents.automationTitle")}>
 				<SettingsCheckbox name='checkTorrentsAutomatically' id={checkId} label={t("settings.torrents.checkAuto")} />

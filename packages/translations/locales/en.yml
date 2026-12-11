@@ -570,6 +570,8 @@ settings:
     rssCheck: RSS feed for checking new releases
     rssSearch: RSS feed for searching a title
     searchHint: Use %title% as the search string.
+    flareSolverr: FlareSolverr URL
+    flareSolverrHint: Only needed when a feed is behind a bot check (DDoS-Guard, Cloudflare). Leave empty to turn off.
     automationTitle: Automation
     checkAuto: Check new torrents automatically
     interval: Interval
