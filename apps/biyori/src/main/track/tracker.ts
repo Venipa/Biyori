@@ -398,6 +398,11 @@ async function runTick(): Promise<void> {
 	const remaining = appliedFingerprint === applyKey ? 0 : Math.max(0, Math.ceil(settings.recognitionDelaySeconds - delayElapsedSeconds));
 
 	if (match && episode != null && remaining === 0 && appliedFingerprint !== applyKey && !pending) {
+		// the file may have been playing for hours: a sync or another device can have moved progress since the match was read
+		const held = pendingExit?.animeId === match.id && pendingExit.episode === episode;
+		if (!held) {
+			match = (await reloadMatch(match.id)) ?? match;
+		}
 		if (!canApplyProgress(match, episode, settings)) {
 			appliedFingerprint = applyKey;
 			if (!(match.episodes > 0 && episode > match.episodes)) {
@@ -457,7 +462,7 @@ export async function confirmPendingUpdate(): Promise<void> {
 	if (!db || !pending) {
 		return;
 	}
-	const match = snapshot.match;
+	const match = (snapshot.match && (await reloadMatch(snapshot.match.id))) || snapshot.match;
 	let nextMatch = match;
 	if (match && match.id === pending.animeId) {
 		nextMatch = await applyProgress(match, pending.episode);

@@ -1,46 +1,35 @@
-import { readFileSync, writeFileSync } from "node:fs";
+import { rmSync } from "node:fs";
 import { join } from "node:path";
 import { appRootDir } from "../lib/app-paths";
 
 const MAX_KEYS = 80;
 
+// memory only: a persisted key would swallow a rewatch or a manual progress decrease; canApplyProgress stops duplicate writes after a restart
 let keys: string[] = [];
-let loaded = false;
+let legacyRemoved = false;
 
-function filePath(): string {
-	return join(appRootDir(), "applied-playback.json");
-}
-
-function load(): void {
-	if (loaded) {
+function removeLegacyFile(): void {
+	if (legacyRemoved) {
 		return;
 	}
-	loaded = true;
+	legacyRemoved = true;
 	try {
-		const parsed = JSON.parse(readFileSync(filePath(), "utf8")) as unknown;
-		if (Array.isArray(parsed)) {
-			keys = parsed.filter((item): item is string => typeof item === "string").slice(-MAX_KEYS);
-		}
+		rmSync(join(appRootDir(), "applied-playback.json"), { force: true });
 	} catch {
-		keys = [];
+		/* best effort */
 	}
 }
 
 export function wasPlaybackApplied(key: string): boolean {
-	load();
+	removeLegacyFile();
 	return keys.includes(key);
 }
 
 export function rememberPlaybackApplied(key: string): void {
-	load();
+	removeLegacyFile();
 	keys = keys.filter((item) => item !== key);
 	keys.push(key);
 	if (keys.length > MAX_KEYS) {
 		keys = keys.slice(-MAX_KEYS);
-	}
-	try {
-		writeFileSync(filePath(), JSON.stringify(keys));
-	} catch {
-		/* ignore disk errors; in-memory skip still holds for this session */
 	}
 }
