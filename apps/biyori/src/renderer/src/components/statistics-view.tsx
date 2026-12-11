@@ -243,7 +243,7 @@ function ScoreColumns({ buckets }: { buckets: { score: number; count: number; ra
 		<div className='flex h-36 items-end gap-1.5'>
 			{buckets.map((bucket) => (
 				<div key={bucket.score} className='flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1'>
-					<span className='text-[10px] tabular-nums text-muted-foreground'>{bucket.count > 0 ? bucket.count : ""}</span>
+					<span className='text-[0.625rem] tabular-nums text-muted-foreground'>{bucket.count > 0 ? bucket.count : ""}</span>
 					<div
 						role='img'
 						aria-label={t("statistics.scoreBucket", { score: bucket.score, count: bucket.count })}
@@ -270,7 +270,7 @@ function StatusDonut({ items }: { items?: StatBar[] | null }): ReactElement {
 				style={{ background: pieBackground(slices) }}>
 				<div className='flex size-[72%] flex-col items-center justify-center rounded-full bg-card'>
 					<span className='text-lg font-semibold tabular-nums'>{total}</span>
-					<span className='text-[10px] text-muted-foreground'>{t("statistics.total")}</span>
+					<span className='text-[0.625rem] text-muted-foreground'>{t("statistics.total")}</span>
 				</div>
 			</div>
 			<ul className='flex min-w-40 flex-1 flex-col gap-1.5 text-sm'>

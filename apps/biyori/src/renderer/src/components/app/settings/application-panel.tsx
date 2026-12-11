@@ -24,6 +24,9 @@ const UI_ZOOM_OPTIONS = [
 	{ value: "150", label: "150%" },
 ] as const;
 
+// shown in px, stored as rem of the 16px browser default
+const UI_FONT_SIZE_OPTIONS = [10, 11, 12, 13, 14, 15, 16].map((px) => ({ value: String(px / 16), label: `${px}px` }));
+
 function listStatusLabel(status: string): string {
 	switch (status) {
 		case "Currently watching":
@@ -62,6 +65,7 @@ export function ApplicationPanel() {
 	const uiLocaleId = useId();
 	const uiZoomId = useId();
 	const uiFontId = useId();
+	const uiFontSizeId = useId();
 	const defaultAddToListStatusId = useId();
 	const autostartId = useId();
 	const closeToTrayId = useId();
@@ -128,6 +132,21 @@ export function ApplicationPanel() {
 								id={uiFontId}
 								value={typeof field.state.value === "string" ? field.state.value : ""}
 								onValueChange={field.handleChange}
+								aria-invalid={!field.state.meta.isValid}
+							/>
+							<FieldError errors={field.state.meta.errors} />
+						</Field>
+					)}
+				</form.Field>
+				<form.Field name='uiFontSize'>
+					{(field) => (
+						<Field data-invalid={!field.state.meta.isValid || undefined}>
+							<FieldLabel htmlFor={uiFontSizeId}>{t("settings.application.fontSize")}</FieldLabel>
+							<SettingsSelect
+								id={uiFontSizeId}
+								value={String(typeof field.state.value === "number" ? field.state.value : 1)}
+								onValueChange={(value) => field.handleChange(Number(value))}
+								options={UI_FONT_SIZE_OPTIONS}
 								aria-invalid={!field.state.meta.isValid}
 							/>
 							<FieldError errors={field.state.meta.errors} />

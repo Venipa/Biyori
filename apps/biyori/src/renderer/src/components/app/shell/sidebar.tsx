@@ -46,7 +46,7 @@ function navItemProps(active: boolean) {
 function NavGroup({ label, children }: { label: string; children: ReactNode }) {
 	return (
 		<div className='flex flex-col gap-px'>
-			<p className='px-2.5 pt-3 pb-1 text-[11px] text-muted-foreground/80'>{label}</p>
+			<p className='px-2.5 pt-3 pb-1 text-[0.6875rem] text-muted-foreground/80'>{label}</p>
 			{children}
 		</div>
 	);
@@ -273,7 +273,13 @@ function AnimeListNavSection({ pathname }: { pathname: string }) {
 			{otherListStatuses.map((status) => {
 				const childActive = childTab === status;
 				return (
-					<Link key={status} to='/app/anime-list' search={{ tab: status }} {...navItemProps(childActive)} onClick={goToStatus} className={cn(navItemClass, "pl-8.5 text-[13px]")}>
+					<Link
+						key={status}
+						to='/app/anime-list'
+						search={{ tab: status }}
+						{...navItemProps(childActive)}
+						onClick={goToStatus}
+						className={cn(navItemClass, "pl-8.5 text-[0.8125rem]")}>
 						<span aria-hidden className={cn("size-1.5 shrink-0 rounded-full", otherStatusNav[status].dot)} />
 						<span className='flex-1 truncate'>{t(otherStatusNav[status].labelKey)}</span>
 						<NavCount value={countsQuery.data?.[status]} />
@@ -330,7 +336,7 @@ function SettingsNavItems({ pathname }: { pathname: string }) {
 							const href = settingsSectionHref(item.id, child.id);
 							const isActive = pathname === href;
 							return (
-								<Link key={child.id} to={href} {...navItemProps(isActive)} className={cn(rowClass, "pl-8.5 text-[13px]")}>
+								<Link key={child.id} to={href} {...navItemProps(isActive)} className={cn(rowClass, "pl-8.5 text-[0.8125rem]")}>
 									{isActive ? highlight("settings-nav-row") : null}
 									<span className='flex-1 truncate'>{childCopy(item.id, child.id).label}</span>
 								</Link>

@@ -104,7 +104,7 @@ export function AnimeSeriesInfo({ anime, className, compact = false }: AnimeSeri
 					<div className='flex flex-wrap gap-1'>
 						{altTitles.map((item) => (
 							<Badge key={`${item.language}:${item.title}`} variant='secondary' className='h-auto max-w-full whitespace-normal select-text'>
-								{item.language ? <span className='text-[10px] font-semibold tracking-wide text-muted-foreground uppercase'>{titleLanguageLabel(item.language)}</span> : null}
+								{item.language ? <span className='text-[0.625rem] font-semibold tracking-wide text-muted-foreground uppercase'>{titleLanguageLabel(item.language)}</span> : null}
 								<span className='select-text'>{item.title}</span>
 							</Badge>
 						))}

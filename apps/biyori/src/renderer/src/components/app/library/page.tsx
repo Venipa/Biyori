@@ -53,10 +53,10 @@ function FolderTile({ row, onOpen }: { row: RootFolderRow; onOpen: () => void })
 					row.status === "ignored" && "opacity-50",
 				)}>
 				{first ? <AnimeCover id={first.animeId} coverUrl={first.coverUrl} alt='' lazy className='size-full' /> : row.status === "ignored" ? null : <PlusIcon className='size-6' />}
-				<span className='absolute right-1.5 bottom-1.5 rounded-full bg-black/60 px-1.5 text-[11px] text-white tabular-nums'>{row.files}</span>
+				<span className='absolute right-1.5 bottom-1.5 rounded-full bg-black/60 px-1.5 text-[0.6875rem] text-white tabular-nums'>{row.files}</span>
 			</div>
 			<span className='mt-1.5 line-clamp-2 text-xs leading-snug'>{row.name}</span>
-			<span className={cn("w-full truncate text-[11px]", row.status === "unmatched" ? "text-amber-400" : "text-muted-foreground")}>{subtitle}</span>
+			<span className={cn("w-full truncate text-[0.6875rem]", row.status === "unmatched" ? "text-amber-400" : "text-muted-foreground")}>{subtitle}</span>
 		</button>
 	);
 }

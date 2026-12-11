@@ -99,6 +99,7 @@ export const settingsFieldNav: Record<string, { section: SettingsSectionId; chil
 	titleLanguage: { section: "application" },
 	uiZoom: { section: "application" },
 	uiFont: { section: "application" },
+	uiFontSize: { section: "application" },
 	uiLocale: { section: "application" },
 	defaultAddToListStatus: { section: "application" },
 	autostart: { section: "application" },

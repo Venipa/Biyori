@@ -679,7 +679,7 @@ function AnimeInfoBody({
 									onClick={() => {
 										void desktopRpc.request.openExternal({ url: link.url });
 									}}>
-									{link.icon ? link.icon : <span className='text-[10px] font-semibold'>{link.short}</span>}
+									{link.icon ? link.icon : <span className='text-[0.625rem] font-semibold'>{link.short}</span>}
 								</Button>
 							))}
 						</div>

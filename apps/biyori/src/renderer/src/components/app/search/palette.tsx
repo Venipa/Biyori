@@ -71,7 +71,7 @@ export function SearchPalette() {
 }
 
 function Kbd({ children }: { children: ReactNode }) {
-	return <kbd className='shrink-0 rounded border px-1 font-sans text-[10px] text-muted-foreground'>{children}</kbd>;
+	return <kbd className='shrink-0 rounded border px-1 font-sans text-[0.625rem] text-muted-foreground'>{children}</kbd>;
 }
 
 function PaletteBody() {
@@ -184,7 +184,7 @@ function PaletteBody() {
 					aria-expanded
 					aria-controls='search-options'
 					aria-activedescendant={options.length > 0 ? `search-option-${activeIndex}` : undefined}
-					className='h-11 min-w-0 flex-1 bg-transparent text-[15px] outline-none placeholder:text-muted-foreground'
+					className='h-11 min-w-0 flex-1 bg-transparent text-[0.9375rem] outline-none placeholder:text-muted-foreground'
 					onKeyDown={(event) => {
 						if (event.key === "ArrowDown" || event.key === "ArrowUp") {
 							event.preventDefault();
@@ -279,7 +279,7 @@ function PaletteBody() {
 					)}
 				</div>
 			</ScrollArea>
-			<div className='flex items-center gap-1.5 border-t bg-muted/30 px-3 py-2 text-[11px] text-muted-foreground'>
+			<div className='flex items-center gap-1.5 border-t bg-muted/30 px-3 py-2 text-[0.6875rem] text-muted-foreground'>
 				<Kbd>↑</Kbd>
 				<Kbd>↓</Kbd> {t("search.hintMove")} · <Kbd>↵</Kbd> {t("search.hintOpen")} · <Kbd>Ctrl ↵</Kbd> {t("search.hintAll")}
 			</div>
@@ -288,11 +288,11 @@ function PaletteBody() {
 }
 
 function Section({ title }: { title: string }) {
-	return <p className='px-2 pt-2 pb-1 text-[11px] text-muted-foreground'>{title}</p>;
+	return <p className='px-2 pt-2 pb-1 text-[0.6875rem] text-muted-foreground'>{title}</p>;
 }
 
 function Badge({ children }: { children: ReactNode }) {
-	return <span className='shrink-0 rounded-full border px-2 py-px text-[11px] whitespace-nowrap text-muted-foreground'>{children}</span>;
+	return <span className='shrink-0 rounded-full border px-2 py-px text-[0.6875rem] whitespace-nowrap text-muted-foreground'>{children}</span>;
 }
 
 function Hit({ id, coverUrl, title, meta }: { id: number; coverUrl?: string | null; title: string; meta: Array<string | null | undefined> }) {

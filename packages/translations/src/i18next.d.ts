@@ -516,6 +516,7 @@ declare module "i18next" {
 						languageToBeAdded: string;
 						zoom: string;
 						font: string;
+						fontSize: string;
 						fontSystemDefault: string;
 						fontSearch: string;
 						fontLoading: string;

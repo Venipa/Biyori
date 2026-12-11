@@ -80,7 +80,7 @@ function SeasonCardImpl(props: SeasonCardProps) {
 						<div className='relative aspect-2/3 w-full'>
 							<AnimeCover id={item.id} coverUrl={item.coverUrl || undefined} alt='' className='size-full' lazy />
 							{inList ? (
-								<span className='absolute top-1.5 left-1.5 max-w-[calc(100%-0.75rem)] truncate rounded bg-black/55 px-1.5 py-0.5 text-[10px] font-medium text-white backdrop-blur-sm'>
+								<span className='absolute top-1.5 left-1.5 max-w-[calc(100%-0.75rem)] truncate rounded bg-black/55 px-1.5 py-0.5 text-[0.625rem] font-medium text-white backdrop-blur-sm'>
 									{listStatusLabel(listStatus)}
 								</span>
 							) : null}
@@ -90,7 +90,7 @@ function SeasonCardImpl(props: SeasonCardProps) {
 						</div>
 						<div className='flex h-[52px] min-w-0 flex-col gap-0.5 bg-card px-2 py-1.5 text-left'>
 							<span className='line-clamp-2 min-h-8 text-xs leading-4 font-medium'>{item.title}</span>
-							<span className='truncate text-[11px] text-muted-foreground tabular-nums'>{imageFooterText(item, sortBy)}</span>
+							<span className='truncate text-[0.6875rem] text-muted-foreground tabular-nums'>{imageFooterText(item, sortBy)}</span>
 						</div>
 					</>
 				) : (
@@ -108,7 +108,7 @@ function SeasonCardImpl(props: SeasonCardProps) {
 							<AnimeCover id={item.id} coverUrl={item.coverUrl || undefined} alt='' className='size-full' lazy />
 							<div className='absolute inset-x-0 bottom-1.5 flex justify-center px-1'>
 								{inList ? (
-									<span className='max-w-full truncate rounded-full bg-black/60 px-2 py-0.5 text-[11px] font-medium text-white backdrop-blur-sm'>
+									<span className='max-w-full truncate rounded-full bg-black/60 px-2 py-0.5 text-[0.6875rem] font-medium text-white backdrop-blur-sm'>
 										{listStatusLabel(listStatus)}
 									</span>
 								) : (
@@ -116,7 +116,7 @@ function SeasonCardImpl(props: SeasonCardProps) {
 									<button
 										type='button'
 										disabled={adding}
-										className='pointer-events-none flex items-center gap-1 rounded-full bg-black/60 px-2 py-0.5 text-[11px] font-medium text-white opacity-0 backdrop-blur-sm transition-opacity duration-150 group-hover:pointer-events-auto group-hover:opacity-100 hover:bg-black/75 focus-visible:pointer-events-auto focus-visible:opacity-100 disabled:opacity-50 motion-reduce:transition-none'
+										className='pointer-events-none flex items-center gap-1 rounded-full bg-black/60 px-2 py-0.5 text-[0.6875rem] font-medium text-white opacity-0 backdrop-blur-sm transition-opacity duration-150 group-hover:pointer-events-auto group-hover:opacity-100 hover:bg-black/75 focus-visible:pointer-events-auto focus-visible:opacity-100 disabled:opacity-50 motion-reduce:transition-none'
 										onClick={(event) => {
 											event.stopPropagation();
 											onAdd();
@@ -136,7 +136,7 @@ function SeasonCardImpl(props: SeasonCardProps) {
 							{item.genres.length > 0 ? (
 								<span className='flex shrink-0 gap-1 overflow-hidden'>
 									{item.genres.slice(0, 4).map((genre) => (
-										<span key={genre} className='shrink-0 rounded-full bg-muted/80 px-2 py-0.5 text-[11px] text-muted-foreground'>
+										<span key={genre} className='shrink-0 rounded-full bg-muted/80 px-2 py-0.5 text-[0.6875rem] text-muted-foreground'>
 											{genreLabel(genre)}
 										</span>
 									))}

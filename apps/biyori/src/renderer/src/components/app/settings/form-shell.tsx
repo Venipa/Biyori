@@ -1,12 +1,13 @@
 import { useStore } from "@tanstack/react-form";
 import { Outlet } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
+import { desktopRpc } from "@/desktop-rpc";
 import type { SettingsFormInput, SettingsFormValues } from "@/lib/schemas/app-settings";
 import { SettingsChrome } from "@/mainview/components/app/settings/chrome";
 import { SettingsFormContext, useSettingsFormApi } from "@/mainview/components/app/settings/settings-form-context";
 import { SettingsLeaveGuard } from "@/mainview/components/app/settings/settings-leave-guard";
 import { SettingsSaveBar } from "@/mainview/components/app/settings/settings-save-bar";
-import { applyAppFont } from "@/mainview/lib/app-font";
+import { applyAppFont, applyAppFontSize } from "@/mainview/lib/app-font";
 
 export function SettingsForm({ defaultValues: initialValues }: { defaultValues: SettingsFormInput | SettingsFormValues }) {
 	// held in state: useForm re-applies its options every render, so a prop/literal would undo reset(saved)
@@ -22,6 +23,23 @@ export function SettingsForm({ defaultValues: initialValues }: { defaultValues: 
 			applyAppFont(savedUiFont);
 		};
 	}, [uiFont, savedUiFont]);
+	const uiFontSize = Number(useStore(form.store, (state) => state.values.uiFontSize) ?? 1);
+	const savedUiFontSize = Number(defaultValues.uiFontSize ?? 1);
+	useEffect(() => {
+		applyAppFontSize(uiFontSize);
+		return () => {
+			applyAppFontSize(savedUiFontSize);
+		};
+	}, [uiFontSize, savedUiFontSize]);
+	const uiZoom = Number(useStore(form.store, (state) => state.values.uiZoom) ?? 100);
+	const savedUiZoom = Number(defaultValues.uiZoom ?? 100);
+	// zoom lives on the window (main process): preview it there, null drops the preview and returns to the saved zoom
+	useEffect(() => {
+		void desktopRpc.request.previewZoom({ percent: uiZoom === savedUiZoom ? null : uiZoom });
+		return () => {
+			void desktopRpc.request.previewZoom({ percent: null });
+		};
+	}, [uiZoom, savedUiZoom]);
 
 	return (
 		<SettingsFormContext

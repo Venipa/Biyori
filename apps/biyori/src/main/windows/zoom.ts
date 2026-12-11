@@ -10,7 +10,23 @@ export function uiZoomToFactor(percent: number): number {
 	return percent / 100;
 }
 
-function applyUiZoom(win: BrowserWindow, percent: number = loadAppSettings().uiZoom): void {
+/** Unsaved zoom shown while the settings form has a different value; focus/restore re-apply it instead of the saved one. */
+const previewZoom = new WeakMap<BrowserWindow, number>();
+
+function wantedZoom(win: BrowserWindow): number {
+	return previewZoom.get(win) ?? loadAppSettings().uiZoom;
+}
+
+export function setZoomPreview(win: BrowserWindow, percent: number | null): void {
+	if (percent === null) {
+		previewZoom.delete(win);
+	} else {
+		previewZoom.set(win, percent);
+	}
+	applyUiZoom(win);
+}
+
+function applyUiZoom(win: BrowserWindow, percent: number = wantedZoom(win)): void {
 	if (win.isDestroyed()) {
 		return;
 	}
@@ -26,7 +42,7 @@ function isZoomIdle(win: BrowserWindow): boolean {
 }
 
 function restoreUiZoom(win: BrowserWindow): void {
-	if (win.isDestroyed() || win.webContents.getZoomFactor() === uiZoomToFactor(loadAppSettings().uiZoom)) {
+	if (win.isDestroyed() || win.webContents.getZoomFactor() === uiZoomToFactor(wantedZoom(win))) {
 		return;
 	}
 	// setZoomFactor inside the focus event aborts Windows Alt-Tab activation.
@@ -49,6 +65,8 @@ export function startWindowZoomSync(forEach: (fn: (win: BrowserWindow) => void) 
 	settingsWatchStarted = true;
 	subscribeSettings((settings) => {
 		forEach((win) => {
+			// a save ends the preview
+			previewZoom.delete(win);
 			applyUiZoom(win, settings.uiZoom);
 		});
 	});

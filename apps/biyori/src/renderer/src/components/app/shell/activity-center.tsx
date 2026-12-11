@@ -56,7 +56,7 @@ function dayGroup(createdAt: string): "today" | "yesterday" | "earlier" {
 }
 
 function SectionLabel({ children }: { children: ReactNode }) {
-	return <p className='px-3 pt-2 pb-1 text-[10px] font-medium tracking-wide text-muted-foreground uppercase'>{children}</p>;
+	return <p className='px-3 pt-2 pb-1 text-[0.625rem] font-medium tracking-wide text-muted-foreground uppercase'>{children}</p>;
 }
 
 function ActivityRow({
@@ -88,7 +88,7 @@ function ActivityRow({
 					<p className={cn("min-w-0 flex-1 truncate text-xs", status === "error" ? "text-destructive" : "text-foreground")}>{title}</p>
 					{trailing ? trailing : <ActivityStatus status={status} />}
 					{createdAt ? (
-						<span className='relative shrink-0 text-[11px] text-muted-foreground'>
+						<span className='relative shrink-0 text-[0.6875rem] text-muted-foreground'>
 							<span className={onDismiss ? "group-hover:invisible" : undefined}>{formatTimeAgo(createdAt)}</span>
 							{/* overlaid so hover never changes row height */}
 							{onDismiss ? (
@@ -104,7 +104,7 @@ function ActivityRow({
 						</span>
 					) : null}
 				</div>
-				{subtitle ? <p className='truncate text-[11px] text-muted-foreground'>{subtitle}</p> : null}
+				{subtitle ? <p className='truncate text-[0.6875rem] text-muted-foreground'>{subtitle}</p> : null}
 			</div>
 		</div>
 	);
@@ -154,7 +154,7 @@ export function ActivityCenterPanel({
 						<div className='flex shrink-0 items-center gap-2 border-b px-3 py-2'>
 							<div className='flex min-w-0 flex-1 flex-col gap-0.5'>
 								<p className='truncate text-xs font-medium'>{t("shell.activity")}</p>
-								<p className='truncate text-[11px] text-muted-foreground'>{subtitle}</p>
+								<p className='truncate text-[0.6875rem] text-muted-foreground'>{subtitle}</p>
 							</div>
 							{items.length > 0 ? (
 								<Button variant='ghost' size='xs' onClick={() => onDismiss()}>

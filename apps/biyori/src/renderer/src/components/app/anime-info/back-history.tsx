@@ -47,7 +47,7 @@ export function AnimeInfoBackHistory({ history, onBackTo }: { history: AnimeInfo
 											</span>
 											<span className='min-w-0 flex-1'>
 												<span className='block truncate text-xs font-medium'>{title}</span>
-												{relation ? <span className='block truncate text-[10px] text-muted-foreground'>{relation}</span> : null}
+												{relation ? <span className='block truncate text-[0.625rem] text-muted-foreground'>{relation}</span> : null}
 											</span>
 										</button>
 									</li>

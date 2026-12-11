@@ -69,7 +69,7 @@ function PosterTileImpl<T extends PosterTileRow>({ row, selected, playing, onOpe
 			{row.nextAiringAt ? (
 				<span
 					className={cn(
-						"absolute top-1.5 left-1.5 truncate rounded bg-black/55 px-1.5 py-0.5 text-[10px] font-medium text-white backdrop-blur-sm",
+						"absolute top-1.5 left-1.5 truncate rounded bg-black/55 px-1.5 py-0.5 text-[0.625rem] font-medium text-white backdrop-blur-sm",
 						ready > 0 ? "max-w-[calc(100%-2.75rem)]" : "max-w-[calc(100%-0.75rem)]",
 					)}>
 					{t("list.tileNext", { episode: (row.lastAiredEpisode ?? 0) + 1, when: formatTimeAgo(row.nextAiringAt) })}
@@ -94,7 +94,7 @@ function PosterTileImpl<T extends PosterTileRow>({ row, selected, playing, onOpe
 				<span title={row.title} className={cn("line-clamp-4 text-xs leading-[15px] font-semibold", nextAvailable ? "text-primary" : "text-white")}>
 					{row.title}
 				</span>
-				<span className='max-w-full truncate text-[11px] leading-[15px] text-white/80 tabular-nums'>
+				<span className='max-w-full truncate text-[0.6875rem] leading-[15px] text-white/80 tabular-nums'>
 					{ready > 0 ? `${progress} · ${t("list.tileReady", { episode: ready })}` : progress}
 				</span>
 			</div>

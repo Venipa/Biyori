@@ -469,6 +469,7 @@ settings:
     languageToBeAdded: To be added
     zoom: Zoom
     font: Font
+    fontSize: Font size
     fontSystemDefault: System default
     fontSearch: Search fonts
     fontLoading: Loading fonts

@@ -144,11 +144,11 @@ function GuideRow(props: { item: SeasonItem; listStatus: ListStatus | null; onAd
 			<div className='flex w-14 shrink-0 flex-col items-center justify-center border-r border-dashed'>
 				{stamp ? (
 					<>
-						<span className='text-[10px] tracking-widest text-muted-foreground'>{stamp.month}</span>
+						<span className='text-[0.625rem] tracking-widest text-muted-foreground'>{stamp.month}</span>
 						<span className='text-lg leading-none font-medium tabular-nums'>{stamp.day}</span>
 					</>
 				) : (
-					<span className='text-[10px] tracking-widest text-muted-foreground'>{t("seasons.tba")}</span>
+					<span className='text-[0.625rem] tracking-widest text-muted-foreground'>{t("seasons.tba")}</span>
 				)}
 			</div>
 			<AnimeCover id={item.id} coverUrl={item.coverUrl || undefined} alt='' className='my-2 aspect-2/3 w-9 shrink-0 overflow-hidden rounded-sm bg-muted' lazy />
@@ -162,7 +162,7 @@ function GuideRow(props: { item: SeasonItem; listStatus: ListStatus | null; onAd
 			<ListOrAdd listStatus={listStatus} onAdd={onAdd} adding={adding} className='self-center' />
 			<div className='flex w-14 shrink-0 flex-col items-end justify-center self-center'>
 				<span className='text-sm font-medium tabular-nums'>{formatCommunityScore(item.averageScore)}</span>
-				<span className='text-[10px] tabular-nums text-muted-foreground'>{formatPopularityCompact(item.popularity)}</span>
+				<span className='text-[0.625rem] tabular-nums text-muted-foreground'>{formatPopularityCompact(item.popularity)}</span>
 			</div>
 		</div>
 	);

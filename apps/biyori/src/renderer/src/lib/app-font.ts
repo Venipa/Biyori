@@ -12,12 +12,26 @@ export function applyAppFont(name: string): void {
 	}
 }
 
+/** Sets the root font size in rem; 1 (16px) clears it. */
+export function applyAppFontSize(rem: number): void {
+	const style = document.documentElement.style;
+	if (rem === 1) {
+		style.removeProperty("font-size");
+	} else {
+		style.setProperty("font-size", `${rem}rem`);
+	}
+}
+
 export function useSyncAppFont(): void {
-	const font = trpc.settings.get.useQuery(undefined, { select: (settings) => settings.uiFont });
-	const value = font.data ?? "";
+	const settings = trpc.settings.get.useQuery(undefined, { select: (value) => ({ font: value.uiFont, size: value.uiFontSize }) });
+	const font = settings.data?.font ?? "";
+	const size = settings.data?.size ?? 1;
 	useEffect(() => {
-		applyAppFont(value);
-	}, [value]);
+		applyAppFont(font);
+	}, [font]);
+	useEffect(() => {
+		applyAppFontSize(size);
+	}, [size]);
 }
 
 type LocalFontsWindow = Window & { queryLocalFonts?: () => Promise<{ family: string }[]> };

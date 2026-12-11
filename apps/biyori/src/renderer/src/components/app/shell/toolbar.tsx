@@ -141,7 +141,7 @@ function AccountButton() {
 					<AccountAvatar
 						initials={initials}
 						avatarUrl={avatarUrl}
-						className='size-6 text-[11px] transition-shadow group-hover/button:ring-foreground/30 group-data-popup-open/button:ring-2 group-data-popup-open/button:ring-primary'
+						className='size-6 text-[0.6875rem] transition-shadow group-hover/button:ring-foreground/30 group-data-popup-open/button:ring-2 group-data-popup-open/button:ring-primary'
 					/>
 					{connected ? <span className='absolute -right-0.5 -bottom-0.5 size-2 rounded-full bg-emerald-500 ring-2 ring-background' /> : null}
 				</span>

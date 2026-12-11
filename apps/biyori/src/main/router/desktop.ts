@@ -15,6 +15,7 @@ import { t } from "../trpc";
 import { downloadAppUpdate, getUpdateState } from "../updater";
 import { windowManager } from "../windows";
 import { isHttpUrl } from "../windows/renderer-url";
+import { setZoomPreview } from "../windows/zoom";
 
 const BIYORI_FILE_FILTERS = [{ name: "Biyori", extensions: ["biyori"] }];
 
@@ -141,6 +142,13 @@ export const desktopRouter = t.router({
 				win.setEnabled(true);
 			}
 		});
+		return { ok: true as const };
+	}),
+	previewZoom: t.procedure.input(z.object({ percent: z.number().int().min(75).max(150).nullable() })).mutation(({ ctx, input }) => {
+		const win = ctx.getBrowserWindow();
+		if (win) {
+			setZoomPreview(win, input.percent);
+		}
 		return { ok: true as const };
 	}),
 	openExternal: t.procedure.input(z.object({ url: z.string().min(1) })).mutation(({ ctx, input }) => {

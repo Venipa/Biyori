@@ -119,6 +119,8 @@ export const appSettingsSchema = z.object({
 	uiZoom: z.coerce.number().int().min(75).max(150).default(100),
 	/** installed font family for the UI; "" = system default */
 	uiFont: z.string().max(200).default(""),
+	/** root font size in rem (settings show it as 10-16 px); every rem-based size scales with it */
+	uiFontSize: z.coerce.number().min(0.625).max(1).default(1),
 	uiLocale: z.preprocess(parseUiLocale, z.enum(UI_LOCALE_IDS)),
 	updateChannel: z.preprocess((value) => parseUpdateChannel(value), z.enum(["stable", "beta", "alpha"])),
 	fileSizeThreshold: z.coerce.number().int().min(0, "common.required"),
@@ -216,6 +218,7 @@ export const appSettingsDefaultValues: AppSettingsInput = {
 	uiTheme: "Default",
 	uiZoom: 100,
 	uiFont: "",
+	uiFontSize: 1,
 	uiLocale: "en",
 	updateChannel: "stable",
 	fileSizeThreshold: 10485760,

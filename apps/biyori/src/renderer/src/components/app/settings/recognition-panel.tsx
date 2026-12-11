@@ -591,7 +591,7 @@ function CustomEntryForm({
 function ExperimentalBadge({ hint }: { hint: string }) {
 	const { t } = useTranslation();
 	return (
-		<Badge variant='outline' size='sm' className='h-3.5 px-1 text-[10px] leading-none border-amber-500/40 bg-amber-500/10 text-amber-600 dark:text-amber-400' title={hint}>
+		<Badge variant='outline' size='sm' className='h-3.5 px-1 text-[0.625rem] leading-none border-amber-500/40 bg-amber-500/10 text-amber-600 dark:text-amber-400' title={hint}>
 			{t("settings.recognition.experimental")}
 		</Badge>
 	);
