@@ -5,12 +5,13 @@ import { ArrowRightIcon } from "lucide-react";
 import { LayoutGroup, motion } from "motion/react";
 import { useState } from "react";
 import { cn } from "@/lib/cn";
-import { type Feature, featureChapters, NEXT_RELEASE } from "@/lib/features";
+import { type Feature, featureChapters } from "@/lib/features";
+import { isUnreleased } from "@/lib/release-tag";
 import { useReducedAfterMount } from "./use-reduced";
 
-function Tag({ since }: { since?: string }) {
+function Tag({ since, latest }: { since?: string; latest?: string | null }) {
 	if (!since) return null;
-	const next = since === NEXT_RELEASE;
+	const next = isUnreleased(since, latest);
 	return (
 		<span
 			className={cn(
@@ -22,20 +23,20 @@ function Tag({ since }: { since?: string }) {
 	);
 }
 
-function Item({ item }: { item: Feature }) {
+function Item({ item, latest }: { item: Feature; latest?: string | null }) {
 	return (
 		<li className='flex items-start justify-between gap-3 py-3.5'>
 			<span className='min-w-0'>
 				<span className='block font-medium text-pretty'>{item.name}</span>
 				<span className='mt-0.5 block text-sm text-pretty text-ash'>{item.line}</span>
 			</span>
-			<Tag since={item.since} />
+			<Tag since={item.since} latest={latest} />
 		</li>
 	);
 }
 
 /** Pick 3C: chapter index (一 to 五) with a red marker that springs between chapters. All panels are in the markup; one is shown. */
-export function Features() {
+export function Features({ latest }: { latest?: string | null }) {
 	const [active, setActive] = useState(0);
 	const reduce = useReducedAfterMount();
 
@@ -99,7 +100,7 @@ export function Features() {
 						<h3 className='text-2xl font-semibold tracking-tight text-balance md:text-3xl'>{chapter.title}</h3>
 						<ul className='mt-4 divide-y divide-white/10 border-y border-white/10'>
 							{chapter.items.map((item) => (
-								<Item key={item.name} item={item} />
+								<Item key={item.name} item={item} latest={latest} />
 							))}
 						</ul>
 						<Link href={chapter.href} className='group mt-5 inline-flex items-center gap-2 text-sm font-medium text-ash transition-colors hover:text-ink'>

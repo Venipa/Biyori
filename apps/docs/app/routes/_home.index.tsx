@@ -149,7 +149,7 @@ function HomePage() {
 					</h2>
 					<p className='text-pretty text-ash md:pt-2 md:text-lg'>Tags show the release a feature shipped in. Next release means it is on master and not in a tagged build yet.</p>
 				</RevealBlock>
-				<Features />
+				<Features latest={releases.stable?.tag_name} />
 			</section>
 
 			<section id='download' className='mx-auto w-full max-w-6xl scroll-mt-24 px-4 pt-8 pb-28'>

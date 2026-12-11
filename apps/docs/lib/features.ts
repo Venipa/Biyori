@@ -3,7 +3,7 @@ import { docsRoute } from "./shared";
 export interface Feature {
 	name: string;
 	line: string;
-	/** Release tag it shipped in; "next" while it is on master but not in a tagged release. Older features have none. Edit when a release is cut. */
+	/** Release tag it ships in (for work on master: the upcoming tag). Shown as "Next release" until a release at or past it is published. Older features have none. */
 	since?: string;
 }
 
@@ -15,8 +15,6 @@ export interface FeatureChapter {
 	href: string;
 	items: Feature[];
 }
-
-export const NEXT_RELEASE = "next";
 
 export const featureChapters: FeatureChapter[] = [
 	{
