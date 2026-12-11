@@ -57,6 +57,14 @@ async function malAccessToken(force = false): Promise<string | null> {
 			writeMalAuth({ ...auth, ...next });
 			return next.accessToken;
 		})
+		.catch((error: unknown) => {
+			// invalid_grant: the refresh token is revoked or expired; drop it so the account shows as disconnected
+			if (error instanceof MalApiError && (error.status === 400 || error.status === 401)) {
+				writeMalAuth({ ...auth, accessToken: "", refreshToken: "", expiresAt: 0 });
+				throw new MalApiError("MyAnimeList login expired, connect the account again", 401);
+			}
+			throw error;
+		})
 		.finally(() => {
 			refreshing = null;
 		});

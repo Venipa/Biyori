@@ -3,6 +3,7 @@ import { logger } from "@biyori/logger";
 import { shell } from "electron";
 import { z } from "zod";
 import { trackedFetch } from "../http-stats";
+import { MalApiError } from "./client";
 
 const MAL_REDIRECT_URI = "biyori://mal/callback";
 const AUTHORIZE_URL = "https://myanimelist.net/v1/oauth2/authorize";
@@ -75,7 +76,7 @@ async function requestToken(form: Record<string, string>): Promise<MalTokens> {
 	});
 	const text = await response.text();
 	if (!response.ok) {
-		throw new Error(`MyAnimeList login failed (${response.status})`);
+		throw new MalApiError(`MyAnimeList login failed (${response.status})`, response.status);
 	}
 	const json = tokenResponseSchema.parse(JSON.parse(text));
 	return { accessToken: json.access_token, refreshToken: json.refresh_token, expiresAt: Date.now() + json.expires_in * 1000 };
