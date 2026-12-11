@@ -13,6 +13,7 @@ import { Button } from "@/mainview/components/ui/button";
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuTrigger } from "@/mainview/components/ui/dropdown-menu";
 import { ScrollArea } from "@/mainview/components/ui/scroll-area";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/mainview/components/ui/select";
+import { Spinner } from "@/mainview/components/ui/spinner";
 import { useAnimeInfoNav } from "@/mainview/lib/anime-info-nav";
 import { animeMatchesListFilter } from "@/mainview/lib/anime-list-filter";
 import { invalidateAnimeQueries } from "@/mainview/lib/invalidate-anime";
@@ -268,7 +269,7 @@ export function SeasonsPage() {
 					onClick={() => {
 						void refreshSeason();
 					}}>
-					<RefreshCwIcon className={busy ? "animate-spin" : undefined} />
+					{busy ? <Spinner size='sm' /> : <RefreshCwIcon />}
 				</Button>
 				<label className='ml-2 text-xs text-muted-foreground' htmlFor='season-group'>
 					{t("seasons.group")}

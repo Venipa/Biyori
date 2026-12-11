@@ -2,6 +2,7 @@ import { useTranslation } from "@biyori/translations/react";
 import { createFileRoute } from "@tanstack/react-router";
 import type { ReactElement } from "react";
 import { animeInfoSearchSchema } from "@/lib/schemas/anime-info-search";
+import { PanelBoundary } from "@/mainview/components/app/shared/panel-boundary";
 import { TorrentFeed } from "@/mainview/components/app/torrents/feed";
 import { CheckNewTorrentsButton, TorrentToolbar } from "@/mainview/components/app/torrents/toolbar";
 import { Empty, EmptyDescription, EmptyTitle } from "@/mainview/components/ui/empty";
@@ -55,7 +56,11 @@ function TorrentsPage(): ReactElement {
 					<EmptyDescription>{t("torrents.emptyDescription")}</EmptyDescription>
 				</Empty>
 			) : null}
-			{items.length > 0 ? <TorrentFeed key={items.map((item) => `${item.guid}:${item.state}`).join("|")} items={items} /> : null}
+			{items.length > 0 ? (
+				<PanelBoundary>
+					<TorrentFeed key={items.map((item) => `${item.guid}:${item.state}`).join("|")} items={items} />
+				</PanelBoundary>
+			) : null}
 		</div>
 	);
 }

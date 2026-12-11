@@ -3,6 +3,7 @@ import type { ReactElement } from "react";
 import { AnimeDeleteDialog } from "@/mainview/components/app/anime-info/delete-dialog";
 import { AppAnimeInfoDialog } from "@/mainview/components/app/anime-info/host";
 import { WatchConfirmDialog } from "@/mainview/components/app/confirm/watch-dialog";
+import { RouterError } from "@/mainview/components/app/shared/router-fallback";
 import { PageLoad } from "@/mainview/components/app/shell/page-load";
 import { AppSidebar } from "@/mainview/components/app/shell/sidebar";
 import { AppStatusBar } from "@/mainview/components/app/shell/status-bar";
@@ -12,6 +13,7 @@ import { trpc } from "@/mainview/trpc";
 
 export const Route = createFileRoute("/app")({
 	component: MainLayout,
+	errorComponent: RouterError,
 });
 
 function MainLayout(): ReactElement {

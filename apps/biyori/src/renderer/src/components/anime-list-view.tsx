@@ -514,7 +514,7 @@ export function AnimeListView({
 			}
 			return Boolean(
 				target.closest(
-					"input, textarea, select, [contenteditable=true], [data-slot=select-content], [data-slot=dropdown-menu-content], [data-slot=context-menu-content], [data-slot=alert-dialog-content]",
+					"input, textarea, select, [contenteditable=true], [data-slot=select-content], [data-slot=dropdown-menu-content], [data-slot=context-menu-content], [data-slot=alert-dialog-content], [data-slot=dialog-content], [data-slot=sheet-content]",
 				),
 			);
 		}

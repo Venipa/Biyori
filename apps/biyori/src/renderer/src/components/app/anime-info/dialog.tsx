@@ -27,6 +27,7 @@ import { AnimeScoreFields } from "@/mainview/components/app/anime-info/score-con
 import { AnimeInfoSheetPeek } from "@/mainview/components/app/anime-info/sheet-peek";
 import { AnimeStatusNotice } from "@/mainview/components/app/anime-info/status-notice";
 import { CategoryNav } from "@/mainview/components/app/shared/category-nav";
+import { PanelBoundary } from "@/mainview/components/app/shared/panel-boundary";
 import { SaveBar } from "@/mainview/components/app/shared/save-bar";
 import { useActiveService } from "@/mainview/components/app/shell/account-avatar";
 import { Badge } from "@/mainview/components/ui/badge";
@@ -152,18 +153,20 @@ export function AnimeInfoDialog({
 				}}>
 				<DialogTitle className='sr-only'>{anime?.title ?? t("anime.animeInformation")}</DialogTitle>
 				{anime ? (
-					<AnimeInfoBody
-						key={anime.id}
-						anime={anime}
-						infoTab={infoTab ?? "main"}
-						readOnly={!anime.onList}
-						history={history}
-						onBackTo={onBackTo}
-						onInfoTabChange={onInfoTabChange}
-						onAdded={(id) => {
-							onNavigate?.(id);
-						}}
-					/>
+					<PanelBoundary>
+						<AnimeInfoBody
+							key={anime.id}
+							anime={anime}
+							infoTab={infoTab ?? "main"}
+							readOnly={!anime.onList}
+							history={history}
+							onBackTo={onBackTo}
+							onInfoTabChange={onInfoTabChange}
+							onAdded={(id) => {
+								onNavigate?.(id);
+							}}
+						/>
+					</PanelBoundary>
 				) : null}
 
 				{!anime ? (
@@ -900,23 +903,30 @@ function AnimeInfoSaveBar({ animeId }: { animeId: number }) {
 						void form.handleSubmit({
 							onValid: async (data) => {
 								try {
-									await saveEntry.mutateAsync({
-										animeId,
-										status: data.status,
-										progress: data.progress,
-										notes: data.notes,
-										rewatching: data.rewatching,
-										score: data.score ?? null,
-										timesRewatched: data.timesRewatched,
-										dateStarted: data.dateStarted,
-										dateCompleted: data.dateCompleted,
-									});
-									await setLocal.mutateAsync({
-										id: animeId,
-										folder: data.folder,
-										fansub: data.fansub,
-										userSynonyms: data.userSynonyms,
-									});
+									// only edited fields: the tracker may have moved progress since the dialog opened
+									const dirty = new Set<string>(dirtyFields(values, defaultValues));
+									const has = (...keys: string[]) => keys.some((key) => dirty.has(key));
+									if (has("status", "progress", "notes", "rewatching", "score", "timesRewatched", "dateStarted", "dateCompleted")) {
+										await saveEntry.mutateAsync({
+											animeId,
+											...(has("status") && { status: data.status }),
+											...(has("progress") && { progress: data.progress }),
+											...(has("notes") && { notes: data.notes }),
+											...(has("rewatching") && { rewatching: data.rewatching }),
+											...(has("score") && { score: data.score ?? null }),
+											...(has("timesRewatched") && { timesRewatched: data.timesRewatched }),
+											...(has("dateStarted") && { dateStarted: data.dateStarted }),
+											...(has("dateCompleted") && { dateCompleted: data.dateCompleted }),
+										});
+									}
+									if (has("folder", "fansub", "userSynonyms")) {
+										await setLocal.mutateAsync({
+											id: animeId,
+											folder: data.folder,
+											fansub: data.fansub,
+											userSynonyms: data.userSynonyms,
+										});
+									}
 									resetTo({
 										...data,
 										dateStarted: data.dateStarted ?? "",

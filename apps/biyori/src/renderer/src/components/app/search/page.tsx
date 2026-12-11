@@ -176,25 +176,27 @@ export function SearchPage() {
 	return (
 		<div className='flex h-full min-h-0 flex-col'>
 			{searchTabs.length > 0 ? (
-				<div className='flex shrink-0 gap-1 overflow-x-auto border-b px-2 py-1' role='tablist' aria-label={t("search.recent", { service: serviceName })}>
-					{searchTabs.map((query) => {
-						const selected = currentQuery.toLowerCase() === query.toLowerCase();
-						return (
-							<Link
-								key={query}
-								to='/app/search'
-								search={{ q: query }}
-								role='tab'
-								aria-selected={selected}
-								className={cn(
-									"max-w-40 shrink-0 truncate rounded-md px-2 py-1 text-sm",
-									selected ? "bg-accent font-medium text-accent-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground",
-								)}>
-								{query}
-							</Link>
-						);
-					})}
-				</div>
+				<ScrollArea className='h-auto shrink-0 border-b'>
+					<div className='flex w-max min-w-full gap-1 px-2 py-1' role='tablist' aria-label={t("search.recent", { service: serviceName })}>
+						{searchTabs.map((query) => {
+							const selected = currentQuery.toLowerCase() === query.toLowerCase();
+							return (
+								<Link
+									key={query}
+									to='/app/search'
+									search={{ q: query }}
+									role='tab'
+									aria-selected={selected}
+									className={cn(
+										"max-w-40 shrink-0 truncate rounded-md px-2 py-1 text-sm",
+										selected ? "bg-accent font-medium text-accent-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground",
+									)}>
+									{query}
+								</Link>
+							);
+						})}
+					</div>
+				</ScrollArea>
 			) : null}
 			<div className='min-h-0 flex-1'>
 				<ContextMenu>

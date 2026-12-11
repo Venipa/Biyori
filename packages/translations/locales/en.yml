@@ -1392,3 +1392,11 @@ anime:
   relationSource: Source
   relationCompilation: Compilation
   relationContains: Contains
+reauth:
+  title: Sign in to {{service}} again
+  description: Your {{service}} session expired or its permission was revoked. Edits you made since then stay queued and are sent after you sign in.
+  signIn: Sign in
+  later: Later
+errorBoundary:
+  message: This part failed to render.
+  retry: Retry

@@ -4,8 +4,10 @@ import { ExternalLinkIcon, InfoIcon, LogOutIcon, RefreshCwIcon, SettingsIcon } f
 import { useState } from "react";
 import { profileInitials } from "@/lib/profile-initials";
 import { AccountAvatar, openServiceProfile, serviceLabel } from "@/mainview/components/app/shell/account-avatar";
+import { ReauthDialog } from "@/mainview/components/app/shell/reauth-dialog";
 import { Button } from "@/mainview/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/mainview/components/ui/dropdown-menu";
+import { Spinner } from "@/mainview/components/ui/spinner";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/mainview/components/ui/tooltip";
 import { toggleActivityPanel, useActivityPanelState } from "@/mainview/lib/activity-panel";
 import { useCheckForUpdates } from "@/mainview/lib/update-status";
@@ -181,7 +183,7 @@ function AccountButton() {
 				<DropdownMenuSeparator />
 				<DropdownMenuGroup>
 					<DropdownMenuItem disabled={checking} onClick={checkForUpdates}>
-						<RefreshCwIcon className={checking ? "animate-spin" : undefined} />
+						{checking ? <Spinner size='sm' /> : <RefreshCwIcon />}
 						{t("shell.checkForUpdates")}
 					</DropdownMenuItem>
 					<DropdownMenuItem
@@ -242,6 +244,7 @@ export function AppToolbar() {
 				</Tooltip>
 				<ActivityTitleButton />
 				<AccountButton />
+				<ReauthDialog />
 			</div>
 		</TooltipProvider>
 	);

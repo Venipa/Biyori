@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
 import { animeInfoSearchSchema, parseAnimeInfoId } from "@/lib/schemas/anime-info-search";
 import { AnimeListView, listStatusFallback } from "@/mainview/components/anime-list-view";
+import { PanelBoundary } from "@/mainview/components/app/shared/panel-boundary";
 import { useAnimeInfoNav, useAnimeInfoOpen } from "@/mainview/lib/anime-info-nav";
 import { animeListTabSchema } from "@/shared/list";
 
@@ -30,20 +31,22 @@ function AnimeListPage() {
 	const animeInfo = useAnimeInfoNav();
 
 	return (
-		<AnimeListView
-			tab={tab}
-			openAnimeId={openAnimeId}
-			onTabChange={(nextTab) => {
-				void navigate({
-					search: (prev) => ({
-						...prev,
-						tab: nextTab,
-					}),
-				});
-			}}
-			onOpenAnime={(openId, nextInfoTab) => {
-				animeInfo.open({ id: openId, infoTab: nextInfoTab });
-			}}
-		/>
+		<PanelBoundary>
+			<AnimeListView
+				tab={tab}
+				openAnimeId={openAnimeId}
+				onTabChange={(nextTab) => {
+					void navigate({
+						search: (prev) => ({
+							...prev,
+							tab: nextTab,
+						}),
+					});
+				}}
+				onOpenAnime={(openId, nextInfoTab) => {
+					animeInfo.open({ id: openId, infoTab: nextInfoTab });
+				}}
+			/>
+		</PanelBoundary>
 	);
 }

@@ -1,6 +1,6 @@
 import { useTranslation } from "@biyori/translations/react";
 import { createHashHistory, createRouter } from "@tanstack/react-router";
-import { RouterFallback } from "@/mainview/components/app/shared/router-fallback";
+import { RouterError, RouterFallback } from "@/mainview/components/app/shared/router-fallback";
 import { seedRendererHash } from "./lib/start-path";
 import { routeTree } from "./routeTree.gen";
 import { trpcUtils } from "./trpc";
@@ -24,11 +24,6 @@ export const router = createRouter({
 	defaultErrorComponent: RouterError,
 	defaultNotFoundComponent: RouterNotFound,
 });
-
-function RouterError() {
-	const { t } = useTranslation();
-	return <RouterFallback title={t("common.couldNotLoad")} description={t("common.viewFailed")} />;
-}
 
 function RouterNotFound() {
 	const { t } = useTranslation();

@@ -1,10 +1,12 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { SettingsForm } from "@/mainview/components/app/settings/form-shell";
+import { RouterError } from "@/mainview/components/app/shared/router-fallback";
 import { PageLoad } from "@/mainview/components/app/shell/page-load";
 import { trpc } from "@/mainview/trpc";
 
 export const Route = createFileRoute("/app/settings")({
 	component: SettingsLayout,
+	errorComponent: RouterError,
 });
 
 function SettingsLayout() {

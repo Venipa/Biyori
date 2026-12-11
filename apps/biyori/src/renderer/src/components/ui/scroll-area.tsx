@@ -4,12 +4,14 @@ import { ScrollArea as ScrollAreaPrimitive } from "@base-ui/react/scroll-area";
 
 import { cn } from "@/mainview/lib/utils";
 
-type ScrollAreaProps = ScrollAreaPrimitive.Root.Props & { viewportClassName?: string };
-function ScrollArea({ className, children, viewportClassName, ...props }: ScrollAreaProps) {
+type ScrollAreaProps = ScrollAreaPrimitive.Root.Props & { viewportClassName?: string; viewportRef?: React.Ref<HTMLDivElement>; viewportStyle?: React.CSSProperties };
+function ScrollArea({ className, children, viewportClassName, viewportRef, viewportStyle, ...props }: ScrollAreaProps) {
 	return (
 		<ScrollAreaPrimitive.Root data-slot='scroll-area' className={cn("group/scroll-area relative h-full", className)} {...props}>
 			<ScrollAreaPrimitive.Viewport
 				data-slot='scroll-area-viewport'
+				ref={viewportRef}
+				style={viewportStyle}
 				className={cn(
 					"size-full rounded-[inherit] transition-[color,box-shadow] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-1",
 					viewportClassName,

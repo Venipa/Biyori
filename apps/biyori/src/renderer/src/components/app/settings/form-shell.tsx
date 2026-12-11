@@ -46,9 +46,13 @@ export function SettingsForm({ defaultValues: initialValues }: { defaultValues: 
 			value={{
 				form,
 				defaultValues,
-				resetTo: (values) => {
+				resetTo: (values, sent) => {
 					setDefaultValues(values);
-					form.reset(values);
+					// keep fields edited while the save was in flight; they stay dirty against the new baseline
+					const current = form.state.values as Record<string, unknown>;
+					const sentValues = (sent ?? {}) as Record<string, unknown>;
+					const edited = Object.keys(sentValues).filter((key) => !Object.is(current[key], sentValues[key]));
+					form.reset({ ...values, ...Object.fromEntries(edited.map((key) => [key, current[key]])) } as SettingsFormInput);
 				},
 				serverError,
 				setServerError,

@@ -4,6 +4,7 @@ import { useRouterState } from "@tanstack/react-router";
 import { useState } from "react";
 import { SearchPalette } from "@/mainview/components/app/search/palette";
 import { requestWindowClose } from "@/mainview/components/app/settings/settings-leave-guard";
+import { PanelBoundary } from "@/mainview/components/app/shared/panel-boundary";
 import Logo from "@/mainview/components/app/shell/logo";
 import { APP_TOOLBAR_HEIGHT, AppToolbar } from "@/mainview/components/app/shell/toolbar";
 import { TopMenuBar } from "@/mainview/components/app/shell/top-menu-bar";
@@ -56,7 +57,9 @@ export function AppTitleBar() {
 					<div className='app-region-drag min-w-0 flex-1 self-stretch' onDoubleClick={maximizeFromDrag} />
 					<AppToolbar />
 					<div className='app-region-no-drag absolute top-1/2 left-1/2 z-40 w-56 max-w-[30vw] -translate-x-1/2 -translate-y-1/2'>
-						<SearchPalette />
+						<PanelBoundary>
+							<SearchPalette />
+						</PanelBoundary>
 					</div>
 				</>
 			) : (

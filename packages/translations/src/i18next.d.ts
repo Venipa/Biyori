@@ -1474,6 +1474,16 @@ declare module "i18next" {
 					relationCompilation: string;
 					relationContains: string;
 				};
+				reauth: {
+					title: string;
+					description: string;
+					signIn: string;
+					later: string;
+				};
+				errorBoundary: {
+					message: string;
+					retry: string;
+				};
 			};
 		};
 	}

@@ -30,7 +30,7 @@ type SettingsFormContextValue = {
 	/** baseline for dirty checks; TanStack's options.defaultValues is not reactive */
 	defaultValues: SettingsFormInput;
 	/** makes `values` the new saved baseline */
-	resetTo: (values: SettingsFormInput) => void;
+	resetTo: (values: SettingsFormInput, sent?: SettingsFormInput) => void;
 	serverError: string | null;
 	setServerError: (message: string | null) => void;
 };

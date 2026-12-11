@@ -38,7 +38,7 @@ export function useSettingsSave(): () => Promise<boolean> {
 								return;
 							}
 							const saved = await saveSettings.mutateAsync(nextPatch);
-							resetTo(saved);
+							resetTo(saved, data);
 							resolve(true);
 						} catch (error) {
 							setServerError(error instanceof Error ? error.message : t("settings.saveBar.couldNotSaveSettings"));

@@ -112,39 +112,41 @@ export function AppSidebar() {
 					</motion.div>
 				) : (
 					<motion.nav key='app' aria-label={t("nav.main")} className='absolute inset-0 flex flex-col gap-2 p-2' {...layerMotion(reduceMotion, "-35%")}>
-						<div className='flex min-h-0 flex-1 flex-col overflow-y-auto'>
-							<NowPlayingNavLink active={pathname === "/app/now-playing"} />
-							<NavGroup label={t("nav.library")}>
-								<AnimeListNavSection pathname={pathname} />
-								{listItems.map((item) => (
-									<NavLink key={item.to} {...item} active={pathname === item.to} badge={item.to === "/app/history" ? queuedCount : undefined} />
-								))}
-							</NavGroup>
-							<NavGroup label={t("nav.discover")}>
-								{toolItems.map((item) => (
-									<NavLink key={item.to} {...item} active={pathname === item.to} />
-								))}
-							</NavGroup>
-							<div className='mt-auto flex flex-col gap-px pt-2'>
-								{update.updateAvailable ? (
-									<button
-										type='button'
-										className={navItemClass}
-										title={update.updateReady ? t("nav.downloaded") : undefined}
-										onClick={() => {
-											void desktopRpc.request.openUpdate({});
-										}}>
-										<DownloadIcon className='size-4 shrink-0' />
-										<span className='flex-1 truncate'>{update.remoteVersion ? t("nav.version", { version: update.remoteVersion }) : t("nav.updateAvailable")}</span>
-										<span aria-hidden className='size-1.5 rounded-full bg-primary' />
-									</button>
-								) : null}
-								<Link to='/app/settings/services' {...navItemProps(false)}>
-									<SettingsIcon />
-									<span className='flex-1 truncate'>{t("shell.settings")}</span>
-								</Link>
+						<ScrollArea className='min-h-0 flex-1'>
+							<div className='flex min-h-full flex-col'>
+								<NowPlayingNavLink active={pathname === "/app/now-playing"} />
+								<NavGroup label={t("nav.library")}>
+									<AnimeListNavSection pathname={pathname} />
+									{listItems.map((item) => (
+										<NavLink key={item.to} {...item} active={pathname === item.to} badge={item.to === "/app/history" ? queuedCount : undefined} />
+									))}
+								</NavGroup>
+								<NavGroup label={t("nav.discover")}>
+									{toolItems.map((item) => (
+										<NavLink key={item.to} {...item} active={pathname === item.to} />
+									))}
+								</NavGroup>
+								<div className='mt-auto flex flex-col gap-px pt-2'>
+									{update.updateAvailable ? (
+										<button
+											type='button'
+											className={navItemClass}
+											title={update.updateReady ? t("nav.downloaded") : undefined}
+											onClick={() => {
+												void desktopRpc.request.openUpdate({});
+											}}>
+											<DownloadIcon className='size-4 shrink-0' />
+											<span className='flex-1 truncate'>{update.remoteVersion ? t("nav.version", { version: update.remoteVersion }) : t("nav.updateAvailable")}</span>
+											<span aria-hidden className='size-1.5 rounded-full bg-primary' />
+										</button>
+									) : null}
+									<Link to='/app/settings/services' {...navItemProps(false)}>
+										<SettingsIcon />
+										<span className='flex-1 truncate'>{t("shell.settings")}</span>
+									</Link>
+								</div>
 							</div>
-						</div>
+						</ScrollArea>
 					</motion.nav>
 				)}
 			</AnimatePresence>

@@ -741,6 +741,13 @@ export const appRouter = trpc.router({
 		discard: trpc.procedure.input(z.object({ guid: z.string().min(1) })).mutation(({ input }) => {
 			return discardTorrent(input.guid);
 		}),
+		discardMany: trpc.procedure.input(z.object({ guids: z.array(z.string().min(1)).min(1) })).mutation(({ input }) => {
+			let items: ReturnType<typeof discardTorrent> = [];
+			for (const guid of input.guids) {
+				items = discardTorrent(guid);
+			}
+			return items;
+		}),
 		discardAnime: trpc.procedure
 			.input(
 				z.object({

@@ -169,6 +169,7 @@ export const catalogRouter = trpc.router({
 			animeListEntrySchema.extend({
 				animeId: z.number().int(),
 				// omitted = keep the stored value (status-only changes from menus)
+				status: listStatusSchema.optional(),
 				progress: z.coerce.number().int().min(0).optional(),
 				notes: z.string().optional(),
 				rewatching: z.boolean().optional(),
@@ -180,6 +181,7 @@ export const catalogRouter = trpc.router({
 					.select({
 						id: anime.id,
 						title: anime.title,
+						status: listEntry.status,
 						score: listEntry.score,
 						timesRewatched: listEntry.timesRewatched,
 						episodesWatched: listEntry.episodesWatched,
@@ -203,7 +205,7 @@ export const catalogRouter = trpc.router({
 					title: row.title,
 					episode: progress,
 					payload: {
-						status: input.status,
+						status: input.status ?? listStatusSchema.catch("Currently watching").parse(row.status),
 						progress,
 						score: input.score === undefined ? row.score : input.score,
 						notes: input.notes ?? row.notes,

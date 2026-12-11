@@ -16,6 +16,7 @@ import { Checkbox } from "@/mainview/components/ui/checkbox";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/mainview/components/ui/empty";
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/mainview/components/ui/field";
 import { Progress, ProgressLabel, ProgressValue } from "@/mainview/components/ui/progress";
+import { ScrollArea } from "@/mainview/components/ui/scroll-area";
 import { useTheme } from "@/mainview/lib/hooks/use-theme";
 import { useAddLibraryFolder } from "@/mainview/lib/library-folder";
 import { THEME_MODES, type ThemeMode } from "@/mainview/lib/theme";
@@ -127,31 +128,33 @@ export function OnboardingWizard() {
 					</div>
 				</header>
 			)}
-			<div className='flex min-h-0 flex-1 flex-col overflow-auto'>
-				{step === 0 ? (
-					<OnboardingConnectStep />
-				) : (
-					<div className='@container mx-auto flex w-full max-w-xl flex-col gap-6 px-6 py-6'>
-						{step === 1 ? <OnboardingLibraryStep /> : null}
-						{step === 2 ? (
-							<OnboardingPrefsStep
-								theme={theme}
-								onThemeChange={setTheme}
-								titleLanguage={titleLanguage}
-								onTitleLanguageChange={setLanguage}
-								enableRecognition={enableRecognition}
-								onEnableRecognitionChange={setRecognition}
-								enableMediaPlayerDetection={enableMediaPlayerDetection}
-								onEnableMediaPlayerDetectionChange={setPlayers}
-								askToConfirmUpdate={askToConfirmUpdate}
-								onAskToConfirmUpdateChange={setConfirm}
-							/>
-						) : null}
-						{step === 3 ? <OnboardingCrashReportsStep sendCrashReports={sendCrashReports} onSendCrashReportsChange={setCrashReports} /> : null}
-						{step === 4 ? <OnboardingDoneStep username={statusQuery.data?.username ?? ""} folderCount={settings.libraryFolders.length} /> : null}
-					</div>
-				)}
-			</div>
+			<ScrollArea className='min-h-0 flex-1'>
+				<div className='flex min-h-full flex-col'>
+					{step === 0 ? (
+						<OnboardingConnectStep />
+					) : (
+						<div className='@container mx-auto flex w-full max-w-xl flex-col gap-6 px-6 py-6'>
+							{step === 1 ? <OnboardingLibraryStep /> : null}
+							{step === 2 ? (
+								<OnboardingPrefsStep
+									theme={theme}
+									onThemeChange={setTheme}
+									titleLanguage={titleLanguage}
+									onTitleLanguageChange={setLanguage}
+									enableRecognition={enableRecognition}
+									onEnableRecognitionChange={setRecognition}
+									enableMediaPlayerDetection={enableMediaPlayerDetection}
+									onEnableMediaPlayerDetectionChange={setPlayers}
+									askToConfirmUpdate={askToConfirmUpdate}
+									onAskToConfirmUpdateChange={setConfirm}
+								/>
+							) : null}
+							{step === 3 ? <OnboardingCrashReportsStep sendCrashReports={sendCrashReports} onSendCrashReportsChange={setCrashReports} /> : null}
+							{step === 4 ? <OnboardingDoneStep username={statusQuery.data?.username ?? ""} folderCount={settings.libraryFolders.length} /> : null}
+						</div>
+					)}
+				</div>
+			</ScrollArea>
 			{step === 0 ? null : (
 				<footer className='border-t'>
 					<div className='mx-auto flex w-full max-w-xl items-center justify-between gap-2 px-6 py-3'>

@@ -3,6 +3,7 @@ import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 import { LayoutGroup, motion } from "motion/react";
 import { useLayoutEffect, useRef, useState } from "react";
 import { Button } from "@/mainview/components/ui/button";
+import { ScrollArea } from "@/mainview/components/ui/scroll-area";
 import { cn } from "@/mainview/lib/utils";
 
 const pillSpring = { type: "spring", stiffness: 420, damping: 32 } as const;
@@ -85,7 +86,7 @@ export function CategoryNav({ items, value, onValueChange, "aria-label": ariaLab
 			<LayoutGroup id={layoutId}>
 				<nav aria-label={ariaLabel} className='relative min-w-0'>
 					{/* chevrons float over the edges, so showing one never moves the tabs; the mask fades tabs under them */}
-					<div ref={scrollerRef} className='flex min-w-0 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden' style={arrows ? edgeMask(overflow) : undefined}>
+					<ScrollArea className='h-auto min-w-0' viewportClassName='flex min-w-0' viewportRef={scrollerRef} viewportStyle={arrows ? edgeMask(overflow) : undefined}>
 						{items.map((item) => {
 							const isActive = item.id === value;
 							return (
@@ -109,7 +110,7 @@ export function CategoryNav({ items, value, onValueChange, "aria-label": ariaLab
 								</button>
 							);
 						})}
-					</div>
+					</ScrollArea>
 				</nav>
 			</LayoutGroup>
 			{arrows ? (

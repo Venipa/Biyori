@@ -54,6 +54,11 @@ export function TorrentFeed({ items }: { items: TorrentRow[] }): ReactElement {
 			utils.torrents.list.setData(undefined, next);
 		},
 	});
+	const discardMany = trpc.torrents.discardMany.useMutation({
+		onSuccess: (next) => {
+			utils.torrents.list.setData(undefined, next);
+		},
+	});
 	const discardAnime = trpc.torrents.discardAnime.useMutation({
 		onSuccess: (next) => {
 			utils.torrents.list.setData(undefined, next);
@@ -241,9 +246,7 @@ export function TorrentFeed({ items }: { items: TorrentRow[] }): ReactElement {
 					size='sm'
 					disabled={selected.length === 0}
 					onClick={() => {
-						for (const row of selected) {
-							void discard.mutateAsync({ guid: row.original.guid });
-						}
+						void discardMany.mutateAsync({ guids: selected.map((row) => row.original.guid) });
 						setRowSelection({});
 					}}>
 					{t("torrents.discardAll")}

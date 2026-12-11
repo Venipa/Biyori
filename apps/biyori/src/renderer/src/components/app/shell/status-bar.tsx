@@ -2,6 +2,7 @@ import { useTranslation } from "@biyori/translations/react";
 import { ListTreeIcon } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { useWatchConfirm } from "@/mainview/components/app/confirm/watch-actions";
+import { PanelBoundary } from "@/mainview/components/app/shared/panel-boundary";
 import { ActivityCenterPanel } from "@/mainview/components/app/shell/activity-center";
 import { Spinner } from "@/mainview/components/ui/spinner";
 import { setActivityPanelOpen, toggleActivityPanel, useActivityPanelState } from "@/mainview/lib/activity-panel";
@@ -34,17 +35,19 @@ function ActivityFeed({
 	const live = activityQuery.data?.live ?? EMPTY_LIVE;
 	const items = activityQuery.data?.items ?? EMPTY_ITEMS;
 	return (
-		<ActivityCenterPanel
-			open={open}
-			live={live}
-			items={items}
-			pending={pending}
-			showPending={showPending}
-			confirmPending={confirmPending}
-			onSkip={onSkip}
-			onUpdate={onUpdate}
-			onDismiss={onDismiss}
-		/>
+		<PanelBoundary>
+			<ActivityCenterPanel
+				open={open}
+				live={live}
+				items={items}
+				pending={pending}
+				showPending={showPending}
+				confirmPending={confirmPending}
+				onSkip={onSkip}
+				onUpdate={onUpdate}
+				onDismiss={onDismiss}
+			/>
+		</PanelBoundary>
 	);
 }
 
