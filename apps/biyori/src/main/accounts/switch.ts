@@ -3,15 +3,16 @@ import { requestAppRelaunch } from "../handlers/quit-handler";
 import { type AccountRef, accountKey, credentialsStore } from "../stores";
 
 /**
- * Call after a login wrote `ref`'s tokens. First account activates in place;
- * a different one keeps the old account active and relaunches into the switch.
+ * Call after a login wrote `ref`'s tokens. Activates in place when the open DB already
+ * belongs to `ref`'s service (signed out runs on the AniList DB); otherwise keeps the old
+ * account active and relaunches into the switch.
  */
 export function activateAccount(ref: AccountRef, previous: AccountRef | null | undefined): "active" | "relaunching" {
-	if (!previous || accountKey(previous) === accountKey(ref)) {
+	if (previous ? accountKey(previous) === accountKey(ref) : ref.service === "anilist") {
 		credentialsStore.set("activeAccount", ref);
 		return "active";
 	}
-	credentialsStore.set("activeAccount", previous);
+	credentialsStore.set("activeAccount", previous ?? null);
 	credentialsStore.set("pendingAccount", ref);
 	void requestAppRelaunch();
 	return "relaunching";
