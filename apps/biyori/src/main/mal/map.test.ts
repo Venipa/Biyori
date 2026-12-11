@@ -82,7 +82,17 @@ describe("mal anime node", () => {
 });
 
 describe("malPatchForm", () => {
-	const patch = { status: "Completed" as const, rewatching: false, progress: 12, score: 85, timesRewatched: 0, notes: "", dateStarted: "2024-03-01", dateCompleted: null };
+	const patch = {
+		status: "Completed" as const,
+		rewatching: false,
+		progress: 12,
+		score: 85,
+		timesRewatched: 0,
+		notes: "",
+		dateStarted: "2024-03-01",
+		dateCompleted: null,
+		remoteEntryId: null,
+	};
 
 	test("score goes 0-100 -> 0-10 and reads back on the app scale", () => {
 		const form = malPatchForm(patch);

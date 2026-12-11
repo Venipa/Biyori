@@ -5,7 +5,7 @@ import type { DatabaseClient } from "../db";
 import type { ListEntryInsert } from "../db/types";
 import type { AccountService } from "../stores";
 
-/** Full desired state of one list entry, in the account's own score scale. */
+/** Full desired state of one list entry; score is on the app's 0-100 scale, providers convert it. */
 export type EntryPatch = {
 	status: ListStatus;
 	rewatching: boolean;
@@ -15,6 +15,8 @@ export type EntryPatch = {
 	notes: string;
 	dateStarted: string | null;
 	dateCompleted: string | null;
+	/** the service's own entry id when known (from the last import or save) */
+	remoteEntryId: number | null;
 };
 
 /**

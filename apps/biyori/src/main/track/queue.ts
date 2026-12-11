@@ -242,6 +242,7 @@ async function flushNext(db: DatabaseClient): Promise<boolean> {
 			timesRewatched: listEntry.timesRewatched,
 			dateStarted: listEntry.dateStarted,
 			dateCompleted: listEntry.dateCompleted,
+			remoteEntryId: listEntry.remoteEntryId,
 		})
 		.from(anime)
 		.innerJoin(listEntry, eq(listEntry.animeId, anime.id))
@@ -280,6 +281,7 @@ async function flushNext(db: DatabaseClient): Promise<boolean> {
 			notes: payload.notes ?? row.notes,
 			dateStarted,
 			dateCompleted,
+			remoteEntryId: row.remoteEntryId,
 		});
 
 		// only drop the row we sent: an update queued while the request was in flight merged into it and must still go out
