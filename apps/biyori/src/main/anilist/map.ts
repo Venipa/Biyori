@@ -317,9 +317,10 @@ export function pickBannerUrl(media: AnilistMedia): string {
 	return media.bannerImage ?? "";
 }
 
-export function toFuzzyDateInput(iso: string | null | undefined): { year: number; month: number; day: number } | undefined {
+/** null clears the date on AniList (all parts null); an unparsable value leaves it unchanged. */
+export function toFuzzyDateInput(iso: string | null | undefined): { year: number | null; month: number | null; day: number | null } | undefined {
 	if (!iso) {
-		return undefined;
+		return { year: null, month: null, day: null };
 	}
 	const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso);
 	if (!match) {

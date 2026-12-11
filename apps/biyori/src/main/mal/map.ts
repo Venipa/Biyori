@@ -6,6 +6,7 @@ import type { RelatedMedia } from "../../lib/schemas/related-media";
 import type { ListStatus } from "../../shared/list";
 import { isAdultMedia, pickTitle } from "../anilist/map";
 import type { AnimeInsert, ListEntryInsert } from "../db/types";
+import type { EntryPatch } from "../providers/types";
 
 export const malListStatusSchema = z.object({
 	status: z.enum(["watching", "completed", "on_hold", "dropped", "plan_to_watch"]).nullable().optional(),
@@ -60,6 +61,21 @@ export function toMalStatus(status: ListStatus): NonNullable<MalListStatus["stat
 		default:
 			return "watching";
 	}
+}
+
+/** PATCH my_list_status form; patch.score is 0-100, MAL takes 0-10. */
+export function malPatchForm(patch: EntryPatch): Record<string, string> {
+	return {
+		status: toMalStatus(patch.status),
+		is_rewatching: String(patch.rewatching),
+		num_watched_episodes: String(patch.progress),
+		score: String(Math.round((patch.score ?? 0) / 10)),
+		num_times_rewatched: String(patch.timesRewatched),
+		comments: patch.notes,
+		// shortcut: a cleared date is not sent (MAL's clear value is unverified), so the old one comes back; send it once checked against the live API
+		...(patch.dateStarted ? { start_date: patch.dateStarted } : {}),
+		...(patch.dateCompleted ? { finish_date: patch.dateCompleted } : {}),
+	};
 }
 
 /** MAL dates may be partial ("2024" / "2024-03"); keep only full days. */

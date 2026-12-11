@@ -14,6 +14,7 @@ import {
 	malListEntryRow,
 	malListPageSchema,
 	malListStatusSchema,
+	malPatchForm,
 	malUserSchema,
 	toMalAnimeRow,
 	toMalCard,
@@ -22,7 +23,7 @@ import {
 } from "../mal/map";
 import { readMalAuth, withMalToken, writeMalAuth } from "../mal/store";
 import { loadAppSettings } from "../settings";
-import type { EntryPatch, ListProvider } from "./types";
+import type { ListProvider } from "./types";
 
 const LIST_FIELDS = `${MAL_ANIME_FIELDS},list_status{status,score,num_episodes_watched,is_rewatching,start_date,finish_date,num_times_rewatched,comments,updated_at}`;
 const SEARCH_LIMIT = 30;
@@ -46,19 +47,6 @@ async function* pages(first: string, signal?: AbortSignal): AsyncGenerator<MalAn
 		yield (body.data ?? []).map((item) => malAnimeNodeSchema.parse(item.node));
 		next = body.paging?.next;
 	}
-}
-
-function patchForm(patch: EntryPatch): Record<string, string> {
-	return {
-		status: toMalStatus(patch.status),
-		is_rewatching: String(patch.rewatching),
-		num_watched_episodes: String(patch.progress),
-		score: String(Math.round((patch.score ?? 0) / 10)),
-		num_times_rewatched: String(patch.timesRewatched),
-		comments: patch.notes,
-		...(patch.dateStarted ? { start_date: patch.dateStarted } : {}),
-		...(patch.dateCompleted ? { finish_date: patch.dateCompleted } : {}),
-	};
 }
 
 async function saveStatus(animeId: number, form: Record<string, string>) {
@@ -98,7 +86,7 @@ export const myAnimeListProvider: ListProvider = {
 		deleteStaleListEntries(db, keep);
 		return keep.length;
 	},
-	saveEntry: (animeId, patch) => saveStatus(animeId, patchForm(patch)),
+	saveEntry: (animeId, patch) => saveStatus(animeId, malPatchForm(patch)),
 	async addEntry(db, animeId, status) {
 		await myAnimeListProvider.ensureAnime(db, animeId);
 		const entry = await saveStatus(animeId, { status: toMalStatus(status) });

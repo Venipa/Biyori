@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { listStatusSchema } from "../../shared/list";
-import { malAnimeNodeSchema, malListEntryRow, mapMalStatus, toMalAnimeRow, toMalCard, toMalStatus } from "./map";
+import { malAnimeNodeSchema, malListEntryRow, malPatchForm, mapMalStatus, toMalAnimeRow, toMalCard, toMalStatus } from "./map";
 
 describe("mal map", () => {
 	test("status round-trips for every local status", () => {
@@ -78,5 +78,23 @@ describe("mal anime node", () => {
 
 	test("card uses the season enum shape", () => {
 		expect(toMalCard(node)).toMatchObject({ season: "FALL", seasonYear: 2023, averageScore: 93, isAdult: false });
+	});
+});
+
+describe("malPatchForm", () => {
+	const patch = { status: "Completed" as const, rewatching: false, progress: 12, score: 85, timesRewatched: 0, notes: "", dateStarted: "2024-03-01", dateCompleted: null };
+
+	test("score goes 0-100 -> 0-10 and reads back on the app scale", () => {
+		const form = malPatchForm(patch);
+		expect(form.score).toBe("9");
+		expect(malListEntryRow(1, { score: Number(form.score) }).score).toBe(90);
+		expect(malPatchForm({ ...patch, score: null }).score).toBe("0");
+	});
+
+	test("sends dates only when set", () => {
+		const form = malPatchForm(patch);
+		expect(form.start_date).toBe("2024-03-01");
+		expect(form).not.toHaveProperty("finish_date");
+		expect(form.status).toBe("completed");
 	});
 });

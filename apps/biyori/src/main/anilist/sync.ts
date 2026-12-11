@@ -189,8 +189,8 @@ export async function saveMediaListEntry(options: {
 	score?: number | null;
 	repeat?: number;
 	notes?: string;
-	startedAt?: { year: number; month: number; day: number };
-	completedAt?: { year: number; month: number; day: number };
+	startedAt?: { year: number | null; month: number | null; day: number | null };
+	completedAt?: { year: number | null; month: number | null; day: number | null };
 }): Promise<AnilistMediaList> {
 	const data = await anilistGraphql<{ SaveMediaListEntry: unknown }>({
 		query: SAVE_MEDIA_LIST_ENTRY,
