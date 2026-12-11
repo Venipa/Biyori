@@ -1,6 +1,8 @@
 import { trackedFetch } from "../http-stats";
 import { waitRetryAfter } from "../lib/retry-after";
 
+export const KITSU_USER_AGENT = "Biyori/1.0";
+
 export const KITSU_API_URL = "https://kitsu.app/api/edge";
 
 export class KitsuApiError extends Error {
@@ -54,6 +56,8 @@ async function send(options: KitsuRequest): Promise<unknown> {
 		const response = await trackedFetch(url, {
 			method: options.method ?? "GET",
 			headers: {
+				// Cloudflare challenges generic agents (node, curl) on kitsu.app
+				"User-Agent": KITSU_USER_AGENT,
 				Accept: "application/vnd.api+json",
 				...(options.token ? { Authorization: `Bearer ${options.token}` } : {}),
 				...(options.body ? { "Content-Type": "application/vnd.api+json" } : {}),

@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { trackedFetch } from "../http-stats";
-import { KitsuApiError } from "./client";
+import { KITSU_USER_AGENT, KitsuApiError } from "./client";
 
 const TOKEN_URL = "https://kitsu.app/api/oauth/token";
 
@@ -39,7 +39,7 @@ export function kitsuTokenError(status: number, text: string): KitsuApiError {
 async function requestToken(body: Record<string, string>): Promise<KitsuTokens> {
 	const response = await trackedFetch(TOKEN_URL, {
 		method: "POST",
-		headers: { "Content-Type": "application/json", Accept: "application/json" },
+		headers: { "User-Agent": KITSU_USER_AGENT, "Content-Type": "application/json", Accept: "application/json" },
 		body: JSON.stringify(body),
 		signal: AbortSignal.timeout(20_000),
 	});
