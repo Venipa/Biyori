@@ -138,7 +138,7 @@ export function ActivityCenterPanel({
 	const subtitle = inProgress > 0 ? t("shell.inProgress", { count: inProgress }) : t("shell.sevenDayHistory");
 
 	return (
-		<div className='pointer-events-none fixed top-8 right-0 z-50 overflow-hidden'>
+		<div className='pointer-events-none fixed top-(--app-toolbar-height) right-0 z-50 overflow-hidden'>
 			<AnimatePresence>
 				{open ? (
 					<motion.div

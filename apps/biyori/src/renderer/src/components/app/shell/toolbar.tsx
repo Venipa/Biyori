@@ -212,6 +212,7 @@ function AccountButton() {
 		</DropdownMenu>
 	);
 }
+/** keep in sync with --app-toolbar-height in index.css */
 export const APP_TOOLBAR_HEIGHT = 32;
 export function AppToolbar() {
 	const { t } = useTranslation();

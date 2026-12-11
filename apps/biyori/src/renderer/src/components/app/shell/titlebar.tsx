@@ -5,7 +5,7 @@ import { useState } from "react";
 import { SearchPalette } from "@/mainview/components/app/search/palette";
 import { requestWindowClose } from "@/mainview/components/app/settings/settings-leave-guard";
 import Logo from "@/mainview/components/app/shell/logo";
-import { AppToolbar } from "@/mainview/components/app/shell/toolbar";
+import { APP_TOOLBAR_HEIGHT, AppToolbar } from "@/mainview/components/app/shell/toolbar";
 import { TopMenuBar } from "@/mainview/components/app/shell/top-menu-bar";
 import { ControlButton } from "@/mainview/components/ui/control-button";
 import { trpc } from "@/mainview/trpc";
@@ -42,7 +42,11 @@ export function AppTitleBar() {
 	}
 
 	return (
-		<header className={cn("relative flex h-8 shrink-0 select-none items-stretch border-b bg-card", isOnboarding && "border-transparent bg-transparent")}>
+		<header
+			// z-[90]: stays above dialog and alert backdrops (z-50) and the lightbox (z-[80]) so drag and window buttons keep working
+			className={cn("relative z-[90] flex shrink-0 select-none items-stretch border-b bg-card", isOnboarding && "border-transparent bg-transparent")}
+			// fixed px: dialogs, lightbox and toolbar use the same height, and it must not shrink with the root font size
+			style={{ height: `${APP_TOOLBAR_HEIGHT}px` }}>
 			<div className='app-region-drag flex h-full items-center' onDoubleClick={maximizeFromDrag}>
 				<Logo className='ml-3 size-4 shrink-0' />
 			</div>

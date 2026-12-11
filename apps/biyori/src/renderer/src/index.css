@@ -62,6 +62,8 @@
 }
 
 :root {
+	/* same as APP_TOOLBAR_HEIGHT: fixed px so overlays under the title bar ignore the root font size */
+	--app-toolbar-height: 32px;
 	color-scheme: light;
 	--background: oklch(1 0 0);
 	--foreground: oklch(0.2 0.01 260);
