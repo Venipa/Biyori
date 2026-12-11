@@ -1,41 +1,55 @@
-"use client";
+import { assetPath } from "@/lib/paths";
+import { CatMask } from "./cat-mask";
 
-import { motion } from "motion/react";
-import { useReducedAfterMount } from "./use-reduced";
+const rows = [
+	["AniList", "24 → 25 / 26", "synced"],
+	["MyAnimeList", "24 → 25 / 26", "synced"],
+	["Kitsu", "24 → 25 / 26", "synced"],
+	["Discord", "Watching · ep 25", "presence"],
+] as const;
 
-const EASE = [0.2, 0.8, 0.2, 1] as const;
-
-/** Red enso, vertical 日和 and the hanko seal. Transform and opacity only. */
+/** The real library as a sumi print, one poster bleeds into colour, the cat hanko lands on it, then the sync rows rule in. CSS only (see hero-art.css); one shot, the final frame is the base style. */
 export function HeroArt() {
-	const off = useReducedAfterMount();
+	const src = assetPath("/hero-library.webp");
 
 	return (
-		<div aria-hidden className='pointer-events-none absolute inset-0'>
-			<motion.svg
-				viewBox='0 0 100 100'
-				className='absolute -top-10 -right-28 size-[30rem] opacity-25 sm:-right-16 sm:opacity-60 lg:-top-6 lg:right-16 lg:size-[38rem] lg:opacity-100'
-				initial={off ? false : { opacity: 0, rotate: -24, scale: 0.94 }}
-				animate={{ opacity: 1, rotate: 0, scale: 1 }}
-				transition={{ duration: off ? 0 : 1.6, ease: EASE }}>
-				<g fill='none' stroke='#ea3a2f' strokeLinecap='round'>
-					<path d='M52 8C26 6 8 26 10 52c2 26 24 42 48 38 22-4 34-24 30-44' strokeWidth='7' />
-					<path d='M52 10C28 10 12 28 13 50c2 22 22 36 44 33' strokeWidth='3' opacity='.6' />
-				</g>
-			</motion.svg>
-			<motion.div
-				className='bi-mincho absolute top-2 right-4 text-5xl leading-none font-bold text-ink [writing-mode:vertical-rl] sm:text-7xl lg:top-4 lg:right-0 lg:text-[7rem]'
-				initial={off ? false : { opacity: 0, y: 12 }}
-				animate={{ opacity: 1, y: 0 }}
-				transition={{ duration: off ? 0 : 0.9, delay: off ? 0 : 0.4, ease: EASE }}>
-				日和
-			</motion.div>
-			<motion.div
-				className='bi-mincho absolute top-[8.5rem] right-5 grid size-11 place-items-center rounded-md bg-shu text-lg leading-none font-bold text-white [writing-mode:vertical-rl] sm:top-[11rem] sm:size-14 sm:text-2xl lg:top-[21rem] lg:right-2 lg:size-[4.4rem] lg:text-3xl'
-				initial={off ? false : { opacity: 0, scale: 1.7, rotate: 4 }}
-				animate={{ opacity: 1, scale: 1, rotate: -6 }}
-				transition={{ duration: off ? 0 : 0.45, delay: off ? 0 : 1.1, ease: EASE }}>
-				日和
-			</motion.div>
+		<div className='bi-hero relative z-10 mx-auto w-full max-w-xl lg:mx-0 lg:max-w-none'>
+			<div className='bi-hero-print'>
+				<img
+					src={src}
+					alt='Biyori library: a grid of anime posters with episode progress and airing times'
+					width={900}
+					height={673}
+					fetchPriority='high'
+					decoding='async'
+					className='bi-hero-g'
+				/>
+				<img src={src} alt='' aria-hidden width={900} height={673} decoding='async' className='bi-hero-c' />
+				<i aria-hidden className='bi-hero-dots' />
+				<i aria-hidden className='bi-hero-bar' />
+				<span aria-hidden className='bi-hero-chip'>
+					<s />
+					ep 25 / 26 · logged
+				</span>
+				<span aria-hidden className='bi-hero-seal'>
+					<i className='bi-hero-ring' />
+					<svg viewBox='0 0 1024 1024'>
+						<CatMask id='bi-hero-cat' />
+						<rect width='1024' height='1024' rx='170' fill='#ea3a2f' mask='url(#bi-hero-cat)' />
+					</svg>
+				</span>
+			</div>
+			<ul aria-hidden className='bi-hero-led'>
+				{rows.map(([name, detail, state], i) => (
+					<li key={name} style={{ "--i": i } as React.CSSProperties}>
+						<b>{name}</b>
+						<span>Tensei Juukishi</span>
+						<em>{detail}</em>
+						<u>{state}</u>
+						<i />
+					</li>
+				))}
+			</ul>
 		</div>
 	);
 }

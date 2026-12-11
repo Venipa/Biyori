@@ -57,9 +57,9 @@ export function PagePager() {
 			animate={{ opacity: shown ? 1 : 0, y: shown ? 0 : 24 }}
 			transition={reduce ? { duration: 0 } : { type: "spring", stiffness: 380, damping: 32 }}
 			inert={!shown}
-			className='fixed inset-x-0 bottom-4 z-30 mx-auto flex h-12 w-[min(32rem,calc(100%-1.5rem))] items-center justify-between rounded-full border border-fd-border bg-fd-popover/90 px-1.5 shadow-[0_12px_40px_-12px_rgb(0_0_0/0.6)] backdrop-blur-xl print:hidden'>
+			className='fixed inset-x-0 bottom-4 z-30 mx-auto grid h-12 w-[min(32rem,calc(100%-1.5rem))] grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center rounded-full border border-fd-border bg-fd-popover/90 px-1.5 shadow-[0_12px_40px_-12px_rgb(0_0_0/0.6)] backdrop-blur-xl print:hidden'>
 			{prev ? (
-				<Link href={prev.url} rel='prev' className={side}>
+				<Link href={prev.url} rel='prev' className={cn(side, "justify-self-start")}>
 					<kbd className='hidden rounded border border-fd-border px-1.5 font-mono text-[11px] sm:inline'>J</kbd>
 					<ChevronLeftIcon aria-hidden className='size-4 shrink-0 sm:hidden' />
 					<span className='truncate'>{prev.name}</span>
@@ -73,7 +73,7 @@ export function PagePager() {
 				))}
 			</div>
 			{next ? (
-				<Link href={next.url} rel='next' className={cn(side, "text-fd-foreground")}>
+				<Link href={next.url} rel='next' className={cn(side, "justify-self-end text-fd-foreground")}>
 					<span className='truncate'>{next.name}</span>
 					<kbd className='hidden rounded border border-fd-border px-1.5 font-mono text-[11px] sm:inline'>K</kbd>
 					<ChevronRightIcon aria-hidden className='size-4 shrink-0 sm:hidden' />

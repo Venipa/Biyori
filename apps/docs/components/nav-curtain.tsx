@@ -8,7 +8,7 @@ import { type ReactNode, type RefObject, useEffect, useRef, useState } from "rea
 import { createPortal } from "react-dom";
 import { Seal } from "@/components/seal";
 import type { Chapter } from "@/lib/chapters";
-import { normalizePath } from "@/lib/chapters";
+import { findChapter, normalizePath } from "@/lib/chapters";
 import { cn } from "@/lib/cn";
 
 export interface CurtainLink {
@@ -157,7 +157,7 @@ export function NavCurtain({ open, onClose, closeAt, returnFocus, links, pathnam
 							<nav aria-label='Docs pages' className='mt-6'>
 								{chapters.map((chapter) => (
 									<div key={chapter.name} className='mb-4'>
-										<p className='bi-chapter'>
+										<p className='bi-chapter' data-current={findChapter(chapters, pathname) === chapter ? "" : undefined}>
 											{chapter.kanji ? <span aria-hidden>{chapter.kanji}</span> : null}
 											{chapter.name}
 										</p>
@@ -171,9 +171,10 @@ export function NavCurtain({ open, onClose, closeAt, returnFocus, links, pathnam
 															onClick={onClose}
 															aria-current={active ? "page" : undefined}
 															className={cn(
-																"block rounded-md px-2 py-2 text-[0.9375rem] text-[#b9aea6] transition-colors hover:text-[#f4ece6]",
-																"aria-[current=page]:bg-shu/15 aria-[current=page]:font-semibold aria-[current=page]:text-shu",
+																"relative block rounded-md py-2 ps-6 pe-2 text-[0.9375rem] text-[#b9aea6] transition-colors hover:text-[#f4ece6]",
+																"aria-[current=page]:text-[#f4ece6]",
 															)}>
+															{active ? <span aria-hidden className='absolute inset-s-2 top-1/2 -mt-[3px] size-1.5 rounded-full bg-shu' /> : null}
 															{item.name}
 														</Link>
 													</li>

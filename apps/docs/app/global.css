@@ -1,6 +1,8 @@
 @import "tailwindcss";
 @import "fumadocs-ui/css/neutral.css";
 @import "fumadocs-ui/css/preset.css";
+@import "./sidebar.css";
+@import "./hero-art.css";
 
 /* Sumi + shu: black ink ground, one fixed vermilion. Dark is the default theme; light is paper. */
 @theme {
@@ -100,7 +102,12 @@ html > body[data-scroll-locked] {
 	transform-origin: top;
 	transform: scaleY(var(--thread));
 }
-#nd-toc a > svg {
+#nd-toc a > svg,
+/* fumadocs draws its own track (svg line + moving dot); the reading thread replaces it */
+	#nd-toc
+	> div.relative
+	> div
+	> div.absolute {
 	display: none;
 }
 #nd-toc a {
@@ -291,7 +298,7 @@ html > body[data-scroll-locked] {
 }
 
 /* ---------- landing: feature chapter panels ---------- */
-.bi-panel {
+.bi-panel[data-on] {
 	animation: bi-panel 0.4s var(--ease-out-expo);
 }
 @keyframes bi-panel {
@@ -301,7 +308,7 @@ html > body[data-scroll-locked] {
 	}
 }
 @media (prefers-reduced-motion: reduce) {
-	.bi-panel {
+	.bi-panel[data-on] {
 		animation: none;
 	}
 }
@@ -335,28 +342,26 @@ html > body[data-scroll-locked] {
 .bi-search .bi-chapter {
 	margin-top: 0;
 }
-#nd-sidebar a[data-active="true"]::before {
-	content: "";
-	position: absolute;
-	inset-inline-start: 0;
-	top: 0.5rem;
-	bottom: 0.5rem;
-	width: 3px;
-	border-radius: 2px;
-	background: var(--color-shu);
-	animation: bi-seal-bar 0.4s cubic-bezier(0.2, 0.8, 0.2, 1);
-	transform-origin: top;
-}
-@keyframes bi-seal-bar {
-	from {
-		transform: scaleY(0.2);
-	}
-}
 .bi-search {
 	background: #0b0a0a;
 	border-color: rgb(244 236 230 / 0.16);
 	border-radius: 14px;
 	box-shadow: 0 30px 80px -20px #000;
+}
+/* Fixed height: the footer would otherwise slide down as results arrive and the list height animates. */
+.bi-search-list {
+	height: min(26rem, calc(100dvh - 9rem));
+}
+.bi-search-list > div {
+	max-height: 100%;
+}
+.bi-search-list[data-empty="true"]::before {
+	content: "Type to search the docs";
+	display: block;
+	padding: 3rem 0.75rem;
+	text-align: center;
+	font-size: 0.875rem;
+	color: var(--color-fd-muted-foreground);
 }
 .bi-search [aria-selected="true"] {
 	background: rgb(234 58 47 / 0.13);
@@ -377,8 +382,7 @@ html > body[data-scroll-locked] {
 	}
 }
 @media (prefers-reduced-motion: reduce) {
-	.bi-cell,
-	#nd-sidebar a[data-active="true"]::before {
+	.bi-cell {
 		animation: none;
 	}
 }

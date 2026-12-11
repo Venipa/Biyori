@@ -1,0 +1,53 @@
+/* Docs sidebar: floating ink panel (same glass as the nav pill), tree only. Selectors verified against the fumadocs-ui 16.15.4 DOM. */
+#nd-sidebar {
+	inset-block: 0.25rem 0.75rem;
+	inset-inline: 0.75rem;
+	width: auto;
+	border: 1px solid var(--color-fd-border);
+	border-radius: 22px;
+	background: color-mix(in srgb, var(--color-fd-background) 75%, transparent);
+	box-shadow: 0 8px 30px -12px rgb(0 0 0 / 0.45);
+	backdrop-filter: blur(24px);
+}
+/* fumadocs pins every child to the full sidebar column width; the panel is narrower. */
+#nd-sidebar > * {
+	width: 100%;
+}
+/* Collapse button was the only thing in the top block; with it gone the block is empty padding. */
+#nd-sidebar > div:first-child:has(> div:empty) {
+	display: none;
+}
+#nd-sidebar [data-radix-scroll-area-viewport] {
+	padding: 0.75rem;
+}
+/* Theme switch: a small pill toggle on its own, no framed bar with an empty half. */
+#nd-sidebar > div:last-child {
+	padding: 0.5rem 0.75rem 0.75rem;
+}
+#nd-sidebar > div:last-child > div:has(> [data-theme-toggle]) {
+	border: 0;
+	background: none;
+	padding: 0;
+}
+#nd-sidebar [data-theme-toggle] {
+	margin-inline: 0;
+	border: 1px solid var(--color-fd-border);
+	border-radius: 99px;
+	padding: 2px;
+}
+
+/* Only the chapter you are in keeps its red kanji. */
+.bi-chapter > span {
+	color: var(--color-fd-muted-foreground);
+	opacity: 0.6;
+	transition: color 0.3s;
+}
+.bi-chapter[data-current] > span {
+	color: var(--color-shu);
+	opacity: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+	.bi-chapter > span {
+		transition: none;
+	}
+}

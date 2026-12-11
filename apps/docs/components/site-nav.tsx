@@ -180,7 +180,7 @@ export function SiteNav({ release, downloadUrl, repositoryUrl, stars, discordUrl
 					{!isDocs ? (
 						<motion.div
 							initial={false}
-							animate={{ opacity: heroVisible ? 0 : 1, x: heroVisible ? 12 : 0, width: heroVisible ? 0 : "auto" }}
+							animate={{ opacity: heroVisible ? 0 : 1, x: heroVisible ? 12 : 0 }}
 							transition={spring}
 							className={cn("overflow-hidden", barOnly)}
 							aria-hidden={heroVisible || undefined}

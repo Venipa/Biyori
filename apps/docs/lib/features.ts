@@ -41,10 +41,10 @@ export const featureChapters: FeatureChapter[] = [
 		href: `${docsRoute}/anilist/`,
 		items: [
 			{ name: "AniList and MyAnimeList", line: "Sync, scores, rewatches" },
-			{ name: "Kitsu", line: "Sign in, link chip, logo", since: NEXT_RELEASE },
-			{ name: "Delta sync", line: "Only changed Kitsu entries", since: NEXT_RELEASE },
-			{ name: "History per account", line: "Kept per service", since: NEXT_RELEASE },
-			{ name: "Sign-in prompt", line: "When the service rejects login", since: NEXT_RELEASE },
+			{ name: "Kitsu", line: "Sign in, link chip, logo", since: "v0.13.1" },
+			{ name: "Delta sync", line: "Only changed Kitsu entries", since: "v0.13.1" },
+			{ name: "History per account", line: "Kept per service", since: "v0.13.1" },
+			{ name: "Sign-in prompt", line: "When the service rejects login", since: "v0.13.1" },
 		],
 	},
 	{
@@ -70,7 +70,7 @@ export const featureChapters: FeatureChapter[] = [
 		items: [
 			{ name: "Torrent RSS", line: "One fetch per interval, across restarts", since: "v0.13.0" },
 			{ name: "Back-off", line: "Pauses on 429/503, honours Retry-After", since: "v0.13.0" },
-			{ name: "FlareSolverr", line: "Optional, for bot-checked feeds", since: NEXT_RELEASE },
+			{ name: "FlareSolverr", line: "Optional, for bot-checked feeds", since: "v0.13.1" },
 		],
 	},
 	{

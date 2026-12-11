@@ -141,11 +141,60 @@ export function ReleaseDownloadPanel({ releases, notes, bench }: ReleaseDownload
 		);
 	}
 
-	const assets = groups[platform];
-	const primary = pickPreferredDownload(assets, platform === "macos" ? cpuArch : null);
-	const label = DOWNLOAD_PLATFORMS.find((item) => item.id === platform)?.label ?? "";
-	const arch = platform === "macos" && mine ? (cpuArch === "arm64" ? "Apple Silicon" : cpuArch === "x64" ? "Intel" : "") : "";
-	const others = assets.filter((asset) => asset !== primary);
+	/** The panel content of one platform. The other platforms are rendered hidden as sizers, so the panel (and the tabs and page around it) keeps one height whichever tab is picked. */
+	const panelBody = (id: DownloadPlatform, sizer: boolean) => {
+		const assets = groups[id];
+		const primary = pickPreferredDownload(assets, id === "macos" ? cpuArch : null);
+		const label = DOWNLOAD_PLATFORMS.find((item) => item.id === id)?.label ?? "";
+		// The sizer assumes the longest suffix, so the detected CPU never changes the height.
+		const arch = id === "macos" && (sizer || mine) ? (sizer || cpuArch === "arm64" ? "Apple Silicon" : cpuArch === "x64" ? "Intel" : "") : "";
+		const others = assets.filter((asset) => asset !== primary);
+		return (
+			<>
+				<p className='text-xs font-medium tracking-wide text-ash uppercase'>{mine === id ? "Your system" : "Selected"}</p>
+				<h3 className='mt-1 text-[clamp(2.5rem,8vw,4.25rem)] leading-none font-extrabold tracking-[-0.04em]'>
+					<Roll text={label} className='pb-[0.1em]' />
+				</h3>
+				<p className='mt-3 text-sm text-pretty text-ash'>
+					{releaseTitle(release)}
+					{arch ? ` · ${arch}` : ""}
+				</p>
+
+				{primary ? (
+					<>
+						<a
+							href={primary.browser_download_url}
+							aria-label={`Download ${primary.name}, ${formatBytes(primary.size)}`}
+							className='group mt-6 flex items-center gap-3 rounded-xl bg-shu px-4 py-3.5 text-[#1a0706] transition-[filter] hover:brightness-110 md:gap-4 md:px-5 md:py-4'>
+							<DownloadIcon aria-hidden className='size-5 shrink-0 md:size-6' />
+							<span className='min-w-0 flex-1'>
+								<span className='block text-base font-bold md:text-lg'>Download</span>
+								<Roll text={primary.name} delay={0.06} className='text-xs opacity-80 md:text-sm' />
+							</span>
+							<Roll text={formatBytes(primary.size)} delay={0.12} className='shrink-0 font-mono text-sm font-semibold tabular-nums md:text-base' />
+						</a>
+						{others.length > 0 ? (
+							<ul className='mt-3 divide-y divide-white/10'>
+								{others.map((asset) => (
+									<DownloadRow key={asset.name} asset={asset} />
+								))}
+							</ul>
+						) : null}
+					</>
+				) : (
+					<div className='mt-6 rounded-xl bg-white/5 px-4 py-4 text-sm'>
+						<p className='font-medium'>No {label} build in this release yet</p>
+						<p className='mt-1 text-pretty text-ash'>It shows up here once an installer is published to GitHub Releases.</p>
+					</div>
+				)}
+				{sizer ? null : (
+					<p role='status' className='sr-only'>
+						{primary ? `${label}: ${primary.name}, ${formatBytes(primary.size)}` : `No ${label} build in this release`}
+					</p>
+				)}
+			</>
+		);
+	};
 
 	return (
 		<div className='grid gap-4'>
@@ -178,46 +227,13 @@ export function ReleaseDownloadPanel({ releases, notes, bench }: ReleaseDownload
 				</div>
 
 				<div className='grid lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]'>
-					<div role='tabpanel' id='dl-panel' aria-labelledby={`dl-tab-${platform}`} className='min-w-0 p-5 md:p-8'>
-						<p className='text-xs font-medium tracking-wide text-ash uppercase'>{mine === platform ? "Your system" : "Selected"}</p>
-						<h3 className='mt-1 text-[clamp(2.5rem,8vw,4.25rem)] leading-none font-extrabold tracking-[-0.04em]'>
-							<Roll text={label} className='pb-[0.1em]' />
-						</h3>
-						<p className='mt-3 text-sm text-pretty text-ash'>
-							{releaseTitle(release)}
-							{arch ? ` · ${arch}` : ""}
-						</p>
-
-						{primary ? (
-							<>
-								<a
-									href={primary.browser_download_url}
-									aria-label={`Download ${primary.name}, ${formatBytes(primary.size)}`}
-									className='group mt-6 flex items-center gap-3 rounded-xl bg-shu px-4 py-3.5 text-[#1a0706] transition-[filter] hover:brightness-110 md:gap-4 md:px-5 md:py-4'>
-									<DownloadIcon aria-hidden className='size-5 shrink-0 md:size-6' />
-									<span className='min-w-0 flex-1'>
-										<span className='block text-base font-bold md:text-lg'>Download</span>
-										<Roll text={primary.name} delay={0.06} className='text-xs opacity-80 md:text-sm' />
-									</span>
-									<Roll text={formatBytes(primary.size)} delay={0.12} className='shrink-0 font-mono text-sm font-semibold tabular-nums md:text-base' />
-								</a>
-								{others.length > 0 ? (
-									<ul className='mt-3 divide-y divide-white/10'>
-										{others.map((asset) => (
-											<DownloadRow key={asset.name} asset={asset} />
-										))}
-									</ul>
-								) : null}
-							</>
-						) : (
-							<div className='mt-6 rounded-xl bg-white/5 px-4 py-4 text-sm'>
-								<p className='font-medium'>No {label} build in this release yet</p>
-								<p className='mt-1 text-pretty text-ash'>It shows up here once an installer is published to GitHub Releases.</p>
+					<div role='tabpanel' id='dl-panel' aria-labelledby={`dl-tab-${platform}`} className='grid p-5 md:p-8'>
+						<div className='col-start-1 row-start-1 min-w-0'>{panelBody(platform, false)}</div>
+						{DOWNLOAD_PLATFORMS.filter((item) => item.id !== platform).map((item) => (
+							<div key={item.id} aria-hidden inert className='invisible col-start-1 row-start-1 min-w-0'>
+								{panelBody(item.id, true)}
 							</div>
-						)}
-						<p role='status' className='sr-only'>
-							{primary ? `${label}: ${primary.name}, ${formatBytes(primary.size)}` : `No ${label} build in this release`}
-						</p>
+						))}
 					</div>
 
 					<div role='tablist' aria-label='Download platform' aria-orientation='vertical' onKeyDown={arrowKeys} className='grid border-t border-white/10 lg:border-t-0 lg:border-l'>
@@ -286,7 +302,7 @@ function DownloadRow({ asset }: { asset: ReleaseAsset }) {
 	);
 }
 
-/** Hero CTA: server renders the generic link, the client swaps in the visitor's platform build. */
+/** Hero CTA: server renders the generic link, the client swaps in the visitor's platform build. Every label it can show is stacked in one cell, so the button keeps the width of the longest and nothing beside it moves when the label swaps. */
 export function HeroDownloadButton({ release, fallbackUrl, short, ...props }: { release: LatestRelease | null; fallbackUrl: string; short?: boolean } & ComponentProps<"a">) {
 	const [pick, setPick] = useState<{ url: string; label: string } | null>(null);
 
@@ -298,10 +314,19 @@ export function HeroDownloadButton({ release, fallbackUrl, short, ...props }: { 
 		if (asset && label) setPick({ url: asset.browser_download_url, label });
 	}, [release]);
 
+	const labels = short ? ["Download"] : [release ? `Download ${release.tag_name}` : "Download latest", ...DOWNLOAD_PLATFORMS.map((item) => `Download for ${item.label}`)];
+	const current = short ? "Download" : pick ? `Download for ${pick.label}` : labels[0];
+
 	return (
 		<a {...props} href={pick?.url ?? fallbackUrl}>
 			<DownloadIcon className={short ? "size-3.5" : "size-4"} />
-			{short ? "Download" : pick ? `Download for ${pick.label}` : release ? `Download ${release.tag_name}` : "Download latest"}
+			<span className='grid'>
+				{labels.map((text) => (
+					<span key={text} className={cn("col-start-1 row-start-1 text-center", text !== current && "invisible")}>
+						{text}
+					</span>
+				))}
+			</span>
 		</a>
 	);
 }

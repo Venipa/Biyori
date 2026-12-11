@@ -57,6 +57,7 @@ export default function DefaultSearchDialog(props: SharedProps) {
 				</SearchDialogHeader>
 				<SearchDialogList
 					items={list}
+					className='bi-search-list'
 					Item={({ item, onClick }) => {
 						const head = heads.get(item.id);
 						return (

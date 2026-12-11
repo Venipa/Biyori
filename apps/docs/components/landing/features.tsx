@@ -86,9 +86,16 @@ export function Features() {
 				</div>
 			</LayoutGroup>
 
-			<div>
+			{/* Panels share one grid cell: the box keeps the height of the tallest chapter, so the tabs and the page below stay put when one is picked. */}
+			<div className='grid content-start'>
 				{featureChapters.map((chapter, i) => (
-					<div key={chapter.id} role='tabpanel' id={`feat-panel-${chapter.id}`} aria-labelledby={`feat-tab-${chapter.id}`} hidden={i !== active} className='bi-panel'>
+					<div
+						key={chapter.id}
+						role='tabpanel'
+						id={`feat-panel-${chapter.id}`}
+						aria-labelledby={`feat-tab-${chapter.id}`}
+						data-on={i === active ? "" : undefined}
+						className={cn("bi-panel col-start-1 row-start-1", i !== active && "invisible")}>
 						<h3 className='text-2xl font-semibold tracking-tight text-balance md:text-3xl'>{chapter.title}</h3>
 						<ul className='mt-4 divide-y divide-white/10 border-y border-white/10'>
 							{chapter.items.map((item) => (

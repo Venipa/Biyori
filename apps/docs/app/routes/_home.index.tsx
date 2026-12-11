@@ -7,7 +7,6 @@ import { Detect } from "@/components/landing/detect";
 import { Features } from "@/components/landing/features";
 import { HeroArt } from "@/components/landing/hero-art";
 import { Odometer } from "@/components/landing/odometer";
-import { PlayerList } from "@/components/landing/player-list";
 import { RevealBlock, Settle } from "@/components/landing-motion";
 import { HeroDownloadButton, ReleaseDownloadPanel } from "@/components/release-download-panel";
 import { cn } from "@/lib/cn";
@@ -59,7 +58,6 @@ function HomePage() {
 
 			<section className='relative isolate overflow-hidden'>
 				<div className='relative mx-auto grid w-full max-w-6xl items-center gap-12 px-4 pt-14 pb-20 md:pt-24 md:pb-28 lg:grid-cols-[1.05fr_1fr] lg:gap-8'>
-					<HeroArt />
 					<div className='relative z-10'>
 						<Settle>
 							<h1 className='max-w-[11ch] text-[clamp(2.75rem,9vw,5.75rem)] leading-[0.95] font-extrabold tracking-[-0.04em] text-balance'>Watch it. Biyori logs it.</h1>
@@ -81,9 +79,7 @@ function HomePage() {
 							</Link>
 						</Settle>
 					</div>
-					<Settle delay={0.2} className='relative z-10 lg:pr-28'>
-						<PlayerList />
-					</Settle>
+					<HeroArt />
 				</div>
 			</section>
 
