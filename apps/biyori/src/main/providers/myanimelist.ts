@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 import { isAnimeStale } from "../../lib/anime-stale";
 import { parseStoredTitles, stringifyMediaTitles } from "../../lib/anime-titles";
 import { withMediaCardTitle } from "../anilist/map";
-import { deleteStaleListEntries } from "../anilist/sync";
+import { deleteStaleListEntries, queuedAnimeIds } from "../anilist/sync";
 import type { DatabaseClient } from "../db";
 import { anime, listEntry } from "../db/schema";
 import type { AnimeInsert } from "../db/types";
@@ -69,14 +69,17 @@ export const myAnimeListProvider: ListProvider = {
 	async importList(db, options) {
 		const { titleLanguage } = loadAppSettings();
 		const keep: number[] = [];
+		const queued = queuedAnimeIds(db);
 		let next: string | undefined = `/users/@me/animelist?fields=${encodeURIComponent(LIST_FIELDS)}&limit=1000&nsfw=true`;
 		while (next) {
 			const page = malListPageSchema.parse(await get(next, options.signal));
 			db.transaction((tx) => {
 				for (const item of page.data) {
 					upsertAnimeRow(tx, toMalAnimeRow(item.node, titleLanguage));
-					const entry = malListEntryRow(item.node.id, item.list_status);
-					tx.insert(listEntry).values(entry).onConflictDoUpdate({ target: listEntry.animeId, set: entry }).run();
+					if (!queued.has(item.node.id)) {
+						const entry = malListEntryRow(item.node.id, item.list_status);
+						tx.insert(listEntry).values(entry).onConflictDoUpdate({ target: listEntry.animeId, set: entry }).run();
+					}
 					keep.push(item.node.id);
 				}
 			});

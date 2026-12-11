@@ -7,7 +7,7 @@ import type { TitleLanguage } from "../../lib/schemas/app-settings";
 import type { RelatedMedia } from "../../lib/schemas/related-media";
 import type { AnilistSeasonName, SeasonItem } from "../../lib/schemas/seasons";
 import type { DatabaseClient } from "../db";
-import { anime, listEntry } from "../db/schema";
+import { anime, listEntry, syncQueue } from "../db/schema";
 import type { Anime, AnimeInsert, ListEntryInsert } from "../db/types";
 import { loadAppSettings } from "../settings";
 import { AnilistApiError, anilistGraphql } from "./client";
@@ -362,7 +362,7 @@ export async function upsertMediaList(
 	return upserted;
 }
 
-function writeListChunk(db: DatabaseClient, entries: AnilistMediaList[], titleLanguage: TitleLanguage): { ids: number[] } {
+function writeListChunk(db: DatabaseClient, entries: AnilistMediaList[], titleLanguage: TitleLanguage, queued: Set<number>): { ids: number[] } {
 	const animeRows: AnimeInsert[] = [];
 	const listRows: ListEntryInsert[] = [];
 	const ids: number[] = [];
@@ -377,7 +377,9 @@ function writeListChunk(db: DatabaseClient, entries: AnilistMediaList[], titleLa
 		seen.add(entry.media.id);
 		const row = toAnimeRow(entry.media, titleLanguage);
 		animeRows.push(row);
-		listRows.push(toListEntryRow(row.id, entry));
+		if (!queued.has(row.id)) {
+			listRows.push(toListEntryRow(row.id, entry));
+		}
 		ids.push(row.id);
 	}
 	if (animeRows.length === 0) {
@@ -443,6 +445,17 @@ function writeListChunk(db: DatabaseClient, entries: AnilistMediaList[], titleLa
 	return { ids };
 }
 
+/** Anime ids with an unsent local edit; list imports leave those rows alone so the edit is not reverted. */
+export function queuedAnimeIds(db: DatabaseClient): Set<number> {
+	return new Set(
+		db
+			.select({ id: syncQueue.animeId })
+			.from(syncQueue)
+			.all()
+			.map((row) => row.id),
+	);
+}
+
 export function deleteStaleListEntries(db: DatabaseClient, keepIds: number[]): void {
 	db.transaction((tx) => {
 		if (keepIds.length === 0) {
@@ -474,6 +487,7 @@ export async function syncAniListList(
 ): Promise<number> {
 	const { titleLanguage } = loadAppSettings();
 	const syncedIds = new Set<number>();
+	const queued = queuedAnimeIds(db);
 	let processed = 0;
 	await forEachMediaListChunk(
 		{
@@ -485,7 +499,7 @@ export async function syncAniListList(
 			if (options.signal?.aborted) {
 				throw new DOMException("Aborted", "AbortError");
 			}
-			const written = writeListChunk(db, entries, titleLanguage);
+			const written = writeListChunk(db, entries, titleLanguage, queued);
 			for (const id of written.ids) {
 				syncedIds.add(id);
 			}
