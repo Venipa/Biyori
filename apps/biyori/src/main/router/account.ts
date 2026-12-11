@@ -1,43 +1,53 @@
 import { existsSync } from "node:fs";
 import { TRPCError } from "@trpc/server";
 import { observable } from "@trpc/server/observable";
-import type { AnilistScoreFormat } from "../../lib/anilist-score";
+import { parseScoreFormat } from "../../lib/anilist-score";
+import { defaultServiceSchema } from "../../lib/schemas/app-settings";
+import { kitsuLoginSchema } from "../../lib/schemas/kitsu-login";
 import { type AuthEvent, subscribeAuthEvents } from "../accounts/auth-events";
 import { getAnilistLoginError } from "../anilist/oauth";
 import { clearAnilistAuth, readAnilistAuth, toPublicStatus } from "../anilist/store";
 import { requestAppRelaunch } from "../handlers/quit-handler";
+import { KitsuApiError } from "../kitsu/client";
+import { connectKitsu, getKitsuLoginError } from "../kitsu/connect";
 import { activeService, serviceDatabasePath } from "../lib/app-paths";
 import { getMalLoginError } from "../mal/connect";
 import { isMalConfigured, openMalLogin } from "../mal/oauth";
-import { readMalAuth } from "../mal/store";
-import { type AccountService, accountKey, credentialsStore } from "../stores";
+import { activeProvider } from "../providers";
+import { accountKey, credentialsStore } from "../stores";
 import { abortAniListSync } from "../sync";
 import { t as trpc } from "../trpc";
 
 /** Service-neutral view of whichever list account is active. */
 export const accountRouter = trpc.router({
 	status: trpc.procedure.query(() => {
-		const mal = readMalAuth();
-		if (mal) {
+		const service = activeService();
+		const loginError = getKitsuLoginError() ?? getMalLoginError() ?? getAnilistLoginError();
+		if (service === "anilist") {
+			const anilist = toPublicStatus(readAnilistAuth());
 			return {
-				service: "myanimelist" as const,
-				connected: true,
-				username: mal.username,
-				avatarUrl: mal.avatarUrl || null,
-				loginError: getMalLoginError(),
+				service,
+				connected: anilist.connected,
+				id: anilist.userId,
+				username: anilist.username,
+				avatarUrl: anilist.avatarUrl,
+				loginError,
 				malAvailable: isMalConfigured(),
-				scoreFormat: "POINT_10" as AnilistScoreFormat,
+				scoreFormat: anilist.scoreFormat,
 			};
 		}
-		const anilist = toPublicStatus(readAnilistAuth());
+		// MAL and Kitsu keep a fixed score format and the profile in the token entry
+		const active = credentialsStore.get("activeAccount");
+		const token = active ? credentialsStore.get("tokens")?.[accountKey(active)] : undefined;
 		return {
-			service: "anilist" as const,
-			connected: anilist.connected,
-			username: anilist.username,
-			avatarUrl: anilist.avatarUrl,
-			loginError: getMalLoginError() ?? getAnilistLoginError(),
+			service,
+			connected: activeProvider().isConnected(),
+			id: active?.id ?? null,
+			username: token?.username ?? null,
+			avatarUrl: token?.avatarUrl || null,
+			loginError,
 			malAvailable: isMalConfigured(),
-			scoreFormat: anilist.scoreFormat,
+			scoreFormat: parseScoreFormat(token?.scoreFormat),
 		};
 	}),
 	connectMal: trpc.procedure.mutation(() => {
@@ -47,16 +57,28 @@ export const accountRouter = trpc.router({
 		openMalLogin();
 		return { opened: true as const };
 	}),
+	/** Password login; Kitsu has no browser OAuth flow. Only the returned tokens are stored. */
+	connectKitsu: trpc.procedure.input(kitsuLoginSchema).mutation(async ({ input }) => {
+		try {
+			return await connectKitsu(input.username, input.password);
+		} catch (error) {
+			throw new TRPCError({
+				code: error instanceof KitsuApiError && (error.status === 400 || error.status === 401) ? "UNAUTHORIZED" : "BAD_REQUEST",
+				message: error instanceof Error ? error.message : "Kitsu login failed",
+			});
+		}
+	}),
 	/** Accounts that have a DB on disk (statistics scope picker); the active one first. */
 	list: trpc.procedure.query(() => {
 		const active = activeService();
 		const tokens = credentialsStore.get("tokens") ?? {};
 		const accounts = Object.entries(tokens).flatMap(([key, token]) => {
 			const [service, id] = key.split(":");
-			if ((service !== "anilist" && service !== "myanimelist") || !existsSync(serviceDatabasePath(service))) {
+			const parsed = defaultServiceSchema.safeParse(service);
+			if (!parsed.success || !existsSync(serviceDatabasePath(parsed.data))) {
 				return [];
 			}
-			return [{ service: service as AccountService, id: Number(id), username: token.username ?? "", active: service === active }];
+			return [{ service: parsed.data, id: Number(id), username: token.username ?? "", active: service === active }];
 		});
 		// one DB per service: keep the account currently pointed at for each service
 		const current = credentialsStore.get("activeAccount");

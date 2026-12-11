@@ -14,4 +14,12 @@ describe("isAllowedMediaUrl", () => {
 		expect(isAllowedCoverUrl("https://cdn.myanimelist.net/images/userimages/1.jpg")).toBe(false);
 		expect(isAllowedCoverUrl("http://cdn.myanimelist.net/images/anime/1008/98996l.jpg")).toBe(false);
 	});
+
+	test("allows kitsu posters and covers only", () => {
+		expect(isAllowedCoverUrl("https://media.kitsu.app/anime/poster_images/1/large.jpg")).toBe(true);
+		expect(isAllowedCoverUrl("https://media.kitsu.app/anime/48323/poster_image/large-5548db6509abef22a2ee53233c97edc9.jpeg")).toBe(true);
+		expect(isAllowedCoverUrl("https://media.kitsu.app/users/avatars/1/large.jpg")).toBe(false);
+		expect(isAllowedMediaUrl("banner", "https://media.kitsu.app/anime/1/cover_image/large-88da0208ac7fdd1a978de8b539008bd8.jpeg")).toBe(true);
+		expect(isAllowedMediaUrl("banner", "https://media.kitsu.app/anime/cover_images/1/large.jpg")).toBe(true);
+	});
 });

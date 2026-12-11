@@ -10,13 +10,14 @@ import { pushNotice } from "../activity";
 import { readAnilistAuth } from "../anilist/store";
 import type { DatabaseClient } from "../db";
 import { anime } from "../db/schema";
-import { readMalAuth } from "../mal/store";
+import { activeService } from "../lib/app-paths";
 import { setAppNotice } from "../notice";
 import { activeProvider } from "../providers";
 import { loadAppSettings, subscribeSettings } from "../settings";
 import { syncDiscordPresence } from "../share/discord";
 import { setNowPlayingForHttp } from "../share/http";
 import { setNowPlayingForWebhook } from "../share/webhook";
+import { accountKey, credentialsStore } from "../stores";
 import { rememberPlaybackApplied, wasPlaybackApplied } from "./applied-playback";
 import { getNowPlayingMedia } from "./detect";
 import { hana } from "./hana-client";
@@ -58,11 +59,12 @@ function applyRedirect(match: MatchedAnime, episode: number, candidates: Candida
 }
 
 async function resolveNowPlayingUser(): Promise<NowPlayingUser> {
-	const mal = readMalAuth();
-	if (mal) {
-		return { name: mal.username, provider: "myanimelist" };
+	const service = activeService();
+	if (service === "anilist") {
+		return { name: readAnilistAuth()?.username ?? "", provider: "anilist" };
 	}
-	return { name: readAnilistAuth()?.username ?? "", provider: "anilist" };
+	const active = credentialsStore.get("activeAccount");
+	return { name: (active && credentialsStore.get("tokens")?.[accountKey(active)]?.username) || "", provider: service };
 }
 
 let db: DatabaseClient | null = null;
