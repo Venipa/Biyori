@@ -119,7 +119,7 @@ function AccountButton() {
 		if (!username) {
 			return;
 		}
-		openServiceProfile(service, username);
+		openServiceProfile(service, username, statusQuery.data?.id);
 	}
 
 	function logOut(): void {

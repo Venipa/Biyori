@@ -469,6 +469,16 @@ declare module "i18next" {
 						switchTitle: string;
 						switchDescription: string;
 						switchConfirm: string;
+						kitsuSignInTitle: string;
+						kitsuIdentifier: string;
+						kitsuPassword: string;
+						kitsuWrongLogin: string;
+						kitsuSocialHint: string;
+						kitsuSetPassword: string;
+						kitsuPasswordNote: string;
+						kitsuSignIn: string;
+						kitsuSignInSwitch: string;
+						kitsuSigningIn: string;
 						viewProfile: string;
 						waitingForLogin: string;
 						scoreFormat: string;

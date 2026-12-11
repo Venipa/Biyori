@@ -15,9 +15,11 @@ export function AccountAvatar({ initials, avatarUrl, className }: { initials: st
 
 export type AccountService = "anilist" | "myanimelist" | "kitsu";
 
-export function openServiceProfile(service: AccountService, username: string): void {
+export function openServiceProfile(service: AccountService, username: string, id?: number | null): void {
 	const name = encodeURIComponent(username);
-	const url = service === "myanimelist" ? `https://myanimelist.net/profile/${name}` : `https://anilist.co/user/${name}/`;
+	// Kitsu display names are not URL slugs; its profile URL takes the numeric user id
+	const url =
+		service === "myanimelist" ? `https://myanimelist.net/profile/${name}` : service === "kitsu" && id ? `https://kitsu.app/users/${id}` : `https://anilist.co/user/${name}/`;
 	void desktopRpc.request.openExternal({ url });
 }
 

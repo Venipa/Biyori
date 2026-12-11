@@ -424,6 +424,16 @@ settings:
     switchTitle: Switch to {{service}}?
     switchDescription: "After you sign in to {{service}}, Biyori restarts and shows your {{service}} list instead. Library links, watch history and downloads are kept per service, so your {{current}} data stays as it is and returns when you switch back. Updates not yet sent to {{current}} are sent then."
     switchConfirm: Continue to sign in
+    kitsuSignInTitle: Sign in to Kitsu
+    kitsuIdentifier: Email or username
+    kitsuPassword: Password
+    kitsuWrongLogin: Wrong email, username or password.
+    kitsuSocialHint: Signed up with Google or Facebook? Kitsu needs a password for this sign-in.
+    kitsuSetPassword: Set one on kitsu.app
+    kitsuPasswordNote: Your password goes to Kitsu once and is never saved. Biyori keeps only the login token.
+    kitsuSignIn: Sign in
+    kitsuSignInSwitch: Sign in and switch
+    kitsuSigningIn: Signing in…
     viewProfile: View on {{service}}
     waitingForLogin: Finish signing in to {{service}} in your browser.
     scoreFormat: Score format

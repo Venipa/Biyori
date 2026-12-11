@@ -5,6 +5,7 @@ import { type AnilistScoreFormat, parseScoreFormat } from "@/lib/anilist-score";
 import { profileInitials } from "@/lib/profile-initials";
 import { ConfirmDialog } from "@/mainview/components/app/confirm/dialog";
 import { AniListAccountCard } from "@/mainview/components/app/onboarding/anilist-account-card";
+import { KitsuSignInDialog } from "@/mainview/components/app/settings/kitsu-sign-in-dialog";
 import { SettingsSectionCard } from "@/mainview/components/app/settings/settings-section-card";
 import { AccountAvatar, type AccountService, openServiceProfile, serviceLabel } from "@/mainview/components/app/shell/account-avatar";
 import { Badge } from "@/mainview/components/ui/badge";
@@ -32,9 +33,9 @@ export function ServicesPanel() {
 	const utils = trpc.useUtils();
 	const [switchTarget, setSwitchTarget] = useState<AccountService | null>(null);
 	const [waitingFor, setWaitingFor] = useState<AccountService | null>(null);
+	const [kitsuOpen, setKitsuOpen] = useState(false);
 	// the login finishes in the browser; poll until the deep link lands (a switch relaunches the app)
 	const statusQuery = trpc.account.status.useQuery(undefined, { refetchInterval: waitingFor ? 2000 : false });
-	const anilistQuery = trpc.anilist.status.useQuery();
 	const connectMal = trpc.account.connectMal.useMutation();
 	const authorizeAnilist = trpc.anilist.authorize.useMutation();
 	const disconnect = trpc.account.disconnect.useMutation({
@@ -47,7 +48,7 @@ export function ServicesPanel() {
 	const username = status?.username?.trim() ?? "";
 	const otherService: AccountService = service === "anilist" ? "myanimelist" : "anilist";
 	const serviceId = useId();
-	const format = service === "myanimelist" ? "POINT_10" : parseScoreFormat(anilistQuery.data?.scoreFormat);
+	const format = parseScoreFormat(status?.scoreFormat);
 
 	async function startLogin(target: AccountService): Promise<void> {
 		setWaitingFor(target);
@@ -85,6 +86,17 @@ export function ServicesPanel() {
 						</CardContent>
 					</Card>
 				) : null}
+				<Card>
+					<CardContent className='flex flex-col items-start gap-3'>
+						<Button type='button' variant='outline' onClick={() => setKitsuOpen(true)}>
+							{t("settings.services.connectService", { service: serviceLabel("kitsu") })}
+							<Badge variant='outline' size='sm' className='ml-auto'>
+								{t("onboarding.beta")}
+							</Badge>
+						</Button>
+					</CardContent>
+				</Card>
+				<KitsuSignInDialog open={kitsuOpen} onOpenChange={setKitsuOpen} title={t("settings.services.kitsuSignInTitle")} confirmLabel={t("settings.services.kitsuSignIn")} />
 			</>
 		);
 	}
@@ -108,7 +120,7 @@ export function ServicesPanel() {
 									type='button'
 									variant='ghost'
 									onClick={() => {
-										openServiceProfile(service, username);
+										openServiceProfile(service, username, status.id);
 									}}>
 									<ExternalLinkIcon />
 									{t("settings.services.viewProfile", { service: serviceLabel(service) })}
@@ -129,9 +141,11 @@ export function ServicesPanel() {
 						<FieldLabel htmlFor={serviceId}>{t("settings.services.listService")}</FieldLabel>
 						<Select
 							value={service}
-							items={{ anilist: serviceLabel("anilist"), myanimelist: serviceLabel("myanimelist"), kitsu: t("anime.kitsu") }}
+							items={{ anilist: serviceLabel("anilist"), myanimelist: serviceLabel("myanimelist"), kitsu: serviceLabel("kitsu") }}
 							onValueChange={(next) => {
-								if ((next === "anilist" || next === "myanimelist") && next !== service) {
+								if (next === "kitsu" && next !== service) {
+									setKitsuOpen(true);
+								} else if ((next === "anilist" || next === "myanimelist") && next !== service) {
 									setSwitchTarget(next);
 								}
 							}}>
@@ -147,10 +161,10 @@ export function ServicesPanel() {
 											{t("onboarding.beta")}
 										</Badge>
 									</SelectItem>
-									<SelectItem value='kitsu' disabled>
-										{t("anime.kitsu")}
-										<Badge variant='secondary' size='sm' className='ml-auto'>
-											{t("onboarding.soon")}
+									<SelectItem value='kitsu'>
+										{serviceLabel("kitsu")}
+										<Badge variant='outline' size='sm' className='ml-auto'>
+											{t("onboarding.beta")}
 										</Badge>
 									</SelectItem>
 								</SelectGroup>
@@ -185,6 +199,13 @@ export function ServicesPanel() {
 						void startLogin(target);
 					}
 				}}
+			/>
+			<KitsuSignInDialog
+				open={kitsuOpen}
+				onOpenChange={setKitsuOpen}
+				title={t("settings.services.switchTitle", { service: serviceLabel("kitsu") })}
+				description={t("settings.services.switchDescription", { service: serviceLabel("kitsu"), current: serviceLabel(service) })}
+				confirmLabel={t("settings.services.kitsuSignInSwitch")}
 			/>
 		</>
 	);
