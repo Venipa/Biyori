@@ -1,4 +1,3 @@
-import { createFetch } from "@better-fetch/fetch";
 import { getRepositoryUrl, type LatestRelease, RELEASE_CHANNELS, type ReleaseChannel, resolveReleaseChannel } from "./downloads";
 import { repoBranch, repoName, repoOwner } from "./shared";
 
@@ -17,7 +16,6 @@ export {
 	getDownloadLabel,
 	getLatestReleaseUrl,
 	getReleaseChannel,
-	getReleaseNotes,
 	getReleasesUrl,
 	getRepositoryUrl,
 	groupDownloadsByPlatform,
@@ -62,26 +60,7 @@ function mapRelease(data: GitHubReleaseResponse): LatestRelease {
 	};
 }
 
-/** Next.js fetch keeps `next.revalidate`; better-fetch does not forward unknown init fields. */
-const nextFetch = ((input: RequestInfo | URL, init?: RequestInit) =>
-	fetch(input, {
-		...init,
-		next: { revalidate: 3600 },
-	})) as typeof fetch;
-
-const githubRepoFetch = createFetch({
-	baseURL: `https://api.github.com/repos/${repoOwner}/${repoName}`,
-	throw: false as const,
-	headers: {
-		Accept: "application/vnd.github+json",
-		"User-Agent": `${repoName}-docs`,
-	},
-	auth: {
-		type: "Bearer",
-		token: () => process.env.GITHUB_TOKEN ?? process.env.GH_TOKEN,
-	},
-	customFetchImpl: nextFetch,
-});
+const GITHUB_API = `https://api.github.com/repos/${repoOwner}/${repoName}`;
 
 export function getBlobUrl(path: string): string {
 	const normalized = path.replace(/^\/+/, "");
@@ -95,24 +74,17 @@ export function getTreeUrl(path: string): string {
 
 export type ChannelReleases = Record<ReleaseChannel, LatestRelease | null>;
 
-export async function getLatestRelease(): Promise<LatestRelease | null> {
-	const byChannel = await getLatestReleasesByChannel();
-	return byChannel.stable;
-}
-
 /**
- * Latest published release per channel (stable / beta-rc / alpha).
- * Uses the releases list API so prereleases are included (unlike /releases/latest).
+ * Latest published release per channel (stable / beta-rc / alpha), from a newest-first release list.
  * Channel comes from tag, then name, and never treats GitHub prereleases as stable.
  */
-export async function getLatestReleasesByChannel(): Promise<ChannelReleases> {
+export function getLatestReleasesByChannel(releases: LatestRelease[]): ChannelReleases {
 	const result: ChannelReleases = {
 		stable: null,
 		beta: null,
 		alpha: null,
 	};
 
-	const releases = await listReleases({ includePrereleases: true, maxPages: 5 });
 	for (const release of releases) {
 		const channel = resolveReleaseChannel(release);
 		if (!channel || result[channel]) continue;
@@ -123,21 +95,29 @@ export async function getLatestReleasesByChannel(): Promise<ChannelReleases> {
 	return result;
 }
 
-/** Fetch published releases (skips drafts). Paginated. Includes prereleases by default. */
+/** Fetch published releases (skips drafts). Paginated. Includes prereleases by default. Server only (build time). */
 export async function listReleases(options?: { maxPages?: number; includePrereleases?: boolean }): Promise<LatestRelease[]> {
 	const maxPages = options?.maxPages ?? 10;
 	const includePrereleases = options?.includePrereleases ?? true;
 	const releases: LatestRelease[] = [];
+	const token = process.env.GITHUB_TOKEN ?? process.env.GH_TOKEN;
 
 	try {
 		for (let page = 1; page <= maxPages; page += 1) {
-			const { data: batch, error } = await githubRepoFetch<GitHubReleaseResponse[]>("/releases", {
-				query: { per_page: 30, page },
+			const res = await fetch(`${GITHUB_API}/releases?per_page=30&page=${page}`, {
+				headers: {
+					Accept: "application/vnd.github+json",
+					"User-Agent": `${repoName}-docs`,
+					...(token ? { Authorization: `Bearer ${token}` } : {}),
+				},
 			});
-			if (error) {
-				console.warn(`[docs] GitHub releases fetch failed (${error.status} ${error.statusText}). Set GITHUB_TOKEN in .env.docs.local to lift the rate limit.`);
+			if (!res.ok) {
+				// CI: a failed fetch must fail the build, not deploy a site without downloads
+				if (process.env.CI) throw new Error(`GitHub releases fetch failed (${res.status})`);
+				console.warn(`[docs] GitHub releases fetch failed (${res.status} ${res.statusText}). Set GITHUB_TOKEN in .env.docs.local to lift the rate limit.`);
 				break;
 			}
+			const batch = (await res.json()) as GitHubReleaseResponse[];
 			if (!batch?.length) {
 				break;
 			}
@@ -152,7 +132,8 @@ export async function listReleases(options?: { maxPages?: number; includePrerele
 				break;
 			}
 		}
-	} catch {
+	} catch (error) {
+		if (process.env.CI) throw error;
 		return releases;
 	}
 

@@ -2,56 +2,61 @@
 @import "fumadocs-ui/css/neutral.css";
 @import "fumadocs-ui/css/preset.css";
 
+/* Sumi + shu: black ink ground, one fixed vermilion. Dark is the default theme; light is paper. */
 @theme {
-	--color-fd-background: oklch(1 0 0);
-	--color-fd-foreground: oklch(0.2 0.01 260);
-	--color-fd-muted: oklch(0.965 0.003 260);
-	--color-fd-muted-foreground: oklch(0.5 0.01 260);
+	--font-mincho: "Yu Mincho", "Hiragino Mincho ProN", "Noto Serif JP", serif;
+	--font-sans: "Segoe UI Variable Text", "Segoe UI", "Hiragino Sans", "Yu Gothic UI", system-ui, sans-serif;
+	--color-shu: #ea3a2f;
+	--color-shu-deep: #b3221b;
+	--color-sumi: #0e0c0c;
+	--color-ink: #f4ece6;
+	--color-ash: #b9aea6;
+	--color-paper: #f1e9de;
+	--ease-out-expo: cubic-bezier(0.2, 0.8, 0.2, 1);
 
-	--color-fd-popover: oklch(1 0 0);
-	--color-fd-popover-foreground: oklch(0.2 0.01 260);
-	--color-fd-card: oklch(1 0 0);
-	--color-fd-card-foreground: oklch(0.2 0.01 260);
-	--color-fd-border: oklch(0.9 0.005 260);
-
-	--color-fd-primary: oklch(0.6029 0.2038 29.234); /* #db1717 in oklch */
-	--color-fd-primary-foreground: oklch(0.985 0 0);
-
-	--color-fd-secondary: oklch(0.6029 0.08 29.234 / 0.09); /* primarish, very faint */
-	--color-fd-secondary-foreground: oklch(0.28 0.02 29.234 / 0.9); /* primarish foreground */
-
-	--color-fd-accent: oklch(0.6029 0.12 29.234 / 0.13); /* primarish, more visible */
-	--color-fd-accent-foreground: oklch(0.3 0.03 29.234 / 0.92);
-
-	--color-fd-ring: oklch(0.6029 0.2038 29.234 / 0.22); /* primarish strong */
+	--color-fd-background: #f4eee6;
+	--color-fd-foreground: #1a1413;
+	--color-fd-muted: #ebe3d8;
+	--color-fd-muted-foreground: #5f5550;
+	--color-fd-popover: #f8f3ec;
+	--color-fd-popover-foreground: #1a1413;
+	--color-fd-card: #f8f3ec;
+	--color-fd-card-foreground: #1a1413;
+	--color-fd-border: rgb(26 20 19 / 0.12);
+	--color-fd-primary: #c42a20;
+	--color-fd-primary-foreground: #fff;
+	--color-fd-secondary: rgb(196 42 32 / 0.07);
+	--color-fd-secondary-foreground: #1a1413;
+	--color-fd-accent: rgb(196 42 32 / 0.11);
+	--color-fd-accent-foreground: #1a1413;
+	--color-fd-ring: rgb(196 42 32 / 0.3);
 }
 
 .dark {
-	--color-fd-background: oklch(0.145 0 0);
-	--color-fd-foreground: oklch(0.985 0 0);
-	--color-fd-muted: oklch(0.269 0 0);
-	--color-fd-muted-foreground: oklch(0.708 0 0);
-
-	--color-fd-popover: oklch(0.205 0 0);
-	--color-fd-popover-foreground: oklch(0.985 0 0);
-	--color-fd-card: oklch(0.205 0 0);
-	--color-fd-card-foreground: oklch(0.985 0 0);
-	--color-fd-border: oklch(1 0 0 / 10%);
-
-	--color-fd-primary: oklch(0.6029 0.2038 29.234); /* #db1717 in oklch */
-	--color-fd-primary-foreground: oklch(0.985 0 0);
-
-	--color-fd-secondary: oklch(0.6029 0.08 29.234 / 0.09); /* primarish, very faint */
-	--color-fd-secondary-foreground: oklch(0.985 0 0);
-
-	--color-fd-accent: oklch(0.6029 0.12 29.234 / 0.13); /* primarish, more visible */
-	--color-fd-accent-foreground: oklch(0.985 0 0);
-
-	--color-fd-ring: oklch(0.6029 0.2038 29.234 / 0.33);
+	--color-fd-background: #0e0c0c;
+	--color-fd-foreground: #f4ece6;
+	--color-fd-muted: #221e1c;
+	--color-fd-muted-foreground: #b9aea6;
+	--color-fd-popover: #181514;
+	--color-fd-popover-foreground: #f4ece6;
+	--color-fd-card: #181514;
+	--color-fd-card-foreground: #f4ece6;
+	--color-fd-border: rgb(244 236 230 / 0.1);
+	--color-fd-primary: #d8332a;
+	--color-fd-primary-foreground: #fff;
+	--color-fd-secondary: rgb(234 58 47 / 0.09);
+	--color-fd-secondary-foreground: #f4ece6;
+	--color-fd-accent: rgb(234 58 47 / 0.14);
+	--color-fd-accent-foreground: #f4ece6;
+	--color-fd-ring: rgb(234 58 47 / 0.4);
 }
 
 html {
 	scrollbar-gutter: stable;
+	accent-color: var(--color-fd-primary);
+	caret-color: var(--color-fd-primary);
+	scrollbar-color: var(--color-fd-border) transparent;
+	font-family: var(--font-sans);
 }
 
 html > body[data-scroll-locked] {
@@ -60,16 +65,320 @@ html > body[data-scroll-locked] {
 }
 
 ::selection {
-	background: oklch(0.6029 0.2038 29.234 / 0.28);
-}
-
-html {
-	accent-color: var(--color-fd-primary);
-	caret-color: var(--color-fd-primary);
-	scrollbar-color: var(--color-fd-border) transparent;
+	background: rgb(234 58 47 / 0.35);
 }
 
 :focus-visible {
-	outline: 2px solid var(--color-fd-primary);
+	outline: 2px solid var(--color-shu);
 	outline-offset: 2px;
+}
+
+/* ---------- docs: margin reading thread ---------- */
+#nd-toc {
+	--thread: 0;
+}
+#nd-toc > div.relative {
+	position: relative;
+	margin-inline-start: 0;
+}
+#nd-toc > div.relative::before,
+#nd-toc > div.relative::after {
+	content: "";
+	position: absolute;
+	inset-inline-start: 5px;
+	top: 14px;
+	bottom: 14px;
+	width: 2px;
+	border-radius: 99px;
+	pointer-events: none;
+}
+#nd-toc > div.relative::before {
+	background: var(--color-fd-border);
+}
+#nd-toc > div.relative::after {
+	background: var(--color-shu);
+	transform-origin: top;
+	transform: scaleY(var(--thread));
+}
+#nd-toc a > svg {
+	display: none;
+}
+#nd-toc a {
+	/* biome-ignore lint/complexity/noImportantStyles: beats the inline padding fumadocs sets per heading depth */
+	padding-inline-start: 22px !important;
+	position: relative;
+}
+#nd-toc a::before {
+	content: "";
+	position: absolute;
+	inset-inline-start: 2px;
+	top: 50%;
+	width: 8px;
+	height: 8px;
+	margin-top: -4px;
+	border-radius: 50%;
+	background: var(--color-shu);
+	transform: scale(0);
+	transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+	z-index: 1;
+}
+#nd-toc a[data-active="true"]::before {
+	transform: scale(1);
+}
+#nd-toc a[data-active="true"] {
+	color: var(--color-fd-foreground);
+	font-weight: 600;
+}
+#nd-page h1 {
+	letter-spacing: -0.03em;
+}
+#nd-page h1::before {
+	content: "";
+	display: block;
+	width: 2.5rem;
+	height: 4px;
+	margin-bottom: 1rem;
+	border-radius: 99px;
+	background: var(--color-shu);
+}
+.prose a:not([data-card]) {
+	text-decoration-color: rgb(234 58 47 / 0.5);
+}
+
+/* ---------- landing ---------- */
+.bi-mincho {
+	font-family: var(--font-mincho);
+}
+
+/* player -> list loop (CSS keyframes, paused off screen, static end state under reduced motion) */
+.bi-anim {
+	animation-play-state: paused;
+}
+[data-live="true"] .bi-anim {
+	animation-play-state: running;
+}
+@keyframes bi-scrub {
+	from {
+		transform: scaleX(0.25);
+	}
+	to {
+		transform: scaleX(1);
+	}
+}
+@keyframes bi-hl {
+	0%,
+	80% {
+		opacity: 0;
+	}
+	90%,
+	100% {
+		opacity: 1;
+	}
+}
+@keyframes bi-hl-out {
+	0%,
+	80% {
+		opacity: 1;
+	}
+	90%,
+	100% {
+		opacity: 0;
+	}
+}
+@keyframes bi-beam {
+	0%,
+	72% {
+		transform: translateY(-100%);
+		opacity: 0;
+	}
+	76% {
+		opacity: 1;
+	}
+	90% {
+		transform: translateY(100%);
+		opacity: 1;
+	}
+	92%,
+	100% {
+		transform: translateY(100%);
+		opacity: 0;
+	}
+}
+.bi-scrub {
+	transform-origin: left;
+	animation: bi-scrub 6s linear infinite;
+}
+.bi-hl {
+	opacity: 0;
+	animation: bi-hl 6s linear infinite;
+}
+.bi-hl-out {
+	animation: bi-hl-out 6s linear infinite;
+}
+.bi-beam {
+	opacity: 0;
+	animation: bi-beam 6s linear infinite;
+}
+
+/* detection demo */
+.bi-sg {
+	display: inline-block;
+	white-space: pre;
+	transition:
+		opacity 0.25s,
+		transform 0.3s var(--ease-out-expo),
+		color 0.3s;
+}
+[data-js="true"] .bi-sg:not(.in) {
+	opacity: 0;
+	transform: translateY(5px);
+}
+.bi-sg.hot {
+	color: var(--color-shu);
+}
+[data-js="true"] .bi-v[data-empty="true"] {
+	visibility: hidden;
+}
+.bi-mt {
+	transition:
+		opacity 0.4s,
+		transform 0.5s var(--ease-out-expo);
+}
+[data-js="true"] .bi-mt:not(.on) {
+	opacity: 0;
+	transform: translateY(12px);
+}
+.bi-cell.p::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+	border-radius: 3px;
+	background: var(--color-shu);
+	animation: bi-ring 1.1s var(--ease-out-expo) 2;
+}
+@keyframes bi-ring {
+	from {
+		transform: scale(1);
+		opacity: 0.8;
+	}
+	to {
+		transform: scale(2.6, 3.4);
+		opacity: 0;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.bi-anim,
+	.bi-cell.p::after {
+		/* biome-ignore lint/complexity/noImportantStyles: reduced motion must beat the animation shorthand on every variant */
+		animation: none !important;
+	}
+	.bi-scrub {
+		transform: scaleX(0.8);
+	}
+	.bi-hl {
+		opacity: 1;
+	}
+	.bi-hl-out {
+		opacity: 0;
+	}
+	.bi-beam {
+		opacity: 0;
+	}
+	#nd-toc a::before {
+		transition: none;
+	}
+}
+
+/* ---------- landing: feature chapter panels ---------- */
+.bi-panel {
+	animation: bi-panel 0.4s var(--ease-out-expo);
+}
+@keyframes bi-panel {
+	from {
+		opacity: 0;
+		transform: translateY(12px);
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	.bi-panel {
+		animation: none;
+	}
+}
+
+/* ---------- nav: chapters, search panel, pager ---------- */
+.bi-chapter {
+	display: flex;
+	align-items: center;
+	gap: 0.5rem;
+	margin-top: 1.25rem;
+	font-size: 0.6875rem;
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+	color: var(--color-fd-muted-foreground);
+}
+.bi-chapter:first-child {
+	margin-top: 0;
+}
+.bi-chapter > span {
+	font-family: var(--font-mincho);
+	font-size: 0.9375rem;
+	letter-spacing: 0;
+	color: var(--color-shu);
+}
+.bi-chapter::after {
+	content: "";
+	flex: 1;
+	height: 1px;
+	background: var(--color-fd-border);
+}
+.bi-search .bi-chapter {
+	margin-top: 0;
+}
+#nd-sidebar a[data-active="true"]::before {
+	content: "";
+	position: absolute;
+	inset-inline-start: 0;
+	top: 0.5rem;
+	bottom: 0.5rem;
+	width: 3px;
+	border-radius: 2px;
+	background: var(--color-shu);
+	animation: bi-seal-bar 0.4s cubic-bezier(0.2, 0.8, 0.2, 1);
+	transform-origin: top;
+}
+@keyframes bi-seal-bar {
+	from {
+		transform: scaleY(0.2);
+	}
+}
+.bi-search {
+	background: #0b0a0a;
+	border-color: rgb(244 236 230 / 0.16);
+	border-radius: 14px;
+	box-shadow: 0 30px 80px -20px #000;
+}
+.bi-search [aria-selected="true"] {
+	background: rgb(234 58 47 / 0.13);
+	color: var(--color-fd-foreground);
+	box-shadow: inset 3px 0 0 var(--color-shu);
+}
+.bi-search kbd {
+	border: 1px solid var(--color-fd-border);
+	border-radius: 4px;
+	padding: 0 4px;
+}
+.bi-cell {
+	animation: bi-cell 1.8s cubic-bezier(0.2, 0.8, 0.2, 1) infinite;
+}
+@keyframes bi-cell {
+	50% {
+		transform: scale(1.35, 1.8);
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	.bi-cell,
+	#nd-sidebar a[data-active="true"]::before {
+		animation: none;
+	}
 }

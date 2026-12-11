@@ -68,7 +68,7 @@ jobs:
         env:
           GITHUB_PAGES: "true"
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          NEXT_PUBLIC_URL: ${{ steps.pages.outputs.base_url }}
+          VITE_SITE_URL: ${{ steps.pages.outputs.base_url }}
           REPO_OWNER: ${{ github.repository_owner }}
           REPO_NAME: ${{ github.event.repository.name }}
           REPO_URL: ${{ github.server_url }}/${{ github.repository }}
@@ -80,7 +80,7 @@ jobs:
         uses: actions/upload-pages-artifact@v5
         with:
           path: apps/docs/out
-          # build-pages.mjs writes out/.nojekyll (hidden); v5 excludes dotfiles by default
+          # scripts/build.mjs writes out/.nojekyll (hidden); v5 excludes dotfiles by default
           include-hidden-files: true
   deploy:
     needs: build

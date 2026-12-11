@@ -1,42 +1,12 @@
-function readEnv(name: string): string | undefined {
-	const value = process.env[name]?.trim();
-	return value && value.length > 0 ? value : undefined;
-}
+/** Build-time constants from scripts/load-docs-env.mjs, injected by vite.config.ts. */
+const env = __DOCS__;
 
-function parseRepoUrl(url: string): { owner: string; name: string } | null {
-	try {
-		const pathname = new URL(url).pathname.replace(/^\/+|\/+$/g, "");
-		const [owner, name] = pathname.split("/");
-		if (!owner || !name) return null;
-		return { owner, name };
-	} catch {
-		return null;
-	}
-}
-
-const parsedFromUrl = (() => {
-	const url = readEnv("REPO_URL") ?? readEnv("NEXT_PUBLIC_REPO_URL");
-	return url ? parseRepoUrl(url) : null;
-})();
-
-const githubRepository = readEnv("GITHUB_REPOSITORY");
-const githubParts = githubRepository ? parseRepoUrl(`https://github.com/${githubRepository}`) : null;
-
-export const repoOwner = readEnv("REPO_OWNER") ?? readEnv("NEXT_PUBLIC_REPO_OWNER") ?? parsedFromUrl?.owner ?? githubParts?.owner ?? "local";
-
-export const repoName = readEnv("REPO_NAME") ?? readEnv("NEXT_PUBLIC_REPO_NAME") ?? parsedFromUrl?.name ?? githubParts?.name ?? "biyori";
-
-export const repoTitle = readEnv("REPO_TITLE") ?? readEnv("NEXT_PUBLIC_REPO_TITLE") ?? "Biyori";
-
-export const repoUrl = readEnv("REPO_URL") ?? readEnv("NEXT_PUBLIC_REPO_URL") ?? `https://github.com/${repoOwner}/${repoName}`;
-
-export const repoBranch = readEnv("REPO_BRANCH") ?? readEnv("NEXT_PUBLIC_REPO_BRANCH") ?? readEnv("GITHUB_REF_NAME") ?? "master";
+export const { repoOwner, repoName, repoTitle, repoUrl, repoBranch } = env;
 
 /** GitHub stargazer count baked in at build time (CI sets `REPO_STARS`). */
 export const repoStars = (() => {
-	const raw = readEnv("REPO_STARS") ?? readEnv("NEXT_PUBLIC_REPO_STARS");
-	if (!raw) return null;
-	const count = Number.parseInt(raw, 10);
+	if (!env.repoStars) return null;
+	const count = Number.parseInt(env.repoStars, 10);
 	return Number.isFinite(count) && count >= 0 ? count : null;
 })();
 
@@ -56,17 +26,18 @@ export const docsImageRoute = "/og/docs";
 export const docsContentRoute = "/llms.mdx/docs";
 export const changelogRoute = "/changelog";
 
-export const siteUrl = readEnv("NEXT_PUBLIC_URL") ?? (process.env.GITHUB_PAGES === "true" ? `https://${repoOwner.toLowerCase()}.github.io/${repoName}` : "http://localhost:3000");
+export const siteUrl = env.siteUrl;
 
 export const brandColor = "#3d5aa3";
 export const brandColorRgb = "61, 90, 163";
 
 export const appTagline = "Anime list tracker for your desktop";
-export const appDescription = "Free desktop anime list tracker. Sync AniList, scan a local library, match playback, and follow torrent releases on Windows, macOS, and Linux.";
+export const appDescription =
+	"Free desktop anime list tracker. Sync AniList, MyAnimeList or Kitsu, scan a local library, match playback, and follow torrent releases on Windows, macOS, and Linux.";
 
-export const docsDescription = "Guides for installing Biyori, AniList sync, the local library, playback matching, and torrent feeds.";
+export const docsDescription = "Guides for installing Biyori, list sync (AniList, MyAnimeList, Kitsu), the local library, playback matching, and torrent feeds.";
 
-export const discordUrl = readEnv("DISCORD_URL") ?? readEnv("NEXT_PUBLIC_DISCORD_URL");
+export const discordUrl = env.discordUrl || undefined;
 
 export const gitConfig = {
 	user: repoOwner,

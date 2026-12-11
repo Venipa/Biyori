@@ -20,6 +20,8 @@ export const ogImageSchema = z
 const docs = defineDocs({
 	dir: "content/docs",
 	docs: {
+		// lazy: each page's MDX is its own chunk, the loader preloads it
+		async: true,
 		schema: pageSchema.extend({
 			og: ogImageSchema,
 			/** Sidebar label badge, e.g. `Removed`. */

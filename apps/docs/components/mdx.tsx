@@ -15,8 +15,9 @@ function resolveMdxImageSrc(src: MdxImgProps["src"]): ImageProps["src"] {
 	}
 
 	// Static imports from the MDX compiler (typed loosely as img src).
-	if (src && typeof src === "object" && !(src instanceof Blob)) {
-		return src as unknown as ImageProps["src"];
+	const value: unknown = src;
+	if (value && typeof value === "object" && !(value instanceof Blob)) {
+		return value as ImageProps["src"];
 	}
 
 	return undefined;

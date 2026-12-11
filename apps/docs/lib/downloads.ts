@@ -387,28 +387,6 @@ export function formatReleaseDate(isoDate: string): string {
 	}).format(new Date(isoDate));
 }
 
-export function getReleaseNotes(body: string | null, maxItems: number | null = 6): string[] {
-	if (!body) {
-		return [];
-	}
-
-	const notes = body
-		.replace(/```[\s\S]*?```/g, "")
-		.replace(/\r\n/g, "\n")
-		.split("\n")
-		.map((line) =>
-			line
-				.replace(/^#+\s*/, "")
-				.replace(/^[-*+]\s+/, "")
-				.replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
-				.replace(/[*_`~]/g, "")
-				.trim(),
-		)
-		.filter((line) => line.length > 0 && !/^changes$/i.test(line));
-
-	return maxItems == null ? notes : notes.slice(0, maxItems);
-}
-
 /** Release titles repeat the tag ("v0.10.1 - ..."); drop it where the tag is already shown. */
 export function releaseTitle(release: { name?: string | null; tag_name: string }): string {
 	return (release.name ?? "").replace(release.tag_name, "").replace(/^\s*[-–:]\s*/, "") || release.tag_name;

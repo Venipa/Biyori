@@ -1,7 +1,9 @@
 import { readFile } from "node:fs/promises";
+import { createRequire } from "node:module";
 import { join } from "node:path";
-import { ImageResponse } from "next/og";
+import { initWasm, Resvg } from "@resvg/resvg-wasm";
 import type { ReactNode } from "react";
+import satori from "satori";
 import { appName, appTagline } from "@/lib/shared";
 
 const PILLS = [
@@ -18,6 +20,19 @@ const charcoal = {
 	line: "rgba(255,255,255,0.14)",
 	pillFill: "rgba(14,14,14,0.9)",
 } as const;
+
+// Pinned like next/og 0.11 (satori 0.25, resvg-wasm 2.4): newer satori paints absolute children over in-flow ones (breaks the banner) and resvg 2.6 panics on the home image's box-shadow filter.
+let wasm: Promise<void> | undefined;
+const loadWasm = () => (wasm ??= readFile(createRequire(import.meta.url).resolve("@resvg/resvg-wasm/index_bg.wasm")).then(initWasm));
+
+/** JSX -> PNG response (what next/og's ImageResponse did): satori to SVG, resvg to PNG, Geist like next/og. */
+async function renderPng(node: ReactNode, { width, height }: { width: number; height: number }) {
+	const font = await readFile(join(process.cwd(), "lib/fonts/Geist-Regular.ttf"));
+	await loadWasm();
+	const svg = await satori(node, { width, height, fonts: [{ name: "Geist", data: font, weight: 400, style: "normal" }] });
+	const png = new Resvg(svg).render().asPng();
+	return new Response(Buffer.from(png), { headers: { "Content-Type": "image/png" } });
+}
 
 async function getLogoDataUrl(): Promise<string> {
 	const svg = await readFile(join(process.cwd(), "public/logo.svg"), "utf8");
@@ -156,7 +171,6 @@ function HomeOg({ logoSrc, screenshotSrc }: { logoSrc: string; screenshotSrc: st
 					border: `2px solid ${charcoal.line}`,
 					overflow: "hidden",
 				}}>
-				{/* biome-ignore lint: ImageResponse has no next/image */}
 				<img
 					src={screenshotSrc}
 					alt=''
@@ -179,7 +193,6 @@ function HomeOg({ logoSrc, screenshotSrc }: { logoSrc: string; screenshotSrc: st
 					height: "100%",
 					padding: "80px 120px 0",
 				}}>
-				{/* biome-ignore lint: ImageResponse has no next/image */}
 				<img src={logoSrc} alt='' width={168} height={168} style={{ borderRadius: 36 }} />
 				<div style={{ marginTop: 32, fontSize: 168, fontWeight: 800, letterSpacing: -3, lineHeight: 1 }}>{appName}</div>
 				<div style={{ marginTop: 16, fontSize: 36, fontWeight: 500, color: charcoal.mute }}>{appTagline}</div>
@@ -207,7 +220,6 @@ function DocsOg({ title, description, logoSrc }: { title: string; description?: 
 					padding: "72px 80px",
 				}}>
 				<div style={{ display: "flex", alignItems: "center", gap: 16 }}>
-					{/* biome-ignore lint: ImageResponse has no next/image */}
 					<img src={logoSrc} alt='' width={48} height={48} style={{ borderRadius: 12 }} />
 					<div style={{ fontSize: 28, fontWeight: 700, letterSpacing: -0.4 }}>{appName}</div>
 				</div>
@@ -220,7 +232,7 @@ function DocsOg({ title, description, logoSrc }: { title: string; description?: 
 
 export async function createOgImage({ title, description }: { title: string; description?: string }) {
 	const logoSrc = await getLogoDataUrl();
-	return new ImageResponse(<DocsOg title={title} description={description} logoSrc={logoSrc} />, {
+	return renderPng(<DocsOg title={title} description={description} logoSrc={logoSrc} />, {
 		width: 1200,
 		height: 630,
 	});
@@ -233,7 +245,7 @@ export const homeOgSize = {
 
 export async function createHomeOgImage() {
 	const [logoSrc, screenshotSrc] = await Promise.all([getLogoDataUrl(), getScreenshotDataUrl()]);
-	return new ImageResponse(<HomeOg logoSrc={logoSrc} screenshotSrc={screenshotSrc} />, {
+	return renderPng(<HomeOg logoSrc={logoSrc} screenshotSrc={screenshotSrc} />, {
 		width: homeOgSize.width,
 		height: homeOgSize.height,
 	});
@@ -248,7 +260,7 @@ export async function createBannerImage(k: 1 | 2) {
 		// rotates per build week; static export bakes one in, so it stays stable until the next deploy
 		readFile(join(process.cwd(), "public/banner", BANNER_BACKGROUNDS[Math.floor(Date.now() / 604_800_000) % BANNER_BACKGROUNDS.length])),
 	]);
-	return new ImageResponse(
+	return renderPng(
 		<div
 			style={{
 				display: "flex",
@@ -262,7 +274,6 @@ export async function createBannerImage(k: 1 | 2) {
 				color: charcoal.ink,
 				fontFamily: "sans-serif",
 			}}>
-			{/* biome-ignore lint/performance/noImgElement: satori renders plain img only */}
 			<img
 				src={`data:image/jpeg;base64,${bg.toString("base64")}`}
 				alt=''
@@ -287,14 +298,13 @@ export async function createBannerImage(k: 1 | 2) {
 					background: "linear-gradient(90deg, rgba(10,10,10,0.88) 0%, rgba(10,10,10,0.72) 45%, rgba(56,13,13,0.6) 65%, rgba(10,10,10,0.85) 100%)",
 				}}
 			/>
-			{/* biome-ignore lint/performance/noImgElement: satori renders plain img only */}
 			<img src={logoSrc} alt='' width={56 * k} height={56 * k} style={{ borderRadius: 4 * k }} />
 			<div style={{ display: "flex", flexDirection: "column", flex: 1, marginLeft: 8 * k }}>
 				<span style={{ fontSize: 22 * k, fontWeight: 700 }}>{appName}</span>
 				<span style={{ fontSize: 13 * k, color: "#d4d4d8" }}>Desktop anime tracker</span>
 			</div>
 			<div style={{ display: "flex", flexDirection: "column", paddingRight: 8 * k, fontSize: 14 * k }}>
-				<span>AniList sync</span>
+				<span>List sync</span>
 				<span>Library scan</span>
 				<span>Discord presence</span>
 			</div>

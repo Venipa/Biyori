@@ -1,17 +1,18 @@
 "use client";
 
-import { buttonVariants } from "fumadocs-ui/components/ui/button";
-import { ArrowUpRightIcon, ChevronDownIcon, DownloadIcon } from "lucide-react";
-import { type ComponentProps, useEffect, useMemo, useState } from "react";
+import { ArrowUpRightIcon, DownloadIcon } from "lucide-react";
+import { type ComponentProps, type KeyboardEvent, useEffect, useMemo, useState } from "react";
+import { ReleaseNumbers } from "@/components/release-numbers";
+import { Roll } from "@/components/roll";
 import { cn } from "@/lib/cn";
 import {
 	type CpuArch,
 	DOWNLOAD_PLATFORMS,
+	type DownloadKind,
 	type DownloadPlatform,
 	formatBytes,
 	formatReleaseDate,
 	getDownloadLabel,
-	getReleaseNotes,
 	getReleasesUrl,
 	groupDownloadsByPlatform,
 	type LatestRelease,
@@ -22,6 +23,7 @@ import {
 	type ReleaseChannel,
 	releaseTitle,
 } from "@/lib/downloads";
+import type { BenchTable } from "@/lib/release-stats";
 
 export function detectPlatform(): DownloadPlatform {
 	if (typeof navigator === "undefined") {
@@ -73,45 +75,65 @@ export function detectCpuArch(): CpuArch {
 	return "unknown";
 }
 
-function pickDefaultChannel(releases: Partial<Record<ReleaseChannel, LatestRelease | null>>): ReleaseChannel {
-	return listVisibleReleaseChannels(releases)[0] ?? "stable";
+const KIND_SHORT: Record<DownloadKind, string> = {
+	"windows-setup": "Installer",
+	"macos-dmg": "DMG",
+	"macos-pkg": "PKG",
+	"macos-zip": "ZIP",
+	"linux-appimage": "AppImage",
+	"linux-deb": "DEB",
+	"linux-rpm": "RPM",
+	"linux-flatpak": "Flatpak",
+	other: "File",
+};
+
+type Releases = Partial<Record<ReleaseChannel, LatestRelease | null>>;
+
+/** Arrow keys move between the tabs / radios of a group and select them (roving tabindex). */
+function arrowKeys(event: KeyboardEvent<HTMLElement>) {
+	const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
+	if (!step) return;
+	const items = [...event.currentTarget.querySelectorAll<HTMLElement>('[role="tab"],[role="radio"]')];
+	const next = items[(items.indexOf(document.activeElement as HTMLElement) + step + items.length) % items.length];
+	if (!next) return;
+	event.preventDefault();
+	next.focus();
+	next.click();
 }
 
 interface ReleaseDownloadPanelProps {
-	releases: Partial<Record<ReleaseChannel, LatestRelease | null>>;
+	releases: Releases;
+	/** Release notes HTML per channel, rendered from markdown at build time. */
+	notes?: Partial<Record<ReleaseChannel, string | null>>;
+	/** Benchmark table per channel, parsed from the release body at build time. */
+	bench?: Partial<Record<ReleaseChannel, BenchTable | null>>;
 }
 
-export function ReleaseDownloadPanel({ releases }: ReleaseDownloadPanelProps) {
+/** Pick 1A: the detected platform is the headline with one big button; the others sit beside it with their files. SSR renders Windows, the client swaps after detection. */
+export function ReleaseDownloadPanel({ releases, notes, bench }: ReleaseDownloadPanelProps) {
 	const [platform, setPlatform] = useState<DownloadPlatform>("windows");
+	const [mine, setMine] = useState<DownloadPlatform | null>(null);
 	const [cpuArch, setCpuArch] = useState<CpuArch>("unknown");
-	const [detected, setDetected] = useState(false);
-	const [channel, setChannel] = useState<ReleaseChannel>(() => pickDefaultChannel(releases));
-
-	useEffect(() => {
-		setPlatform(detectPlatform());
-		setCpuArch(detectCpuArch());
-		setDetected(true);
-	}, []);
-
-	useEffect(() => {
-		const visible = listVisibleReleaseChannels(releases);
-		if (!visible.includes(channel)) {
-			setChannel(visible[0] ?? "stable");
-		}
-	}, [releases, channel]);
-
 	const availableChannels = useMemo(() => listVisibleReleaseChannels(releases), [releases]);
+	const [picked, setChannel] = useState<ReleaseChannel>(availableChannels[0] ?? "stable");
+	const channel = availableChannels.includes(picked) ? picked : (availableChannels[0] ?? "stable");
+
+	useEffect(() => {
+		const detected = detectPlatform();
+		setPlatform(detected);
+		setMine(detected);
+		setCpuArch(detectCpuArch());
+	}, []);
 
 	const release = releases[channel] ?? null;
 	const groups = useMemo(() => (release ? groupDownloadsByPlatform(release.assets) : null), [release]);
 
 	if (!release || !groups) {
 		return (
-			<aside className='relative rounded-2xl border bg-fd-card p-6'>
-				<p className='text-sm font-medium text-fd-muted-foreground'>Latest release</p>
-				<h2 className='mt-4 text-xl font-semibold tracking-tight'>Release feed unavailable</h2>
-				<p className='mt-2 text-sm text-fd-muted-foreground'>Open GitHub Releases for Windows, macOS, and Linux builds.</p>
-				<a href={getReleasesUrl()} target='_blank' rel='noreferrer' className={cn(buttonVariants({ variant: "secondary" }), "mt-5 gap-2 px-4 py-2")}>
+			<aside className='rounded-2xl bg-[#181514] p-6'>
+				<h3 className='text-xl font-semibold tracking-tight'>Release feed unavailable</h3>
+				<p className='mt-2 text-sm text-ash'>Open GitHub Releases for Windows, macOS, and Linux builds.</p>
+				<a href={getReleasesUrl()} target='_blank' rel='noreferrer' className={btn}>
 					Browse releases
 					<ArrowUpRightIcon className='size-4' />
 				</a>
@@ -119,131 +141,133 @@ export function ReleaseDownloadPanel({ releases }: ReleaseDownloadPanelProps) {
 		);
 	}
 
-	const notes = getReleaseNotes(release.body, null);
 	const assets = groups[platform];
 	const primary = pickPreferredDownload(assets, platform === "macos" ? cpuArch : null);
-	const platformLabel = DOWNLOAD_PLATFORMS.find((item) => item.id === platform)?.label;
-
-	const archNote = platform === "macos" && cpuArch === "arm64" ? " · Apple Silicon" : platform === "macos" && cpuArch === "x64" ? " · Intel" : "";
+	const label = DOWNLOAD_PLATFORMS.find((item) => item.id === platform)?.label ?? "";
+	const arch = platform === "macos" && mine ? (cpuArch === "arm64" ? "Apple Silicon" : cpuArch === "x64" ? "Intel" : "") : "";
 	const others = assets.filter((asset) => asset !== primary);
 
 	return (
-		<aside className='overflow-hidden rounded-2xl border bg-fd-card'>
-			<div className='flex flex-wrap items-center justify-between gap-3 border-b border-fd-border px-5 py-3'>
-				{availableChannels.length > 1 ? (
-					<div role='radiogroup' aria-label='Release channel' className='-ml-1 flex gap-0.5'>
-						{availableChannels.map((item) => (
-							<button
-								key={item}
-								type='button'
-								role='radio'
-								aria-checked={item === channel}
-								onClick={() => setChannel(item)}
-								className={cn(
-									"cursor-pointer rounded-full px-2.5 py-1 text-xs font-medium transition-colors",
-									item === channel ? "bg-fd-secondary text-fd-foreground" : "text-fd-muted-foreground hover:text-fd-foreground",
-								)}>
-								{RELEASE_CHANNEL_LABELS[item]}
-							</button>
-						))}
-					</div>
-				) : (
-					<span className='text-xs font-medium text-fd-muted-foreground'>{RELEASE_CHANNEL_LABELS[channel]}</span>
-				)}
-				<span className='font-mono text-xs text-fd-muted-foreground tabular-nums'>
-					{release.tag_name} · {formatReleaseDate(release.published_at)}
-				</span>
-			</div>
-
-			<div className='p-5'>
-				<h2 className='text-lg font-semibold tracking-tight text-balance'>{releaseTitle(release)}</h2>
-
-				<div role='tablist' aria-label='Download platform' className='mt-5 flex border-b border-fd-border'>
-					{DOWNLOAD_PLATFORMS.map((item) => {
-						const selected = platform === item.id;
-						const count = groups[item.id].length;
-						return (
-							<button
-								key={item.id}
-								type='button'
-								role='tab'
-								aria-selected={selected}
-								onClick={() => setPlatform(item.id)}
-								className={cn(
-									"-mb-px cursor-pointer border-b-2 px-3 pb-2 text-sm font-medium transition-colors",
-									selected ? "border-fd-primary text-fd-foreground" : "border-transparent text-fd-muted-foreground hover:text-fd-foreground",
-									count === 0 && !selected && "opacity-60",
-								)}>
-								{item.label}
-							</button>
-						);
-					})}
+		<div className='grid gap-4'>
+			<aside className='overflow-hidden rounded-2xl bg-[#181514]'>
+				<div className='flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-white/10 px-5 py-3'>
+					{availableChannels.length > 1 ? (
+						<div role='radiogroup' aria-label='Release channel' onKeyDown={arrowKeys} className='-ml-2 flex gap-0.5'>
+							{availableChannels.map((item) => (
+								<button
+									key={item}
+									type='button'
+									role='radio'
+									aria-checked={item === channel}
+									tabIndex={item === channel ? 0 : -1}
+									onClick={() => setChannel(item)}
+									className={cn(
+										"cursor-pointer rounded-full px-3 py-1.5 text-xs font-medium transition-colors",
+										item === channel ? "bg-shu/15 text-ink" : "text-ash hover:text-ink",
+									)}>
+									{RELEASE_CHANNEL_LABELS[item]}
+								</button>
+							))}
+						</div>
+					) : (
+						<span className='text-xs font-medium text-ash'>{RELEASE_CHANNEL_LABELS[channel]}</span>
+					)}
+					<span className='font-mono text-xs text-ash tabular-nums'>
+						{release.tag_name} · {formatReleaseDate(release.published_at)}
+					</span>
 				</div>
 
-				{primary ? (
-					<>
-						<a
-							href={primary.browser_download_url}
-							className='group mt-4 flex items-center gap-4 rounded-xl bg-fd-primary px-4 py-3 text-fd-primary-foreground transition-[filter] hover:brightness-110'>
-							<DownloadIcon className='size-5 shrink-0' />
-							<span className='min-w-0 flex-1'>
-								<span className='block font-medium'>Download for {platformLabel}</span>
-								<span className='block truncate text-xs opacity-80'>
-									{getDownloadLabel(primary).title}
-									{detected ? archNote : ""}
-								</span>
-							</span>
-							<span className='shrink-0 font-mono text-xs tabular-nums opacity-80'>{formatBytes(primary.size)}</span>
-						</a>
-						{others.length > 0 ? (
-							<ul className='mt-3 divide-y divide-fd-border'>
-								{others.map((asset) => (
-									<DownloadRow key={asset.name} asset={asset} />
-								))}
-							</ul>
-						) : null}
-					</>
-				) : (
-					<div className='mt-4 rounded-xl bg-fd-secondary px-4 py-4 text-sm'>
-						<p className='font-medium'>No {platformLabel} build in this release yet</p>
-						<p className='mt-1 text-pretty text-fd-muted-foreground'>It shows up here once an installer is published to GitHub Releases.</p>
+				<div className='grid lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]'>
+					<div role='tabpanel' id='dl-panel' aria-labelledby={`dl-tab-${platform}`} className='min-w-0 p-5 md:p-8'>
+						<p className='text-xs font-medium tracking-wide text-ash uppercase'>{mine === platform ? "Your system" : "Selected"}</p>
+						<h3 className='mt-1 text-[clamp(2.5rem,8vw,4.25rem)] leading-none font-extrabold tracking-[-0.04em]'>
+							<Roll text={label} className='pb-[0.1em]' />
+						</h3>
+						<p className='mt-3 text-sm text-pretty text-ash'>
+							{releaseTitle(release)}
+							{arch ? ` · ${arch}` : ""}
+						</p>
+
+						{primary ? (
+							<>
+								<a
+									href={primary.browser_download_url}
+									aria-label={`Download ${primary.name}, ${formatBytes(primary.size)}`}
+									className='group mt-6 flex items-center gap-3 rounded-xl bg-shu px-4 py-3.5 text-[#1a0706] transition-[filter] hover:brightness-110 md:gap-4 md:px-5 md:py-4'>
+									<DownloadIcon aria-hidden className='size-5 shrink-0 md:size-6' />
+									<span className='min-w-0 flex-1'>
+										<span className='block text-base font-bold md:text-lg'>Download</span>
+										<Roll text={primary.name} delay={0.06} className='text-xs opacity-80 md:text-sm' />
+									</span>
+									<Roll text={formatBytes(primary.size)} delay={0.12} className='shrink-0 font-mono text-sm font-semibold tabular-nums md:text-base' />
+								</a>
+								{others.length > 0 ? (
+									<ul className='mt-3 divide-y divide-white/10'>
+										{others.map((asset) => (
+											<DownloadRow key={asset.name} asset={asset} />
+										))}
+									</ul>
+								) : null}
+							</>
+						) : (
+							<div className='mt-6 rounded-xl bg-white/5 px-4 py-4 text-sm'>
+								<p className='font-medium'>No {label} build in this release yet</p>
+								<p className='mt-1 text-pretty text-ash'>It shows up here once an installer is published to GitHub Releases.</p>
+							</div>
+						)}
+						<p role='status' className='sr-only'>
+							{primary ? `${label}: ${primary.name}, ${formatBytes(primary.size)}` : `No ${label} build in this release`}
+						</p>
 					</div>
-				)}
 
-				{detected ? <p className='mt-3 text-xs text-fd-muted-foreground'>Picked for your system.</p> : null}
-			</div>
+					<div role='tablist' aria-label='Download platform' aria-orientation='vertical' onKeyDown={arrowKeys} className='grid border-t border-white/10 lg:border-t-0 lg:border-l'>
+						{DOWNLOAD_PLATFORMS.map((item) => {
+							const selected = platform === item.id;
+							const files = groups[item.id];
+							return (
+								<button
+									key={item.id}
+									type='button'
+									role='tab'
+									id={`dl-tab-${item.id}`}
+									aria-selected={selected}
+									aria-controls='dl-panel'
+									tabIndex={selected ? 0 : -1}
+									onClick={() => setPlatform(item.id)}
+									className={cn(
+										"relative cursor-pointer border-b border-white/10 px-5 py-4 text-left transition-colors last:border-b-0 md:px-6",
+										selected ? "bg-shu/10" : "hover:bg-white/5",
+									)}>
+									<span aria-hidden className={cn("absolute inset-y-3 left-0 w-[3px] rounded-r bg-shu transition-opacity", selected ? "opacity-100" : "opacity-0")} />
+									<span className='flex items-baseline justify-between gap-3'>
+										<span className='font-semibold'>{item.label}</span>
+										{mine === item.id ? <span className='text-[0.6875rem] tracking-wide text-shu uppercase'>Your system</span> : null}
+									</span>
+									<span className='mt-1 block text-xs text-ash tabular-nums'>
+										{files.length > 0 ? files.map((asset) => `${KIND_SHORT[getDownloadLabel(asset).kind]} ${formatBytes(asset.size)}`).join(" · ") : "No build yet"}
+									</span>
+								</button>
+							);
+						})}
+					</div>
+				</div>
 
-			<div className='border-t border-fd-border'>
-				{notes.length > 0 ? (
-					<details className='group/notes'>
-						<summary className='flex cursor-pointer list-none items-center justify-between px-5 py-3 text-sm font-medium [&::-webkit-details-marker]:hidden'>
-							What&apos;s new
-							<span className='flex items-center gap-2 text-xs font-normal text-fd-muted-foreground'>
-								{notes.length} changes
-								<ChevronDownIcon className='size-3.5 transition-transform group-open/notes:rotate-180' />
-							</span>
-						</summary>
-						<ul className='max-h-80 list-disc space-y-1.5 overflow-y-auto px-5 pb-4 pl-9 text-sm text-fd-muted-foreground'>
-							{notes.map((note) => (
-								<li key={note} className='text-pretty'>
-									{note}
-								</li>
-							))}
-						</ul>
-					</details>
-				) : null}
 				<a
 					href={release.html_url}
 					target='_blank'
 					rel='noreferrer'
-					className='flex items-center justify-between border-t border-fd-border px-5 py-3 text-sm text-fd-muted-foreground transition-colors first:border-t-0 hover:text-fd-foreground'>
-					View release on GitHub
-					<ArrowUpRightIcon className='size-3.5' />
+					className='flex items-center justify-between border-t border-white/10 px-5 py-3 text-sm text-ash transition-colors hover:text-ink'>
+					Release notes and all assets on GitHub
+					<ArrowUpRightIcon aria-hidden className='size-3.5' />
 				</a>
-			</div>
-		</aside>
+			</aside>
+
+			<ReleaseNumbers bench={bench?.[channel] ?? null} notes={notes?.[channel] ?? null} tag={release.tag_name} />
+		</div>
 	);
 }
+
+const btn = "mt-5 inline-flex items-center gap-2 rounded-lg bg-white/10 px-4 py-2 text-sm font-medium transition-colors hover:bg-white/15";
 
 function DownloadRow({ asset }: { asset: ReleaseAsset }) {
 	const label = getDownloadLabel(asset);
@@ -252,11 +276,11 @@ function DownloadRow({ asset }: { asset: ReleaseAsset }) {
 		<li>
 			<a href={asset.browser_download_url} className='group flex items-center gap-3 py-2.5 text-sm'>
 				<span className='min-w-0 flex-1'>
-					<span className='block font-medium transition-colors group-hover:text-fd-primary'>{label.title}</span>
-					<span className='block truncate text-xs text-fd-muted-foreground'>{label.description}</span>
+					<span className='block font-medium transition-colors group-hover:text-shu'>{label.title}</span>
+					<span className='block truncate text-xs text-ash'>{asset.name}</span>
 				</span>
-				<span className='shrink-0 font-mono text-xs text-fd-muted-foreground tabular-nums'>{formatBytes(asset.size)}</span>
-				<DownloadIcon className='size-4 shrink-0 text-fd-muted-foreground transition-colors group-hover:text-fd-primary' />
+				<span className='shrink-0 font-mono text-xs text-ash tabular-nums'>{formatBytes(asset.size)}</span>
+				<DownloadIcon aria-hidden className='size-4 shrink-0 text-ash transition-colors group-hover:text-shu' />
 			</a>
 		</li>
 	);

@@ -142,3 +142,48 @@ export function changelogJsonLd(): Record<string, unknown> {
 		],
 	};
 }
+
+interface HeadImage {
+	url: string;
+	width: number;
+	height: number;
+	alt: string;
+}
+
+/** Per-page `head()` result: title, description, canonical, OpenGraph and Twitter tags. */
+export function pageHead({
+	title,
+	description,
+	path,
+	image,
+	type = "website",
+}: {
+	title: string;
+	description?: string;
+	path: string;
+	image?: HeadImage;
+	type?: "website" | "article";
+}) {
+	const canonical = absolutePageUrl(path);
+	const meta = [
+		{ title },
+		{ name: "description", content: description },
+		{ property: "og:type", content: type },
+		{ property: "og:url", content: canonical },
+		{ property: "og:title", content: title },
+		{ property: "og:description", content: description },
+		...(image
+			? [
+					{ property: "og:image", content: image.url },
+					{ property: "og:image:width", content: String(image.width) },
+					{ property: "og:image:height", content: String(image.height) },
+					{ property: "og:image:alt", content: image.alt },
+				]
+			: []),
+		{ name: "twitter:card", content: "summary_large_image" },
+		{ name: "twitter:title", content: title },
+		{ name: "twitter:description", content: description },
+		...(image ? [{ name: "twitter:image", content: image.url }] : []),
+	];
+	return { meta: meta.filter((tag) => !("content" in tag) || tag.content !== undefined), links: [{ rel: "canonical", href: canonical }] };
+}

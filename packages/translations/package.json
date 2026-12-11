@@ -20,6 +20,9 @@
 		"vite-yaml-plugin": "3.0.3",
 		"yaml": "^2.9.1"
 	},
+	"devDependencies": {
+		"vite": "^7.3.7"
+	},
 	"peerDependencies": {
 		"react": "^19.2.1"
 	}
