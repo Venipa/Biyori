@@ -154,9 +154,9 @@ export type RecognizeHit = {
 };
 
 export type LibraryWatchEvent = {
-	kind: "change" | "polling";
+	kind: "change" | "polling" | "unwatched";
 	root: string;
-	/** Absolute paths; empty for `polling`. */
+	/** Absolute paths; empty for `polling` and `unwatched`. */
 	paths: string[];
 	/** Why native watching was replaced by polling. */
 	reason?: string | null;
@@ -181,7 +181,6 @@ export declare class Hana {
 	match(input: MatchInput): Promise<MatchHit | null>;
 	recognize(input: RecognizeInput): Promise<RecognizeHit[]>;
 	watch(roots: string[], pollIntervalMs: number, onEvent: (event: LibraryWatchEvent) => void): LibraryWatchHandle;
-	dispose(): Promise<void>;
 }
 
 export declare const hana: Hana;

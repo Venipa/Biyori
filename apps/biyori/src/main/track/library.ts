@@ -167,12 +167,23 @@ function libraryRoots(): string[] {
 		.filter((path) => path.length > 0);
 }
 
+/** One existsSync per root per pass: probing every folder of an unreachable NAS blocks for seconds each. */
+function reachableRoots(roots: string[]): Set<string> {
+	return new Set(roots.filter((root) => existsSync(root)));
+}
+
+function folderReachable(folder: string, roots: string[], reachable: Set<string>): boolean {
+	const under = roots.filter((root) => pathUnderRoot(folder, root));
+	return (under.length === 0 || under.some((root) => reachable.has(root))) && existsSync(folder);
+}
+
 function knownAnimeFolders(database: DatabaseClient): string[] {
 	const library = libraryRoots();
+	const reachable = reachableRoots(library);
 	const rows = database.select({ folder: anime.folder }).from(anime).all();
 	const folders: string[] = [];
 	for (const row of rows) {
-		if (!row.folder || !existsSync(row.folder)) {
+		if (!row.folder) {
 			continue;
 		}
 		if (isLibraryRoot(row.folder, library)) {
@@ -182,6 +193,9 @@ function knownAnimeFolders(database: DatabaseClient): string[] {
 			continue;
 		}
 		if (library.some((root) => pathUnderRoot(root, row.folder ?? "") && !samePath(row.folder ?? "", root))) {
+			continue;
+		}
+		if (!folderReachable(row.folder, library, reachable)) {
 			continue;
 		}
 		folders.push(row.folder);
@@ -748,8 +762,8 @@ export async function restartLibraryWatch(): Promise<void> {
 		return;
 	}
 	libraryWatch = hana.watch(roots, LIBRARY_POLL_MS, (event) => {
-		if (event.kind === "polling") {
-			log.warn("library watch polling", event.root, event.reason);
+		if (event.kind !== "change") {
+			log.warn(`library watch ${event.kind}`, event.root, event.reason);
 			return;
 		}
 		const changed = event.paths.filter((path) => !IGNORED_WATCH_FILES.test(path));
@@ -824,7 +838,13 @@ async function flushWatch(): Promise<void> {
 	if (folders.length === 0) {
 		return;
 	}
-	await enqueueScan(() => runScan(database, folders, "watch")).catch(() => undefined);
+	await enqueueScan(() => runScan(database, folders, "watch")).catch((error) => {
+		// keep the paths so the next watch event retries them
+		log.warn("library watch scan failed", error);
+		for (const path of pending) {
+			dirtyPaths.add(path);
+		}
+	});
 }
 
 function dueEpisodeFolders(database: DatabaseClient, now: number): string[] {
@@ -863,9 +883,10 @@ function dueEpisodeFolders(database: DatabaseClient, now: number): string[] {
 		onDisk.set(file.animeId, [file.episode]);
 	}
 	const roots = libraryRoots();
+	const reachable = reachableRoots(roots);
 	const folders: string[] = [];
 	for (const row of rows) {
-		if (!row.folder || !existsSync(row.folder) || isLibraryRoot(row.folder, roots)) {
+		if (!row.folder || isLibraryRoot(row.folder, roots) || !folderReachable(row.folder, roots, reachable)) {
 			continue;
 		}
 		if (!isMissingAiredEpisode({ ...row, indexedEpisodes: onDisk.get(row.animeId) ?? [] }, now)) {

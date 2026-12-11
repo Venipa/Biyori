@@ -350,7 +350,7 @@ pub fn player_markers_js() -> Vec<String> {
 
 #[napi(object)]
 pub struct LibraryWatchEvent {
-	/// `change` or `polling`.
+	/// `change`, `polling` or `unwatched`.
 	pub kind: String,
 	pub root: String,
 	pub paths: Vec<String>,
@@ -374,6 +374,7 @@ impl LibraryWatcher {
 			let event = match event {
 				crate::watch::WatchEvent::Change { root, paths } => LibraryWatchEvent { kind: "change".into(), root, paths, reason: None },
 				crate::watch::WatchEvent::Polling { root, reason } => LibraryWatchEvent { kind: "polling".into(), root, paths: Vec::new(), reason: Some(reason) },
+				crate::watch::WatchEvent::Unwatched { root, reason } => LibraryWatchEvent { kind: "unwatched".into(), root, paths: Vec::new(), reason: Some(reason) },
 			};
 			on_event.call(Ok(event), ThreadsafeFunctionCallMode::NonBlocking);
 		});

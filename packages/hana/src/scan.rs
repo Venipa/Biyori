@@ -2,7 +2,7 @@ use crate::identify::match_in_store;
 use crate::store::Store;
 use crate::parse::parse_file_paths;
 use crate::types::{FindEpisodeInput, Parsed, ScanHit, ScanInput, ScanProgress, ScanResult, VIDEO_EXT};
-use dua_core::{walk, Options, Order};
+use dua_core::{walk, Entry, Options, Order};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
@@ -40,8 +40,15 @@ fn collect_files(root: &Path, threshold: u64, out: &mut Vec<VideoFile>, mut on_f
 		push_video(root.to_path_buf(), size, threshold, out, &mut on_file);
 		return true;
 	}
-	for item in walk(root, walk_threads(), Order::ParentFirst, Options::default(), |_| true) {
+	gather(walk(root, walk_threads(), Order::ParentFirst, Options::default(), |_| true), threshold, out, on_file)
+}
+
+/// False when any entry failed to read: the walk is then incomplete and must not count as a scanned root.
+fn gather(items: impl IntoIterator<Item = std::io::Result<Entry>>, threshold: u64, out: &mut Vec<VideoFile>, mut on_file: impl FnMut(u32)) -> bool {
+	let mut complete = true;
+	for item in items {
 		let Ok(entry) = item else {
+			complete = false;
 			continue;
 		};
 		if !entry.file_type.is_file() {
@@ -54,7 +61,7 @@ fn collect_files(root: &Path, threshold: u64, out: &mut Vec<VideoFile>, mut on_f
 		let size = entry.metadata.as_ref().map(|meta| meta.len()).unwrap_or(0);
 		push_video(path, size, threshold, out, &mut on_file);
 	}
-	true
+	complete
 }
 
 fn parent_dir(path: &Path) -> PathBuf {
@@ -402,6 +409,21 @@ mod tests {
 			relations: None,
 		});
 		assert_eq!(found_15.as_deref().map(Path::new), Some(s4.as_path()));
+		let _ = fs::remove_dir_all(folder);
+	}
+
+	#[test]
+	fn gather_reports_incomplete_walk_when_an_entry_errors() {
+		let folder = temp_root("walkerr");
+		let file = write_video(&folder, "Show - 01.mkv", 32);
+		let entry = Entry::from_path(&file, Options::default());
+		let mut out = Vec::new();
+		assert!(gather(vec![entry], 1, &mut out, |_| {}));
+		let entry = Entry::from_path(&file, Options::default());
+		let failed = Err(std::io::Error::other("denied"));
+		let mut out = Vec::new();
+		assert!(!gather(vec![entry, failed], 1, &mut out, |_| {}));
+		assert_eq!(out.len(), 1);
 		let _ = fs::remove_dir_all(folder);
 	}
 

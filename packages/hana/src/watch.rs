@@ -1,6 +1,6 @@
 use notify::{Config, Event, EventKind, PollWatcher, RecommendedWatcher, RecursiveMode, Watcher};
 use std::path::Path;
-use std::sync::mpsc::{channel, Sender};
+use std::sync::mpsc::{channel, RecvTimeoutError, Sender};
 use std::thread::JoinHandle;
 use std::time::Duration;
 
@@ -11,6 +11,8 @@ pub enum WatchEvent {
 	Change { root: String, paths: Vec<String> },
 	/// Native watching failed for `root`; it is polled from now on.
 	Polling { root: String, reason: String },
+	/// Neither native watching nor polling could start for `root`; setup is retried.
+	Unwatched { root: String, reason: String },
 }
 
 enum Msg {
@@ -32,16 +34,41 @@ impl LibraryWatch {
 			let mut watchers: Vec<Option<Box<dyn Watcher>>> = Vec::with_capacity(roots.len());
 			let mut polled = vec![false; roots.len()];
 			for (index, root) in roots.iter().enumerate() {
-				match native_watcher(index, root, &worker_tx) {
-					Ok(watcher) => watchers.push(Some(watcher)),
-					Err(reason) => {
-						polled[index] = true;
-						watchers.push(poll_watcher(index, root, poll_interval, &worker_tx));
-						sink(WatchEvent::Polling { root: root.clone(), reason });
-					}
+				let (watcher, is_polled, state) = start_root(index, root, poll_interval, &worker_tx);
+				watchers.push(watcher);
+				polled[index] = is_polled;
+				if let Some(state) = state {
+					sink(state);
 				}
 			}
-			while let Ok(msg) = rx.recv() {
+			loop {
+				let msg = match rx.recv_timeout(poll_interval) {
+					Ok(msg) => msg,
+					Err(RecvTimeoutError::Timeout) => {
+						// a root that was gone (unplugged drive) gets a fresh watcher once it is back
+						for (index, root) in roots.iter().enumerate() {
+							if watchers[index].is_some() {
+								if !Path::new(root).exists() {
+									watchers[index] = None;
+									sink(WatchEvent::Unwatched { root: root.clone(), reason: "root not found".into() });
+								}
+								continue;
+							}
+							let (watcher, is_polled, state) = start_root(index, root, poll_interval, &worker_tx);
+							if watcher.is_some() {
+								watchers[index] = watcher;
+								polled[index] = is_polled;
+								if let Some(state) = state {
+									sink(state);
+								}
+								// files may have changed while it was unwatched
+								sink(WatchEvent::Change { root: root.clone(), paths: vec![root.clone()] });
+							}
+						}
+						continue;
+					}
+					Err(RecvTimeoutError::Disconnected) => break,
+				};
 				let (index, result) = match msg {
 					Msg::Stop => break,
 					Msg::Event(index, result) => (index, result),
@@ -56,8 +83,13 @@ impl LibraryWatch {
 					// a dead native watcher becomes a poller; poller errors are transient, keep polling
 					Err(error) if !polled[index] => {
 						polled[index] = true;
-						watchers[index] = poll_watcher(index, root, poll_interval, &worker_tx);
-						sink(WatchEvent::Polling { root: root.clone(), reason: error.to_string() });
+						watchers[index] = if Path::new(root).exists() { poll_watcher(index, root, poll_interval, &worker_tx) } else { None };
+						let reason = error.to_string();
+						sink(if watchers[index].is_some() {
+							WatchEvent::Polling { root: root.clone(), reason }
+						} else {
+							WatchEvent::Unwatched { root: root.clone(), reason }
+						});
 					}
 					Err(_) => {}
 				}
@@ -85,6 +117,21 @@ fn handler(index: usize, tx: &Sender<Msg>) -> impl Fn(notify::Result<Event>) + S
 	let tx = tx.clone();
 	move |result| {
 		let _ = tx.send(Msg::Event(index, result));
+	}
+}
+
+/// Native first, then polling; the bool is "polled", the event is the state to report (none for a native watcher).
+fn start_root(index: usize, root: &str, interval: Duration, tx: &Sender<Msg>) -> (Option<Box<dyn Watcher>>, bool, Option<WatchEvent>) {
+	// a poller accepts a missing path and then never sees it appear, so nothing is started for it
+	if !Path::new(root).exists() {
+		return (None, true, Some(WatchEvent::Unwatched { root: root.to_string(), reason: "root not found".into() }));
+	}
+	match native_watcher(index, root, tx) {
+		Ok(watcher) => (Some(watcher), false, None),
+		Err(reason) => match poll_watcher(index, root, interval, tx) {
+			Some(watcher) => (Some(watcher), true, Some(WatchEvent::Polling { root: root.to_string(), reason })),
+			None => (None, true, Some(WatchEvent::Unwatched { root: root.to_string(), reason })),
+		},
 	}
 }
 
@@ -126,11 +173,33 @@ mod tests {
 			let _ = tx.send(event);
 		});
 		let first = rx.recv_timeout(Duration::from_secs(5)).unwrap();
-		assert!(matches!(first, WatchEvent::Polling { ref root, .. } if *root == missing));
+		assert!(matches!(first, WatchEvent::Unwatched { ref root, .. } if *root == missing));
 		std::thread::sleep(Duration::from_millis(200));
 		fs::write(dir.join("ep01.mkv"), b"x").unwrap();
 		let saw_file = (0..20).any(|_| {
 			matches!(rx.recv_timeout(Duration::from_secs(1)), Ok(WatchEvent::Change { ref paths, .. }) if paths.iter().any(|path| path.ends_with("ep01.mkv")))
+		});
+		watch.stop();
+		let _ = fs::remove_dir_all(&dir);
+		assert!(saw_file);
+	}
+
+	#[test]
+	fn watches_a_root_that_appears_after_start() {
+		let dir = std::env::temp_dir().join(format!("hana-watch-late-{}", std::process::id()));
+		let _ = fs::remove_dir_all(&dir);
+		fs::create_dir_all(&dir).unwrap();
+		let late = dir.join("late");
+		let (tx, rx) = channel();
+		let mut watch = LibraryWatch::start(vec![late.to_string_lossy().into_owned()], Duration::from_millis(50), move |event| {
+			let _ = tx.send(event);
+		});
+		std::thread::sleep(Duration::from_millis(300));
+		fs::create_dir_all(&late).unwrap();
+		std::thread::sleep(Duration::from_millis(300));
+		fs::write(late.join("ep02.mkv"), b"x").unwrap();
+		let saw_file = (0..20).any(|_| {
+			matches!(rx.recv_timeout(Duration::from_secs(1)), Ok(WatchEvent::Change { ref paths, .. }) if paths.iter().any(|path| path.ends_with("ep02.mkv") || path.ends_with("late")))
 		});
 		watch.stop();
 		let _ = fs::remove_dir_all(&dir);

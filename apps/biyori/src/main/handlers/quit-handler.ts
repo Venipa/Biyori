@@ -3,7 +3,7 @@ import { is, platform } from "@electron-toolkit/utils";
 import { app, type BrowserWindow } from "electron";
 import { autoUpdater } from "electron-updater";
 import { loadAppSettings, subscribeSettings } from "../settings";
-import { hana } from "../track/hana-client";
+import { stopLibraryWatch } from "../track/library";
 import { windowManager } from "../windows";
 import { isAppQuitting, markAppQuitting, shouldCancelWindowClose } from "./quit-policy";
 import { destroyAppTray } from "./tray";
@@ -16,7 +16,7 @@ let cleanupPromise: Promise<void> | null = null;
 async function ensureCleanup(): Promise<void> {
 	if (!cleanupPromise) {
 		cleanupPromise = (async () => {
-			await hana.dispose();
+			stopLibraryWatch();
 			destroyAppTray();
 			windowManager.destroyAll();
 		})().catch((error) => {

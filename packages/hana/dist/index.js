@@ -140,10 +140,7 @@ class Hana {
 			}
 		});
 		return { close: () => watcher.close() };
-	}
-
-	async dispose() {}
-}
+	}}
 
 const hana = new Hana();
 
