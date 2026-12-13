@@ -334,15 +334,8 @@ async function upsertRelatedCatalog(db: Pick<DatabaseClient, "insert">, items: R
 				coverUrl: item.coverUrl,
 				bannerUrl: "",
 			})
-			.onConflictDoUpdate({
-				target: anime.id,
-				set: {
-					title: item.title,
-					type: item.format,
-					episodes: item.episodes,
-					coverUrl: item.coverUrl,
-				},
-			});
+			// a stub only: a fully loaded title (user's title language, real episode count) must not be overwritten by a relation edge
+			.onConflictDoNothing({ target: anime.id });
 	}
 }
 

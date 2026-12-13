@@ -1,3 +1,4 @@
+import { logger } from "@biyori/logger";
 import { t } from "@biyori/translations/i18n";
 import { eq } from "drizzle-orm";
 import { ANIME_STALE_MS, isAnimeStale } from "../lib/anime-stale";
@@ -250,10 +251,11 @@ async function runLiveSync(refreshAiring: NonNullable<ListProvider["refreshAirin
 			...snapshot,
 			listRevision: snapshot.listRevision + 1,
 		});
-	} catch {
+	} catch (error) {
 		if (signal.aborted) {
 			return;
 		}
+		logger.warn("live sync failed", error);
 	} finally {
 		running = false;
 		if (abortController === controller) {
