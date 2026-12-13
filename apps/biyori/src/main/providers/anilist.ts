@@ -1,4 +1,5 @@
 import { loadAnilistBook } from "../anilist/book";
+import { AnilistApiError } from "../anilist/client";
 import { toAnilistStatus, toFuzzyDateInput, toListEntryRow } from "../anilist/map";
 import { readAnilistAuth, writeAnilistAuth } from "../anilist/store";
 import {
@@ -8,6 +9,7 @@ import {
 	fetchViewer,
 	saveMediaListEntry,
 	searchAniListMedia,
+	syncAniListChanges,
 	syncAniListList,
 	syncAniListLive,
 	upsertMediaList,
@@ -40,6 +42,19 @@ export const anilistProvider: ListProvider = {
 	importList(db, options) {
 		const auth = requireAuth();
 		return syncAniListList(db, { token: auth.accessToken, userId: auth.userId, signal: options.signal, onProgress: options.onProgress });
+	},
+	async importChanges(db, since, options) {
+		const auth = requireAuth();
+		const args = { token: auth.accessToken, userId: auth.userId, signal: options.signal, onProgress: options.onProgress };
+		try {
+			return await syncAniListChanges(db, { ...args, since });
+		} catch (error) {
+			// AniList answers 500 on the sorted list query for some very large lists; the chunked full import still works
+			if (error instanceof AnilistApiError && error.status >= 500) {
+				return syncAniListList(db, args);
+			}
+			throw error;
+		}
 	},
 	async saveEntry(animeId, patch) {
 		const saved = await saveMediaListEntry({

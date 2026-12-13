@@ -1,7 +1,9 @@
-import { eq, inArray, isNotNull, or, sql } from "drizzle-orm";
+import { count, eq, inArray, isNotNull, or, sql } from "drizzle-orm";
+import { z } from "zod";
 import { parseScoreFormat } from "../../lib/anilist-score";
 import { isAnimeStale } from "../../lib/anime-stale";
 import { stringifyMediaTitles } from "../../lib/anime-titles";
+import { changedSince } from "../../lib/list-sync-delta";
 import type { AnilistMediaCardCached } from "../../lib/schemas/anilist-media-card";
 import type { TitleLanguage } from "../../lib/schemas/app-settings";
 import type { RelatedMedia } from "../../lib/schemas/related-media";
@@ -30,6 +32,7 @@ import {
 import {
 	DELETE_MEDIA_LIST_ENTRY,
 	GET_ALL_ANIMES_FROM_UID,
+	GET_ANIMES_CHANGED,
 	GET_CURRENT_USER,
 	GET_MEDIA_BY_ID,
 	GET_MEDIA_LIVE,
@@ -514,6 +517,35 @@ export async function syncAniListList(
 	}
 	deleteStaleListEntries(db, [...syncedIds]);
 	return syncedIds.size;
+}
+
+const changedPageSchema = z.object({
+	pageInfo: z.object({ hasNextPage: z.boolean().nullable().optional() }).nullable().optional(),
+	mediaList: z.array(anilistMediaListSchema.nullable()).nullable().optional(),
+});
+
+/** Entries changed since `since` (newest first, stops at the first older one); returns the stored list size. Deletions need a full import. */
+export async function syncAniListChanges(
+	db: DatabaseClient,
+	options: { token: string; userId: number; since: string; signal?: AbortSignal; onProgress?: (processed: number, wrote: number) => void },
+): Promise<number> {
+	const { titleLanguage } = loadAppSettings();
+	const queued = queuedAnimeIds(db);
+	const cutoff = Date.parse(options.since) / 1000;
+	let processed = 0;
+	for (let page = 1; ; page += 1) {
+		const data = await anilistGraphql<{ Page: unknown }>({ query: GET_ANIMES_CHANGED, variables: { id: options.userId, page }, token: options.token, signal: options.signal });
+		const parsed = changedPageSchema.parse(data.Page);
+		const entries = (parsed.mediaList ?? []).filter((entry): entry is AnilistMediaList => entry != null);
+		const changed = changedSince(entries, cutoff);
+		const written = writeListChunk(db, changed, titleLanguage, queued);
+		processed += changed.length;
+		options.onProgress?.(processed, written.ids.length);
+		if (changed.length < entries.length || !parsed.pageInfo?.hasNextPage) {
+			break;
+		}
+	}
+	return db.select({ total: count() }).from(listEntry).get()?.total ?? 0;
 }
 
 const LIVE_AIRING_STATUS = ["Currently airing", "Not yet released", "Hiatus"];

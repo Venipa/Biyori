@@ -11,3 +11,9 @@ export function listDeltaSince(stamp: { at: string; fullAt?: string } | null, no
 	}
 	return new Date(at - DELTA_MARGIN_MS).toISOString();
 }
+
+/** Entries at or after the cut-off (unix seconds), for a list sorted newest change first; a missing time counts as old. */
+export function changedSince<T extends { updatedAt?: number | null }>(entries: T[], cutoff: number): T[] {
+	const end = entries.findIndex((entry) => (entry.updatedAt ?? 0) < cutoff);
+	return end < 0 ? entries : entries.slice(0, end);
+}

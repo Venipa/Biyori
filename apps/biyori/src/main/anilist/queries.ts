@@ -117,6 +117,20 @@ query($id: Int!, $chunk: Int) {
 }
 `;
 
+/** The user's list, most recently changed first; a delta sync stops at the first entry older than its cut-off. */
+export const GET_ANIMES_CHANGED = `
+query($id: Int!, $page: Int) {
+  Page(page: $page, perPage: 50) {
+    pageInfo {
+      hasNextPage
+    }
+    mediaList(userId: $id, type: ANIME, sort: [UPDATED_TIME_DESC]) {
+      ${MEDIA_LIST_FIELDS}
+    }
+  }
+}
+`;
+
 export const SEARCH_MEDIA = `
 query ($query: String!, $page: Int) {
   Page(page: $page, perPage: 25) {
