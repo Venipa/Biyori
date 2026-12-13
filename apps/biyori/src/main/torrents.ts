@@ -315,7 +315,8 @@ async function openTorrent(link: string, title: string, settings: AppSettings, m
 		throw new Error("Unsupported torrent link");
 	}
 	const dir = await resolveDownloadDir(settings, title, match);
-	const useMagnet = settings.torrentUseMagnet || link.startsWith("magnet:");
+	// the feed gives one link: "use magnet" can only apply when that link is a magnet
+	const useMagnet = link.startsWith("magnet:");
 	if (dir && useMagnet) {
 		await writeFile(join(dir, `${torrentFileStem(title, link)}.magnet`), link, "utf8");
 		await spawnTorrentClient(link, dir, settings);
