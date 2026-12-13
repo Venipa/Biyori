@@ -20,6 +20,7 @@ mock.module("../kitsu/store", () => ({
 	writeKitsuAuth: () => undefined,
 }));
 const { kitsuProvider } = await import("./kitsu");
+const { migratedTestDb } = await import("../db/test-db");
 
 const entryDoc = (id: string) => ({ data: { id, type: "libraryEntries", attributes: { status: "current", progress: 4, ratingTwenty: 17 } } });
 const patch = { status: "Currently watching" as const, rewatching: false, progress: 4, score: 85, timesRewatched: 0, notes: "", dateStarted: null, dateCompleted: null };
@@ -67,5 +68,39 @@ describe("kitsu provider writes", () => {
 			},
 		];
 		await expect(kitsuProvider.deleteEntry(5, 11)).resolves.toBeUndefined();
+	});
+});
+
+describe("kitsu list import", () => {
+	const entry = (animeId: number, progress: number) => ({
+		id: `e${animeId}`,
+		type: "libraryEntries",
+		attributes: { status: "current", progress },
+		relationships: { anime: { data: { type: "anime", id: String(animeId) } } },
+	});
+	const show = (animeId: number) => ({ id: String(animeId), type: "anime", attributes: { canonicalTitle: `Show ${animeId}` } });
+
+	test("keeps skipped entries and edits queued mid-import, drops what the service no longer lists", async () => {
+		const { sqlite, db } = migratedTestDb();
+		for (const id of [1, 2, 3, 5]) {
+			sqlite.run("insert into anime (id, title, type, episodes, average_score, season, airing_status) values (?, 'x', 'TV', 12, 0, '', '')", [id]);
+			sqlite.run("insert into list_entry (anime_id, status, episodes_watched, last_updated) values (?, 'Currently watching', 9, '')", [id]);
+		}
+		replies = [
+			// anime 2 is listed but missing from included (e.g. hidden by the NSFW filter)
+			() => ({ data: [entry(1, 3), entry(2, 3)], included: [show(1)], links: { next: "/page-2" } }),
+			() => {
+				// the user watches anime 5 while page 1 is being written
+				sqlite.run("insert into sync_queue values (5, 'update', '{}', '2026-12-13')");
+				return { data: [entry(5, 1)], included: [show(5)] };
+			},
+		];
+		await kitsuProvider.importList(db, {});
+		const rows = sqlite.query("select anime_id as id, episodes_watched as ep from list_entry order by anime_id").all();
+		expect(rows).toEqual([
+			{ id: 1, ep: 3 },
+			{ id: 2, ep: 9 },
+			{ id: 5, ep: 9 },
+		]);
 	});
 });
