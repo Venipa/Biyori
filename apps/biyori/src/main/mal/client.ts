@@ -13,6 +13,17 @@ export class MalApiError extends Error {
 	}
 }
 
+/** Paging links come from the response: never send the token to another host. */
+export function malUrl(path: string): string {
+	if (!/^https?:/.test(path)) {
+		return `${MAL_API_URL}${path}`;
+	}
+	if (!path.startsWith(`${MAL_API_URL}/`)) {
+		throw new Error("MyAnimeList returned a link to another host");
+	}
+	return path;
+}
+
 export async function malRequest(options: {
 	path: string;
 	token: string;
@@ -23,7 +34,7 @@ export async function malRequest(options: {
 	let retriedRateLimit = false;
 	for (;;) {
 		const timeout = AbortSignal.timeout(20_000);
-		const response = await trackedFetch(options.path.startsWith("http") ? options.path : `${MAL_API_URL}${options.path}`, {
+		const response = await trackedFetch(malUrl(options.path), {
 			method: options.method ?? "GET",
 			headers: {
 				Accept: "application/json",
