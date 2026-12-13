@@ -120,7 +120,8 @@ export function parseRssItems(xml: string): RssEntry[] {
 		}
 		const comments = tagValue(block, "comments");
 		const sizeTag = firstTag(block, ["nyaa:size", "size"]);
-		const bytes = enclosureLength(block) ?? (sizeTag ? parseSizeBytes(sizeTag) : 0);
+		// || not ??: feeds write length="0" when they do not know the size
+		const bytes = enclosureLength(block) || (sizeTag ? parseSizeBytes(sizeTag) : 0);
 		const category = firstTag(block, ["nyaa:category", "category"]);
 		return [
 			{

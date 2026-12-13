@@ -25,7 +25,8 @@ export function parseSizeBytes(value: string): number {
 }
 
 export function resolutionHeight(value: string): number {
-	const pixels = value.match(/(\d+)\s*x\s*(\d+)/i);
+	// 3-4 digit sides only: "2 x265" or "2x12" are not resolutions
+	const pixels = value.match(/\b(\d{3,4})\s*x\s*(\d{3,4})\b/i);
 	if (pixels) {
 		return Number.parseInt(pixels[2], 10);
 	}
@@ -33,6 +34,7 @@ export function resolutionHeight(value: string): number {
 	if (named) {
 		return Number.parseInt(named[1], 10);
 	}
-	const raw = Number.parseInt(value, 10);
-	return Number.isFinite(raw) ? raw : 0;
+	// a bare number only: parseInt would read "86 - Eighty Six - 05" as 86p
+	const raw = value.match(/^\s*(\d+)\s*$/);
+	return raw ? Number.parseInt(raw[1], 10) : 0;
 }
