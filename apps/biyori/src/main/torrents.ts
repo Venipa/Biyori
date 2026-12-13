@@ -443,7 +443,8 @@ async function ingestFeed(database: DatabaseClient, feedUrl: string, force: bool
 			}
 		}
 	}
-	await trimTorrentArchive(database, settings.torrentArchiveMaxCount);
+	// shortcut: a floor of 500 assumes all feeds together list fewer items; a trimmed item still in a feed is announced again
+	await trimTorrentArchive(database, settings.torrentArchiveMaxCount > 0 ? Math.max(settings.torrentArchiveMaxCount, 500) : 0);
 	return visible;
 }
 
