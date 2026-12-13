@@ -59,7 +59,7 @@ export const STREAMING_PROVIDERS: readonly StreamingProviderOption[] = [
 	{ id: "netflix", titlePattern: "Netflix", urlPattern: "netflix\\.com/(?:watch|title)/" },
 ];
 
-export const BROWSER_PROCESSES = new Set(["chrome", "msedge", "firefox", "brave", "opera", "chromium"]);
+export const BROWSER_PROCESSES = new Set(["chrome", "msedge", "firefox", "brave", "opera", "chromium", "helium", "zen"]);
 
 export function defaultMediaPlayerIds(): string[] {
 	return MEDIA_PLAYERS.map((player) => player.id);

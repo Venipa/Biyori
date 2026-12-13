@@ -5,9 +5,14 @@ use std::thread;
 use std::time::Duration;
 
 pub fn process_key(name: &str) -> String {
-	name.to_ascii_lowercase()
-		.trim_end_matches(".exe")
-		.to_string()
+	let key = name.to_ascii_lowercase().trim_end_matches(".exe").to_string();
+	// macOS app process names -> the keys Windows and Linux use
+	match key.as_str() {
+		"google chrome" => "chrome".into(),
+		"brave browser" => "brave".into(),
+		"microsoft edge" => "msedge".into(),
+		_ => key,
+	}
 }
 
 fn is_ignored_host(key: &str) -> bool {

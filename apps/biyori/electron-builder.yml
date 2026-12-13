@@ -63,6 +63,7 @@ mac:
     NSDocumentsFolderUsageDescription: Biyori needs access to your library folders.
     NSDownloadsFolderUsageDescription: Biyori needs access to downloaded files.
     NSScreenCaptureUsageDescription: Biyori uses window titles to detect playback.
+    NSAppleEventsUsageDescription: Biyori reads the active browser tab's title and address to detect streaming.
   target:
     - target: dmg
       arch:

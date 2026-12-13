@@ -567,7 +567,7 @@ settings:
     enablePlayers: Enable media player detection
     selectAll: Select/deselect all
     streamingTitle: Streaming media
-    streamingDescription: Supported browsers are Google Chrome, Mozilla Firefox, and Opera. Works best with a browser in English.
+    streamingDescription: Supported browsers are Google Chrome, Microsoft Edge, Brave, Mozilla Firefox, Zen, Opera, and Helium. Works best with a browser in English.
     enableStreaming: Enable streaming media detection
     yourSites: Your sites
     yourPlayers: Your players
