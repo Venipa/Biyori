@@ -128,7 +128,7 @@ export function OnboardingWizard() {
 					</div>
 				</header>
 			)}
-			<ScrollArea className='min-h-0 flex-1'>
+			<ScrollArea gutter={false} className='min-h-0 flex-1'>
 				<div className='flex min-h-full flex-col'>
 					{step === 0 ? (
 						<OnboardingConnectStep />

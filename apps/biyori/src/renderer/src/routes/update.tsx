@@ -109,7 +109,7 @@ function UpdatePage() {
 					</Progress>
 				) : null}
 			</header>
-			<ScrollArea className='min-h-0 flex-1' viewportClassName='px-5 py-4'>
+			<ScrollArea gutter={false} className='min-h-0 flex-1' viewportClassName='px-5 py-4'>
 				{status.phase === "error" && status.error ? (
 					<Alert variant='destructive'>
 						<CircleAlertIcon />

@@ -38,7 +38,7 @@ export function SearchPeek({ card, disabled, onAssign, onClose }: { card: Anilis
 			<Button type='button' variant='ghost' size='icon-sm' className='absolute top-2 right-2' aria-label={t("library.closeDetails")} onClick={onClose}>
 				<XIcon />
 			</Button>
-			<ScrollArea className='min-h-0 flex-1' viewportClassName='px-4 pb-4'>
+			<ScrollArea gutter={false} className='min-h-0 flex-1' viewportClassName='px-4 pb-4'>
 				<AnimeSeriesInfo
 					compact
 					anime={{

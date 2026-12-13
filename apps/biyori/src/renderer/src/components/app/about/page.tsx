@@ -76,7 +76,7 @@ export function AboutPage() {
 	}
 
 	return (
-		<ScrollArea className='h-full' viewportClassName='flex flex-col gap-4 p-4'>
+		<ScrollArea gutter={false} className='h-full' viewportClassName='flex flex-col gap-4 p-4'>
 			<Card className='max-w-3xl shrink-0 overflow-visible'>
 				<CardContent className='flex items-end gap-6'>
 					<div className='flex min-w-0 flex-1 flex-col gap-4 self-stretch'>

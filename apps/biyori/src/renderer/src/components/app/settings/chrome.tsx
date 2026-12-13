@@ -143,7 +143,7 @@ export function SettingsChrome({ children, overlay }: { children: ReactNode; ove
 		<SettingsPageCardsHost setCards={applyPageCards}>
 			<div className='flex min-h-0 w-full flex-1 flex-col overflow-hidden bg-background text-foreground'>
 				<div className='relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden'>
-					<ScrollArea className='min-h-0 flex-1' viewportClassName='rounded-none pb-20'>
+					<ScrollArea gutter={false} className='min-h-0 flex-1' viewportClassName='rounded-none pb-20'>
 						<div className='sticky top-0 z-10 border-b bg-card/80 py-1 backdrop-blur-md'>
 							<div className='mx-auto w-full max-w-3xl px-2'>
 								{cards?.length ? (

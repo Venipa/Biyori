@@ -25,7 +25,7 @@ export function NowPlayingPage() {
 	}
 
 	return (
-		<ScrollArea className='h-full'>
+		<ScrollArea gutter={false} className='h-full'>
 			{snapshot.unrecognized || !snapshot.match ? (
 				<div className='flex w-full max-w-6xl flex-col gap-6 px-6 py-5 pb-10'>
 					<UnrecognizedPlayback snapshot={snapshot} />
@@ -102,7 +102,7 @@ function IdleNowPlaying() {
 	}
 
 	return (
-		<ScrollArea className='h-full' viewportClassName='px-6 pb-8'>
+		<ScrollArea gutter={false} className='h-full' viewportClassName='px-6 pb-8'>
 			<div className='flex w-full max-w-6xl flex-col gap-6'>
 				<header className='pt-5'>
 					<h1 className='sr-only'>{t("nowPlaying.idleTitle")}</h1>

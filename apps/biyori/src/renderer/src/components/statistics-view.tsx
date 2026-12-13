@@ -367,7 +367,7 @@ export function StatisticsView(): ReactElement {
 					) : null}
 				</div>
 				<TabsContent value={tab} keepMounted={false} className='m-0 min-h-0 flex-1'>
-					<ScrollArea className='h-full min-h-0' viewportClassName='px-6 py-5'>
+					<ScrollArea gutter={false} className='h-full min-h-0' viewportClassName='px-6 py-5'>
 						<div className='flex w-full max-w-5xl flex-col gap-4'>
 							{query.isPending && !data ? (
 								<StatisticsSkeleton />

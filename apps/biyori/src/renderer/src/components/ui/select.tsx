@@ -36,6 +36,9 @@ function SelectTrigger({
 	);
 }
 
+// the window title bar (APP_TOOLBAR_HEIGHT, 32 px) sits above every popup, so they keep clear of it
+const TITLE_BAR_CLEARANCE = { top: 38, right: 5, bottom: 5, left: 5 };
+
 function SelectContent({
 	className,
 	children,
@@ -45,8 +48,10 @@ function SelectContent({
 	alignOffset = 0,
 	alignItemWithTrigger = true,
 	collisionAvoidance,
+	collisionPadding = TITLE_BAR_CLEARANCE,
 	...props
-}: SelectPrimitive.Popup.Props & Pick<SelectPrimitive.Positioner.Props, "align" | "alignOffset" | "side" | "sideOffset" | "alignItemWithTrigger" | "collisionAvoidance">) {
+}: SelectPrimitive.Popup.Props &
+	Pick<SelectPrimitive.Positioner.Props, "align" | "alignOffset" | "side" | "sideOffset" | "alignItemWithTrigger" | "collisionAvoidance" | "collisionPadding">) {
 	return (
 		<SelectPrimitive.Portal>
 			<SelectPrimitive.Positioner
@@ -56,7 +61,9 @@ function SelectContent({
 				alignOffset={alignOffset}
 				alignItemWithTrigger={alignItemWithTrigger}
 				collisionAvoidance={collisionAvoidance}
-				className='isolate z-50'>
+				collisionPadding={collisionPadding}
+				// item-aligned mode (data-side=none) ignores collisionPadding and reads its top room from this margin
+				className='isolate z-50 data-[side=none]:mt-[38px]'>
 				<SelectPrimitive.Popup
 					data-slot='select-content'
 					data-align-trigger={alignItemWithTrigger}

@@ -638,7 +638,7 @@ export function AnimeListView({
 			<div className='min-h-0 flex-1'>
 				<ContextMenu>
 					<ContextMenuTrigger className='block h-full min-h-0'>
-						<ScrollArea className='h-full'>
+						<ScrollArea gutter={!posters} className='h-full'>
 							{listQuery.isPending && !listQuery.data ? <TableRowsSkeleton columnCount={skeletonHeaders.length} headers={skeletonHeaders} /> : null}
 							{listQuery.error ? <PlaceholderView icon={CircleAlertIcon} title={t("list.couldNotLoad")} description={listQuery.error.message} /> : null}
 							{listQuery.data && listQuery.data.length === 0 ? <PlaceholderView icon={ListIcon} title={t("list.noAnime")} description={t("list.nothingInList")} /> : null}

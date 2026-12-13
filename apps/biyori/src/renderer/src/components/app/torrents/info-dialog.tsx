@@ -69,7 +69,10 @@ export function TorrentInfoDialog({
 						) : null}
 					</DialogDescription>
 				</DialogHeader>
-				<ScrollArea className='h-[min(calc(90vh-11rem),28rem)] max-h-[min(calc(90vh-11rem),28rem)] min-h-0 overflow-hidden' viewportClassName='h-full overflow-y-auto'>
+				<ScrollArea
+					gutter={false}
+					className='h-[min(calc(90vh-11rem),28rem)] max-h-[min(calc(90vh-11rem),28rem)] min-h-0 overflow-hidden'
+					viewportClassName='h-full overflow-y-auto'>
 					<div className='flex min-w-0 flex-col gap-4 px-4 pb-4'>
 						{matched && row?.animeId != null ? (
 							<div className='flex min-w-0 flex-col gap-1.5'>

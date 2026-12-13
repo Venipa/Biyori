@@ -4,8 +4,14 @@ import { ScrollArea as ScrollAreaPrimitive } from "@base-ui/react/scroll-area";
 
 import { cn } from "@/mainview/lib/utils";
 
-type ScrollAreaProps = ScrollAreaPrimitive.Root.Props & { viewportClassName?: string; viewportRef?: React.Ref<HTMLDivElement>; viewportStyle?: React.CSSProperties };
-function ScrollArea({ className, children, viewportClassName, viewportRef, viewportStyle, ...props }: ScrollAreaProps) {
+type ScrollAreaProps = ScrollAreaPrimitive.Root.Props & {
+	viewportClassName?: string;
+	viewportRef?: React.Ref<HTMLDivElement>;
+	viewportStyle?: React.CSSProperties;
+	/** keep the scrollbar off the content; false for padded pages and grids whose own padding already clears it */
+	gutter?: boolean;
+};
+function ScrollArea({ className, children, viewportClassName, viewportRef, viewportStyle, gutter = true, ...props }: ScrollAreaProps) {
 	return (
 		<ScrollAreaPrimitive.Root data-slot='scroll-area' className={cn("group/scroll-area relative h-full", className)} {...props}>
 			<ScrollAreaPrimitive.Viewport
@@ -14,6 +20,9 @@ function ScrollArea({ className, children, viewportClassName, viewportRef, viewp
 				style={viewportStyle}
 				className={cn(
 					"size-full rounded-[inherit] transition-[color,box-shadow] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-1",
+					// room for the thumb (6 px + 1 px inset) once it can show, so it never sits on rows or their hover state;
+					// a transparent border, not padding, so it adds to a viewport's own padding instead of replacing it
+					gutter && "border-transparent data-has-overflow-x:border-b-10 data-has-overflow-y:border-r-10",
 					viewportClassName,
 				)}>
 				{children}

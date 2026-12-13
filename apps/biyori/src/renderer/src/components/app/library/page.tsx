@@ -372,7 +372,7 @@ export function LibraryRootPage() {
 					</EmptyHeader>
 				</Empty>
 			) : (
-				<ScrollArea className='min-h-0 flex-1' viewportClassName='px-4 pt-1 pb-4'>
+				<ScrollArea gutter={false} className='min-h-0 flex-1' viewportClassName='px-4 pt-1 pb-4'>
 					<PosterWall
 						items={visible}
 						getKey={(row) => row.path}

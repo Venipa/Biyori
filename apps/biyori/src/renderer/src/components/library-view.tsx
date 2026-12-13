@@ -202,7 +202,7 @@ export function LibraryView() {
 			: t("library.foldersScanned");
 
 	return (
-		<ScrollArea className='h-full' viewportClassName='flex flex-col gap-4 p-4'>
+		<ScrollArea gutter={false} className='h-full' viewportClassName='flex flex-col gap-4 p-4'>
 			<div className='flex flex-wrap items-start justify-between gap-3'>
 				<div className='min-w-0'>
 					<h1 className='text-lg font-semibold'>{t("library.title")}</h1>
