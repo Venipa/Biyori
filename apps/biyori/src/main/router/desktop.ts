@@ -38,6 +38,8 @@ function asPlainRecord(value: unknown): Record<string, unknown> {
 
 type WindowChromeState = {
 	maximized: boolean;
+	/** macOS hides the traffic lights in full screen, so the title bar drops their gap */
+	fullscreen: boolean;
 	focused: boolean;
 	minimizable: boolean;
 	maximizable: boolean;
@@ -46,10 +48,11 @@ type WindowChromeState = {
 
 function readWindowChrome(win: Electron.BrowserWindow | null): WindowChromeState {
 	if (!win || win.isDestroyed()) {
-		return { maximized: false, focused: false, minimizable: false, maximizable: false, closable: false };
+		return { maximized: false, fullscreen: false, focused: false, minimizable: false, maximizable: false, closable: false };
 	}
 	return {
 		maximized: win.isMaximized() || win.isFullScreen(),
+		fullscreen: win.isFullScreen(),
 		focused: win.isFocused(),
 		minimizable: win.isMinimizable(),
 		maximizable: win.isMaximizable(),

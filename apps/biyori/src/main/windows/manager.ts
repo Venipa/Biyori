@@ -23,6 +23,8 @@ export type WindowDefinition = {
 	saveState?: boolean;
 	alwaysOnTop?: boolean;
 	resizable?: boolean;
+	/** macOS: hide the traffic lights (the splash has no title bar) */
+	hideWindowButtons?: boolean;
 };
 
 export type OpenWindowOptions = {
@@ -131,6 +133,9 @@ export class WindowManager<TId extends string> {
 			parent,
 			resizable: definition.resizable,
 		});
+		if (isMac && definition.hideWindowButtons) {
+			win.setWindowButtonVisibility(false);
+		}
 
 		this.windows.set(id, { id, win });
 		win.on("closed", () => {
@@ -215,8 +220,11 @@ export class WindowManager<TId extends string> {
 			modal: options.modal,
 			parent: options.parent,
 			center: !options.parent,
-			frame: false,
+			// macOS keeps its native traffic lights, centred in the renderer's 32 px title bar; elsewhere the renderer draws the buttons
+			...(platform.isMacOS ? { titleBarStyle: "hidden", trafficLightPosition: { x: 12, y: 10 } } : { frame: false }),
 			fullscreenable: !options.parent,
+			// child windows (update) can't go full screen, so their green button must not zoom either
+			...(platform.isMacOS && options.parent ? { maximizable: false } : {}),
 			backgroundColor: windowBackgroundColor(),
 			autoHideMenuBar: true,
 			acceptFirstMouse: platform.isMacOS,

@@ -4,6 +4,7 @@ import { InfoIcon, PencilIcon, PlusIcon, Trash2Icon } from "lucide-react";
 import { type KeyboardEvent, useId, useState } from "react";
 import { cleanProcessName, cleanSiteAddress, MEDIA_PLAYERS, processOwner, STREAMING_PROVIDERS } from "@/lib/recognition-catalog";
 import { Alert, AlertDescription } from "@/mainview/components/ui/alert";
+import { isMac } from "@/mainview/lib/platform";
 
 function playerLabel(id: string): string {
 	switch (id) {
@@ -275,8 +276,6 @@ function MediaPlayersFields() {
 		</SettingsSectionCard>
 	);
 }
-
-const isMac = typeof navigator !== "undefined" && /mac/i.test(navigator.platform);
 
 function StreamingFields() {
 	const streamEnableId = useId();

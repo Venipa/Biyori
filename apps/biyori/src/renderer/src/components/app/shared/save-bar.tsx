@@ -6,6 +6,7 @@ import { createContext, type ReactElement, type ReactNode, useContext, useEffect
 import { Badge } from "@/mainview/components/ui/badge";
 import { Hint } from "@/mainview/components/ui/hint";
 import { isPopupOpen } from "@/mainview/lib/open-popup";
+import { isMac } from "@/mainview/lib/platform";
 import { cn } from "@/mainview/lib/utils";
 
 const saveBarFrameVariants = cva("pointer-events-none absolute inset-x-0 z-10 flex", {
@@ -331,8 +332,6 @@ export function SaveBarActions({ children }: { children: ReactNode }) {
 		</motion.span>
 	);
 }
-
-const isMac = typeof navigator !== "undefined" && /mac/i.test(navigator.platform);
 
 /** Wraps the Save button: the shortcut (and an optional note) show in a delayed tooltip. */
 export function SaveBarSaveHint({ note, children }: { note?: string; children: ReactElement }) {

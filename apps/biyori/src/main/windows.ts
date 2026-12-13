@@ -31,5 +31,6 @@ export const windowManager = new WindowManager({
 		singleton: true,
 		resizable: false,
 		alwaysOnTop: true,
+		hideWindowButtons: true,
 	},
 });
