@@ -90,12 +90,16 @@ async function unlinkNamedFiles(directory: string, fileNames: string[]): Promise
 export async function clearCacheKinds(database: DatabaseClient, kinds: CacheKind[]): Promise<CacheSummary> {
 	const selected = new Set(kinds);
 	if (selected.has("images")) {
-		const images = await database.select({ fileName: mediaCache.fileName }).from(mediaCache);
+		// rows out in one step, files after: a cover cached meanwhile keeps its row and its file
+		const images = database.transaction((tx) => {
+			const rows = tx.select({ fileName: mediaCache.fileName }).from(mediaCache).all();
+			tx.delete(mediaCache).run();
+			return rows;
+		});
 		await unlinkNamedFiles(
 			appCacheDir(),
 			images.map((row) => row.fileName),
 		);
-		await database.delete(mediaCache);
 	}
 	if (selected.has("torrents")) {
 		const directory = appFeedDir();
