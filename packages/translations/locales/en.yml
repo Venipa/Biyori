@@ -438,6 +438,8 @@ settings:
     switchTitle: Switch to {{service}}?
     switchDescription: "After you sign in to {{service}}, Biyori restarts and shows your {{service}} list instead. Library links, watch history and downloads are kept per service, so your {{current}} data stays as it is and returns when you switch back. Updates not yet sent to {{current}} are sent then."
     switchConfirm: Continue to sign in
+    switchStoredDescription: "You are still signed in to {{service}}, so Biyori restarts and shows your {{service}} list. Library links, watch history and downloads are kept per service, so your {{current}} data stays as it is and returns when you switch back. Updates not yet sent to {{current}} are sent then."
+    switchStoredConfirm: Switch and restart
     kitsuSignInTitle: Sign in to Kitsu
     kitsuIdentifier: Email or username
     kitsuPassword: Password

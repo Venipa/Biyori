@@ -483,6 +483,8 @@ declare module "i18next" {
 						switchTitle: string;
 						switchDescription: string;
 						switchConfirm: string;
+						switchStoredDescription: string;
+						switchStoredConfirm: string;
 						kitsuSignInTitle: string;
 						kitsuIdentifier: string;
 						kitsuPassword: string;

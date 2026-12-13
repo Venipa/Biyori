@@ -46,6 +46,9 @@ export function ServicesPanel() {
 	const statusQuery = trpc.account.status.useQuery(undefined, { refetchInterval: waitingFor ? 2000 : false });
 	const connectMal = trpc.account.connectMal.useMutation();
 	const authorizeAnilist = trpc.anilist.authorize.useMutation();
+	// services with a saved login that still works switch without signing in again
+	const storedLogins = trpc.account.storedLogins.useQuery().data ?? [];
+	const switchToStored = trpc.account.switchToStored.useMutation();
 	const disconnect = trpc.account.disconnect.useMutation({
 		onSuccess: async () => {
 			await Promise.all([utils.account.status.invalidate(), utils.anilist.status.invalidate()]);
@@ -67,6 +70,7 @@ export function ServicesPanel() {
 		}
 	}
 
+	const stored = switchTarget != null && storedLogins.includes(switchTarget);
 	const loginNote = waitingFor ? <p className='text-sm text-muted-foreground'>{t("settings.services.waitingForLogin", { service: serviceLabel(waitingFor) })}</p> : null;
 	const loginError = status?.loginError ? <p className='text-sm text-destructive'>{status.loginError}</p> : null;
 
@@ -151,9 +155,12 @@ export function ServicesPanel() {
 							value={service}
 							items={{ anilist: serviceLabel("anilist"), myanimelist: serviceLabel("myanimelist"), kitsu: serviceLabel("kitsu") }}
 							onValueChange={(next) => {
-								if (next === "kitsu" && next !== service) {
+								if (next === service) {
+									return;
+								}
+								if (next === "kitsu" && !storedLogins.includes(next)) {
 									setKitsuOpen(true);
-								} else if ((next === "anilist" || next === "myanimelist") && next !== service) {
+								} else if (next === "anilist" || next === "myanimelist" || next === "kitsu") {
 									setSwitchTarget(next);
 								}
 							}}>
@@ -210,14 +217,31 @@ export function ServicesPanel() {
 					}
 				}}
 				title={t("settings.services.switchTitle", { service: serviceLabel(switchTarget ?? otherService) })}
-				description={t("settings.services.switchDescription", { service: serviceLabel(switchTarget ?? otherService), current: serviceLabel(service) })}
-				confirmLabel={t("settings.services.switchConfirm")}
+				description={t(stored ? "settings.services.switchStoredDescription" : "settings.services.switchDescription", {
+					service: serviceLabel(switchTarget ?? otherService),
+					current: serviceLabel(service),
+				})}
+				confirmLabel={t(stored ? "settings.services.switchStoredConfirm" : "settings.services.switchConfirm")}
 				onConfirm={() => {
 					const target = switchTarget;
 					setSwitchTarget(null);
-					if (target) {
-						void startLogin(target);
+					if (!target) {
+						return;
 					}
+					if (!stored) {
+						void startLogin(target);
+						return;
+					}
+					void switchToStored.mutateAsync(target).then((result) => {
+						// the saved login went bad in between: sign in as before
+						if (result === "login") {
+							if (target === "kitsu") {
+								setKitsuOpen(true);
+							} else {
+								void startLogin(target);
+							}
+						}
+					});
 				}}
 			/>
 			<KitsuSignInDialog

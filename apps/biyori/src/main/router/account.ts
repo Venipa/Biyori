@@ -6,6 +6,8 @@ import { defaultServiceSchema } from "../../lib/schemas/app-settings";
 import { kitsuLoginSchema } from "../../lib/schemas/kitsu-login";
 import { type AuthEvent, subscribeAuthEvents } from "../accounts/auth-events";
 import { isReauthFlagged } from "../accounts/reauth";
+import { storedAccount } from "../accounts/stored-account";
+import { activateAccount } from "../accounts/switch";
 import { getAnilistLoginError } from "../anilist/oauth";
 import { clearAnilistAuth, readAnilistAuth, toPublicStatus } from "../anilist/store";
 import { requestAppRelaunch } from "../handlers/quit-handler";
@@ -115,6 +117,21 @@ export const accountRouter = trpc.router({
 			}),
 		),
 	),
+	/** Services other than the active one whose saved login still works, so a switch needs no new login. */
+	storedLogins: trpc.procedure.query(() => {
+		const tokens = credentialsStore.get("tokens") ?? {};
+		const now = Date.now();
+		return defaultServiceSchema.options.filter((service) => service !== activeService() && storedAccount(service, tokens, now) != null);
+	}),
+	/** Switches to the saved login of `service` (relaunches); "login" when none works and the user has to sign in. */
+	switchToStored: trpc.procedure.input(defaultServiceSchema).mutation(({ input }) => {
+		const ref = storedAccount(input, credentialsStore.get("tokens") ?? {}, Date.now());
+		if (!ref) {
+			return "login" as const;
+		}
+		abortAniListSync();
+		return activateAccount(ref, credentialsStore.get("activeAccount"));
+	}),
 	disconnect: trpc.procedure.mutation(({ ctx }) => {
 		abortAniListSync();
 		const active = credentialsStore.get("activeAccount");
