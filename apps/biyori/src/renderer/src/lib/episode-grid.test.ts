@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { episodeGrid, episodeState } from "./episode-grid";
+import { currentBlock, episodeGrid, episodeState, matchesEpisodeFilter, paneAnchorIndex } from "./episode-grid";
 
 describe("episodeGrid", () => {
 	test("finished show: every episode aired", () => {
@@ -20,5 +20,47 @@ describe("episodeState", () => {
 		expect(episodeState(6, 5, local, 8)).toBe("library");
 		expect(episodeState(8, 5, local, 8)).toBe("aired");
 		expect(episodeState(9, 5, local, 8)).toBe("upcoming");
+	});
+});
+
+describe("currentBlock", () => {
+	test("not started opens the first block", () => {
+		expect(currentBlock(0, 1155)).toBe(0);
+	});
+	test("opens the block of the next episode", () => {
+		expect(currentBlock(49, 1155)).toBe(0);
+		expect(currentBlock(50, 1155)).toBe(1);
+		expect(currentBlock(1120, 1155)).toBe(22);
+	});
+	test("finished opens the last block", () => {
+		expect(currentBlock(1155, 1155)).toBe(23);
+	});
+});
+
+describe("matchesEpisodeFilter", () => {
+	test("missing is aired, unwatched and without a file", () => {
+		expect(matchesEpisodeFilter("aired", false, "missing")).toBe(true);
+		expect(matchesEpisodeFilter("watched", false, "missing")).toBe(false);
+		expect(matchesEpisodeFilter("upcoming", false, "missing")).toBe(false);
+	});
+	test("unwatched skips watched and upcoming", () => {
+		expect(matchesEpisodeFilter("library", true, "unwatched")).toBe(true);
+		expect(matchesEpisodeFilter("upcoming", false, "unwatched")).toBe(false);
+	});
+	test("in library counts watched files too", () => {
+		expect(matchesEpisodeFilter("watched", true, "library")).toBe(true);
+	});
+});
+
+describe("paneAnchorIndex", () => {
+	test("centres the next episode", () => {
+		expect(paneAnchorIndex([101, 102, 103], 102)).toEqual({ index: 1, align: "center" });
+	});
+	test("a block all behind the next episode opens at its end", () => {
+		expect(paneAnchorIndex([1, 2, 3], 60)).toEqual({ index: 2, align: "end" });
+	});
+	test("a block ahead of it opens at the top", () => {
+		expect(paneAnchorIndex([101, 102], 50)).toBeNull();
+		expect(paneAnchorIndex([], 5)).toBeNull();
 	});
 });

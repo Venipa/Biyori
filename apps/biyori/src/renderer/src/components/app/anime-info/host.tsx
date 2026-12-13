@@ -2,13 +2,14 @@ import { useTranslation } from "@biyori/translations/react";
 import { useRouterState } from "@tanstack/react-router";
 import { useEffect, useRef } from "react";
 import { parseAnimeInfoId } from "@/lib/schemas/anime-info-search";
-import { AnimeInfoDialog } from "@/mainview/components/app/anime-info/dialog";
+import { AnimeTitlePage } from "@/mainview/components/app/anime-info/title-page";
 import { selectAnimeInfoDialog, shouldHydrateAnimeInfoUrl } from "@/mainview/lib/anime-info-dialog-state";
-import { useAnimeInfoNav, useAnimeInfoOpen } from "@/mainview/lib/anime-info-nav";
-import { useHeldOpenPayload } from "@/mainview/lib/held-open-payload";
+import { clearAnimeInfoFromHistory, useAnimeInfoNav, useAnimeInfoOpen } from "@/mainview/lib/anime-info-nav";
+import { savedAnimeInfo } from "@/mainview/lib/anime-info-stack";
 import { trpc } from "@/mainview/trpc";
 
-export function AppAnimeInfoDialog() {
+/** Title page for the open anime, over the main content area; opened from the store or the URL's ?id=. */
+export function AppAnimeTitlePage() {
 	const nav = useAnimeInfoNav();
 	const fromStore = useAnimeInfoOpen();
 	const utils = trpc.useUtils();
@@ -18,16 +19,18 @@ export function AppAnimeInfoDialog() {
 	const fromUrlTab = useRouterState({
 		select: (state) => {
 			const tab = state.location.search.infoTab;
-			return tab === "main" || tab === "list" ? tab : undefined;
+			return tab === "main" || tab === "list" || tab === "episodes" ? tab : undefined;
 		},
 	});
+	const savedFrames = useRouterState({ select: (state) => savedAnimeInfo(state.location.state, parseAnimeInfoId(state.location.search.id)) });
+	const fromUrlBook = useRouterState({ select: (state) => (state.location.search as { type?: unknown }).type === "manga" });
 	const ignoreUrlRef = useRef(false);
+	const lastUrlIdRef = useRef(fromUrlId);
 	const id = fromStore?.id;
 	const infoTab = fromStore?.infoTab ?? fromUrlTab ?? "main";
-	const { payload: heldId, onOpenChangeComplete: onIdCloseComplete } = useHeldOpenPayload(id);
-	const { payload: heldTab, onOpenChangeComplete: onTabCloseComplete } = useHeldOpenPayload(id == null ? undefined : infoTab);
-	const queryId = id ?? heldId;
-	const byIdQuery = trpc.anime.byId.useQuery({ id: queryId ?? 0 }, { enabled: queryId != null, staleTime: 30_000 });
+	const book = fromStore?.mediaType === "MANGA";
+	const byIdQuery = trpc.anime.byId.useQuery({ id: id ?? 0 }, { enabled: id != null && !book, staleTime: 30_000 });
+	const bookQuery = trpc.anime.bookById.useQuery({ id: id ?? 0 }, { enabled: id != null && book, staleTime: 30_000 });
 	const ensureAnime = trpc.anime.ensure.useMutation({
 		onSuccess: (detail) => {
 			utils.anime.byId.setData({ id: detail.id }, detail);
@@ -42,7 +45,6 @@ export function AppAnimeInfoDialog() {
 	const ensureError = id != null && ensureAnime.isError && ensureForThisId ? (ensureAnime.error.message ?? t("anime.couldNotLoad")) : undefined;
 	const gate = selectAnimeInfoDialog({
 		id,
-		heldId,
 		data: byIdQuery.data ?? undefined,
 		isFetched: byIdQuery.isFetched,
 		isPlaceholderData: byIdQuery.isPlaceholderData,
@@ -56,27 +58,43 @@ export function AppAnimeInfoDialog() {
 		lastShownRef.current = gate.painted;
 	}
 
-	const closeDialog = () => {
+	const closePage = () => {
 		ignoreUrlRef.current = true;
 		nav.close();
 	};
 
 	useEffect(() => {
+		const lastUrlId = lastUrlIdRef.current;
+		lastUrlIdRef.current = fromUrlId;
 		if (fromUrlId == null) {
 			ignoreUrlRef.current = false;
+			// browser back or a link to another page dropped ?id=: leave the title page too
+			if (lastUrlId != null) {
+				clearAnimeInfoFromHistory();
+			}
+			return;
+		}
+		// back/forward onto an entry the page wrote: its title and trail come back as they were
+		if (savedFrames && !ignoreUrlRef.current) {
+			nav.restore(savedFrames);
+			return;
+		}
+		// the URL moved to another title on its own (history back/forward, a link): follow it
+		if (lastUrlId != null && fromUrlId !== lastUrlId && id != null && id !== fromUrlId) {
+			nav.open({ id: fromUrlId, infoTab: fromUrlTab ?? "main", mediaType: fromUrlBook ? "MANGA" : undefined });
 			return;
 		}
 		if (
 			!shouldHydrateAnimeInfoUrl({
 				urlId: fromUrlId,
-				storeId: fromStore?.id,
+				storeId: id,
 				ignoreUrlUntilCleared: ignoreUrlRef.current,
 			})
 		) {
 			return;
 		}
-		nav.open({ id: fromUrlId, infoTab: fromUrlTab ?? "main" });
-	}, [fromStore?.id, fromUrlId, fromUrlTab, nav]);
+		nav.open({ id: fromUrlId, infoTab: fromUrlTab ?? "main", mediaType: fromUrlBook ? "MANGA" : undefined });
+	}, [id, fromUrlId, fromUrlTab, fromUrlBook, savedFrames, nav]);
 
 	useEffect(() => {
 		if (id == null) {
@@ -85,11 +103,11 @@ export function AppAnimeInfoDialog() {
 			}
 			return;
 		}
-		if (!gate.shouldEnsure) {
+		if (!gate.shouldEnsure || book) {
 			return;
 		}
 		void ensureRef.current.mutateAsync({ id }).catch(() => undefined);
-	}, [id, gate.shouldEnsure]);
+	}, [id, gate.shouldEnsure, book]);
 
 	useEffect(() => {
 		if (!gate.pending) {
@@ -109,25 +127,32 @@ export function AppAnimeInfoDialog() {
 		};
 	}, [gate.pending, nav]);
 
+	if (book && id != null) {
+		const data = bookQuery.data?.id === id ? bookQuery.data : null;
+		return (
+			<AnimeTitlePage
+				anime={data}
+				book={data ? { chapters: data.chapters, volumes: data.volumes } : undefined}
+				ensureError={bookQuery.error?.message}
+				infoTab='main'
+				onBackTo={nav.backTo}
+				onClose={closePage}
+				history={fromStore?.history}
+			/>
+		);
+	}
+	if (!gate.dialogOpen) {
+		return null;
+	}
 	return (
-		<AnimeInfoDialog
-			open={gate.dialogOpen}
+		<AnimeTitlePage
 			anime={gate.painted ?? null}
 			ensureError={ensureError}
-			infoTab={heldTab ?? infoTab}
+			infoTab={infoTab}
 			onNavigate={nav.navigateTo}
-			onInfoTabChange={nav.setTab}
 			onBackTo={nav.backTo}
+			onClose={closePage}
 			history={fromStore?.history}
-			onOpenChange={(nextOpen) => {
-				if (!nextOpen) {
-					closeDialog();
-				}
-			}}
-			onOpenChangeComplete={(isOpen) => {
-				onIdCloseComplete(isOpen);
-				onTabCloseComplete(isOpen);
-			}}
 		/>
 	);
 }

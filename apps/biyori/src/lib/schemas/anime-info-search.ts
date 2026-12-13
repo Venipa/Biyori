@@ -5,6 +5,8 @@ import { z } from "zod";
 export const animeInfoSearchSchema = z.object({
 	id: z.union([z.string(), z.number()]).optional(),
 	infoTab: z.enum(["main", "episodes", "list"]).optional(),
+	/** set for a manga or novel page; anime leave it out */
+	type: z.enum(["manga"]).optional(),
 });
 
 export type AnimeInfoSearch = z.infer<typeof animeInfoSearchSchema>;

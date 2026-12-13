@@ -45,7 +45,6 @@ export function shouldEnsureAnimeInfo(input: {
 
 export type AnimeInfoDialogGateInput<T extends { id: number; staleAt?: string | null }> = {
 	id: number | undefined;
-	heldId: number | undefined;
 	data: T | null | undefined;
 	isFetched: boolean;
 	isPlaceholderData: boolean;
@@ -65,12 +64,12 @@ export function selectAnimeInfoDialog<T extends { id: number; staleAt?: string |
 	shouldEnsure: boolean;
 	pending: boolean;
 } {
-	const queryId = input.id ?? input.heldId;
+	const queryId = input.id;
 	const matching = queryId != null && input.data?.id === queryId ? input.data : undefined;
 	const ready = Boolean(matching) || Boolean(input.ensureError);
 	const nextArmed = input.id == null ? false : input.armed || ready;
 	const dialogOpen = isAnimeInfoDialogOpen(input.id, nextArmed);
-	const keepPreviousPaint = !input.ensureError && (dialogOpen || input.heldId != null);
+	const keepPreviousPaint = !input.ensureError && dialogOpen;
 	const painted = dialogPaintedAnime(shownAnimeInfoDetail(queryId, input.data, dialogOpen), input.lastShown, keepPreviousPaint);
 	return {
 		queryId,

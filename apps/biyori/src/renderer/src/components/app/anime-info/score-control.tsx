@@ -103,6 +103,73 @@ export function AnimeScoreFields({ id, raw, format, onChange }: AnimeScoreFields
 	);
 }
 
+type AnimeScorePopoverProps = {
+	/** raw 0-100 score, null when unscored */
+	raw: number | null;
+	/** the new raw score when the popover closes with a changed value */
+	onCommit: (raw: number | null) => void;
+	disabled?: boolean;
+	scoreSide?: "left" | "right";
+	showChevron?: boolean;
+	className?: string;
+};
+
+/** Split "66 | Score ⌄" button with the score slider/stars in a popover; the value is handed back on close. */
+export function AnimeScorePopover({ raw, onCommit, disabled, scoreSide = "left", showChevron = true, className }: AnimeScorePopoverProps) {
+	const scoreId = useId();
+	const { t } = useTranslation();
+	const format = useAnilistScoreFormat();
+	const currentRaw = raw != null && raw > 0 ? Math.min(100, Math.trunc(raw)) : 0;
+	const [open, setOpen] = useState(false);
+	const [draft, setDraft] = useState<number | null>(currentRaw > 0 ? currentRaw : null);
+	const formatted = formatScore(currentRaw > 0 ? currentRaw : null, format);
+	const label = currentRaw > 0 ? t("anime.scoreValue", { score: formatted }) : t("anime.score");
+	const scorePart = <span className='inline-flex min-w-8 items-center justify-center self-stretch bg-muted px-2 tabular-nums'>{formatted}</span>;
+	const labelPart = (
+		<span className='inline-flex items-center gap-1 px-2.5'>
+			{t("anime.score")}
+			{showChevron ? <ChevronDownIcon className={cn("transition-transform duration-200 ease-out motion-reduce:transition-none", open && "rotate-180")} /> : null}
+		</span>
+	);
+	const divider = <span aria-hidden className='w-px self-stretch bg-border' />;
+
+	return (
+		<Popover.Root
+			open={open}
+			onOpenChange={(next) => {
+				if (next) {
+					setDraft(currentRaw > 0 ? currentRaw : null);
+				} else {
+					const stored = draft != null && draft > 0 ? draft : null;
+					if (stored !== (currentRaw > 0 ? currentRaw : null)) {
+						onCommit(stored);
+					}
+				}
+				setOpen(next);
+			}}>
+			<Popover.Trigger
+				render={<Button type='button' size='sm' variant='outline' disabled={disabled} aria-label={label} className={cn("h-7 gap-0 overflow-hidden p-0", className)} />}>
+				{scoreSide === "left" ? scorePart : labelPart}
+				{divider}
+				{scoreSide === "left" ? labelPart : scorePart}
+			</Popover.Trigger>
+			<Popover.Portal>
+				<Popover.Positioner className='isolate z-50 outline-none' side='bottom' align='start' sideOffset={4}>
+					<Popover.Popup className='z-50 w-72 rounded-lg bg-popover p-3 text-popover-foreground shadow-md ring-1 ring-foreground/10 outline-none transition-[opacity,translate] duration-150 ease-out motion-reduce:transition-none data-[ending-style]:-translate-y-2 data-[starting-style]:-translate-y-2 data-[ending-style]:opacity-0 data-[starting-style]:opacity-0'>
+						<div className='flex flex-col gap-3'>
+							<label htmlFor={scoreId} className='text-sm font-medium'>
+								{t("anime.score")}
+							</label>
+							<AnimeScoreFields id={scoreId} raw={draft} format={format} onChange={setDraft} />
+						</div>
+					</Popover.Popup>
+				</Popover.Positioner>
+			</Popover.Portal>
+		</Popover.Root>
+	);
+}
+
+/** Score popover that saves to the list service on close (now playing). */
 export function AnimeScoreControl({
 	animeId,
 	score,
@@ -116,30 +183,12 @@ export function AnimeScoreControl({
 	scoreSide = "left",
 	showChevron = true,
 }: AnimeScoreControlProps) {
-	const scoreId = useId();
-	const { t } = useTranslation();
 	const utils = trpc.useUtils();
 	const saveEntry = trpc.anilist.saveEntry.useMutation();
-	const format = useAnilistScoreFormat();
-	const currentRaw = score != null && score > 0 ? Math.min(100, Math.trunc(score)) : 0;
-	const [open, setOpen] = useState(false);
-	const [draft, setDraft] = useState<number | null>(currentRaw > 0 ? currentRaw : null);
 	const parsedStatus = listStatusSchema.safeParse(status);
-	const formatted = formatScore(currentRaw > 0 ? currentRaw : null, format);
-	const label = currentRaw > 0 ? t("anime.scoreValue", { score: formatted }) : t("anime.score");
-	const scorePart = <span className='inline-flex min-w-8 items-center justify-center self-stretch bg-muted px-2 tabular-nums'>{formatted}</span>;
-	const labelPart = (
-		<span className='inline-flex items-center gap-1 px-2.5'>
-			{t("anime.score")}
-			{showChevron ? <ChevronDownIcon className={cn("transition-transform duration-200 ease-out motion-reduce:transition-none", open && "rotate-180")} /> : null}
-		</span>
-	);
-	const divider = <span aria-hidden className='w-px self-stretch bg-border' />;
 
-	function commit(next: number | null): void {
-		const stored = next != null && next > 0 ? next : null;
-		const previous = currentRaw > 0 ? currentRaw : null;
-		if (!parsedStatus.success || stored === previous || saveEntry.isPending) {
+	function commit(stored: number | null): void {
+		if (!parsedStatus.success || saveEntry.isPending) {
 			return;
 		}
 		const listStatus: ListStatus = parsedStatus.data;
@@ -166,37 +215,5 @@ export function AnimeScoreControl({
 			});
 	}
 
-	return (
-		<Popover.Root
-			open={open}
-			onOpenChange={(next) => {
-				if (next) {
-					setDraft(currentRaw > 0 ? currentRaw : null);
-				} else {
-					commit(draft);
-				}
-				setOpen(next);
-			}}>
-			<Popover.Trigger
-				render={
-					<Button type='button' size='sm' variant='outline' disabled={!parsedStatus.success || saveEntry.isPending} aria-label={label} className='h-7 gap-0 overflow-hidden p-0' />
-				}>
-				{scoreSide === "left" ? scorePart : labelPart}
-				{divider}
-				{scoreSide === "left" ? labelPart : scorePart}
-			</Popover.Trigger>
-			<Popover.Portal>
-				<Popover.Positioner className='isolate z-50 outline-none' side='bottom' align='start' sideOffset={4}>
-					<Popover.Popup className='z-50 w-72 rounded-lg bg-popover p-3 text-popover-foreground shadow-md ring-1 ring-foreground/10 outline-none transition-[opacity,translate] duration-150 ease-out motion-reduce:transition-none data-[ending-style]:-translate-y-2 data-[starting-style]:-translate-y-2 data-[ending-style]:opacity-0 data-[starting-style]:opacity-0'>
-						<div className='flex flex-col gap-3'>
-							<label htmlFor={scoreId} className='text-sm font-medium'>
-								{t("anime.score")}
-							</label>
-							<AnimeScoreFields id={scoreId} raw={draft} format={format} onChange={setDraft} />
-						</div>
-					</Popover.Popup>
-				</Popover.Positioner>
-			</Popover.Portal>
-		</Popover.Root>
-	);
+	return <AnimeScorePopover raw={score} onCommit={commit} disabled={!parsedStatus.success || saveEntry.isPending} scoreSide={scoreSide} showChevron={showChevron} />;
 }

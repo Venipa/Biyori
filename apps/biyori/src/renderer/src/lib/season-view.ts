@@ -160,6 +160,12 @@ function seasonName(season: string): string {
 	}
 }
 
+/** "Fall 2026" (the stored anime season) to the season view's input; null for anything else. */
+export function parseSeasonLabel(label: string): { season: "WINTER" | "SPRING" | "SUMMER" | "FALL"; seasonYear: number } | null {
+	const match = /^(winter|spring|summer|fall)\s+(\d{4})$/i.exec(label.trim());
+	return match?.[1] && match[2] ? { season: match[1].toUpperCase() as "WINTER" | "SPRING" | "SUMMER" | "FALL", seasonYear: Number(match[2]) } : null;
+}
+
 export function formatSeasonLabel(season: string, year: number | null | undefined): string {
 	if (!season && !year) {
 		return "";

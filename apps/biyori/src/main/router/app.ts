@@ -15,7 +15,8 @@ import { parseHistoryChanges } from "../../lib/schemas/history-changes";
 import { parseRelatedMedia, type RelatedMedia } from "../../lib/schemas/related-media";
 import { listStatusSchema } from "../../shared/list";
 import { completeActivity, dismissActivity, getActivitySnapshot, subscribeActivity } from "../activity";
-import { displayTitleFromRow } from "../anilist/map";
+import { type BookMedia, loadBookMedia } from "../anilist/book";
+import { displayTitleFromRow, toAnimeRow, toRelatedMedia } from "../anilist/map";
 import { clearCacheKinds, loadCacheSummary } from "../cache";
 import type { SelectDatabase } from "../db";
 import { openServiceDatabaseReadonly } from "../db";
@@ -51,6 +52,7 @@ import {
 	assignFolder,
 	changeAnimeFolder,
 	clearFolder,
+	listEpisodeFiles,
 	listEpisodes,
 	listRootFolders,
 	loadLibrarySummary,
@@ -94,6 +96,58 @@ type AnimeDetail = Omit<Anime, "durationMinutes" | "genres" | "tags" | "producer
 	dateCompleted: string | null;
 	onList: boolean;
 };
+
+/** A manga or novel in the title page's shape: read-only, so every list field is empty. */
+function toBookDetail(media: BookMedia): AnimeDetail & { chapters: number; volumes: number } {
+	const language = loadAppSettings().titleLanguage;
+	const row = toAnimeRow(media, language);
+	const airingStatus = media.status === "RELEASING" ? "Publishing" : media.status === "FINISHED" ? "Finished" : row.airingStatus;
+	return {
+		id: row.id,
+		title: row.title,
+		titles: parseStoredTitles(row.titles) ?? titlesFromFallback(row.title),
+		userSynonyms: "",
+		type: row.type,
+		episodes: 0,
+		averageScore: row.averageScore ?? 0,
+		popularity: row.popularity ?? 0,
+		isAdult: row.isAdult ?? 0,
+		ratedRank: row.ratedRank ?? null,
+		popularRank: row.popularRank ?? null,
+		// books have no season: the start year stands in
+		season: media.startDate?.year ? String(media.startDate.year) : "",
+		airingStatus,
+		genres: parseJsonArray(row.genres ?? "[]"),
+		tags: parseJsonArray(row.tags ?? "[]"),
+		producers: [],
+		synopsis: row.synopsis ?? "",
+		folder: "",
+		fansub: "",
+		lastAiredEpisode: 0,
+		nextAiringAt: null,
+		broadcast: "",
+		startDate: row.startDate ?? null,
+		endDate: row.endDate,
+		coverUrl: row.coverUrl ?? "",
+		bannerUrl: row.bannerUrl ?? "",
+		staleAt: null,
+		related: toRelatedMedia(media, language),
+		episodesWatched: 0,
+		score: null,
+		status: null,
+		started: null,
+		completed: null,
+		lastUpdated: new Date(0).toISOString(),
+		timesRewatched: 0,
+		rewatching: false,
+		notes: "",
+		dateStarted: null,
+		dateCompleted: null,
+		onList: false,
+		chapters: media.chapters ?? 0,
+		volumes: media.volumes ?? 0,
+	};
+}
 
 async function loadAnimeDetail(db: SelectDatabase, id: number): Promise<AnimeDetail | null> {
 	const language = loadAppSettings().titleLanguage;
@@ -345,6 +399,14 @@ export const appRouter = trpc.router({
 		}),
 		byId: trpc.procedure.input(z.object({ id: z.number().int() })).query(async ({ ctx, input }) => {
 			return loadAnimeDetail(ctx.db, input.id);
+		}),
+		/** manga / novel page (read-only): fetched on demand, cached apart from the anime tables */
+		bookById: trpc.procedure.input(z.object({ id: z.number().int() })).query(async ({ ctx, input, signal }) => {
+			try {
+				return toBookDetail(await loadBookMedia(ctx.db, input.id, signal));
+			} catch (error) {
+				throw new TRPCError({ code: "BAD_REQUEST", message: error instanceof Error ? error.message : t("main.anilist.couldNotCache") });
+			}
 		}),
 		ensure: trpc.procedure.input(z.object({ id: z.number().int() })).mutation(async ({ ctx, input, signal }) => {
 			try {
@@ -685,6 +747,9 @@ export const appRouter = trpc.router({
 		}),
 		episodes: trpc.procedure.input(z.object({ animeId: z.number().int() })).query(async ({ ctx, input }) => {
 			return listEpisodes(ctx.db, input.animeId);
+		}),
+		episodeFiles: trpc.procedure.input(z.object({ animeId: z.number().int() })).query(async ({ ctx, input }) => {
+			return listEpisodeFiles(ctx.db, input.animeId);
 		}),
 		playEpisode: trpc.procedure.input(z.object({ animeId: z.number().int(), episode: z.number().int() })).mutation(async ({ ctx, input }) => {
 			return playEpisode(ctx.db, input.animeId, input.episode);

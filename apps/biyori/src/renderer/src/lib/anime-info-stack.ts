@@ -5,7 +5,26 @@ export type AnimeInfoFrame = {
 	coverUrl?: string;
 	season?: string;
 	viaRelation?: string;
+	/** a manga or novel: read-only book page instead of the anime page */
+	mediaType?: "MANGA";
 };
+
+/** What a history entry remembers of the title page, so back/forward bring back the title and its trail. */
+export type SavedAnimeInfo = {
+	stack: AnimeInfoFrame[];
+	current: AnimeInfoFrame;
+	/** history index of the entry before the page opened; null when it opened from a URL */
+	base: number | null;
+};
+
+/** The saved title page of a history entry, when it belongs to the URL's title. */
+export function savedAnimeInfo(state: unknown, urlId: number | undefined): SavedAnimeInfo | null {
+	const saved = (state as { animeInfo?: SavedAnimeInfo } | null | undefined)?.animeInfo;
+	if (!saved || urlId == null || saved.current?.id !== urlId || !Array.isArray(saved.stack)) {
+		return null;
+	}
+	return saved;
+}
 
 export function replaceAnimeInfoFrame(next: AnimeInfoFrame): { stack: AnimeInfoFrame[]; current: AnimeInfoFrame } {
 	return { stack: [], current: next };

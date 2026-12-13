@@ -100,7 +100,6 @@ describe("anime info dialog sequences", () => {
 	test("cached byId opens immediately with that row", () => {
 		const next = selectAnimeInfoDialog({
 			id: 1,
-			heldId: 1,
 			data: a,
 			isFetched: true,
 			isPlaceholderData: false,
@@ -118,7 +117,6 @@ describe("anime info dialog sequences", () => {
 	test("fresh staleAt skips ensure", () => {
 		const next = selectAnimeInfoDialog({
 			id: 1,
-			heldId: 1,
 			data: { id: 1, staleAt: new Date().toISOString() },
 			isFetched: true,
 			isPlaceholderData: false,
@@ -133,7 +131,6 @@ describe("anime info dialog sequences", () => {
 	test("empty cache stays closed and does not paint a loading shell", () => {
 		const next = selectAnimeInfoDialog({
 			id: 1,
-			heldId: 1,
 			data: undefined,
 			isFetched: false,
 			isPlaceholderData: false,
@@ -148,27 +145,9 @@ describe("anime info dialog sequences", () => {
 		expect(next.shouldEnsure).toBe(false);
 	});
 
-	test("close keeps the row for leave", () => {
-		const next = selectAnimeInfoDialog({
-			id: undefined,
-			heldId: 1,
-			data: a,
-			isFetched: true,
-			isPlaceholderData: false,
-			ensurePendingForId: false,
-			ensureError: undefined,
-			armed: false,
-			lastShown: a,
-		});
-		expect(next.dialogOpen).toBe(false);
-		expect(next.painted).toBe(a);
-		expect(next.pending).toBe(false);
-	});
-
 	test("requesting B during A's leave keeps A's paint until B matches", () => {
 		const leaving = selectAnimeInfoDialog({
 			id: 2,
-			heldId: 2,
 			data: a,
 			isFetched: true,
 			isPlaceholderData: true,
@@ -178,12 +157,10 @@ describe("anime info dialog sequences", () => {
 			lastShown: a,
 		});
 		expect(leaving.dialogOpen).toBe(false);
-		expect(leaving.painted).toBe(a);
 		expect(leaving.pending).toBe(true);
 
 		const ready = selectAnimeInfoDialog({
 			id: 2,
-			heldId: 2,
 			data: b,
 			isFetched: true,
 			isPlaceholderData: false,
@@ -199,7 +176,6 @@ describe("anime info dialog sequences", () => {
 	test("fast close before byId never opens", () => {
 		const closed = selectAnimeInfoDialog({
 			id: undefined,
-			heldId: 1,
 			data: undefined,
 			isFetched: false,
 			isPlaceholderData: false,
@@ -216,7 +192,6 @@ describe("anime info dialog sequences", () => {
 	test("arrow to the next id keeps the previous row while open", () => {
 		const next = selectAnimeInfoDialog({
 			id: 2,
-			heldId: 2,
 			data: a,
 			isFetched: true,
 			isPlaceholderData: true,

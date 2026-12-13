@@ -1,13 +1,14 @@
-import { createFileRoute, Navigate, Outlet, useBlocker } from "@tanstack/react-router";
-import type { ReactElement } from "react";
+import { createFileRoute, Navigate, Outlet, useBlocker, useRouter } from "@tanstack/react-router";
+import { type ReactElement, useEffect } from "react";
 import { AnimeDeleteDialog } from "@/mainview/components/app/anime-info/delete-dialog";
-import { AppAnimeInfoDialog } from "@/mainview/components/app/anime-info/host";
+import { AppAnimeTitlePage } from "@/mainview/components/app/anime-info/host";
 import { WatchConfirmDialog } from "@/mainview/components/app/confirm/watch-dialog";
 import { RouterError } from "@/mainview/components/app/shared/router-fallback";
 import { PageLoad } from "@/mainview/components/app/shell/page-load";
 import { AppSidebar } from "@/mainview/components/app/shell/sidebar";
 import { AppStatusBar } from "@/mainview/components/app/shell/status-bar";
 import { TooltipProvider } from "@/mainview/components/ui/tooltip";
+import { useAnimeInfoOpen } from "@/mainview/lib/anime-info-nav";
 import { useAppLiveSync } from "@/mainview/lib/hooks/use-app-live-sync";
 import { trpc } from "@/mainview/trpc";
 
@@ -22,7 +23,9 @@ function MainLayout(): ReactElement {
 		enableBeforeUnload: false,
 	});
 	useAppLiveSync();
+	useHistoryButtons();
 	const settingsQuery = trpc.settings.get.useQuery();
+	const titleOpen = useAnimeInfoOpen() != null;
 
 	if (settingsQuery.data?.onboardingComplete === false) {
 		return <Navigate to='/onboarding' />;
@@ -34,16 +37,46 @@ function MainLayout(): ReactElement {
 				<div className='flex min-h-0 flex-1 flex-col overflow-hidden bg-background text-foreground'>
 					<div className='flex min-h-0 flex-1 overflow-hidden'>
 						<AppSidebar />
-						<main className='min-h-0 min-w-0 flex-1 overflow-hidden'>
-							<Outlet />
+						<main className='relative min-h-0 min-w-0 flex-1 overflow-hidden'>
+							{/* the page under the title page stays mounted (scroll kept) but out of reach */}
+							<div className='contents' inert={titleOpen}>
+								<Outlet />
+							</div>
+							<AppAnimeTitlePage />
 						</main>
 					</div>
 					<AppStatusBar />
-					<AppAnimeInfoDialog />
 					<AnimeDeleteDialog />
 					<WatchConfirmDialog />
 				</div>
 			</TooltipProvider>
 		</PageLoad>
 	);
+}
+
+/** Mouse back/forward buttons and Alt+Left/Right walk browser history everywhere (Electron maps neither by itself). */
+function useHistoryButtons(): void {
+	const router = useRouter();
+	useEffect(() => {
+		const step = (forward: boolean) => (forward ? router.history.forward() : router.history.back());
+		const onMouseUp = (event: MouseEvent) => {
+			if (event.button === 3 || event.button === 4) {
+				event.preventDefault();
+				step(event.button === 4);
+			}
+		};
+		const onKeyDown = (event: KeyboardEvent) => {
+			if (!event.altKey || event.ctrlKey || event.metaKey || event.defaultPrevented || (event.key !== "ArrowLeft" && event.key !== "ArrowRight")) {
+				return;
+			}
+			event.preventDefault();
+			step(event.key === "ArrowRight");
+		};
+		window.addEventListener("mouseup", onMouseUp);
+		window.addEventListener("keydown", onKeyDown);
+		return () => {
+			window.removeEventListener("mouseup", onMouseUp);
+			window.removeEventListener("keydown", onKeyDown);
+		};
+	}, [router]);
 }

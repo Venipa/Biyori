@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { SeasonItem } from "@/lib/schemas/seasons";
-import { airStamp, flattenSeasonVirtualItems, formatPopularityCompact, groupSeasonItems, seasonGridColumns } from "./season-view";
+import { airStamp, flattenSeasonVirtualItems, formatPopularityCompact, groupSeasonItems, parseSeasonLabel, seasonGridColumns } from "./season-view";
 
 describe("seasonGridColumns", () => {
 	test("fits fixed-width cards", () => {
@@ -65,5 +65,17 @@ describe("flattenSeasonVirtualItems", () => {
 			{ type: "row", key: "r-airing-0", items: [{ id: 1 }, { id: 2 }] },
 			{ type: "row", key: "r-airing-2", items: [{ id: 3 }] },
 		]);
+	});
+});
+
+describe("parseSeasonLabel", () => {
+	test("reads the stored season label", () => {
+		expect(parseSeasonLabel("Fall 2026")).toEqual({ season: "FALL", seasonYear: 2026 });
+		expect(parseSeasonLabel(" spring 2023 ")).toEqual({ season: "SPRING", seasonYear: 2023 });
+	});
+	test("rejects anything else", () => {
+		expect(parseSeasonLabel("")).toBeNull();
+		expect(parseSeasonLabel("2026")).toBeNull();
+		expect(parseSeasonLabel("Fall")).toBeNull();
 	});
 });

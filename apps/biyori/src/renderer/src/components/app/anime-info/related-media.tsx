@@ -1,9 +1,9 @@
 import { useTranslation } from "@biyori/translations/react";
-import { ExternalLinkIcon } from "lucide-react";
-import { desktopRpc } from "@/desktop-rpc";
+import { BookOpenIcon } from "lucide-react";
+import { useState } from "react";
 import type { RelatedMedia } from "@/lib/schemas/related-media";
 import { AnimeCover } from "@/mainview/components/app/anime/cover";
-import { serviceMangaUrl, useActiveService } from "@/mainview/components/app/shell/account-avatar";
+import { FilterPillButton } from "@/mainview/components/ui/filter-pill-button";
 import { useAnimeInfoNav } from "@/mainview/lib/anime-info-nav";
 import type { AnimeInfoFrame } from "@/mainview/lib/anime-info-stack";
 import { relationLabel } from "@/mainview/lib/relation-label";
@@ -17,12 +17,11 @@ type RelatedMediaCardProps = {
 function RelatedMediaCard({ item, onOpen }: RelatedMediaCardProps) {
 	const { t } = useTranslation();
 	const meta = item.chapters != null && item.chapters > 0 ? t("anime.chapters", { format: item.format, chapters: item.chapters }) : item.format;
-	const isManga = item.mediaType === "MANGA";
+	const isBook = item.mediaType === "MANGA";
 	return (
 		<button
 			type='button'
-			aria-label={isManga ? t("anime.opensInBrowser", { title: item.title }) : undefined}
-			title={isManga ? t("anime.opensInBrowser", { title: item.title }) : t("anime.titleMeta", { title: item.title, meta })}
+			title={t("anime.titleMeta", { title: item.title, meta })}
 			className={cn(
 				"flex w-full cursor-pointer flex-col overflow-hidden rounded-md border bg-card text-left ring-1 ring-transparent",
 				"transition-shadow duration-150 hover:ring-foreground/15",
@@ -31,9 +30,10 @@ function RelatedMediaCard({ item, onOpen }: RelatedMediaCardProps) {
 			<div className='relative aspect-2/3 w-full bg-muted'>
 				<AnimeCover id={item.id} coverUrl={item.coverUrl || undefined} alt={item.title} className='size-full' lazy />
 				<span className='absolute inset-x-0 top-0 bg-black/65 px-1.5 py-0.5 text-center text-[0.625rem] font-medium text-white'>{relationLabel(item.relationType)}</span>
-				{isManga ? (
-					<span className='absolute right-1 bottom-1 rounded-sm bg-black/65 p-0.5 text-white'>
-						<ExternalLinkIcon className='size-3' aria-hidden />
+				{isBook ? (
+					<span className='absolute right-1 bottom-1 flex items-center gap-0.5 rounded-sm bg-black/70 px-1 py-0.5 text-[0.625rem] font-medium text-white'>
+						<BookOpenIcon className='size-3' aria-hidden />
+						{item.format}
 					</span>
 				) : null}
 			</div>
@@ -46,23 +46,39 @@ function RelatedMediaCard({ item, onOpen }: RelatedMediaCardProps) {
 export function RelatedMediaSection({ items, from }: { items: RelatedMedia[]; from: Pick<AnimeInfoFrame, "title" | "coverUrl" | "season"> }) {
 	const animeInfo = useAnimeInfoNav();
 	const { t } = useTranslation();
-	const service = useActiveService();
+	const [relation, setRelation] = useState<string | null>(null);
+	// one chip per relation, in AniList's order; chips only help when there is more than one kind
+	const relations = [...new Set(items.map((item) => item.relationType))];
+	const shown = relation ? items.filter((item) => item.relationType === relation) : items;
 	if (items.length === 0) {
 		return null;
 	}
 	return (
-		<div className='flex flex-col gap-2 pb-3'>
-			<h3 className='text-sm font-semibold'>{t("anime.related")}</h3>
-			<div className='grid grid-cols-3 gap-2 sm:grid-cols-4'>
-				{items.map((item) => (
+		<div className='flex flex-col gap-3' role='group' aria-label={t("anime.related")}>
+			{relations.length > 1 ? (
+				<div className='flex flex-wrap items-center gap-1.5'>
+					{[null, ...relations].map((option) => {
+						const active = relation === option;
+						return (
+							<FilterPillButton
+								key={option ?? "all"}
+								size='sm'
+								aria-pressed={active}
+								className={cn(active && "border-transparent bg-foreground text-background hover:bg-foreground/90")}
+								onClick={() => setRelation(option)}>
+								{option ? relationLabel(option) : t("anime.relationAll")}
+								<span className='tabular-nums opacity-60'>{option ? items.filter((item) => item.relationType === option).length : items.length}</span>
+							</FilterPillButton>
+						);
+					})}
+				</div>
+			) : null}
+			<div className='grid grid-cols-[repeat(auto-fill,minmax(7.5rem,1fr))] gap-3'>
+				{shown.map((item) => (
 					<RelatedMediaCard
 						key={`${item.mediaType}-${item.id}-${item.relationType}`}
 						item={item}
 						onOpen={() => {
-							if (item.mediaType === "MANGA") {
-								void desktopRpc.request.openExternal({ url: serviceMangaUrl(service, item.id) });
-								return;
-							}
 							animeInfo.push(
 								{
 									id: item.id,
@@ -70,6 +86,7 @@ export function RelatedMediaSection({ items, from }: { items: RelatedMedia[]; fr
 									title: item.title,
 									coverUrl: item.coverUrl,
 									viaRelation: item.relationType,
+									mediaType: item.mediaType === "MANGA" ? "MANGA" : undefined,
 								},
 								from,
 							);

@@ -40,6 +40,7 @@ export function useAppLiveSync(): void {
 				utils.anime.list.invalidate(),
 				utils.library.summary.invalidate(),
 				utils.library.episodes.invalidate(),
+				utils.library.episodeFiles.invalidate(),
 				utils.library.folders.invalidate(),
 			]);
 		},

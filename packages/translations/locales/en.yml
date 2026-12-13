@@ -7,6 +7,10 @@ common:
   couldNotLoad: Could not load
   delete: Delete
   discard: Discard
+  hideChanges: Hide changes
+  saveChanges: Save changes
+  moreChanges_one: "+{{count}} more"
+  moreChanges_other: "+{{count}} more"
   edit: Edit
   enterValidUrl: Enter a valid URL
   loading: Loading
@@ -1258,6 +1262,7 @@ anime:
   lastAired: Last aired episode {{episode}}
   nextAirs: Next airs {{when}}
   episodeAirs: Episode {{episode}} airs
+  airsAt: "Airs {{when}}"
   premieres: Premieres {{when}}
   oneEpisodeBack: One episode back
   oneEpisodeForward: One episode forward
@@ -1328,7 +1333,6 @@ anime:
   animeId: Anime {{id}}
   backTo: Back to {{title}}
   seasonLine: "Season: {{season}}"
-  opensInBrowser: "{{title}}, opens in browser"
   titleMeta: "{{title}}\n{{meta}}"
   chapters: "{{format}} · {{chapters}} ch"
   related: Related
@@ -1394,6 +1398,48 @@ anime:
   relationSource: Source
   relationCompilation: Compilation
   relationContains: Contains
+  myEntry: My entry
+  savesTo: Saves to {{service}}
+  leaveTitle: Save your changes?
+  leaveDescription: This entry has unsaved changes. Save them to {{service}} before leaving, or discard them.
+  sections: Sections
+  studio: Studio
+  type: Type
+  next: Next
+  notInLibrary: Not in library
+  episodeFilterAll: All
+  chapterCount_one: "{{count}} chapter"
+  chapterCount_other: "{{count}} chapters"
+  volumeCount_one: "{{count}} volume"
+  volumeCount_other: "{{count}} volumes"
+  openOnService: "Open on {{service}}"
+  bookNotTracked: Tracking manga and novels comes later
+  publishing: Publishing
+  year: Year
+  relationAll: All
+  episodeFilterUnwatched: Unwatched
+  episodeFilterLibrary: In library
+  episodeFilterMissing: Missing
+  episodeStatusWatched: Watched
+  episodeStatusLibrary: In library
+  episodeStatusMissing: Missing
+  episodeStatusUpcoming: Upcoming
+  columnFile: File
+  columnGroup: Group
+  columnQuality: Quality
+  columnStatus: Status
+  blockRange: "{{from}}–{{to}}"
+  blockStillAiring: "{{from}}– · still airing"
+  blockWatched: "{{count}} watched"
+  blockHere: "{{count}} here"
+  blockMissing: "{{count}} missing"
+  blockUpcoming: "{{count}} upcoming"
+  episodeOverview: Episode overview
+  episodeFilters: Episode filter
+  noEpisodeMatches: No episodes match this filter.
+  filesHere: "/ {{total}} here"
+  episodeActions: Episode {{episode}} actions
+  playEpisodeFile: Play episode {{episode}}
 reauth:
   title: Sign in to {{service}} again
   description: Your {{service}} session expired or its permission was revoked. Edits you made since then stay queued and are sent after you sign in.

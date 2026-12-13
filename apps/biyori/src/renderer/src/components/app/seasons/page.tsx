@@ -1,4 +1,5 @@
 import { useTranslation } from "@biyori/translations/react";
+import { useSearch } from "@tanstack/react-router";
 import { CalendarDaysIcon, ChevronLeftIcon, ChevronRightIcon, CircleAlertIcon, FilterIcon, RefreshCwIcon } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { pickTitle } from "@/lib/anime-titles";
@@ -68,9 +69,16 @@ export function SeasonsPage() {
 	const listFilter = useListFilterText();
 	const animeInfo = useAnimeInfoNav();
 	const settings = settingsQuery.data;
+	const search = useSearch({ from: "/app/seasons" });
+	// a season link replaces the season picked on the page before
+	useEffect(() => {
+		if (search.season && search.year) {
+			setLocal((prefs) => ({ ...prefs, season: undefined, seasonYear: undefined }));
+		}
+	}, [search.season, search.year]);
 
-	const season = local.season ?? settings?.seasonsLastSeason ?? fallback.season;
-	const seasonYear = local.seasonYear ?? settings?.seasonsLastYear ?? fallback.seasonYear;
+	const season = local.season ?? search.season ?? settings?.seasonsLastSeason ?? fallback.season;
+	const seasonYear = local.seasonYear ?? (search.season ? search.year : undefined) ?? settings?.seasonsLastYear ?? fallback.seasonYear;
 	const groupBy = local.groupBy ?? settings?.seasonsGroupBy ?? "airing";
 	const sortBy = local.sortBy ?? settings?.seasonsSortBy ?? "date";
 	const viewAs = local.viewAs ?? settings?.seasonsViewAs ?? "tiles";
@@ -377,7 +385,7 @@ export function SeasonsPage() {
 				</div>
 			</div>
 			<div className='min-h-0 flex-1'>
-				<ScrollArea className='h-full'>
+				<ScrollArea gutter={false} className='h-full'>
 					{!ready || (query.isPending && !query.data) ? <SeasonGridSkeleton viewAs={viewAs} /> : null}
 					{query.error ? <PlaceholderView icon={CircleAlertIcon} title={t("seasons.couldNotLoad")} description={query.error.message} /> : null}
 					{query.data && (query.data.items?.length ?? 0) === 0 ? (

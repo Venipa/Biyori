@@ -59,7 +59,7 @@ export function AnimeListAction({ mediaId, onAdded, size, className }: AnimeList
 			type='button'
 			size={size}
 			className={cn("w-full", className)}
-			disabled={addFromSearch.isPending}
+			loading={addFromSearch.isPending}
 			onClick={() => {
 				void addFromSearch.mutateAsync({ mediaId }).then((result) => {
 					void invalidateAnimeQueries(utils, "added", result.id);

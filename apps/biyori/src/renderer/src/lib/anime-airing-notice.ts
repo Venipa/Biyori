@@ -21,7 +21,8 @@ export type AnimeAiringNotice = {
 	ranks: AnimeRankLine[];
 };
 
-function airDateLine(iso: string): string {
+/** "Sat, 20 Dec 18:00 (in 3 days)": local date and time, with how far off it is. */
+export function airDateLine(iso: string): string {
 	const absolute = formatLocalDateTime(iso);
 	const relative = formatTimeAgo(iso);
 	if (relative && relative !== "-" && relative !== absolute) {
@@ -55,6 +56,8 @@ export function airingStatusLabel(status: string | null | undefined): string {
 			return t("anime.cancelled");
 		case "Hiatus":
 			return t("anime.hiatus");
+		case "Publishing":
+			return t("anime.publishing");
 		default: {
 			const trimmed = status?.trim();
 			return trimmed ? trimmed : t("common.unknown");

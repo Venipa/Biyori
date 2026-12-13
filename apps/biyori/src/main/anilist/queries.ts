@@ -210,6 +210,18 @@ query($id: Int) {
 }
 `;
 
+/** Manga and novels (AniList files novels under MANGA); shown read-only, never stored in the anime tables. */
+export const GET_MANGA_BY_ID = `
+query($id: Int) {
+  Media(id: $id, type: MANGA) {
+    ${MEDIA_FIELDS}
+    chapters
+    volumes
+    ${RELATION_FIELDS}
+  }
+}
+`;
+
 export const GET_MEDIA_LIVE = `
 query($ids: [Int], $page: Int) {
   Page(page: $page, perPage: 50) {

@@ -1,14 +1,11 @@
 import { useTranslation } from "@biyori/translations/react";
 import { useStore } from "@tanstack/react-form";
 import { useNavigate } from "@tanstack/react-router";
-import { CircleAlertIcon } from "lucide-react";
 import { settingsFormSchema } from "@/lib/schemas/app-settings";
 import { pickDirtySettings } from "@/lib/settings-dirty";
 import { useSettingsForm } from "@/mainview/components/app/settings/settings-form-context";
-import { SaveBar } from "@/mainview/components/app/shared/save-bar";
-import { Badge } from "@/mainview/components/ui/badge";
+import { SaveBar, SaveBarActions, SaveBarChanges, SaveBarSaveHint, SaveBarStatus } from "@/mainview/components/app/shared/save-bar";
 import { Button } from "@/mainview/components/ui/button";
-import { FieldError } from "@/mainview/components/ui/field";
 import { settingsFieldHref, settingsFieldNav } from "@/mainview/lib/settings-nav";
 import { trpc } from "@/mainview/trpc";
 
@@ -75,16 +72,18 @@ export function SettingsSaveBar() {
 	const open = dirty || Boolean(serverError) || isSubmitting;
 
 	return (
-		<SaveBar open={open} variant='float'>
-			<Badge variant={serverError ? "destructive" : "secondary"} className='shrink-0'>
-				<CircleAlertIcon data-icon='inline-start' />
-				{changeCount}
-			</Badge>
-			<div className='flex min-w-0 flex-1 flex-col gap-0.5'>
-				<p className='truncate text-sm font-medium'>{serverError ? t("settings.saveBar.couldNotSave") : t("settings.saveBar.unsaved", { count: changeCount })}</p>
-				<FieldError errors={serverError ? [{ message: serverError }] : undefined} />
-			</div>
-			<div className='flex shrink-0 items-center gap-2'>
+		<SaveBar
+			open={open}
+			onSaveShortcut={() => {
+				if (dirty && !isSubmitting) {
+					void save();
+				}
+			}}>
+			<SaveBarStatus tone={serverError ? "error" : isSubmitting ? "pending" : "dirty"}>
+				{serverError ? t("settings.saveBar.couldNotSave") : t("settings.saveBar.unsaved", { count: changeCount })}
+			</SaveBarStatus>
+			<SaveBarChanges items={[]} error={serverError} />
+			<SaveBarActions>
 				<Button
 					variant='ghost'
 					size='sm'
@@ -96,17 +95,19 @@ export function SettingsSaveBar() {
 					}}>
 					{t("common.discard")}
 				</Button>
-				<Button
-					size='sm'
-					type='button'
-					loading={isSubmitting}
-					disabled={!dirty}
-					onClick={() => {
-						void save();
-					}}>
-					{t("common.save")}
-				</Button>
-			</div>
+				<SaveBarSaveHint>
+					<Button
+						size='sm'
+						type='button'
+						loading={isSubmitting}
+						disabled={!dirty}
+						onClick={() => {
+							void save();
+						}}>
+						{t("common.saveChanges")}
+					</Button>
+				</SaveBarSaveHint>
+			</SaveBarActions>
 		</SaveBar>
 	);
 }

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { jumpAnimeInfoFrame, pushAnimeInfoFrame, replaceAnimeInfoFrame, visibleAnimeInfoSheets } from "./anime-info-stack";
+import { jumpAnimeInfoFrame, pushAnimeInfoFrame, replaceAnimeInfoFrame, savedAnimeInfo, visibleAnimeInfoSheets } from "./anime-info-stack";
 
 describe("anime info stack", () => {
 	test("related push then jump restores previous", () => {
@@ -48,5 +48,17 @@ describe("anime info stack", () => {
 				current,
 			).map((frame) => frame.id),
 		).toEqual([3, 4, 9]);
+	});
+});
+
+describe("savedAnimeInfo", () => {
+	const saved = { stack: [{ id: 1, infoTab: "main" as const }], current: { id: 2, infoTab: "main" as const }, base: 4 };
+	test("gives back the trail saved with the URL's title", () => {
+		expect(savedAnimeInfo({ animeInfo: saved }, 2)).toBe(saved);
+	});
+	test("ignores an entry saved for another title or none at all", () => {
+		expect(savedAnimeInfo({ animeInfo: saved }, 1)).toBeNull();
+		expect(savedAnimeInfo({ __TSR_index: 3 }, 2)).toBeNull();
+		expect(savedAnimeInfo(undefined, 2)).toBeNull();
 	});
 });
