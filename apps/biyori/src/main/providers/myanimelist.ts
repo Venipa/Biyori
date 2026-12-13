@@ -1,8 +1,10 @@
-import { eq } from "drizzle-orm";
+import { count, eq } from "drizzle-orm";
 import { isAnimeStale } from "../../lib/anime-stale";
 import { parseStoredTitles } from "../../lib/anime-titles";
+import { changedSince } from "../../lib/list-sync-delta";
 import { withMediaCardTitle } from "../anilist/map";
 import { deleteStaleListEntries, queuedAnimeIds } from "../anilist/sync";
+import type { DatabaseClient } from "../db";
 import { anime, listEntry } from "../db/schema";
 import { MalApiError, malRequest } from "../mal/client";
 import {
@@ -46,6 +48,40 @@ async function* pages(first: string, signal?: AbortSignal): AsyncGenerator<MalAn
 	}
 }
 
+/**
+ * Upserts list pages (queued local edits win); returns the anime ids seen.
+ * With a cut-off (unix seconds) the list must be sorted newest change first, and paging stops at the first older entry.
+ */
+async function importPages(
+	db: DatabaseClient,
+	first: string,
+	cutoff: number | null,
+	options: { signal?: AbortSignal; onProgress?: (processed: number, wrote: number) => void },
+): Promise<number[]> {
+	const { titleLanguage } = loadAppSettings();
+	const keep: number[] = [];
+	const queued = queuedAnimeIds(db);
+	let next: string | undefined = first;
+	while (next) {
+		const page = malListPageSchema.parse(await get(next, options.signal));
+		const dated = page.data.map((item) => ({ ...item, updatedAt: item.list_status.updated_at ? Date.parse(item.list_status.updated_at) / 1000 : null }));
+		const items = cutoff == null ? dated : changedSince(dated, cutoff);
+		db.transaction((tx) => {
+			for (const item of items) {
+				upsertAnimeRow(tx, toMalAnimeRow(item.node, titleLanguage));
+				if (!queued.has(item.node.id)) {
+					const entry = malListEntryRow(item.node.id, item.list_status);
+					tx.insert(listEntry).values(entry).onConflictDoUpdate({ target: listEntry.animeId, set: entry }).run();
+				}
+				keep.push(item.node.id);
+			}
+		});
+		options.onProgress?.(keep.length, items.length);
+		next = items.length < page.data.length ? undefined : page.paging?.next;
+	}
+	return keep;
+}
+
 async function saveStatus(animeId: number, form: Record<string, string>) {
 	const body = await withMalToken((token) => malRequest({ path: `/anime/${animeId}/my_list_status`, token, method: "PATCH", form }));
 	return malListEntryRow(animeId, malListStatusSchema.parse(body));
@@ -64,27 +100,13 @@ export const myAnimeListProvider: ListProvider = {
 		writeMalAuth({ ...(readMalAuth() ?? auth), username: user.name, avatarUrl: user.picture ?? "" });
 	},
 	async importList(db, options) {
-		const { titleLanguage } = loadAppSettings();
-		const keep: number[] = [];
-		const queued = queuedAnimeIds(db);
-		let next: string | undefined = `/users/@me/animelist?fields=${encodeURIComponent(LIST_FIELDS)}&limit=1000&nsfw=true`;
-		while (next) {
-			const page = malListPageSchema.parse(await get(next, options.signal));
-			db.transaction((tx) => {
-				for (const item of page.data) {
-					upsertAnimeRow(tx, toMalAnimeRow(item.node, titleLanguage));
-					if (!queued.has(item.node.id)) {
-						const entry = malListEntryRow(item.node.id, item.list_status);
-						tx.insert(listEntry).values(entry).onConflictDoUpdate({ target: listEntry.animeId, set: entry }).run();
-					}
-					keep.push(item.node.id);
-				}
-			});
-			options.onProgress?.(keep.length, page.data.length);
-			next = page.paging?.next;
-		}
+		const keep = await importPages(db, `/users/@me/animelist?fields=${encodeURIComponent(LIST_FIELDS)}&limit=1000&nsfw=true`, null, options);
 		deleteStaleListEntries(db, keep);
 		return keep.length;
+	},
+	async importChanges(db, since, options) {
+		await importPages(db, `/users/@me/animelist?fields=${encodeURIComponent(LIST_FIELDS)}&limit=100&nsfw=true&sort=list_updated_at`, Date.parse(since) / 1000, options);
+		return db.select({ total: count() }).from(listEntry).get()?.total ?? 0;
 	},
 	saveEntry: (animeId, patch) => saveStatus(animeId, malPatchForm(patch)),
 	async addEntry(db, animeId, status) {
