@@ -520,7 +520,14 @@ export async function downloadSelectedTorrents(guids: string[], database: Databa
 }
 
 export function discardTorrent(guid: string): TorrentItem[] {
-	discardedGuids.add(guid);
+	return discardTorrents([guid]);
+}
+
+/** One list push for the whole batch. */
+export function discardTorrents(guids: string[]): TorrentItem[] {
+	for (const guid of guids) {
+		discardedGuids.add(guid);
+	}
 	return emitTorrentItems();
 }
 
