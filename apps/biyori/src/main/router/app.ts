@@ -22,6 +22,7 @@ import { openServiceDatabaseReadonly } from "../db";
 import { anime, episodeFile, history, listEntry, syncQueue } from "../db/schema";
 import type { Anime } from "../db/types";
 import { activeService, serviceDatabasePath } from "../lib/app-paths";
+import { isPathInsideAny } from "../lib/open-guard";
 import { getAppNotice, subscribeAppNotice } from "../notice";
 import { activeProvider } from "../providers";
 import type { BookResult } from "../providers/types";
@@ -708,6 +709,12 @@ export const appRouter = trpc.router({
 			return scanLibrary(ctx.db);
 		}),
 		scanFolder: trpc.procedure.input(z.object({ path: z.string().min(1) })).mutation(async ({ ctx, input }) => {
+			// same roots as desktop.openPath: library folders and the folders set on titles
+			const folders = await ctx.db.select({ folder: anime.folder }).from(anime);
+			const roots = [...loadAppSettings().libraryFolders.map((entry) => entry.path), ...folders.map((row) => row.folder)];
+			if (!isPathInsideAny(input.path, roots)) {
+				throw new TRPCError({ code: "BAD_REQUEST", message: "Path is outside the library" });
+			}
 			return scanLibraryPaths(ctx.db, [input.path]);
 		}),
 		folders: trpc.procedure.input(z.object({ root: z.string().min(1) })).query(async ({ ctx, input }) => {
