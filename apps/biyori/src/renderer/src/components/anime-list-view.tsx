@@ -5,6 +5,7 @@ import { type ColumnDef, flexRender, getCoreRowModel, getFilteredRowModel, getSo
 import type { inferRouterOutputs } from "@trpc/server";
 import { ArrowUpDownIcon, ChevronDownIcon, CircleAlertIcon, FilterIcon, LayoutGridIcon, ListIcon, PlayIcon, Rows3Icon } from "lucide-react";
 import { startTransition, useEffect, useMemo, useRef, useState } from "react";
+import { z } from "zod";
 import { AiringStatusMark } from "@/components/app/anime/airing-status";
 import { desktopRpc } from "@/desktop-rpc";
 import { formatScore } from "@/lib/anilist-score";
@@ -74,15 +75,13 @@ const SORT_OPTIONS = [
 const SORT_KEY = "anime-list-sort";
 const DEFAULT_SORT: SortingState = [{ id: "lastUpdated", desc: true }];
 
-function readStoredSort(): SortingState {
-	try {
-		const stored = JSON.parse(sessionStorage.getItem(SORT_KEY) ?? "null");
-		const known = SORT_OPTIONS.some((option) => option.id === stored?.[0]?.id && option.desc === stored[0].desc);
-		return known ? stored : DEFAULT_SORT;
-	} catch {
-		return DEFAULT_SORT;
-	}
-}
+// any column header sort, not only the toolbar presets; an empty array is "unsorted" and kept too
+const sortSchema = z.array(
+	z.object({
+		id: z.string().refine((id) => columns.some((column) => (column.id ?? ("accessorKey" in column ? String(column.accessorKey) : "")) === id)),
+		desc: z.boolean(),
+	}),
+);
 
 type AnimeRow = inferRouterOutputs<AppRouter>["anime"]["list"][number];
 export type AnimeInfoTab = "main" | "episodes" | "list";
