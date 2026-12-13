@@ -49,6 +49,7 @@ import { pickLibraryFolderPath } from "@/mainview/lib/library-folder";
 import { isPopupOpen } from "@/mainview/lib/open-popup";
 import { parseSeasonLabel } from "@/mainview/lib/season-view";
 import { getNeighborAnimeId } from "@/mainview/lib/selected-anime";
+import { matchesShortcut, SHORTCUTS } from "@/mainview/lib/shortcut";
 import { cn } from "@/mainview/lib/utils";
 import { trpc } from "@/mainview/trpc";
 import type { AppRouter } from "@/shared/app-router";
@@ -268,7 +269,7 @@ function EditRow({
 				}
 				const target = event.target as HTMLElement;
 				const multiline = target instanceof HTMLTextAreaElement;
-				if (event.key === "Enter" && !target.closest("button, [role=combobox]") && (!multiline || event.ctrlKey || event.metaKey)) {
+				if (event.key === "Enter" && !target.closest("button, [role=combobox]") && (!multiline || matchesShortcut(event, SHORTCUTS.saveNote))) {
 					event.preventDefault();
 					onDone();
 				}

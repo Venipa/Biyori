@@ -18,6 +18,7 @@ import { useHistoryIds, useRecentAnimeIds } from "@/mainview/lib/recent-anime";
 import { setSearchPaletteOpen, useSearchPaletteOpen } from "@/mainview/lib/search-palette";
 import { rankWithHistory } from "@/mainview/lib/search-rank";
 import { formatSeasonLabel } from "@/mainview/lib/season-view";
+import { formatShortcut, matchesShortcut, SHORTCUTS } from "@/mainview/lib/shortcut";
 import { cn } from "@/mainview/lib/utils";
 import { trpc } from "@/mainview/trpc";
 
@@ -30,11 +31,11 @@ function isEditable(target: EventTarget | null): boolean {
 	return target instanceof HTMLElement && (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName));
 }
 
-/** Ctrl+F anywhere, or / outside text fields, opens search. */
+/** Ctrl+F (⌘F on macOS) anywhere, or / outside text fields, opens search. */
 function useSearchShortcut(): void {
 	useEffect(() => {
 		function onKeyDown(event: KeyboardEvent): void {
-			const ctrlF = (event.ctrlKey || event.metaKey) && !event.shiftKey && !event.altKey && event.key.toLowerCase() === "f";
+			const ctrlF = matchesShortcut(event, SHORTCUTS.search);
 			const slash = event.key === "/" && !event.ctrlKey && !event.metaKey && !event.altKey && !isEditable(event.target);
 			if (ctrlF || slash) {
 				event.preventDefault();
@@ -59,7 +60,7 @@ export function SearchPalette() {
 				className='flex h-6 w-full items-center gap-2 rounded-md border border-input bg-background/60 px-2 text-xs text-muted-foreground hover:bg-muted hover:text-foreground dark:bg-input/30 dark:hover:bg-input/50 focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none'>
 				<SearchIcon aria-hidden className='size-3.5 shrink-0' />
 				<span className='flex-1 text-left'>{t("common.search")}</span>
-				<Kbd>{t("search.shortcut")}</Kbd>
+				<Kbd>{formatShortcut(SHORTCUTS.search)}</Kbd>
 			</button>
 			<Dialog open={open} onOpenChange={setSearchPaletteOpen}>
 				<DialogContent showCloseButton={false} className='top-[12vh] translate-y-0 grid-cols-[minmax(0,1fr)] gap-0 overflow-hidden p-0 sm:max-w-xl'>
@@ -195,7 +196,7 @@ function PaletteBody() {
 							setActive((activeIndex + step + options.length) % Math.max(options.length, 1));
 						} else if (event.key === "Enter") {
 							event.preventDefault();
-							if (event.ctrlKey || event.metaKey) {
+							if (matchesShortcut(event, SHORTCUTS.searchAll)) {
 								showAll();
 							} else {
 								choose(options[activeIndex]);
@@ -259,7 +260,7 @@ function PaletteBody() {
 									<SearchIcon aria-hidden className='size-3.5 shrink-0 text-muted-foreground' />
 									<span className='min-w-0 flex-1 truncate text-muted-foreground'>{t("search.showAll", { query: trimmed, service: serviceName })}</span>
 								</>,
-								<Kbd>Ctrl ↵</Kbd>,
+								<Kbd>{formatShortcut(SHORTCUTS.searchAll)}</Kbd>,
 							)}
 						</>
 					) : (
@@ -286,7 +287,7 @@ function PaletteBody() {
 			</ScrollArea>
 			<div className='flex items-center gap-1.5 border-t bg-muted/30 px-3 py-2 text-[0.6875rem] text-muted-foreground'>
 				<Kbd>↑</Kbd>
-				<Kbd>↓</Kbd> {t("search.hintMove")} · <Kbd>↵</Kbd> {t("search.hintOpen")} · <Kbd>Ctrl ↵</Kbd> {t("search.hintAll", { service: serviceName })}
+				<Kbd>↓</Kbd> {t("search.hintMove")} · <Kbd>↵</Kbd> {t("search.hintOpen")} · <Kbd>{formatShortcut(SHORTCUTS.searchAll)}</Kbd> {t("search.hintAll", { service: serviceName })}
 			</div>
 		</div>
 	);

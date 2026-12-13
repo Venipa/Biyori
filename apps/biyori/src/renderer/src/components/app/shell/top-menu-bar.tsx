@@ -22,6 +22,7 @@ import { useTheme } from "@/mainview/lib/hooks/use-theme";
 import { useAddLibraryFolder } from "@/mainview/lib/library-folder";
 import { isMac } from "@/mainview/lib/platform";
 import { useSelectedAnime } from "@/mainview/lib/selected-anime";
+import { formatShortcut, SHORTCUTS } from "@/mainview/lib/shortcut";
 import { setThemeMode } from "@/mainview/lib/theme";
 import { useCheckForUpdates } from "@/mainview/lib/update-status";
 import { trpc } from "@/mainview/trpc";
@@ -106,7 +107,7 @@ function useAppMenuModel(): MenuModel {
 					type: "item",
 					id: "file.playNext",
 					label: t("shell.playNextEpisode"),
-					shortcut: t("shell.shortcutPlayNext"),
+					shortcut: formatShortcut(SHORTCUTS.playNext),
 					enabled: Boolean(selected),
 					run: () => {
 						if (selected) {
@@ -118,7 +119,7 @@ function useAppMenuModel(): MenuModel {
 					type: "item",
 					id: "file.playRandom",
 					label: t("shell.playRandomEpisode"),
-					shortcut: t("shell.shortcutPlayRandom"),
+					shortcut: formatShortcut(SHORTCUTS.playRandom),
 					enabled: Boolean(selected),
 					run: () => {
 						if (selected) {
@@ -137,7 +138,6 @@ function useAppMenuModel(): MenuModel {
 					type: "item",
 					id: "services.sync",
 					label: t("shell.synchronizeList"),
-					shortcut: t("shell.shortcutSync"),
 					enabled: !syncRunning && !sync.isPending,
 					run: () => void sync.mutateAsync(),
 				},

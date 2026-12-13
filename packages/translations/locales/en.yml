@@ -104,9 +104,9 @@ nowPlaying:
   watchedLastWeek_other: You've watched {{count}} episodes last week.
 shell:
   goBack: Back
-  goBackHint: Back (Alt+Left)
+  goBackHint: Back ({{keys}})
   goForward: Forward
-  goForwardHint: Forward (Alt+Right)
+  goForwardHint: Forward ({{keys}})
   about: About
   aboutBiyori: About Biyori
   account: Account
@@ -148,9 +148,6 @@ shell:
   restore: Restore
   scanAvailableEpisodes: Scan available episodes
   scanLibraryFolders: Scan library folders
-  shortcutPlayNext: Ctrl+N
-  shortcutPlayRandom: Ctrl+R
-  shortcutSync: Ctrl+S
   searchAnilist: Search AniList
   services: Services
   settings: Settings
@@ -1212,7 +1209,7 @@ search:
   season: Season
   recent: Recent {{service}} searches
   searchAnilist: "Search {{service}}"
-  searchHint: Press Ctrl+F or / to search.
+  searchHint: Press {{keys}} or / to search.
   failed: Search failed
   noResults: No results
   nothingMatched: Nothing matched "{{query}}".
@@ -1229,7 +1226,6 @@ search:
   recentSearches: Recent searches
   recentlyOpened: Recently opened
   retriedAs: Nothing matched "{{query}}", showing results for "{{title}}".
-  shortcut: Ctrl F
   showAll: Show all {{service}} results for "{{query}}"
 about:
   appName: Biyori
@@ -1445,11 +1441,8 @@ anime:
   couldNotSavePoster: Could not save poster
   link: Link
   external: External
-  shortcutCtrlN: Ctrl+N
   shortcutF5: F5
   shortcutDel: Del
-  shortcutCtrlO: Ctrl+O
-  shortcutCtrlR: Ctrl+R
   relationAdaptation: Adaptation
   relationPrequel: Prequel
   relationSequel: Sequel

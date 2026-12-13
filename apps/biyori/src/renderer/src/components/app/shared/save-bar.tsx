@@ -6,7 +6,7 @@ import { createContext, type ReactElement, type ReactNode, useContext, useEffect
 import { Badge } from "@/mainview/components/ui/badge";
 import { Hint } from "@/mainview/components/ui/hint";
 import { isPopupOpen } from "@/mainview/lib/open-popup";
-import { isMac } from "@/mainview/lib/platform";
+import { formatShortcut, matchesShortcut, SHORTCUTS } from "@/mainview/lib/shortcut";
 import { cn } from "@/mainview/lib/utils";
 
 const saveBarFrameVariants = cva("pointer-events-none absolute inset-x-0 z-10 flex", {
@@ -193,7 +193,7 @@ export function SaveBar({
 		}
 		const onKey = (event: KeyboardEvent) => {
 			// a bar under an inert page (settings beneath an open title) is not the one being looked at
-			if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === "s" && !frameRef.current?.closest("[inert]")) {
+			if (matchesShortcut(event, SHORTCUTS.save) && !frameRef.current?.closest("[inert]")) {
 				event.preventDefault();
 				shortcutRef.current?.();
 			}
@@ -335,7 +335,7 @@ export function SaveBarActions({ children }: { children: ReactNode }) {
 
 /** Wraps the Save button: the shortcut (and an optional note) show in a delayed tooltip. */
 export function SaveBarSaveHint({ note, children }: { note?: string; children: ReactElement }) {
-	const keys = isMac ? "⌘S" : "Ctrl+S";
+	const keys = formatShortcut(SHORTCUTS.save);
 	return (
 		<Hint content={note ? `${note} · ${keys}` : keys} delay={700}>
 			{children}

@@ -52,6 +52,7 @@ import { formatLocalDate, formatLocalDateTime, formatTimeAgo } from "@/mainview/
 import { useListFilterText } from "@/mainview/lib/list-filter";
 import { libraryEpisodeTooltip, listProgressRatio } from "@/mainview/lib/list-progress";
 import { requestAnimeDelete, type SelectedAnime, setOrderedAnimeIds, setSelectedAnime, useSelectedAnime } from "@/mainview/lib/selected-anime";
+import { matchesShortcut, SHORTCUTS } from "@/mainview/lib/shortcut";
 import { usePersistedColumnSizing } from "@/mainview/lib/table-column-sizing";
 import { useStoredState } from "@/mainview/lib/use-stored-state";
 import { cn } from "@/mainview/lib/utils";
@@ -568,7 +569,7 @@ export function AnimeListView({
 				event.preventDefault();
 				requestAnimeDelete(toSelected(row, rowListStatus(row, statusFallback)));
 			}
-			if (event.ctrlKey && event.key.toLowerCase() === "o" && row.folder) {
+			if (matchesShortcut(event, SHORTCUTS.openFolder) && row.folder) {
 				event.preventDefault();
 				void desktopRpc.request.openPath({ path: row.folder });
 			}
@@ -576,14 +577,14 @@ export function AnimeListView({
 				event.preventDefault();
 				void scan.mutateAsync();
 			}
-			if (event.ctrlKey && event.key.toLowerCase() === "n") {
+			if (matchesShortcut(event, SHORTCUTS.playNext)) {
 				event.preventDefault();
 				void playNext.mutateAsync({
 					animeId: row.id,
 					episodesWatched: row.episodesWatched,
 				});
 			}
-			if (event.ctrlKey && event.key.toLowerCase() === "r") {
+			if (matchesShortcut(event, SHORTCUTS.playRandom)) {
 				event.preventDefault();
 				void playRandom.mutateAsync({ animeId: row.id });
 			}

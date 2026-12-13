@@ -6,6 +6,7 @@ import { listStatusLabel } from "@/mainview/components/app/anime/list-action";
 import { type AccountService, serviceAnimeUrl, serviceLabel, useActiveService } from "@/mainview/components/app/shell/account-avatar";
 import { invalidateAnimeQueries } from "@/mainview/lib/invalidate-anime";
 import type { SelectedAnime } from "@/mainview/lib/selected-anime";
+import { formatShortcut, SHORTCUTS } from "@/mainview/lib/shortcut";
 import { trpc } from "@/mainview/trpc";
 import { type ListStatus, listStatusSchema } from "@/shared/list";
 
@@ -244,7 +245,7 @@ export function AnimeItemCommands({
 							});
 						}}>
 						{t("anime.playNext", { episode: nextEpisode })}
-						<Shortcut>{t("anime.shortcutCtrlN")}</Shortcut>
+						<Shortcut>{formatShortcut(SHORTCUTS.playNext)}</Shortcut>
 					</Item>
 				) : null}
 				<Item
@@ -448,7 +449,7 @@ export function AnimeItemCommands({
 							void desktopRpc.request.openPath({ path: anime.folder });
 						}}>
 						{t("anime.openFolder")}
-						<Shortcut>{t("anime.shortcutCtrlO")}</Shortcut>
+						<Shortcut>{formatShortcut(SHORTCUTS.openFolder)}</Shortcut>
 					</Item>
 					<Item
 						disabled={disabled}
@@ -508,7 +509,7 @@ export function AnimeItemCommands({
 							});
 						}}>
 						{t("anime.playNext", { episode: nextEpisode })}
-						<Shortcut>{t("anime.shortcutCtrlN")}</Shortcut>
+						<Shortcut>{formatShortcut(SHORTCUTS.playNext)}</Shortcut>
 					</Item>
 					<Item
 						disabled={disabled || localEpisodes.length === 0}
@@ -519,7 +520,7 @@ export function AnimeItemCommands({
 							void playRandom.mutateAsync({ animeId: anime.id });
 						}}>
 						{t("anime.playRandom")}
-						<Shortcut>{t("anime.shortcutCtrlR")}</Shortcut>
+						<Shortcut>{formatShortcut(SHORTCUTS.playRandom)}</Shortcut>
 					</Item>
 					<Separator />
 				</>

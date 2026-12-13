@@ -34,6 +34,7 @@ import { invalidateAnimeQueries } from "@/mainview/lib/invalidate-anime";
 import { useHistoryIds } from "@/mainview/lib/recent-anime";
 import { rankWithHistory } from "@/mainview/lib/search-rank";
 import { formatSeasonLabel } from "@/mainview/lib/season-view";
+import { formatShortcut, SHORTCUTS } from "@/mainview/lib/shortcut";
 import { usePersistedColumnSizing } from "@/mainview/lib/table-column-sizing";
 import { cn } from "@/mainview/lib/utils";
 import { trpc } from "@/mainview/trpc";
@@ -206,7 +207,13 @@ export function SearchPage() {
 							{query.data?.retriedAs ? (
 								<p className='border-b px-3 py-1.5 text-xs text-muted-foreground'>{t("search.retriedAs", { query: q, title: query.data.retriedAs })}</p>
 							) : null}
-							{!hasQuery ? <PlaceholderView icon={SearchIcon} title={t("search.searchAnilist", { service: serviceName })} description={t("search.searchHint")} /> : null}
+							{!hasQuery ? (
+								<PlaceholderView
+									icon={SearchIcon}
+									title={t("search.searchAnilist", { service: serviceName })}
+									description={t("search.searchHint", { keys: formatShortcut(SHORTCUTS.search) })}
+								/>
+							) : null}
 							{hasQuery && query.isPending && items.length === 0 ? (
 								<TableRowsSkeleton
 									columnCount={columns.length}

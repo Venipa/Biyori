@@ -156,9 +156,6 @@ declare module "i18next" {
 					restore: string;
 					scanAvailableEpisodes: string;
 					scanLibraryFolders: string;
-					shortcutPlayNext: string;
-					shortcutPlayRandom: string;
-					shortcutSync: string;
 					searchAnilist: string;
 					services: string;
 					settings: string;
@@ -1309,7 +1306,6 @@ declare module "i18next" {
 					recentSearches: string;
 					recentlyOpened: string;
 					retriedAs: string;
-					shortcut: string;
 					showAll: string;
 				};
 				about: {
@@ -1529,11 +1525,8 @@ declare module "i18next" {
 					couldNotSavePoster: string;
 					link: string;
 					external: string;
-					shortcutCtrlN: string;
 					shortcutF5: string;
 					shortcutDel: string;
-					shortcutCtrlO: string;
-					shortcutCtrlR: string;
 					relationAdaptation: string;
 					relationPrequel: string;
 					relationSequel: string;

@@ -13,6 +13,7 @@ import { Button } from "@/mainview/components/ui/button";
 import { ControlButton } from "@/mainview/components/ui/control-button";
 import { useHistoryNav } from "@/mainview/lib/history-nav";
 import { isMac } from "@/mainview/lib/platform";
+import { formatShortcut, SHORTCUTS } from "@/mainview/lib/shortcut";
 import { trpc } from "@/mainview/trpc";
 
 const INITIAL_CHROME = {
@@ -126,7 +127,14 @@ function HistoryButtons() {
 	const { canBack, canForward } = useHistoryNav(router.history);
 	return (
 		<div className='app-region-no-drag absolute top-1/2 right-full mr-1.5 flex -translate-y-1/2 gap-0.5'>
-			<Button type='button' size='icon-xs' variant='ghost' aria-label={t("shell.goBack")} title={t("shell.goBackHint")} disabled={!canBack} onClick={() => router.history.back()}>
+			<Button
+				type='button'
+				size='icon-xs'
+				variant='ghost'
+				aria-label={t("shell.goBack")}
+				title={t("shell.goBackHint", { keys: formatShortcut(SHORTCUTS.back) })}
+				disabled={!canBack}
+				onClick={() => router.history.back()}>
 				<ArrowLeftIcon />
 			</Button>
 			<Button
@@ -134,7 +142,7 @@ function HistoryButtons() {
 				size='icon-xs'
 				variant='ghost'
 				aria-label={t("shell.goForward")}
-				title={t("shell.goForwardHint")}
+				title={t("shell.goForwardHint", { keys: formatShortcut(SHORTCUTS.forward) })}
 				disabled={!canForward}
 				onClick={() => router.history.forward()}>
 				<ArrowRightIcon />

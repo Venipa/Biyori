@@ -11,6 +11,7 @@ import { TooltipProvider } from "@/mainview/components/ui/tooltip";
 import { useAnimeInfoOpen } from "@/mainview/lib/anime-info-nav";
 import { historyNav } from "@/mainview/lib/history-nav";
 import { useAppLiveSync } from "@/mainview/lib/hooks/use-app-live-sync";
+import { matchesShortcut, SHORTCUTS } from "@/mainview/lib/shortcut";
 import { trpc } from "@/mainview/trpc";
 
 export const Route = createFileRoute("/app")({
@@ -80,11 +81,12 @@ function useHistoryButtons(): void {
 			}
 		};
 		const onKeyDown = (event: KeyboardEvent) => {
-			if (!event.altKey || event.ctrlKey || event.metaKey || event.defaultPrevented || (event.key !== "ArrowLeft" && event.key !== "ArrowRight")) {
+			const forward = matchesShortcut(event, SHORTCUTS.forward);
+			if (event.defaultPrevented || !(forward || matchesShortcut(event, SHORTCUTS.back))) {
 				return;
 			}
 			event.preventDefault();
-			step(event.key === "ArrowRight");
+			step(forward);
 		};
 		window.addEventListener("mouseup", onMouseUp);
 		window.addEventListener("keydown", onKeyDown);
