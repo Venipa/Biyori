@@ -4,6 +4,8 @@ use crate::types::{Candidate, Parsed, RelationRule};
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 
+const LOOKUP_CACHE_MAX: usize = 50_000;
+
 thread_local! {
 	static LOOKUP_CACHE: RefCell<HashMap<String, String>> = RefCell::new(HashMap::new());
 }
@@ -151,7 +153,12 @@ pub fn normalize_for_lookup(value: &str) -> String {
 		let spaced = lookup_words(&normalize_title(value));
 		let seasons = replace_season_phrases(&spaced);
 		let computed: String = seasons.chars().filter(|ch| ch.is_alphanumeric()).collect();
-		cache.borrow_mut().insert(value.to_string(), computed.clone());
+		let mut cache = cache.borrow_mut();
+		// every scanned filename and feed title lands here: start over instead of growing all session
+		if cache.len() >= LOOKUP_CACHE_MAX {
+			cache.clear();
+		}
+		cache.insert(value.to_string(), computed.clone());
 		computed
 	})
 }
