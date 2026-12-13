@@ -72,8 +72,9 @@ fn episode_range(elements: &[Element]) -> (Option<i32>, Option<i32>) {
 	if numbers.is_empty() {
 		return (None, None);
 	}
-	// ponytail: S04E15 + series-absolute 081 is not a 15-81 range; keep SxxExx
-	if numbers.len() >= 2 {
+	// ponytail: S04E15 + series-absolute 081 is not a 15-81 range; keep SxxExx. Only with a season: "01-50 [Batch]" is a range
+	let has_season = elements.iter().any(|element| element.kind == ElementKind::Season);
+	if has_season && numbers.len() >= 2 {
 		let first = numbers[0];
 		let last = *numbers.last().unwrap();
 		if last.abs_diff(first) >= 30 {
@@ -475,5 +476,12 @@ mod tests {
 		assert_eq!(hits[0].parsed.as_ref().map(|item| item.episode), Some(Some(8)));
 		assert_eq!(hits[0].anime_id, Some(9));
 		assert_eq!(hits[1].anime_id, None);
+	}
+	#[test]
+	fn long_range_without_season_stays_a_range() {
+		let parsed = parse_filename("[Group] Title - 01-50 [Batch].mkv").expect("parse");
+		assert_eq!((parsed.episode_low, parsed.episode_high), (Some(1), Some(50)));
+		let parsed = parse_filename("[Group] Title S2 - 01-26 [Batch].mkv").expect("parse");
+		assert_eq!((parsed.episode_low, parsed.episode_high), (Some(1), Some(26)));
 	}
 }
