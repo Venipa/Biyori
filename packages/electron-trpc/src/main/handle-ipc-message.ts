@@ -40,15 +40,17 @@ export async function handleIPCMessage<TRouter extends AnyRouter>({
 		return;
 	}
 
-	const { type, input: serializedInput, path, id } = message.operation;
-	const input = serializedInput ? router._def._config.transformer.input.deserialize(serializedInput) : undefined;
+	if (!message?.operation) {
+		return;
+	}
+	const { type, path, id } = message.operation;
 	const abortController = new AbortController();
 	if (type === "subscription") {
 		// registered before any await: a stop that arrives while the context loads must still find it
 		subscriptions.set(internalId, { unsubscribe: () => abortController.abort() });
 	}
-
-	const ctx = (await createContext?.({ event })) ?? {};
+	let input: unknown;
+	let ctx: inferRouterContext<TRouter> | Record<string, never> = {};
 
 	const respond = (response: TRPCResponseMessage): void => {
 		if (event.sender.isDestroyed()) {
@@ -73,6 +75,9 @@ export async function handleIPCMessage<TRouter extends AnyRouter>({
 	};
 
 	try {
+		// inside the try: a bad input or a failing context must still answer, or the caller waits forever
+		input = message.operation.input ? router._def._config.transformer.input.deserialize(message.operation.input) : undefined;
+		ctx = (await createContext?.({ event })) ?? {};
 		const result = await callProcedure({
 			router,
 			path,

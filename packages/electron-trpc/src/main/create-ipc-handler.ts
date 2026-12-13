@@ -31,6 +31,10 @@ class IPCHandler<TRouter extends AnyRouter> {
 		if (!this.#listening) {
 			this.#listening = true;
 			ipcMain.on(ELECTRON_TRPC_CHANNEL, (event: IpcMainEvent, request: ETRPCRequest) => {
+				// only the main frame of an attached window: no iframe or foreign webContents reaches the router
+				if (event.senderFrame !== event.sender.mainFrame || !this.#windows.some((win) => !win.isDestroyed() && win.webContents === event.sender)) {
+					return;
+				}
 				void handleIPCMessage({
 					router,
 					createContext,
@@ -66,7 +70,8 @@ class IPCHandler<TRouter extends AnyRouter> {
 	}
 
 	#cleanUpSubscriptions({ webContentsId, frameRoutingId }: { webContentsId: number; frameRoutingId?: number }): void {
-		const prefix = `${webContentsId}-${frameRoutingId ?? ""}`;
+		// the ":" / "-" ends the id: frame 1 must not match frame 12
+		const prefix = frameRoutingId === undefined ? `${webContentsId}-` : `${webContentsId}-${frameRoutingId}:`;
 		for (const [key, sub] of this.#subscriptions.entries()) {
 			if (key.startsWith(prefix)) {
 				sub.unsubscribe();
