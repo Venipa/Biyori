@@ -58,7 +58,8 @@ describe("deleteStaleListEntries", () => {
 		sqlite.run("insert into list_entry values (1), (5), (9)");
 		deleteStaleListEntries(db, [1]);
 		expect(sqlite.query("select anime_id from list_entry order by anime_id").all()).toEqual([{ anime_id: 1 }, { anime_id: 5 }]);
+		// an empty import keeps the list: a hiccup must not wipe it
 		deleteStaleListEntries(db, []);
-		expect(sqlite.query("select anime_id from list_entry").all()).toEqual([{ anime_id: 5 }]);
+		expect(sqlite.query("select anime_id from list_entry order by anime_id").all()).toEqual([{ anime_id: 1 }, { anime_id: 5 }]);
 	});
 });

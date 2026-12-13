@@ -1,3 +1,4 @@
+import { logger } from "@biyori/logger";
 import { count, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { parseScoreFormat } from "../../lib/anilist-score";
@@ -476,7 +477,8 @@ export function deleteStaleListEntries(db: DatabaseClient, keepIds: number[]): v
 	const notQueued = sql`${listEntry.animeId} not in (select ${syncQueue.animeId} from ${syncQueue})`;
 	db.transaction((tx) => {
 		if (keepIds.length === 0) {
-			tx.delete(listEntry).where(notQueued).run();
+			// an empty answer is far more often a hiccup than a list cleared on the site: keep the rows, the next import corrects them
+			logger.warn("full import returned no entries; keeping the local list");
 			return;
 		}
 		tx.run(sql`create temp table if not exists anilist_list_keep (id integer primary key)`);
