@@ -504,7 +504,6 @@ export async function syncAniListList(
 ): Promise<number> {
 	const { titleLanguage } = loadAppSettings();
 	const syncedIds = new Set<number>();
-	const queued = queuedAnimeIds(db);
 	let processed = 0;
 	await forEachMediaListChunk(
 		{
@@ -516,7 +515,8 @@ export async function syncAniListList(
 			if (options.signal?.aborted) {
 				throw new DOMException("Aborted", "AbortError");
 			}
-			const written = writeListChunk(db, entries, titleLanguage, queued);
+			// read per chunk: an edit queued while earlier chunks loaded must win over this one
+			const written = writeListChunk(db, entries, titleLanguage, queuedAnimeIds(db));
 			for (const id of written.ids) {
 				syncedIds.add(id);
 			}
@@ -542,7 +542,6 @@ export async function syncAniListChanges(
 	options: { token: string; userId: number; since: string; signal?: AbortSignal; onProgress?: (processed: number, wrote: number) => void },
 ): Promise<number> {
 	const { titleLanguage } = loadAppSettings();
-	const queued = queuedAnimeIds(db);
 	const cutoff = Date.parse(options.since) / 1000;
 	let processed = 0;
 	for (let page = 1; ; page += 1) {
@@ -550,7 +549,7 @@ export async function syncAniListChanges(
 		const parsed = changedPageSchema.parse(data.Page);
 		const entries = (parsed.mediaList ?? []).filter((entry): entry is AnilistMediaList => entry != null);
 		const changed = changedSince(entries, cutoff);
-		const written = writeListChunk(db, changed, titleLanguage, queued);
+		const written = writeListChunk(db, changed, titleLanguage, queuedAnimeIds(db));
 		processed += changed.length;
 		options.onProgress?.(processed, written.ids.length);
 		if (changed.length < entries.length || !parsed.pageInfo?.hasNextPage) {

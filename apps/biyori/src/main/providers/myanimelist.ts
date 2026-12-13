@@ -62,10 +62,11 @@ async function importPages(
 ): Promise<number[]> {
 	const { titleLanguage } = loadAppSettings();
 	const keep: number[] = [];
-	const queued = queuedAnimeIds(db);
 	let next: string | undefined = first;
 	while (next) {
 		const page = malListPageSchema.parse(await get(next, options.signal));
+		// read per page: an edit queued while earlier pages loaded must win over this page
+		const queued = queuedAnimeIds(db);
 		const dated = page.data.map((item) => ({ ...item, updatedAt: item.list_status.updated_at ? Date.parse(item.list_status.updated_at) / 1000 : null }));
 		const items = cutoff == null ? dated : changedSince(dated, cutoff);
 		db.transaction((tx) => {

@@ -128,9 +128,10 @@ function listPath(): string {
 async function importPages(db: DatabaseClient, first: string, options: { signal?: AbortSignal; onProgress?: (processed: number, wrote: number) => void }): Promise<number[]> {
 	const { titleLanguage } = loadAppSettings();
 	const keep: number[] = [];
-	const queued = queuedAnimeIds(db);
 	for await (const doc of pages(first, options.signal)) {
 		const entries = docList(doc);
+		// read per page: an edit queued while earlier pages loaded must win over this page
+		const queued = queuedAnimeIds(db);
 		db.transaction((tx) => {
 			for (const resource of entries) {
 				const animeId = kitsuEntryAnimeId(resource);
