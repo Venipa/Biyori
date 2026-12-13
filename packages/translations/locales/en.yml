@@ -333,6 +333,8 @@ main:
     finished_other: "{{count}} titles, took {{seconds}} seconds ({{size}})"
     failedWithStats: "{{message}}, took {{seconds}} seconds ({{size}})"
     requestFailed: Request failed
+  http:
+    portFailed: "Now-playing server could not start on port {{port}}: {{reason}}"
   torrent:
     newTorrent: "New torrent: {{title}}"
     gone: This torrent is no longer in the feed

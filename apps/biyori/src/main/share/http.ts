@@ -1,6 +1,8 @@
 import { createServer, type Server } from "node:http";
 import { logger } from "@biyori/logger";
+import { t } from "@biyori/translations/i18n";
 import type { AppSettings } from "../../lib/schemas/app-settings";
+import { setAppNotice } from "../notice";
 import type { NowPlayingSnapshot } from "../track/types";
 
 let server: Server | null = null;
@@ -49,6 +51,8 @@ export function restartHttpServer(settings: AppSettings): void {
 	});
 	next.on("error", (error) => {
 		logger.warn("http share server failed", error);
+		// a taken port is saved like any other value; without this the server is silently dead
+		setAppNotice(t("main.http.portFailed", { port, reason: error.message }), { toast: true });
 		if (server === next) {
 			server = null;
 			boundPort = 0;

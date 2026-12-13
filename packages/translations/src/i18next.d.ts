@@ -356,6 +356,9 @@ declare module "i18next" {
 						failedWithStats: string;
 						requestFailed: string;
 					};
+					http: {
+						portFailed: string;
+					};
 					torrent: {
 						newTorrent: string;
 						gone: string;
