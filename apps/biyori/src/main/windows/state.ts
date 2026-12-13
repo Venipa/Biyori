@@ -64,14 +64,12 @@ export function attachWindowState(win: BrowserWindow, name: string, defaults: { 
 			...restored,
 			maximized: win.isMaximized(),
 		};
-		if (!win.isMinimized() && !win.isMaximized()) {
-			const [x, y] = win.getPosition();
-			const [width, height] = win.getSize();
-			next.x = x;
-			next.y = y;
-			next.width = width;
-			next.height = height;
-		}
+		// the size it un-maximizes to, also while maximized or minimized
+		const bounds = win.getNormalBounds();
+		next.x = bounds.x;
+		next.y = bounds.y;
+		next.width = bounds.width;
+		next.height = bounds.height;
 		// The store rejects undefined values; x/y stay unset until the window has a normal position.
 		store.set({
 			...(next.x === undefined || next.y === undefined ? {} : { x: next.x, y: next.y }),
