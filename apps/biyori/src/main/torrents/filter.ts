@@ -355,10 +355,15 @@ export function setFansubFilter(filters: TorrentFilter[], animeId: number, group
 			return next;
 		}
 	}
+	// a shared filter first made for this title may still hold "fansub-<id>"
+	let id = `fansub-${animeId}`;
+	for (let n = 2; next.some((filter) => filter.id === id); n += 1) {
+		id = `fansub-${animeId}-${n}`;
+	}
 	return [
 		...next.filter((filter) => filter !== existing || filter.animeIds.length > 0),
 		{
-			id: `fansub-${animeId}`,
+			id,
 			name: `[Fansub] ${title}`,
 			enabled: true,
 			action: "prefer",
