@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { anilistSearchRouteSchema } from "@/lib/schemas/anilist-search";
 import { SearchPage } from "@/mainview/components/app/search/page";
+import { RouterError } from "@/mainview/components/app/shared/router-fallback";
 
 export const Route = createFileRoute("/app/search")({
 	validateSearch: anilistSearchRouteSchema,
@@ -12,4 +13,5 @@ export const Route = createFileRoute("/app/search")({
 		}
 	},
 	component: SearchPage,
+	errorComponent: RouterError,
 });

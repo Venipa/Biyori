@@ -76,6 +76,8 @@ function UpdatePage() {
 	const remoteKind = status.remoteVersion ? getVersionChannel(status.remoteVersion) : null;
 	const notes = hasUpdate && changelog.data?.ok ? changelog.data.items.find((item) => item.version === status.remoteVersion) : undefined;
 
+	const actionError = check.error ?? download.error ?? apply.error ?? saveSettings.error;
+
 	async function selectChannel(next: UpdateChannel) {
 		await saveSettings.mutateAsync({ updateChannel: next });
 		// main re-checks on channel change via its settings subscription
@@ -110,6 +112,13 @@ function UpdatePage() {
 				) : null}
 			</header>
 			<ScrollArea gutter={false} className='min-h-0 flex-1' viewportClassName='px-5 py-4'>
+				{actionError ? (
+					<Alert variant='destructive' className='mb-3'>
+						<CircleAlertIcon />
+						<AlertTitle>{t("update.updateFailed")}</AlertTitle>
+						<AlertDescription>{actionError.message}</AlertDescription>
+					</Alert>
+				) : null}
 				{status.phase === "error" && status.error ? (
 					<Alert variant='destructive'>
 						<CircleAlertIcon />
@@ -130,7 +139,8 @@ function UpdatePage() {
 						value={channel}
 						disabled={status.phase === "dev" || status.phase === "downloading" || saveSettings.isPending}
 						onValueChange={(next) => {
-							void selectChannel(next);
+							// a failed save shows below via saveSettings.error; the toggle stays on the saved channel
+							selectChannel(next).catch(() => undefined);
 						}}
 					/>
 				</div>
@@ -143,7 +153,7 @@ function UpdatePage() {
 							type='button'
 							loading={apply.isPending}
 							onClick={() => {
-								void apply.mutateAsync();
+								apply.mutate();
 							}}>
 							{t("update.restartNow")}
 						</Button>
@@ -158,7 +168,7 @@ function UpdatePage() {
 								type='button'
 								loading={download.isPending}
 								onClick={() => {
-									void download.mutateAsync();
+									download.mutate();
 								}}>
 								<DownloadIcon data-icon='inline-start' />
 								{t("update.download")}
@@ -168,7 +178,7 @@ function UpdatePage() {
 								type='button'
 								loading={check.isPending || status.phase === "checking"}
 								onClick={() => {
-									void check.mutateAsync();
+									check.mutate();
 								}}>
 								<RefreshCwIcon data-icon='inline-start' />
 								{t("update.checkAgain")}

@@ -13,7 +13,7 @@ export const Route = createFileRoute("/splash")({
 
 const STEP_ICON = {
 	pending: <span className='size-3' aria-hidden />,
-	active: <Spinner size='xs' color='foreground' aria-hidden />,
+	active: <Spinner size='sm' color='foreground' aria-hidden />,
 	done: <CheckIcon className='size-3 text-primary' />,
 	error: <CircleAlertIcon className='size-3 text-destructive' />,
 } as const;
@@ -30,7 +30,8 @@ function SplashPage() {
 	// main plans every step up front, so the total never grows mid-way; the last step (window paint) is short, so it only weighs 10%
 	const progress = steps.reduce((sum, step, index) => {
 		const weight = steps.length === 1 ? 1 : index === steps.length - 1 ? 0.1 : 0.9 / (steps.length - 1);
-		const done = step.state === "pending" ? 0 : step.state === "active" ? (step.progress ?? 0) : 1;
+		// a failed step is not progress: the bar must not reach 100% past an error
+		const done = step.state === "done" ? 1 : step.state === "active" ? (step.progress ?? 0) : 0;
 		return sum + weight * done;
 	}, 0);
 

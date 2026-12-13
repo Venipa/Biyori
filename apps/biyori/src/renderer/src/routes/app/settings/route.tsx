@@ -11,6 +11,9 @@ export const Route = createFileRoute("/app/settings")({
 
 function SettingsLayout() {
 	const settingsQuery = trpc.settings.get.useQuery();
+	if (settingsQuery.error) {
+		return <RouterError />;
+	}
 	return (
 		// <main> is not a flex box; this column gives the settings scroll area a real height
 		<div className='flex h-full min-h-0 flex-col'>
