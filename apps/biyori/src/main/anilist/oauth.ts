@@ -10,7 +10,8 @@ if (!ANILIST_CLIENT_ID) {
 	throw new Error("VITE_ANILIST_CLIENT_ID is not set");
 }
 
-const LOGIN_WINDOW_MS = 15 * 60 * 1000;
+// short: any web page can open the callback link while this is open
+const LOGIN_WINDOW_MS = 5 * 60 * 1000;
 
 let loginError: string | null = null;
 let loginStartedAt = 0;
@@ -32,6 +33,7 @@ export function clearAnilistLoginError(): void {
 
 export function setAnilistLoginError(message: string): void {
 	loginError = message;
+	loginStartedAt = 0;
 }
 
 export function getAnilistClientId(): string {
