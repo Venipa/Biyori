@@ -1,6 +1,8 @@
 import { useTranslation } from "@biyori/translations/react";
 import { useNavigate } from "@tanstack/react-router";
+import { useEffect, useRef } from "react";
 import { desktopRpc } from "@/desktop-rpc";
+import type { AppMenu, AppMenuNode } from "@/lib/schemas/app-menu";
 import {
 	Menubar,
 	MenubarCheckboxItem,
@@ -18,12 +20,22 @@ import {
 } from "@/mainview/components/ui/menubar";
 import { useTheme } from "@/mainview/lib/hooks/use-theme";
 import { useAddLibraryFolder } from "@/mainview/lib/library-folder";
+import { isMac } from "@/mainview/lib/platform";
 import { useSelectedAnime } from "@/mainview/lib/selected-anime";
 import { setThemeMode } from "@/mainview/lib/theme";
 import { useCheckForUpdates } from "@/mainview/lib/update-status";
 import { trpc } from "@/mainview/trpc";
 
-export function TopMenuBar() {
+/** A menu node plus what it does; `shortcut` is only a label in the in-app menu. */
+type MenuNode =
+	| (Extract<AppMenuNode, { type: "item" }> & { run: () => void; shortcut?: string })
+	| (Extract<AppMenuNode, { type: "checkbox" | "radio" }> & { run: () => void })
+	| { type: "separator" }
+	| { type: "submenu"; label: string; items: MenuNode[] };
+
+type MenuModel = { label: string; items: MenuNode[] }[];
+
+function useAppMenuModel(): MenuModel {
 	const { t } = useTranslation();
 	const navigate = useNavigate();
 	const utils = trpc.useUtils();
@@ -40,183 +52,236 @@ export function TopMenuBar() {
 	const scanAll = trpc.library.scanAll.useMutation();
 	const playNext = trpc.library.playNext.useMutation();
 	const playRandom = trpc.library.playRandom.useMutation();
-	const [theme, _setTheme] = useTheme();
+	const [theme] = useTheme();
 	const syncStatus = trpc.anilist.syncStatus.useQuery();
 	const sync = trpc.anilist.sync.useMutation();
 	const syncRunning = syncStatus.data?.phase === "running";
 	const settings = settingsQuery.data;
 	const { checking, checkForUpdates } = useCheckForUpdates();
 
+	const themeItem = (value: "light" | "dark" | "system", label: string): MenuNode => ({
+		type: "radio",
+		id: `view.theme.${value}`,
+		label,
+		checked: theme === value,
+		run: () => setThemeMode(value),
+	});
+
+	return [
+		{
+			label: t("shell.file"),
+			items: [
+				{ type: "item", id: "file.library", label: t("nav.library"), enabled: true, run: () => void navigate({ to: "/app/library" }) },
+				{
+					type: "submenu",
+					label: t("shell.libraryFolders"),
+					items: [
+						...folders.map(
+							(folder): MenuNode => ({
+								type: "item",
+								id: `file.folder:${folder.path}`,
+								label: folder.path,
+								enabled: true,
+								run: () => void desktopRpc.request.openPath({ path: folder.path }),
+							}),
+						),
+						{ type: "separator" },
+						{
+							type: "item",
+							id: "file.addFolder",
+							label: t("shell.addNewFolder"),
+							enabled: true,
+							run: () => {
+								window.setTimeout(() => {
+									void addLibraryFolder.addFromPicker();
+								}, 0);
+							},
+						},
+					],
+				},
+				{ type: "item", id: "file.scan", label: t("shell.scanAvailableEpisodes"), enabled: true, run: () => void scan.mutateAsync() },
+				{ type: "item", id: "file.scanAll", label: t("shell.scanLibraryFolders"), enabled: true, run: () => void scanAll.mutateAsync() },
+				{ type: "separator" },
+				{
+					type: "item",
+					id: "file.playNext",
+					label: t("shell.playNextEpisode"),
+					shortcut: t("shell.shortcutPlayNext"),
+					enabled: Boolean(selected),
+					run: () => {
+						if (selected) {
+							void playNext.mutateAsync({ animeId: selected.id, episodesWatched: selected.episodesWatched });
+						}
+					},
+				},
+				{
+					type: "item",
+					id: "file.playRandom",
+					label: t("shell.playRandomEpisode"),
+					shortcut: t("shell.shortcutPlayRandom"),
+					enabled: Boolean(selected),
+					run: () => {
+						if (selected) {
+							void playRandom.mutateAsync({ animeId: selected.id });
+						}
+					},
+				},
+				{ type: "separator" },
+				{ type: "item", id: "file.exit", label: t("shell.exit"), enabled: true, run: () => void desktopRpc.request.quit({ force: true }) },
+			],
+		},
+		{
+			label: t("shell.services"),
+			items: [
+				{
+					type: "item",
+					id: "services.sync",
+					label: t("shell.synchronizeList"),
+					shortcut: t("shell.shortcutSync"),
+					enabled: !syncRunning && !sync.isPending,
+					run: () => void sync.mutateAsync(),
+				},
+			],
+		},
+		{
+			label: t("shell.view"),
+			items: [
+				{ type: "submenu", label: t("shell.themes"), items: [themeItem("light", t("shell.light")), themeItem("dark", t("shell.dark")), themeItem("system", t("shell.system"))] },
+			],
+		},
+		{
+			label: t("shell.tools"),
+			items: [
+				{
+					type: "checkbox",
+					id: "tools.recognition",
+					label: t("shell.enableAnimeRecognition"),
+					checked: settings?.enableRecognition ?? true,
+					enabled: Boolean(settings),
+					run: () => void setSettings.mutateAsync({ enableRecognition: !(settings?.enableRecognition ?? true) }),
+				},
+				{
+					type: "checkbox",
+					id: "tools.richPresence",
+					label: t("shell.enableAutoSharing"),
+					checked: settings?.updateRichPresence ?? true,
+					enabled: Boolean(settings),
+					run: () => void setSettings.mutateAsync({ updateRichPresence: !(settings?.updateRichPresence ?? true) }),
+				},
+				{ type: "separator" },
+				{ type: "item", id: "tools.settings", label: t("shell.settings"), enabled: true, run: () => void navigate({ to: "/app/settings/services" }) },
+			],
+		},
+		{
+			label: t("shell.help"),
+			items: [
+				{ type: "item", id: "help.updates", label: t("shell.checkForUpdates"), enabled: !checking, run: checkForUpdates },
+				{ type: "item", id: "help.about", label: t("shell.aboutBiyori"), enabled: true, run: () => void navigate({ to: "/app/about" }) },
+			],
+		},
+	];
+}
+
+/** Strips the handlers for the main process and indexes them by id for its clicks. */
+function toNative(nodes: MenuNode[], runs: Map<string, () => void>): AppMenuNode[] {
+	return nodes.map((node): AppMenuNode => {
+		if (node.type === "separator") {
+			return node;
+		}
+		if (node.type === "submenu") {
+			return { type: "submenu", label: node.label, items: toNative(node.items, runs) };
+		}
+		runs.set(node.id, node.run);
+		if (node.type === "item") {
+			return { type: "item", id: node.id, label: node.label, enabled: node.enabled };
+		}
+		if (node.type === "checkbox") {
+			return { type: "checkbox", id: node.id, label: node.label, checked: node.checked, enabled: node.enabled };
+		}
+		return { type: "radio", id: node.id, label: node.label, checked: node.checked };
+	});
+}
+
+/** macOS: the same menus in the system menu bar; renders nothing. */
+function NativeAppMenu({ model }: { model: MenuModel }) {
+	const setAppMenu = trpc.desktop.setAppMenu.useMutation();
+	const runs = useRef(new Map<string, () => void>());
+	const next = new Map<string, () => void>();
+	const menus: AppMenu = model.map((menu) => ({ label: menu.label, items: toNative(menu.items, next) }));
+	runs.current = next;
+	const serialized = JSON.stringify(menus);
+	const { mutate } = setAppMenu;
+	useEffect(() => {
+		mutate(JSON.parse(serialized) as AppMenu);
+	}, [serialized, mutate]);
+	useEffect(() => () => mutate(null), [mutate]);
+	trpc.desktop.onAppMenuAction.useSubscription(undefined, {
+		onData: (id) => runs.current.get(id)?.(),
+	});
+	return null;
+}
+
+function MenuNodeView({ node }: { node: MenuNode }) {
+	switch (node.type) {
+		case "separator":
+			return <MenubarSeparator />;
+		case "item":
+			return (
+				<MenubarItem disabled={!node.enabled} onClick={node.run}>
+					{node.label}
+					{node.shortcut ? <MenubarShortcut>{node.shortcut}</MenubarShortcut> : null}
+				</MenubarItem>
+			);
+		case "checkbox":
+			return (
+				<MenubarCheckboxItem checked={node.checked} disabled={!node.enabled} onCheckedChange={node.run}>
+					{node.label}
+				</MenubarCheckboxItem>
+			);
+		case "radio":
+			return <MenubarRadioItem value={node.id}>{node.label}</MenubarRadioItem>;
+		case "submenu":
+			return (
+				<MenubarSub>
+					<MenubarSubTrigger>{node.label}</MenubarSubTrigger>
+					<MenubarSubContent>
+						<MenuNodesView nodes={node.items} />
+					</MenubarSubContent>
+				</MenubarSub>
+			);
+	}
+}
+
+function MenuNodesView({ nodes }: { nodes: MenuNode[] }) {
+	const radios = nodes.filter((node) => node.type === "radio");
+	if (radios.length > 0 && radios.length === nodes.length) {
+		return (
+			<MenubarRadioGroup value={radios.find((node) => node.checked)?.id} onValueChange={(value) => radios.find((node) => node.id === value)?.run()}>
+				{radios.map((node) => (
+					<MenuNodeView key={node.id} node={node} />
+				))}
+			</MenubarRadioGroup>
+		);
+	}
+	return nodes.map((node, index) => <MenuNodeView key={"id" in node ? node.id : `${node.type}-${index}`} node={node} />);
+}
+
+export function TopMenuBar() {
+	const model = useAppMenuModel();
+	if (isMac) {
+		return <NativeAppMenu model={model} />;
+	}
 	return (
 		<div className='app-region-no-drag ml-3 flex h-full shrink-0 items-stretch'>
 			<Menubar className='h-full gap-0 rounded-none border-none bg-transparent p-0'>
-				<MenubarMenu>
-					<MenubarTrigger>{t("shell.file")}</MenubarTrigger>
-					<MenubarContent>
-						<MenubarItem
-							onClick={() => {
-								void navigate({ to: "/app/library" });
-							}}>
-							{t("nav.library")}
-						</MenubarItem>
-						<MenubarSub>
-							<MenubarSubTrigger>{t("shell.libraryFolders")}</MenubarSubTrigger>
-							<MenubarSubContent>
-								{folders.map((folder) => (
-									<MenubarItem
-										key={folder.path}
-										onClick={() => {
-											void desktopRpc.request.openPath({ path: folder.path });
-										}}>
-										{folder.path}
-									</MenubarItem>
-								))}
-								<MenubarSeparator />
-								<MenubarItem
-									onClick={() => {
-										window.setTimeout(() => {
-											void addLibraryFolder.addFromPicker();
-										}, 0);
-									}}>
-									{t("shell.addNewFolder")}
-								</MenubarItem>
-							</MenubarSubContent>
-						</MenubarSub>
-						<MenubarItem
-							onClick={() => {
-								void scan.mutateAsync();
-							}}>
-							{t("shell.scanAvailableEpisodes")}
-						</MenubarItem>
-						<MenubarItem
-							onClick={() => {
-								void scanAll.mutateAsync();
-							}}>
-							{t("shell.scanLibraryFolders")}
-						</MenubarItem>
-						<MenubarSeparator />
-						<MenubarItem
-							disabled={!selected}
-							onClick={() => {
-								if (!selected) {
-									return;
-								}
-								void playNext.mutateAsync({
-									animeId: selected.id,
-									episodesWatched: selected.episodesWatched,
-								});
-							}}>
-							{t("shell.playNextEpisode")}
-							<MenubarShortcut>{t("shell.shortcutPlayNext")}</MenubarShortcut>
-						</MenubarItem>
-						<MenubarItem
-							disabled={!selected}
-							onClick={() => {
-								if (!selected) {
-									return;
-								}
-								void playRandom.mutateAsync({ animeId: selected.id });
-							}}>
-							{t("shell.playRandomEpisode")}
-							<MenubarShortcut>{t("shell.shortcutPlayRandom")}</MenubarShortcut>
-						</MenubarItem>
-						<MenubarSeparator />
-						<MenubarItem
-							onClick={() => {
-								void desktopRpc.request.quit({ force: true });
-							}}>
-							{t("shell.exit")}
-						</MenubarItem>
-					</MenubarContent>
-				</MenubarMenu>
-
-				<MenubarMenu>
-					<MenubarTrigger>{t("shell.services")}</MenubarTrigger>
-					<MenubarContent>
-						<MenubarItem
-							disabled={syncRunning || sync.isPending}
-							onClick={() => {
-								void sync.mutateAsync();
-							}}>
-							{t("shell.synchronizeList")}
-							<MenubarShortcut>{t("shell.shortcutSync")}</MenubarShortcut>
-						</MenubarItem>
-					</MenubarContent>
-				</MenubarMenu>
-
-				<MenubarMenu>
-					<MenubarTrigger>{t("shell.view")}</MenubarTrigger>
-					<MenubarContent>
-						<MenubarSub>
-							<MenubarSubTrigger>{t("shell.themes")}</MenubarSubTrigger>
-							<MenubarSubContent>
-								<MenubarRadioGroup
-									value={theme}
-									onValueChange={(value) => {
-										if (value === "light" || value === "dark" || value === "system") {
-											setThemeMode(value);
-										}
-									}}>
-									<MenubarRadioItem value='light'>{t("shell.light")}</MenubarRadioItem>
-									<MenubarRadioItem value='dark'>{t("shell.dark")}</MenubarRadioItem>
-									<MenubarRadioItem value='system'>{t("shell.system")}</MenubarRadioItem>
-								</MenubarRadioGroup>
-							</MenubarSubContent>
-						</MenubarSub>
-					</MenubarContent>
-				</MenubarMenu>
-
-				<MenubarMenu>
-					<MenubarTrigger>{t("shell.tools")}</MenubarTrigger>
-					<MenubarContent>
-						<MenubarCheckboxItem
-							checked={settings?.enableRecognition ?? true}
-							onCheckedChange={(checked) => {
-								if (!settings) {
-									return;
-								}
-								void setSettings.mutateAsync({
-									enableRecognition: Boolean(checked),
-								});
-							}}>
-							{t("shell.enableAnimeRecognition")}
-						</MenubarCheckboxItem>
-						<MenubarCheckboxItem
-							checked={settings?.updateRichPresence ?? true}
-							onCheckedChange={(checked) => {
-								if (!settings) {
-									return;
-								}
-								void setSettings.mutateAsync({
-									updateRichPresence: Boolean(checked),
-								});
-							}}>
-							{t("shell.enableAutoSharing")}
-						</MenubarCheckboxItem>
-						<MenubarSeparator />
-						<MenubarItem
-							onClick={() => {
-								void navigate({ to: "/app/settings/services" });
-							}}>
-							{t("shell.settings")}
-						</MenubarItem>
-					</MenubarContent>
-				</MenubarMenu>
-
-				<MenubarMenu>
-					<MenubarTrigger>{t("shell.help")}</MenubarTrigger>
-					<MenubarContent>
-						<MenubarItem disabled={checking} onClick={checkForUpdates}>
-							{t("shell.checkForUpdates")}
-						</MenubarItem>
-						<MenubarItem
-							onClick={() => {
-								void navigate({ to: "/app/about" });
-							}}>
-							{t("shell.aboutBiyori")}
-						</MenubarItem>
-					</MenubarContent>
-				</MenubarMenu>
+				{model.map((menu) => (
+					<MenubarMenu key={menu.label}>
+						<MenubarTrigger>{menu.label}</MenubarTrigger>
+						<MenubarContent>
+							<MenuNodesView nodes={menu.items} />
+						</MenubarContent>
+					</MenubarMenu>
+				))}
 			</Menubar>
 		</div>
 	);

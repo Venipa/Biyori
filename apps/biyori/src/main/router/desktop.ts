@@ -6,6 +6,8 @@ import { observable } from "@trpc/server/observable";
 import { app, dialog, Menu, shell } from "electron";
 import { z } from "zod";
 import { isHttpUrl } from "../../lib/http-url";
+import { appMenuSchema } from "../../lib/schemas/app-menu";
+import { onAppMenuAction, setAppMenu } from "../app-menu";
 import { anime } from "../db/schema";
 import { requestQuit } from "../handlers/quit-handler";
 import { setTrayState } from "../handlers/tray-state";
@@ -102,6 +104,14 @@ export const desktopRouter = t.router({
 			};
 		});
 	}),
+	/** macOS: the renderer's menus, shown in the system menu bar; null puts back the system menus only */
+	setAppMenu: t.procedure.input(appMenuSchema.nullable()).mutation(({ input }) => {
+		if (process.platform === "darwin") {
+			setAppMenu(input);
+		}
+		return { ok: true as const };
+	}),
+	onAppMenuAction: t.procedure.subscription(() => observable<string>((emit) => onAppMenuAction((id) => emit.next(id)))),
 	minimizeWindow: t.procedure.mutation(({ ctx }) => {
 		requireWindow(ctx.getBrowserWindow).minimize();
 		return { ok: true as const };
