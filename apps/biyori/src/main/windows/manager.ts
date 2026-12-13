@@ -4,9 +4,9 @@ import { is, platform } from "@electron-toolkit/utils";
 import { app, BrowserWindow, type BrowserWindowConstructorOptions, nativeTheme, shell } from "electron";
 import iconWin from "../../../resources/icon.ico?asset";
 import icon from "../../../resources/logo.png?asset";
+import { isHttpUrl } from "../../lib/http-url";
 import { attachTrpcWindow } from "../trpc-handler";
 import { attachRendererNavigationGuard } from "./navigation";
-import { isHttpUrl } from "./renderer-url";
 import { attachWindowState } from "./state";
 import { attachWindowZoom, startWindowZoomSync } from "./zoom";
 

@@ -2,6 +2,7 @@ import { t, useTranslation } from "@biyori/translations/react";
 import type { inferRouterOutputs } from "@trpc/server";
 import { type ReactElement, type ReactNode, useState } from "react";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { formatBytes } from "@/lib/format-bytes";
 import { AnimeCover } from "@/mainview/components/app/anime/cover";
 import { listStatusLabel } from "@/mainview/components/app/anime/list-action";
 import { Panel } from "@/mainview/components/app/shared/panel";
@@ -89,17 +90,6 @@ function formatUptime(seconds: number): string {
 	const minutes = Math.floor((seconds % 3600) / 60);
 	const remainingSeconds = seconds % 60;
 	return t("statistics.uptimeValue", { days, hours, minutes, seconds: remainingSeconds });
-}
-
-function formatBytes(bytes: number): string {
-	const units = ["B", "KiB", "MiB", "GiB", "TiB"];
-	let value = bytes;
-	let unit = 0;
-	while (value >= 1024 && unit < units.length - 1) {
-		value /= 1024;
-		unit += 1;
-	}
-	return `${value.toFixed(unit === 0 ? 0 : 1)} ${units[unit]}`;
 }
 
 function pieBackground(items: StatBar[]): string {

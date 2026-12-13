@@ -1,3 +1,4 @@
+import { isHttpUrl } from "./http-url";
 export type TorrentFeedOption = {
 	id: string;
 	value: string;
@@ -38,15 +39,6 @@ export function fillTorrentSearchUrl(template: string, title: string): string {
 	}
 }
 
-function isHttpUrl(value: string): boolean {
-	try {
-		const parsed = new URL(value.replace(/%title%/g, "title"));
-		return parsed.protocol === "http:" || parsed.protocol === "https:";
-	} catch {
-		return false;
-	}
-}
-
 export function isTorrentFeedUrl(value: string): boolean {
-	return value.length === 0 || isHttpUrl(value);
+	return value.length === 0 || isHttpUrl(value.replace(/%title%/g, "title"));
 }

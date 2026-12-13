@@ -1,6 +1,7 @@
 import { logger } from "@biyori/logger";
 import { type BrowserWindow, shell } from "electron";
-import { isAllowedRendererUrl, isHttpUrl } from "./renderer-url";
+import { isHttpUrl } from "../../lib/http-url";
+import { isAllowedRendererUrl } from "./renderer-url";
 
 function denyOffAppNavigation(win: BrowserWindow, url: string, preventDefault: () => void): void {
 	if (isAllowedRendererUrl(url)) {

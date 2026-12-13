@@ -439,6 +439,7 @@ export function AnimeListView({
 
 	const filteredRows = table.getFilteredRowModel().rows;
 	const sortedRows = table.getRowModel().rows;
+	const posterItems = useMemo(() => sortedRows.map((row) => row.original), [sortedRows]);
 	const visualIdsKey = useMemo(() => {
 		if (!groupedSearch) {
 			return sortedRows.map((row) => row.original.id).join("\0");
@@ -667,7 +668,7 @@ export function AnimeListView({
 							{filteredRows.length > 0 && posters ? (
 								<div className='p-3'>
 									<PosterWall
-										items={sortedRows.map((row) => row.original)}
+										items={posterItems}
 										getKey={(row) => String(row.id)}
 										key={posterSize}
 										tileWidth={tileWidth}

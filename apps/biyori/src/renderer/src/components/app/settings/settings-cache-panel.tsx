@@ -1,5 +1,6 @@
 import { t, useTranslation } from "@biyori/translations/react";
 import { useId, useState } from "react";
+import { formatBytes } from "@/lib/format-bytes";
 import type { CacheKind } from "@/lib/schemas/cache-kind";
 import { ConfirmDialog } from "@/mainview/components/app/confirm/dialog";
 import { SettingsSectionCard } from "@/mainview/components/app/settings/settings-section-card";
@@ -28,17 +29,6 @@ function cacheLabel(kind: CacheKind): string {
 		case "torrentHistory":
 			return t("settings.cache.torrentHistory");
 	}
-}
-
-function formatBytes(bytes: number): string {
-	const units = ["B", "KiB", "MiB", "GiB", "TiB"];
-	let value = bytes;
-	let unit = 0;
-	while (value >= 1024 && unit < units.length - 1) {
-		value /= 1024;
-		unit += 1;
-	}
-	return `${value.toFixed(unit === 0 ? 0 : 1)} ${units[unit]}`;
 }
 
 export function SettingsCachePanel() {

@@ -3,6 +3,7 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { type ColumnDef, flexRender, getCoreRowModel } from "@tanstack/react-table";
 import { FolderIcon, FolderPlusIcon, FolderSearchIcon, HardDriveIcon } from "lucide-react";
 import { desktopRpc } from "@/desktop-rpc";
+import { formatBytes } from "@/lib/format-bytes";
 import type { LibraryFolderRow } from "@/lib/library-summary";
 import { Button } from "@/mainview/components/ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/mainview/components/ui/empty";
@@ -26,17 +27,6 @@ function statusLabel(status: LibraryFolderRow["status"]): string {
 		case "indexed":
 			return t("library.indexed");
 	}
-}
-
-function formatBytes(bytes: number): string {
-	const units = ["B", "KiB", "MiB", "GiB", "TiB"];
-	let value = bytes;
-	let unit = 0;
-	while (value >= 1024 && unit < units.length - 1) {
-		value /= 1024;
-		unit += 1;
-	}
-	return `${value.toFixed(unit === 0 ? 0 : 1)} ${units[unit]}`;
 }
 
 function LibraryFolderActions({ row }: { row: LibraryFolderRow }) {

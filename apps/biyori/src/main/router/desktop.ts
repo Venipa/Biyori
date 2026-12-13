@@ -5,6 +5,7 @@ import { VIDEO_EXT } from "@biyori/recognition";
 import { observable } from "@trpc/server/observable";
 import { app, dialog, Menu, shell } from "electron";
 import { z } from "zod";
+import { isHttpUrl } from "../../lib/http-url";
 import { anime } from "../db/schema";
 import { requestQuit } from "../handlers/quit-handler";
 import { setTrayState } from "../handlers/tray-state";
@@ -15,7 +16,6 @@ import { loadAppSettings } from "../settings";
 import { t } from "../trpc";
 import { downloadAppUpdate, getUpdateState } from "../updater";
 import { windowManager } from "../windows";
-import { isHttpUrl } from "../windows/renderer-url";
 import { setZoomPreview } from "../windows/zoom";
 
 const BIYORI_FILE_FILTERS = [{ name: "Biyori", extensions: ["biyori"] }];
