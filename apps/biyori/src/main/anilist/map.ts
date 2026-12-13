@@ -357,10 +357,21 @@ export function stripHtml(value: string | null | undefined): string {
 	if (!value) {
 		return "";
 	}
-	return value
-		.replace(/<[^>]+>/g, "")
-		.replace(/&amp;/g, "&")
-		.trim();
+	return (
+		value
+			// AniList separates paragraphs with <br>: keep them as line breaks
+			.replace(/<br\s*\/?>/gi, "\n")
+			.replace(/<[^>]+>/g, "")
+			.replace(/&quot;/g, '"')
+			.replace(/&#0?39;|&apos;/g, "'")
+			.replace(/&lt;/g, "<")
+			.replace(/&gt;/g, ">")
+			.replace(/&nbsp;/g, " ")
+			// last, so "&amp;lt;" stays "&lt;" as written
+			.replace(/&amp;/g, "&")
+			.replace(/\n{3,}/g, "\n\n")
+			.trim()
+	);
 }
 
 function lastAiredEpisode(media: AnilistMedia): number {
