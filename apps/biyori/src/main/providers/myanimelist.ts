@@ -11,6 +11,7 @@ import { MalApiError, malRequest } from "../mal/client";
 import {
 	MAL_ANIME_FIELDS,
 	MAL_MANGA_FIELDS,
+	MAL_RELATED_FIELDS,
 	type MalAnimeNode,
 	malAnimeNodeSchema,
 	malListEntryRow,
@@ -129,7 +130,7 @@ export const myAnimeListProvider: ListProvider = {
 		if (existing && parseStoredTitles(existing.titles) && !isAnimeStale(existing.staleAt)) {
 			return { id };
 		}
-		const node = malAnimeNodeSchema.parse(await get(`/anime/${id}?fields=${MAL_ANIME_FIELDS},related_anime,related_manga`, signal));
+		const node = malAnimeNodeSchema.parse(await get(`/anime/${id}?fields=${MAL_ANIME_FIELDS},${MAL_RELATED_FIELDS}`, signal));
 		const related = toMalRelated(node);
 		upsertAnimeRow(db, { ...toMalAnimeRow(node, loadAppSettings().titleLanguage), related: JSON.stringify(related), staleAt: new Date().toISOString() });
 		insertRelatedStubs(db, related);

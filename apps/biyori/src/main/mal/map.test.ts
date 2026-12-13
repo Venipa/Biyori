@@ -118,11 +118,15 @@ describe("toMalBook", () => {
 			status: "currently_publishing",
 			num_volumes: 28,
 			start_date: "2009-04-10",
-			related_manga: [{ node: { id: 2, title: "SAO: Progressive" }, relation_type: "side_story" }],
+			related_anime: [{ node: { id: 3, title: "SAO II", media_type: "tv", num_episodes: 24 }, relation_type: "sequel" }],
+			related_manga: [{ node: { id: 2, title: "SAO: Progressive", media_type: "light_novel", num_chapters: 8 }, relation_type: "side_story" }],
 		});
 		const book = toMalBook(node, "Romaji");
 		expect(book.row).toMatchObject({ id: 21479, type: "Novel", airingStatus: "Publishing", season: "2009" });
 		expect(book.volumes).toBe(28);
-		expect(toMalRelated(node)[0]).toMatchObject({ id: 2, mediaType: "MANGA", relationType: "SIDE_STORY" });
+		expect(toMalRelated(node)).toMatchObject([
+			{ id: 3, mediaType: "ANIME", format: "TV", episodes: 24, chapters: null },
+			{ id: 2, mediaType: "MANGA", relationType: "SIDE_STORY", format: "Novel", chapters: 8 },
+		]);
 	});
 });

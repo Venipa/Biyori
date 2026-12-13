@@ -109,7 +109,14 @@ export function malListEntryRow(animeId: number, entry: MalListStatus): ListEntr
 const malPictureSchema = z.object({ medium: z.string().optional(), large: z.string().optional() }).nullable().optional();
 
 const malRelatedSchema = z.object({
-	node: z.object({ id: z.number(), title: z.string(), main_picture: malPictureSchema }),
+	node: z.object({
+		id: z.number(),
+		title: z.string(),
+		main_picture: malPictureSchema,
+		media_type: z.string().nullable().optional(),
+		num_episodes: z.number().nullable().optional(),
+		num_chapters: z.number().nullable().optional(),
+	}),
 	relation_type: z.string(),
 });
 
@@ -154,8 +161,10 @@ export const malMangaNodeSchema = malAnimeNodeSchema.extend({ num_chapters: z.nu
 export type MalMangaNode = z.infer<typeof malMangaNodeSchema>;
 
 /** Every field the book page uses. */
-export const MAL_MANGA_FIELDS =
-	"id,title,main_picture,alternative_titles,start_date,end_date,synopsis,mean,rank,popularity,num_list_users,nsfw,media_type,status,genres,num_chapters,num_volumes,related_anime,related_manga";
+/** Related titles with their format and length, so cards get their badges (MAL leaves anime→manga and manga→anime lists empty). */
+export const MAL_RELATED_FIELDS = "related_anime{media_type,num_episodes},related_manga{media_type,num_chapters}";
+
+export const MAL_MANGA_FIELDS = `id,title,main_picture,alternative_titles,start_date,end_date,synopsis,mean,rank,popularity,num_list_users,nsfw,media_type,status,genres,num_chapters,num_volumes,${MAL_RELATED_FIELDS}`;
 
 /** Every field the unified anime row and discover cards use. */
 export const MAL_ANIME_FIELDS =
@@ -254,9 +263,9 @@ export function toMalRelated(node: MalAnimeNode): RelatedMedia[] {
 		relationType: item.relation_type.toUpperCase(),
 		title: item.node.title,
 		coverUrl: item.node.main_picture?.large ?? item.node.main_picture?.medium ?? "",
-		format: "",
-		episodes: 0,
-		chapters: null,
+		format: mediaType === "ANIME" ? mapMalFormat(item.node.media_type) : mapMalBookFormat(item.node.media_type),
+		episodes: item.node.num_episodes ?? 0,
+		chapters: mediaType === "MANGA" ? (item.node.num_chapters ?? null) : null,
 	}));
 }
 
