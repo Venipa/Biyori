@@ -267,8 +267,16 @@ feeds:
   tokyotosho: TokyoToshokan
 main:
   tray:
-    show: Show
-    quit: Quit
+    show: Show Biyori
+    quit: Quit Biyori
+    nowPlaying: "{{title}} · Episode {{episode}}"
+    updatingIn: Updating in {{time}}
+    updateNow: Update now
+    skipEpisode: Skip this episode
+    syncing: Synchronizing…
+    lastSynced: Last synced {{ago}}
+    restartToUpdate: Restart to update to {{version}}
+    settings: Settings…
   window:
     update: Update
   startup:

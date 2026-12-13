@@ -14,6 +14,7 @@ import { setTrayState } from "../handlers/tray-state";
 import { runFileDialog } from "../lib/file";
 import { isPathInsideAny } from "../lib/open-guard";
 import { decryptPublicData, encryptPublicData } from "../lib/store/createYmlStore";
+import { onOpenSettings } from "../open-settings";
 import { loadAppSettings } from "../settings";
 import { t } from "../trpc";
 import { downloadAppUpdate, getUpdateState } from "../updater";
@@ -112,6 +113,7 @@ export const desktopRouter = t.router({
 		return { ok: true as const };
 	}),
 	onAppMenuAction: t.procedure.subscription(() => observable<string>((emit) => onAppMenuAction((id) => emit.next(id)))),
+	onOpenSettings: t.procedure.subscription(() => observable<true>((emit) => onOpenSettings(() => emit.next(true)))),
 	minimizeWindow: t.procedure.mutation(({ ctx }) => {
 		requireWindow(ctx.getBrowserWindow).minimize();
 		return { ok: true as const };

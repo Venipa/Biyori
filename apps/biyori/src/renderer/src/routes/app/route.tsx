@@ -1,4 +1,4 @@
-import { createFileRoute, Navigate, Outlet, useBlocker, useRouter } from "@tanstack/react-router";
+import { createFileRoute, Navigate, Outlet, useBlocker, useNavigate, useRouter } from "@tanstack/react-router";
 import { type ReactElement, useEffect } from "react";
 import { AnimeDeleteDialog } from "@/mainview/components/app/anime-info/delete-dialog";
 import { AppAnimeTitlePage } from "@/mainview/components/app/anime-info/host";
@@ -25,6 +25,9 @@ function MainLayout(): ReactElement {
 	});
 	useAppLiveSync();
 	useHistoryButtons();
+	const navigate = useNavigate();
+	// the tray's "Settings…": same target as the app menu's Settings
+	trpc.desktop.onOpenSettings.useSubscription(undefined, { onData: () => void navigate({ to: "/app/settings/services" }) });
 	const settingsQuery = trpc.settings.get.useQuery();
 	const titleOpen = useAnimeInfoOpen() != null;
 

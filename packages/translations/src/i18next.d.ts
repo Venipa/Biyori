@@ -284,6 +284,14 @@ declare module "i18next" {
 					tray: {
 						show: string;
 						quit: string;
+						nowPlaying: string;
+						updatingIn: string;
+						updateNow: string;
+						skipEpisode: string;
+						syncing: string;
+						lastSynced: string;
+						restartToUpdate: string;
+						settings: string;
 					};
 					window: {
 						update: string;
