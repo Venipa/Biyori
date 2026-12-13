@@ -335,6 +335,7 @@ main:
     requestFailed: Request failed
   torrent:
     newTorrent: "New torrent: {{title}}"
+    gone: This torrent is no longer in the feed
     newTorrentEpisode: New torrent - episode {{episode}}
     newTorrentBody: New torrent
     fact:

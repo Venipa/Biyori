@@ -73,6 +73,19 @@ export function TorrentFeed({ items }: { items: TorrentRow[] }): ReactElement {
 	const { t } = useTranslation();
 	const { columnSizing, onColumnSizingChange } = usePersistedColumnSizing("torrents");
 
+	// rows the feed auto-selects later are added to the ticks, without dropping what you ticked or remounting the table
+	const seenSelected = useRef(new Set(Object.keys(rowSelection)));
+	useEffect(() => {
+		const fresh = items.filter((item) => item.state === "selected" && !seenSelected.current.has(item.guid));
+		if (fresh.length === 0) {
+			return;
+		}
+		for (const item of fresh) {
+			seenSelected.current.add(item.guid);
+		}
+		setRowSelection((current) => ({ ...current, ...selectionFrom(fresh) }));
+	}, [items]);
+
 	useEffect(() => {
 		return () => {
 			if (rowClickTimer.current != null) {
@@ -221,7 +234,8 @@ export function TorrentFeed({ items }: { items: TorrentRow[] }): ReactElement {
 	}
 
 	function downloadTorrent(row: TorrentRow): void {
-		if (!row.link) {
+		// a second double-click (or the dialog button) while one runs would open the torrent twice
+		if (!row.link || download.isPending) {
 			return;
 		}
 		void download.mutateAsync({ guid: row.guid });

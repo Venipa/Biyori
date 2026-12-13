@@ -490,7 +490,11 @@ export async function searchTorrents(title: string, database: DatabaseClient = r
 
 export async function downloadTorrent(guid: string, database: DatabaseClient = requiredDb()): Promise<void> {
 	const item = items.find((row) => row.guid === guid);
-	if (!item?.link) {
+	// a menu or dialog can hold a row a refresh already dropped
+	if (!item) {
+		throw new Error(t("main.torrent.gone"));
+	}
+	if (!item.link) {
 		return;
 	}
 	const settings = loadAppSettings();

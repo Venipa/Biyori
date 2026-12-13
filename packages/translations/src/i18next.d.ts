@@ -358,6 +358,7 @@ declare module "i18next" {
 					};
 					torrent: {
 						newTorrent: string;
+						gone: string;
 						newTorrentEpisode: string;
 						newTorrentBody: string;
 						fact: {
