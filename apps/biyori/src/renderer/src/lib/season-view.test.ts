@@ -7,9 +7,28 @@ import {
 	groupSeasonItems,
 	matchesSeasonFacet,
 	parseSeasonLabel,
+	seasonCardWidth,
 	seasonGridColumns,
+	seasonRowHeight,
 	seasonStrip,
+	seasonTilePosterWidth,
 } from "./season-view";
+
+describe("seasonCardWidth", () => {
+	test("shares the leftover width out and never goes below the minimum", () => {
+		// 947 px: 2 tiles of (947 - 24 - 12) / 2
+		expect(seasonCardWidth("tiles", 947, seasonGridColumns("tiles", 947))).toBe(455);
+		expect(seasonCardWidth("tiles", 300, 1)).toBe(416);
+		expect(seasonCardWidth("images", 640, seasonGridColumns("images", 640))).toBe(194);
+	});
+	test("a wider tile grows its poster a little and its row with it", () => {
+		expect(seasonTilePosterWidth(416)).toBe(96);
+		expect(seasonTilePosterWidth(630)).toBe(120);
+		expect(seasonRowHeight("tiles", 416)).toBe(12 + 170);
+		expect(seasonRowHeight("images", 160)).toBe(12 + 240);
+		expect(seasonRowHeight("guide", 900)).toBe(65);
+	});
+});
 
 describe("seasonGridColumns", () => {
 	test("fits fixed-width cards", () => {

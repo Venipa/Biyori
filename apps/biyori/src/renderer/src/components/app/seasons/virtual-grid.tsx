@@ -1,17 +1,19 @@
 import { defaultRangeExtractor, useVirtualizer } from "@tanstack/react-virtual";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { type CSSProperties, useEffect, useMemo, useRef, useState } from "react";
 import type { SeasonItem, SeasonSortBy, SeasonViewAs } from "@/lib/schemas/seasons";
 import { SeasonCard } from "@/mainview/components/app/seasons/card";
 import { SeasonDisplay, seasonGridClass } from "@/mainview/components/app/seasons/display";
 import { isAltView } from "@/mainview/components/app/seasons/grid-skeleton";
 import {
 	flattenSeasonVirtualItems,
-	SEASON_CARD_WIDTH,
 	SEASON_GROUP_END,
 	SEASON_HEADER_HEIGHT,
-	SEASON_ROW_HEIGHT,
 	type SeasonGroup,
+	seasonCardWidth,
 	seasonGridColumns,
+	seasonRowHeight,
+	seasonTileHeight,
+	seasonTilePosterWidth,
 } from "@/mainview/lib/season-view";
 import type { ListStatus } from "@/shared/list";
 
@@ -45,27 +47,24 @@ export function SeasonVirtualGrid({
 	const rootRef = useRef<HTMLDivElement>(null);
 	const activeStickyRef = useRef(0);
 	const [width, setWidth] = useState(0);
-	const viewAsRef = useRef(viewAs);
-	viewAsRef.current = viewAs;
 	useEffect(() => {
 		const node = rootRef.current;
 		if (!node) {
 			return;
 		}
-		// only re-render when the column count changes, not on every resized pixel
-		const update = (next: number) => {
-			setWidth((prev) => (prev && seasonGridColumns(viewAsRef.current, prev) === seasonGridColumns(viewAsRef.current, next) ? prev : next));
-		};
+		// cards stretch with the width, so every width change re-sizes them (ResizeObserver already batches per frame)
 		const observer = new ResizeObserver((entries) => {
-			update(entries[0]?.contentRect.width ?? 0);
+			setWidth(Math.floor(entries[0]?.contentRect.width ?? 0));
 		});
 		observer.observe(node);
-		update(node.clientWidth);
+		setWidth(Math.floor(node.clientWidth));
 		return () => {
 			observer.disconnect();
 		};
 	}, []);
 	const columns = seasonGridColumns(viewAs, width || 640);
+	const cardWidth = seasonCardWidth(viewAs, width || 640, columns);
+	const rowHeight = seasonRowHeight(viewAs, cardWidth);
 	const handlers = useRef({ onOpen, onAdd });
 	handlers.current = { onOpen, onAdd };
 	const stable = useMemo(() => ({ open: (item: SeasonItem) => handlers.current.onOpen(item), add: (item: SeasonItem) => handlers.current.onAdd(item) }), []);
@@ -81,7 +80,7 @@ export function SeasonVirtualGrid({
 				return SEASON_HEADER_HEIGHT;
 			}
 			// guide rows are bordered list rows; only card grids need room before the next header
-			return SEASON_ROW_HEIGHT[viewAs] + (item?.last && viewAs !== "guide" ? SEASON_GROUP_END : 0);
+			return rowHeight + (item?.last && viewAs !== "guide" ? SEASON_GROUP_END : 0);
 		},
 		overscan: 2,
 		getItemKey: (index) => items[index]?.key ?? index,
@@ -92,6 +91,11 @@ export function SeasonVirtualGrid({
 			return [...next].sort((a, b) => a - b);
 		},
 	});
+	// row heights follow the card width; drop the cached sizes when it changes
+	// biome-ignore lint/correctness/useExhaustiveDependencies: rowHeight is the trigger, estimateSize reads it
+	useEffect(() => {
+		virtualizer.measure();
+	}, [virtualizer, rowHeight]);
 	const virtualItems = virtualizer.getVirtualItems();
 	const activeSticky = activeStickyRef.current;
 	return (
@@ -116,9 +120,13 @@ export function SeasonVirtualGrid({
 						) : (
 							<ul
 								className={seasonGridClass(viewAs)}
-								style={{
-									gridTemplateColumns: viewAs === "images" || viewAs === "tiles" ? `repeat(${columns}, ${SEASON_CARD_WIDTH[viewAs]}px)` : `repeat(${columns}, minmax(0, 1fr))`,
-								}}>
+								style={
+									{
+										gridTemplateColumns: viewAs === "guide" ? `repeat(${columns}, minmax(0, 1fr))` : `repeat(${columns}, ${cardWidth}px)`,
+										"--season-poster": `${seasonTilePosterWidth(cardWidth)}px`,
+										"--season-tile": `${seasonTileHeight(cardWidth)}px`,
+									} as CSSProperties
+								}>
 								{item.items.map((card) => (
 									<li key={card.id}>
 										{isAltView(viewAs) ? (

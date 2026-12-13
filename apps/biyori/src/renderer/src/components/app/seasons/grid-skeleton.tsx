@@ -12,7 +12,7 @@ export function SeasonGridSkeleton({ viewAs }: { viewAs: SeasonViewAs }) {
 	}
 	if (viewAs === "images") {
 		return (
-			<ul className='grid grid-cols-[repeat(auto-fill,160px)] gap-3 p-4'>
+			<ul className='grid grid-cols-[repeat(auto-fill,minmax(160px,1fr))] gap-3 p-4'>
 				{["i0", "i1", "i2", "i3", "i4", "i5", "i6", "i7", "i8", "i9", "i10", "i11"].map((id) => (
 					<li key={id}>
 						<Skeleton className='aspect-2/3 w-full rounded-md' />
@@ -22,7 +22,7 @@ export function SeasonGridSkeleton({ viewAs }: { viewAs: SeasonViewAs }) {
 		);
 	}
 	return (
-		<ul className='grid grid-cols-[repeat(auto-fill,416px)] gap-3 p-3'>
+		<ul className='grid grid-cols-[repeat(auto-fill,minmax(416px,1fr))] gap-3 p-3'>
 			{["t0", "t1", "t2", "t3", "t4", "t5"].map((id) => (
 				<li key={id}>
 					<Skeleton className='h-44 w-full rounded-md' />

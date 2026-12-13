@@ -324,14 +324,38 @@ export function matchesSeasonFacet(item: { id: number; status: string }, facet: 
 /** Fixed card widths (px) so cards keep their size on resize; guide is a single column. */
 export const SEASON_CARD_WIDTH = { images: 160, tiles: 416 } as const;
 export const SEASON_GRID_GAP = 12;
-/** Fixed virtual row heights (rows are clipped to these): row top padding (pt-3) + card; guide = 64px row + 1px border. */
-export const SEASON_ROW_HEIGHT = { images: 12 + 240, tiles: 12 + 170, guide: 65 } as const;
 export const SEASON_HEADER_HEIGHT = 40;
 /** Extra room under a group's last row, so it doesn't touch the next header. */
 export const SEASON_GROUP_END = 16;
 
 export function seasonGridPadding(viewAs: SeasonViewAs): number {
 	return viewAs === "images" ? 16 : 12;
+}
+
+/** Card width once a row's leftover space is shared out: the column count comes from the minimum width, then cards stretch. */
+export function seasonCardWidth(viewAs: SeasonViewAs, width: number, columns: number): number {
+	if (viewAs === "guide") {
+		return width;
+	}
+	return Math.max(SEASON_CARD_WIDTH[viewAs], Math.floor((width - seasonGridPadding(viewAs) * 2 - SEASON_GRID_GAP * (columns - 1)) / columns));
+}
+
+/** A wider tile grows its poster a little (96 px at 416, at most 120); the rest of the width goes to the text. */
+export function seasonTilePosterWidth(cardWidth: number): number {
+	return Math.min(120, Math.max(96, Math.round(96 + (cardWidth - SEASON_CARD_WIDTH.tiles) / 8)));
+}
+
+/** Tile height: 2:3 poster + 24 px padding + 2 px border (170 at the minimum width). */
+export function seasonTileHeight(cardWidth: number): number {
+	return Math.round(seasonTilePosterWidth(cardWidth) * 1.5) + 26;
+}
+
+/** Fixed virtual row heights (rows are clipped to these): row top padding (pt-3) + card; guide = 64px row + 1px border. */
+export function seasonRowHeight(viewAs: SeasonViewAs, cardWidth: number): number {
+	if (viewAs === "guide") {
+		return 65;
+	}
+	return 12 + (viewAs === "images" ? Math.ceil(cardWidth * 1.5) : seasonTileHeight(cardWidth));
 }
 
 export function seasonGridColumns(viewAs: SeasonViewAs, width: number): number {

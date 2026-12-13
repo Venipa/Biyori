@@ -72,7 +72,7 @@ function SeasonCardImpl(props: SeasonCardProps) {
 				className={
 					viewAs === "images"
 						? "group relative aspect-2/3 w-full cursor-pointer overflow-hidden rounded-lg bg-muted text-left outline-none ring-1 ring-foreground/10 transition-shadow duration-150 hover:ring-foreground/25 focus-visible:ring-2 focus-visible:ring-ring"
-						: "group relative flex h-[170px] w-full cursor-pointer gap-3 overflow-hidden rounded-lg border bg-card p-3 text-left transition-colors duration-150 hover:bg-muted/40"
+						: "group relative flex h-[var(--season-tile,170px)] w-full cursor-pointer gap-3 overflow-hidden rounded-lg border bg-card p-3 text-left transition-colors duration-150 hover:bg-muted/40"
 				}
 				onClick={onOpen}>
 				{viewAs === "images" ? (
@@ -103,7 +103,7 @@ function SeasonCardImpl(props: SeasonCardProps) {
 								/>
 							</>
 						) : null}
-						<div className='relative z-10 aspect-2/3 w-24 shrink-0 self-start overflow-hidden rounded-md bg-muted'>
+						<div className='relative z-10 aspect-2/3 w-[var(--season-poster,96px)] shrink-0 self-start overflow-hidden rounded-md bg-muted'>
 							<AnimeCover id={item.id} coverUrl={item.coverUrl || undefined} alt='' className='size-full' lazy />
 							<div className='absolute inset-x-0 bottom-1.5 flex justify-center px-1'>
 								{inList ? (
@@ -126,7 +126,7 @@ function SeasonCardImpl(props: SeasonCardProps) {
 								)}
 							</div>
 						</div>
-						<span aria-hidden className={cn("relative z-10 h-36 w-[3px] shrink-0 self-start rounded-full", airing)} />
+						<span aria-hidden className={cn("relative z-10 h-[calc(var(--season-poster,96px)*1.5)] w-[3px] shrink-0 self-start rounded-full", airing)} />
 						<div className='relative z-10 flex h-full min-w-0 flex-1 flex-col gap-1.5'>
 							<span className='line-clamp-2 shrink-0 text-sm font-semibold' title={item.title}>
 								{item.title}
