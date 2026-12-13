@@ -1,3 +1,4 @@
+import { logger } from "@biyori/logger";
 import { type RelationRule, redirectIfOutOfRange } from "@biyori/recognition";
 import { eq } from "drizzle-orm";
 import type { DatabaseClient } from "../db";
@@ -107,14 +108,16 @@ export async function refreshRelations(db: DatabaseClient, column: number): Prom
 		loadedAt = Date.now();
 		loadedColumn = column;
 	};
-	const cached = await db.select().from(relationsCache).where(eq(relationsCache.id, CACHE_ID)).limit(1);
-	const cachedAt = cached[0] ? new Date(cached[0].fetchedAt).getTime() : 0;
-	if (cached[0] && Date.now() - cachedAt < REFRESH_MS) {
-		load(cached[0].body);
-		return;
-	}
+	let cached: (typeof relationsCache.$inferSelect)[] = [];
 	try {
-		const response = await trackedFetch(RELATIONS_URL);
+		cached = await db.select().from(relationsCache).where(eq(relationsCache.id, CACHE_ID)).limit(1);
+		const cachedAt = cached[0] ? new Date(cached[0].fetchedAt).getTime() : 0;
+		if (cached[0] && Date.now() - cachedAt < REFRESH_MS) {
+			load(cached[0].body);
+			return;
+		}
+		// a hung request (captive portal, dropped connection) must not hold up tracker start
+		const response = await trackedFetch(RELATIONS_URL, { signal: AbortSignal.timeout(15_000) });
 		const body = response.ok ? await response.text() : "";
 		// an error or captive-portal page parses to no rules: keep the last good copy instead of caching it
 		if (parseRelations(body, column).length === 0) {
@@ -138,7 +141,8 @@ export async function refreshRelations(db: DatabaseClient, column: number): Prom
 					fetchedAt: new Date().toISOString(),
 				},
 			});
-	} catch {
+	} catch (error) {
+		logger.warn("relations refresh failed", error);
 		if (cached[0]) {
 			load(cached[0].body);
 		}
