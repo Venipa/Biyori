@@ -11,6 +11,10 @@ export function setNowPlayingForHttp(next: NowPlayingSnapshot): void {
 	snapshot = next;
 }
 
+export function isLocalHost(host: string | undefined, port: number): boolean {
+	return host === `127.0.0.1:${port}` || host === `localhost:${port}`;
+}
+
 export function restartHttpServer(settings: AppSettings): void {
 	if (server && settings.enableHttp && boundPort === settings.httpPort) {
 		return;
@@ -23,7 +27,14 @@ export function restartHttpServer(settings: AppSettings): void {
 	if (!settings.enableHttp) {
 		return;
 	}
-	const next = createServer((_req, res) => {
+	const port = settings.httpPort;
+	const next = createServer((req, res) => {
+		// DNS rebinding: a web page reaching 127.0.0.1 under its own host name is refused
+		if (!isLocalHost(req.headers.host, port)) {
+			res.statusCode = 403;
+			res.end();
+			return;
+		}
 		res.setHeader("content-type", "application/json");
 		const match = snapshot?.match && !snapshot.match.private ? snapshot.match : null;
 		res.end(
