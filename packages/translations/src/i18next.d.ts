@@ -1354,6 +1354,7 @@ declare module "i18next" {
 					update: string;
 				};
 				anime: {
+					bookLoadFailed: string;
 					currentlyAiring: string;
 					finishedAiring: string;
 					finished: string;

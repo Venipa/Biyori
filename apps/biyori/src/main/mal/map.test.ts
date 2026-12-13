@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { listStatusSchema } from "../../shared/list";
-import { malAnimeNodeSchema, malListEntryRow, malPatchForm, mapMalStatus, toMalAnimeRow, toMalCard, toMalStatus } from "./map";
+import { malAnimeNodeSchema, malListEntryRow, malMangaNodeSchema, malPatchForm, mapMalStatus, toMalAnimeRow, toMalBook, toMalCard, toMalRelated, toMalStatus } from "./map";
 
 describe("mal map", () => {
 	test("status round-trips for every local status", () => {
@@ -106,5 +106,23 @@ describe("malPatchForm", () => {
 		expect(form.start_date).toBe("2024-03-01");
 		expect(form).not.toHaveProperty("finish_date");
 		expect(form.status).toBe("completed");
+	});
+});
+
+describe("toMalBook", () => {
+	test("maps a light novel and lists related manga as books", () => {
+		const node = malMangaNodeSchema.parse({
+			id: 21479,
+			title: "Sword Art Online",
+			media_type: "light_novel",
+			status: "currently_publishing",
+			num_volumes: 28,
+			start_date: "2009-04-10",
+			related_manga: [{ node: { id: 2, title: "SAO: Progressive" }, relation_type: "side_story" }],
+		});
+		const book = toMalBook(node, "Romaji");
+		expect(book.row).toMatchObject({ id: 21479, type: "Novel", airingStatus: "Publishing", season: "2009" });
+		expect(book.volumes).toBe(28);
+		expect(toMalRelated(node)[0]).toMatchObject({ id: 2, mediaType: "MANGA", relationType: "SIDE_STORY" });
 	});
 });

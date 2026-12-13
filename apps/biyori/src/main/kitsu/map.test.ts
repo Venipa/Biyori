@@ -12,6 +12,7 @@ import {
 	parseKitsuEntry,
 	toKitsuAnime,
 	toKitsuAnimeRow,
+	toKitsuBook,
 	toKitsuCard,
 	toKitsuDate,
 	toKitsuRelated,
@@ -290,5 +291,32 @@ describe("kitsu library entry", () => {
 			remoteEntryId: 18344699,
 			lastUpdated: "2017-09-15T16:07:56.861Z",
 		});
+	});
+});
+
+describe("toKitsuBook", () => {
+	test("maps a manga with its chapters, status and related anime", () => {
+		const resource = {
+			id: "7344",
+			type: "manga",
+			attributes: {
+				canonicalTitle: "Ahiru no Sora",
+				titles: { en_jp: "Ahiru no Sora" },
+				subtype: "manga",
+				status: "finished",
+				chapterCount: 600,
+				volumeCount: 50,
+				startDate: "2004-01-05",
+			},
+			relationships: { mediaRelationships: { data: [{ type: "mediaRelationships", id: "1" }] } },
+		};
+		const included = [
+			{ id: "1", type: "mediaRelationships", attributes: { role: "adaptation" }, relationships: { destination: { data: { type: "anime", id: "41399" } } } },
+			{ id: "41399", type: "anime", attributes: { canonicalTitle: "Ahiru no Sora", subtype: "TV", episodeCount: 50 } },
+		];
+		const book = toKitsuBook(resource, included, "Romaji");
+		expect(book.row).toMatchObject({ id: 7344, title: "Ahiru no Sora", type: "Manga", airingStatus: "Finished", season: "2004" });
+		expect(book.chapters).toBe(600);
+		expect(book.related[0]).toMatchObject({ id: 41399, mediaType: "ANIME", relationType: "ADAPTATION" });
 	});
 });

@@ -7,7 +7,7 @@ import type { RelatedMedia } from "../../lib/schemas/related-media";
 import type { ListStatus } from "../../shared/list";
 import { isAdultMedia, pickTitle } from "../anilist/map";
 import type { AnimeInsert, ListEntryInsert } from "../db/types";
-import type { EntryPatch } from "../providers/types";
+import type { BookResult, EntryPatch } from "../providers/types";
 
 export const malListStatusSchema = z.object({
 	status: z.enum(["watching", "completed", "on_hold", "dropped", "plan_to_watch"]).nullable().optional(),
@@ -143,9 +143,18 @@ export const malAnimeNodeSchema = z.object({
 		.nullable()
 		.optional(),
 	related_anime: z.array(malRelatedSchema).nullable().optional(),
+	related_manga: z.array(malRelatedSchema).nullable().optional(),
 });
 
 export type MalAnimeNode = z.infer<typeof malAnimeNodeSchema>;
+
+export const malMangaNodeSchema = malAnimeNodeSchema.extend({ num_chapters: z.number().nullable().optional(), num_volumes: z.number().nullable().optional() });
+
+export type MalMangaNode = z.infer<typeof malMangaNodeSchema>;
+
+/** Every field the book page uses. */
+export const MAL_MANGA_FIELDS =
+	"id,title,main_picture,alternative_titles,start_date,end_date,synopsis,mean,rank,popularity,num_list_users,nsfw,media_type,status,genres,num_chapters,num_volumes,related_anime,related_manga";
 
 /** Every field the unified anime row and discover cards use. */
 export const MAL_ANIME_FIELDS =
@@ -264,9 +273,11 @@ export function toMalCard(node: MalAnimeNode): AnilistMediaCardCached {
 }
 
 export function toMalRelated(node: MalAnimeNode): RelatedMedia[] {
-	return (node.related_anime ?? []).map((item) => ({
+	const anime = (node.related_anime ?? []).map((item) => ({ item, mediaType: "ANIME" as const }));
+	const manga = (node.related_manga ?? []).map((item) => ({ item, mediaType: "MANGA" as const }));
+	return [...anime, ...manga].map(({ item, mediaType }) => ({
 		id: item.node.id,
-		mediaType: "ANIME" as const,
+		mediaType,
 		relationType: item.relation_type.toUpperCase(),
 		title: item.node.title,
 		coverUrl: item.node.main_picture?.large ?? item.node.main_picture?.medium ?? "",
@@ -274,4 +285,68 @@ export function toMalRelated(node: MalAnimeNode): RelatedMedia[] {
 		episodes: 0,
 		chapters: null,
 	}));
+}
+
+function mapMalBookFormat(mediaType: string | null | undefined): string {
+	switch (mediaType) {
+		case "novel":
+		case "light_novel":
+			return "Novel";
+		case "one_shot":
+			return "One shot";
+		case "manhwa":
+			return "Manhwa";
+		case "manhua":
+			return "Manhua";
+		default:
+			return "Manga";
+	}
+}
+
+function mapMalPublishing(status: string | null | undefined): string {
+	switch (status) {
+		case "currently_publishing":
+			return "Publishing";
+		case "finished":
+			return "Finished";
+		case "on_hiatus":
+			return "Hiatus";
+		case "discontinued":
+			return "Cancelled";
+		default:
+			return "Not yet released";
+	}
+}
+
+/** A MAL manga node in the book page's row shape. */
+export function toMalBook(node: MalMangaNode, titleLanguage: TitleLanguage): BookResult {
+	const titles = malTitles(node);
+	const genres = (node.genres ?? []).map((genre) => genre.name);
+	return {
+		row: {
+			id: node.id,
+			title: pickTitle(titles, titleLanguage),
+			titles: stringifyMediaTitles(titles, node.alternative_titles?.synonyms ?? []),
+			type: mapMalBookFormat(node.media_type),
+			episodes: 0,
+			averageScore: Math.round((node.mean ?? 0) * 10),
+			popularity: node.num_list_users ?? 0,
+			isAdult: isAdultMedia(node.nsfw === "black", genres) ? 1 : 0,
+			ratedRank: node.rank ?? null,
+			popularRank: node.popularity ?? null,
+			season: node.start_date?.slice(0, 4) ?? "",
+			airingStatus: mapMalPublishing(node.status),
+			genres: JSON.stringify(genres),
+			tags: "[]",
+			producers: "[]",
+			synopsis: node.synopsis ?? "",
+			startDate: node.start_date ?? null,
+			endDate: node.end_date ?? null,
+			coverUrl: node.main_picture?.large ?? node.main_picture?.medium ?? "",
+			bannerUrl: "",
+		},
+		related: toMalRelated(node),
+		chapters: node.num_chapters ?? 0,
+		volumes: node.num_volumes ?? 0,
+	};
 }

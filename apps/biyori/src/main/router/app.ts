@@ -15,8 +15,7 @@ import { parseHistoryChanges } from "../../lib/schemas/history-changes";
 import { parseRelatedMedia, type RelatedMedia } from "../../lib/schemas/related-media";
 import { listStatusSchema } from "../../shared/list";
 import { completeActivity, dismissActivity, getActivitySnapshot, subscribeActivity } from "../activity";
-import { type BookMedia, loadBookMedia } from "../anilist/book";
-import { displayTitleFromRow, toAnimeRow, toRelatedMedia } from "../anilist/map";
+import { displayTitleFromRow } from "../anilist/map";
 import { clearCacheKinds, loadCacheSummary } from "../cache";
 import type { SelectDatabase } from "../db";
 import { openServiceDatabaseReadonly } from "../db";
@@ -25,6 +24,7 @@ import type { Anime } from "../db/types";
 import { activeService, serviceDatabasePath } from "../lib/app-paths";
 import { getAppNotice, subscribeAppNotice } from "../notice";
 import { activeProvider } from "../providers";
+import type { BookResult } from "../providers/types";
 import { loadAppSettings, loadSettingsFormValues, patchAppSettings, patchSettingsForm, subscribeFilters, subscribeSettings } from "../settings";
 import { startupSnapshot, subscribeStartup } from "../startup-status";
 import { loadStatistics } from "../statistics";
@@ -98,10 +98,7 @@ type AnimeDetail = Omit<Anime, "durationMinutes" | "genres" | "tags" | "producer
 };
 
 /** A manga or novel in the title page's shape: read-only, so every list field is empty. */
-function toBookDetail(media: BookMedia): AnimeDetail & { chapters: number; volumes: number } {
-	const language = loadAppSettings().titleLanguage;
-	const row = toAnimeRow(media, language);
-	const airingStatus = media.status === "RELEASING" ? "Publishing" : media.status === "FINISHED" ? "Finished" : row.airingStatus;
+function toBookDetail({ row, related, chapters, volumes }: BookResult): AnimeDetail & { chapters: number; volumes: number } {
 	return {
 		id: row.id,
 		title: row.title,
@@ -115,11 +112,11 @@ function toBookDetail(media: BookMedia): AnimeDetail & { chapters: number; volum
 		ratedRank: row.ratedRank ?? null,
 		popularRank: row.popularRank ?? null,
 		// books have no season: the start year stands in
-		season: media.startDate?.year ? String(media.startDate.year) : "",
-		airingStatus,
+		season: row.season,
+		airingStatus: row.airingStatus,
 		genres: parseJsonArray(row.genres ?? "[]"),
 		tags: parseJsonArray(row.tags ?? "[]"),
-		producers: [],
+		producers: parseJsonArray(row.producers ?? "[]"),
 		synopsis: row.synopsis ?? "",
 		folder: "",
 		fansub: "",
@@ -127,11 +124,11 @@ function toBookDetail(media: BookMedia): AnimeDetail & { chapters: number; volum
 		nextAiringAt: null,
 		broadcast: "",
 		startDate: row.startDate ?? null,
-		endDate: row.endDate,
+		endDate: row.endDate ?? null,
 		coverUrl: row.coverUrl ?? "",
 		bannerUrl: row.bannerUrl ?? "",
 		staleAt: null,
-		related: toRelatedMedia(media, language),
+		related,
 		episodesWatched: 0,
 		score: null,
 		status: null,
@@ -144,8 +141,8 @@ function toBookDetail(media: BookMedia): AnimeDetail & { chapters: number; volum
 		dateStarted: null,
 		dateCompleted: null,
 		onList: false,
-		chapters: media.chapters ?? 0,
-		volumes: media.volumes ?? 0,
+		chapters,
+		volumes,
 	};
 }
 
@@ -403,7 +400,7 @@ export const appRouter = trpc.router({
 		/** manga / novel page (read-only): fetched on demand, cached apart from the anime tables */
 		bookById: trpc.procedure.input(z.object({ id: z.number().int() })).query(async ({ ctx, input, signal }) => {
 			try {
-				return toBookDetail(await loadBookMedia(ctx.db, input.id, signal));
+				return toBookDetail(await activeProvider().bookById(ctx.db, input.id, signal));
 			} catch (error) {
 				throw new TRPCError({ code: "BAD_REQUEST", message: error instanceof Error ? error.message : t("main.anilist.couldNotCache") });
 			}

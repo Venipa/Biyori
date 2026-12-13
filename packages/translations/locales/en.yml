@@ -1272,6 +1272,7 @@ confirm:
   skip: Skip
   update: Update
 anime:
+  bookLoadFailed: Couldn't load this title
   currentlyAiring: Currently airing
   finishedAiring: Finished airing
   finished: Finished

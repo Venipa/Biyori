@@ -94,7 +94,8 @@ export function AnimeTitlePage({
 	anime: AnimeDetail | null;
 	/** a manga or novel: read-only, only the overview and related */
 	book?: BookCounts;
-	ensureError?: string;
+	/** a string shows as an error line; a node (a rich hint) shows as is */
+	ensureError?: React.ReactNode;
 	infoTab?: AnimeInfoTab;
 	onNavigate?: (id: number) => void;
 	onBackTo?: (index: number) => void;
@@ -165,7 +166,7 @@ export function AnimeTitlePage({
 			) : (
 				<div className='flex flex-col items-start gap-3 p-6'>
 					<AnimeInfoBackHistory history={history} onBackTo={(index) => onBackTo?.(index)} onClose={onClose} />
-					{ensureError ? <p className='text-sm text-destructive'>{ensureError}</p> : <Spinner size='sm' />}
+					{typeof ensureError === "string" ? <p className='text-sm text-destructive'>{ensureError}</p> : (ensureError ?? <Spinner size='sm' />)}
 				</div>
 			)}
 		</div>

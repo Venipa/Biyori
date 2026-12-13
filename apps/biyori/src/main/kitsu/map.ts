@@ -8,7 +8,7 @@ import type { AnilistSeasonName } from "../../lib/schemas/seasons";
 import type { ListStatus } from "../../shared/list";
 import { isAdultMedia, pickTitle } from "../anilist/map";
 import type { AnimeInsert, ListEntryInsert } from "../db/types";
-import type { EntryPatch } from "../providers/types";
+import type { BookResult, EntryPatch } from "../providers/types";
 
 /** Every anime attribute the unified anime row and discover cards use. */
 export const KITSU_ANIME_FIELDS =
@@ -79,6 +79,13 @@ const animeAttributesSchema = z.object({
 });
 
 export type KitsuAnime = z.infer<typeof animeAttributesSchema> & { id: number; genres: string[] };
+
+/** Manga attributes share the anime names (titles, images, ranks); counts are chapters and volumes. */
+const mangaAttributesSchema = animeAttributesSchema.extend({ chapterCount: z.number().nullish(), volumeCount: z.number().nullish() });
+
+/** Every manga attribute the book page uses; also asked for related manga so their covers show. */
+export const KITSU_MANGA_FIELDS =
+	"canonicalTitle,titles,abbreviatedTitles,description,synopsis,averageRating,userCount,popularityRank,ratingRank,startDate,endDate,ageRating,subtype,status,posterImage,coverImage,chapterCount,volumeCount";
 
 const entryAttributesSchema = z.object({
 	status: z.enum(["current", "planned", "completed", "on_hold", "dropped"]).nullish(),
@@ -371,7 +378,7 @@ export function toKitsuRelated(resource: KitsuResource, included: KitsuResource[
 			return [];
 		}
 		const destination = findIncluded(included, target);
-		const attributes = animeAttributesSchema.safeParse(destination?.attributes ?? {});
+		const attributes = mangaAttributesSchema.safeParse(destination?.attributes ?? {});
 		const media = attributes.success ? attributes.data : {};
 		return [
 			{
@@ -380,10 +387,69 @@ export function toKitsuRelated(resource: KitsuResource, included: KitsuResource[
 				relationType: RELATION_TYPE[role] ?? role.toUpperCase(),
 				title: media.canonicalTitle ?? "",
 				coverUrl: media.posterImage?.large ?? media.posterImage?.medium ?? "",
-				format: target.type === "anime" ? mapKitsuFormat(media.subtype) : "",
+				format: target.type === "anime" ? mapKitsuFormat(media.subtype) : mapKitsuBookFormat(media.subtype),
 				episodes: media.episodeCount ?? 0,
-				chapters: null,
+				chapters: media.chapterCount ?? null,
 			},
 		];
 	});
+}
+
+function mapKitsuBookFormat(subtype: string | null | undefined): string {
+	switch (subtype) {
+		case "novel":
+			return "Novel";
+		case "oneshot":
+			return "One shot";
+		case "manhwa":
+			return "Manhwa";
+		case "manhua":
+			return "Manhua";
+		default:
+			return "Manga";
+	}
+}
+
+function mapKitsuPublishing(status: string | null | undefined): string {
+	switch (status) {
+		case "current":
+			return "Publishing";
+		case "finished":
+			return "Finished";
+		default:
+			return "Not yet released";
+	}
+}
+
+/** A Kitsu manga document (with side-loaded categories and relations) in the book page's row shape. */
+export function toKitsuBook(resource: KitsuResource, included: KitsuResource[] | undefined, titleLanguage: TitleLanguage): BookResult {
+	const manga = { ...mangaAttributesSchema.parse(resource.attributes ?? {}), id: Number(resource.id), genres: toKitsuAnime(resource, included).genres };
+	const titles = kitsuTitles(manga);
+	return {
+		row: {
+			id: manga.id,
+			title: pickTitle(titles, titleLanguage),
+			titles: stringifyMediaTitles(titles, manga.abbreviatedTitles ?? []),
+			type: mapKitsuBookFormat(manga.subtype),
+			episodes: 0,
+			averageScore: averageScore(manga),
+			popularity: manga.userCount ?? 0,
+			isAdult: isAdult(manga) ? 1 : 0,
+			ratedRank: manga.ratingRank ?? null,
+			popularRank: manga.popularityRank ?? null,
+			season: manga.startDate?.slice(0, 4) ?? "",
+			airingStatus: mapKitsuPublishing(manga.status),
+			genres: JSON.stringify(manga.genres),
+			tags: "[]",
+			producers: "[]",
+			synopsis: manga.description ?? manga.synopsis ?? "",
+			startDate: manga.startDate ?? null,
+			endDate: manga.endDate ?? null,
+			coverUrl: posterUrl(manga),
+			bannerUrl: bannerUrl(manga),
+		},
+		related: toKitsuRelated(resource, included),
+		chapters: manga.chapterCount ?? 0,
+		volumes: manga.volumeCount ?? 0,
+	};
 }

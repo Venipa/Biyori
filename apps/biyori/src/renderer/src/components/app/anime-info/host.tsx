@@ -1,8 +1,13 @@
 import { useTranslation } from "@biyori/translations/react";
 import { useRouterState } from "@tanstack/react-router";
+import { BookOpenIcon, ExternalLinkIcon, RotateCwIcon } from "lucide-react";
 import { useEffect, useRef } from "react";
+import { desktopRpc } from "@/desktop-rpc";
 import { parseAnimeInfoId } from "@/lib/schemas/anime-info-search";
 import { AnimeTitlePage } from "@/mainview/components/app/anime-info/title-page";
+import { serviceLabel, serviceMangaUrl, useActiveService } from "@/mainview/components/app/shell/account-avatar";
+import { Button } from "@/mainview/components/ui/button";
+import { Spinner } from "@/mainview/components/ui/spinner";
 import { selectAnimeInfoDialog, shouldHydrateAnimeInfoUrl } from "@/mainview/lib/anime-info-dialog-state";
 import { clearAnimeInfoFromHistory, useAnimeInfoNav, useAnimeInfoOpen } from "@/mainview/lib/anime-info-nav";
 import { savedAnimeInfo } from "@/mainview/lib/anime-info-stack";
@@ -30,7 +35,8 @@ export function AppAnimeTitlePage() {
 	const infoTab = fromStore?.infoTab ?? fromUrlTab ?? "main";
 	const book = fromStore?.mediaType === "MANGA";
 	const byIdQuery = trpc.anime.byId.useQuery({ id: id ?? 0 }, { enabled: id != null && !book, staleTime: 30_000 });
-	const bookQuery = trpc.anime.bookById.useQuery({ id: id ?? 0 }, { enabled: id != null && book, staleTime: 30_000 });
+	const service = useActiveService();
+	const bookQuery = trpc.anime.bookById.useQuery({ id: id ?? 0 }, { enabled: id != null && book, staleTime: 30_000, retry: false });
 	const ensureAnime = trpc.anime.ensure.useMutation({
 		onSuccess: (detail) => {
 			utils.anime.byId.setData({ id: detail.id }, detail);
@@ -133,7 +139,18 @@ export function AppAnimeTitlePage() {
 			<AnimeTitlePage
 				anime={data}
 				book={data ? { chapters: data.chapters, volumes: data.volumes } : undefined}
-				ensureError={bookQuery.error?.message}
+				ensureError={
+					bookQuery.error ? (
+						<BookHint
+							title={t("anime.bookLoadFailed")}
+							description={bookQuery.error.message}
+							url={serviceMangaUrl(service, id)}
+							urlLabel={t("anime.openOnService", { service: serviceLabel(service) })}
+							onRetry={() => void bookQuery.refetch()}
+							retrying={bookQuery.isFetching}
+						/>
+					) : undefined
+				}
 				infoTab='main'
 				onBackTo={nav.backTo}
 				onClose={closePage}
@@ -154,5 +171,44 @@ export function AppAnimeTitlePage() {
 			onClose={closePage}
 			history={fromStore?.history}
 		/>
+	);
+}
+
+function BookHint({
+	title,
+	description,
+	url,
+	urlLabel,
+	onRetry,
+	retrying,
+}: {
+	title: string;
+	description: string;
+	url: string;
+	urlLabel: string;
+	onRetry?: () => void;
+	retrying?: boolean;
+}) {
+	const { t } = useTranslation();
+	return (
+		<div role='status' className='flex max-w-md items-start gap-3 rounded-lg border bg-card p-4'>
+			<BookOpenIcon className='mt-0.5 size-5 shrink-0 text-muted-foreground' aria-hidden />
+			<div className='flex min-w-0 flex-col gap-1'>
+				<p className='text-sm font-medium'>{title}</p>
+				<p className='text-sm text-muted-foreground'>{description}</p>
+				<div className='mt-2 flex flex-wrap gap-2'>
+					{onRetry ? (
+						<Button type='button' size='sm' disabled={retrying} onClick={onRetry}>
+							{retrying ? <Spinner size='sm' /> : <RotateCwIcon data-icon='inline-start' />}
+							{t("common.retry")}
+						</Button>
+					) : null}
+					<Button type='button' size='sm' variant={onRetry ? "outline" : "default"} onClick={() => void desktopRpc.request.openExternal({ url })}>
+						{urlLabel}
+						<ExternalLinkIcon data-icon='inline-end' />
+					</Button>
+				</div>
+			</div>
+		</div>
 	);
 }

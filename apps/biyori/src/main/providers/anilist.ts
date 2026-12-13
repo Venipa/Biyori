@@ -1,3 +1,4 @@
+import { loadAnilistBook } from "../anilist/book";
 import { toAnilistStatus, toFuzzyDateInput, toListEntryRow } from "../anilist/map";
 import { readAnilistAuth, writeAnilistAuth } from "../anilist/store";
 import {
@@ -69,6 +70,9 @@ export const anilistProvider: ListProvider = {
 	},
 	search(query, page) {
 		return searchAniListMedia({ token: liveAuth()?.accessToken, query, page, titleLanguage: loadAppSettings().titleLanguage });
+	},
+	bookById(db, id, signal) {
+		return loadAnilistBook(db, id, loadAppSettings().titleLanguage, signal);
 	},
 	seasonItems(season, seasonYear, signal) {
 		return fetchAniListSeasonItems({ token: liveAuth()?.accessToken, season, seasonYear, signal });

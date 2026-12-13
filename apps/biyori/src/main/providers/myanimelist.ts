@@ -7,14 +7,17 @@ import { anime, listEntry } from "../db/schema";
 import { MalApiError, malRequest } from "../mal/client";
 import {
 	MAL_ANIME_FIELDS,
+	MAL_MANGA_FIELDS,
 	type MalAnimeNode,
 	malAnimeNodeSchema,
 	malListEntryRow,
 	malListPageSchema,
 	malListStatusSchema,
+	malMangaNodeSchema,
 	malPatchForm,
 	malUserSchema,
 	toMalAnimeRow,
+	toMalBook,
 	toMalCard,
 	toMalRelated,
 	toMalStatus,
@@ -22,6 +25,7 @@ import {
 import { readMalAuth, withMalToken, writeMalAuth } from "../mal/store";
 import { loadAppSettings } from "../settings";
 import { insertRelatedStubs, upsertAnimeRow } from "./anime-rows";
+import { cachedBookBody } from "./book-cache";
 import type { ListProvider } from "./types";
 
 const LIST_FIELDS = `${MAL_ANIME_FIELDS},list_status{status,score,num_episodes_watched,is_rewatching,start_date,finish_date,num_times_rewatched,comments,updated_at}`;
@@ -102,11 +106,20 @@ export const myAnimeListProvider: ListProvider = {
 		if (existing && parseStoredTitles(existing.titles) && !isAnimeStale(existing.staleAt)) {
 			return { id };
 		}
-		const node = malAnimeNodeSchema.parse(await get(`/anime/${id}?fields=${MAL_ANIME_FIELDS},related_anime`, signal));
+		const node = malAnimeNodeSchema.parse(await get(`/anime/${id}?fields=${MAL_ANIME_FIELDS},related_anime,related_manga`, signal));
 		const related = toMalRelated(node);
 		upsertAnimeRow(db, { ...toMalAnimeRow(node, loadAppSettings().titleLanguage), related: JSON.stringify(related), staleAt: new Date().toISOString() });
 		insertRelatedStubs(db, related);
 		return { id };
+	},
+	async bookById(db, id, signal) {
+		const body = await cachedBookBody(
+			db,
+			`mal-manga:${id}`,
+			() => get(`/manga/${id}?fields=${MAL_MANGA_FIELDS}`, signal),
+			(value) => malMangaNodeSchema.safeParse(value).success,
+		);
+		return toMalBook(malMangaNodeSchema.parse(body), loadAppSettings().titleLanguage);
 	},
 	async search(query, page) {
 		const { titleLanguage } = loadAppSettings();

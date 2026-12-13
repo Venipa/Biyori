@@ -11,6 +11,7 @@ import {
 	docList,
 	KITSU_ANIME_FIELDS,
 	KITSU_ENTRY_FIELDS,
+	KITSU_MANGA_FIELDS,
 	KITSU_SELF_PATH,
 	type KitsuDoc,
 	kitsuDocSchema,
@@ -20,6 +21,7 @@ import {
 	parseKitsuEntry,
 	toKitsuAnime,
 	toKitsuAnimeRow,
+	toKitsuBook,
 	toKitsuCard,
 	toKitsuRelated,
 	toKitsuStatus,
@@ -28,12 +30,14 @@ import {
 import { readKitsuAuth, withKitsuToken, writeKitsuAuth } from "../kitsu/store";
 import { loadAppSettings } from "../settings";
 import { insertRelatedStubs, upsertAnimeRow } from "./anime-rows";
+import { cachedBookBody } from "./book-cache";
 import type { ListProvider } from "./types";
 
 const PAGE_LIMIT = 20;
 const LIST_LIMIT = 500;
 const ANIME_FIELDS = `fields[anime]=${KITSU_ANIME_FIELDS}`;
-const DETAIL_QUERY = `fields[anime]=${KITSU_ANIME_FIELDS},categories,mediaRelationships&include=categories,mediaRelationships.destination&fields[categories]=title&fields[mediaRelationships]=role,destination&fields[manga]=canonicalTitle,posterImage`;
+const DETAIL_QUERY = `fields[anime]=${KITSU_ANIME_FIELDS},categories,mediaRelationships&include=categories,mediaRelationships.destination&fields[categories]=title&fields[mediaRelationships]=role,destination&fields[manga]=canonicalTitle,posterImage,subtype,chapterCount`;
+const BOOK_QUERY = `fields[manga]=${KITSU_MANGA_FIELDS},categories,mediaRelationships&include=categories,mediaRelationships.destination&fields[categories]=title&fields[mediaRelationships]=role,destination&fields[anime]=canonicalTitle,posterImage,subtype,episodeCount`;
 
 type EntryAttributes = Partial<ReturnType<typeof kitsuEntryAttributes>>;
 
@@ -210,6 +214,20 @@ export const kitsuProvider: ListProvider = {
 		});
 		insertRelatedStubs(db, related);
 		return { id };
+	},
+	async bookById(db, id, signal) {
+		const body = await cachedBookBody(
+			db,
+			`kitsu-manga:${id}`,
+			() => get(`/manga/${id}?${BOOK_QUERY}`, signal),
+			(value) => kitsuDocSchema.safeParse(value).success,
+		);
+		const doc = kitsuDocSchema.parse(body);
+		const resource = docList(doc)[0];
+		if (!resource) {
+			throw new KitsuApiError("Kitsu returned no manga", 404);
+		}
+		return toKitsuBook(resource, doc.included, loadAppSettings().titleLanguage);
 	},
 	async search(query, page) {
 		const { titleLanguage } = loadAppSettings();
