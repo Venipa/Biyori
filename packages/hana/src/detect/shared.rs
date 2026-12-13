@@ -172,10 +172,16 @@ pub fn browser_media_ok(title: &str, url: Option<&str>, tabs: &[String], input: 
 	if !needles.is_empty() && tabs.iter().any(|tab| haystack_matches(tab, needles)) {
 		return true;
 	}
-	if looks_like_playback_title(title) || tabs.iter().any(|tab| looks_like_playback_title(tab)) {
-		return true;
-	}
-	false
+	// with site names set, only the season-episode form unbranded players use ("Show - S1:E8 - Episode 8", Jellyfin web);
+	// a plain "Episode 12" is also every discussion thread and list page ("Frieren Episode 12 discussion - Reddit")
+	let accepts = |text: &str| if needles.is_empty() { looks_like_playback_title(text) } else { has_season_episode(text) };
+	accepts(title) || tabs.iter().any(|tab| accepts(tab))
+}
+
+fn has_season_episode(title: &str) -> bool {
+	static RE: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
+	RE.get_or_init(|| regex::RegexBuilder::new(r"S[0-9]+\s*:\s*E[0-9]+|S[0-9]+E[0-9]+").case_insensitive(true).unicode(false).build().expect("season episode regex"))
+		.is_match(title)
 }
 
 pub fn pick_hit(hits: Vec<NowPlaying>, preferred: Option<&str>) -> Option<NowPlaying> {
@@ -777,4 +783,17 @@ n/Users/a/Show 05.mkv
 			&input
 		));
 	}
+	#[test]
+	fn a_tab_that_only_looks_like_an_episode_is_not_playback_when_sites_are_set() {
+		let input = NowPlayingInput {
+			process_names: vec![],
+			browser_names: None,
+			title_needles: Some(vec!["crunchyroll".into()]),
+			url_patterns: None,
+			preferred_window_id: None,
+		};
+		assert!(!browser_media_ok("Frieren Episode 12 discussion - Reddit", None, &[], &input));
+		assert!(browser_media_ok("Frieren Episode 12 - Watch on Crunchyroll", None, &[], &input));
+	}
+
 }
