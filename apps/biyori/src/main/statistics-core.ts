@@ -131,7 +131,8 @@ export function summarizeList(entries: StatisticsEntry[]): StatisticsSummary {
 	const coverageAired = new Map<string, number>();
 
 	for (const entry of entries) {
-		const watched = entry.episodesWatched + entry.timesRewatched * entry.episodes;
+		// unknown episode count (0): a rewatch is at least what was watched
+		const watched = entry.episodesWatched + entry.timesRewatched * (entry.episodes || entry.episodesWatched);
 		const duration = estimateDuration(entry);
 		episodeCount += watched;
 		spentMinutes += duration * watched;
@@ -141,7 +142,8 @@ export function summarizeList(entries: StatisticsEntry[]): StatisticsSummary {
 		}
 		if (entry.score != null && entry.score > 0) {
 			scores.push(entry.score);
-			const index = Math.min(10, Math.floor(entry.score / 10));
+			// 1-9 go in the lowest bar, like they count in the mean
+			const index = Math.max(1, Math.min(10, Math.floor(entry.score / 10)));
 			scoreCounts[index] += 1;
 		}
 		statusCounts.set(entry.status, (statusCounts.get(entry.status) ?? 0) + 1);

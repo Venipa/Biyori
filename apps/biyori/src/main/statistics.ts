@@ -1,5 +1,5 @@
 import { stat } from "node:fs/promises";
-import { and, count, eq, exists, gt, gte, ne, or } from "drizzle-orm";
+import { and, count, eq, exists, gt, gte, ne, or, sql } from "drizzle-orm";
 import { parseJsonArray } from "../lib/parse-json-array";
 import { displayTitleFromRow } from "./anilist/map";
 import { totalNamedFiles, totalTorrentFiles } from "./cache";
@@ -70,7 +70,16 @@ async function loadSourceRows(database: DatabaseClient, activitySince: string, a
 			.from(anime)
 			.where(or(ne(anime.folder, ""), exists(database.select({ id: episodeFile.id }).from(episodeFile).where(eq(episodeFile.animeId, anime.id))))),
 		database.select({ fileName: mediaCache.fileName }).from(mediaCache),
-		database.select({ animeId: episodeFile.animeId, size: episodeFile.size }).from(episodeFile),
+		// rows are per episode: files and bytes count each path once, the library count is distinct episodes
+		database
+			.select({
+				animeId: episodeFile.animeId,
+				files: sql<number>`count(distinct ${episodeFile.path})`.mapWith(Number),
+				episodes: sql<number>`count(distinct ${episodeFile.episode})`.mapWith(Number),
+				size: sql<number>`(select coalesce(sum(size), 0) from (select distinct path, size from episode_file f where f.anime_id = ${episodeFile.animeId}))`.mapWith(Number),
+			})
+			.from(episodeFile)
+			.groupBy(episodeFile.animeId),
 		database
 			.select({ lastModified: history.lastModified, episode: history.episode, durationMinutes: anime.durationMinutes })
 			.from(history)
@@ -99,13 +108,15 @@ export async function loadStatistics(sources: StatisticsSource[]): Promise<Stati
 	// cache files are shared between services; count each once
 	const imageNames = [...new Set(perSource.flatMap((source) => source.images.map((row) => row.fileName)))];
 	let episodeFileSizeBytes = 0;
+	let episodeFileCount = 0;
 	for (const file of fileRows) {
 		episodeFileSizeBytes += file.size;
+		episodeFileCount += file.files;
 	}
 	const entries = perSource.flatMap((source) => {
 		const libraryById = new Map<number, number>();
 		for (const file of source.fileRows) {
-			libraryById.set(file.animeId, (libraryById.get(file.animeId) ?? 0) + 1);
+			libraryById.set(file.animeId, file.episodes);
 		}
 		return source.rows.map((row) => ({
 			title: row.title,
@@ -139,7 +150,7 @@ export async function loadStatistics(sources: StatisticsSource[]): Promise<Stati
 		imageSizeBytes: imageFiles.sizeBytes,
 		torrentCount: torrentFiles.count,
 		torrentSizeBytes: torrentFiles.sizeBytes,
-		episodeFileCount: fileRows.length,
+		episodeFileCount,
 		episodeFileSizeBytes,
 		databaseSizeBytes,
 		connectionsSucceeded: connections.succeeded,

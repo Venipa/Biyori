@@ -21,6 +21,15 @@ function entry(overrides: Partial<StatisticsEntry> = {}): StatisticsEntry {
 }
 
 describe("statistics summary", () => {
+	test("counts rewatches when the episode count is unknown", () => {
+		expect(summarizeList([entry({ episodes: 0, episodesWatched: 5, timesRewatched: 1 })]).episodeCount).toBe(10);
+	});
+
+	test("puts scores under 10 in the lowest bar", () => {
+		const summary = summarizeList([entry({ score: 5 })]);
+		expect(summary.scoreDistribution.find((bar) => bar.score === 1)?.count).toBe(1);
+	});
+
 	test("includes completed rewatches in episode and time totals", () => {
 		const summary = summarizeList([entry({ episodesWatched: 3, timesRewatched: 2 })]);
 		expect(summary.episodeCount).toBe(27);
