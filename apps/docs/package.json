@@ -27,7 +27,7 @@
 	},
 	"devDependencies": {
 		"@tailwindcss/vite": "^4.3.3",
-		"@tanstack/router-cli": "^1.167.30",
+		"@tanstack/router-cli": "^1.168.2",
 		"@types/mdx": "^2.0.14",
 		"@types/node": "^26.4.0",
 		"@types/react": "^19.2.18",
