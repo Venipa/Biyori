@@ -12,8 +12,9 @@ import { activeService } from "../lib/app-paths";
 import { setAppNotice } from "../notice";
 import { activeProvider } from "../providers";
 import { sendWebhookUpdate } from "../share/webhook";
+import { accountKey, credentialsStore } from "../stores";
 import { historyAccount, ownHistory } from "./history-account";
-import { dropForeignQueue } from "./queue-owner";
+import { dropForeignQueue, markQueueOwner } from "./queue-owner";
 import { historyChanges, localIsoDate, marksEpisodeAdvanced } from "./tracker-progress";
 
 export const queuePayloadSchema = z.object({
@@ -126,6 +127,11 @@ export async function enqueueUpdate(
 	const replay = current?.rewatching === 1 || options.payload.rewatching === true;
 	const changes = historyChanges(current ? { ...current, notes: current.notes ?? "", rewatching: current.rewatching === 1 } : undefined, options.payload);
 	await applyLocalUpdate(db, options.animeId, options.payload);
+	const owner = credentialsStore.get("activeAccount");
+	if (owner) {
+		// a later login as another account of this service drops these instead of sending them there
+		markQueueOwner(db, accountKey(owner));
+	}
 	const existing = await db.select().from(syncQueue).where(eq(syncQueue.animeId, options.animeId)).limit(1);
 	const merged: QueuePayload = {
 		...(existing[0] ? parsePayload(existing[0].payload) : {}),
