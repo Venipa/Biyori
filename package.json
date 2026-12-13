@@ -5,6 +5,7 @@
   "private": true,
   "scripts": {
     "dev": "bun run --bun --cwd apps/biyori dev",
+    "dev:fast": "bun run --bun --cwd apps/biyori dev --skip-scan",
     "build": "bun run --bun --cwd apps/biyori build",
     "release": "bun run --bun --cwd apps/biyori build:win",
     "release:compile": "bun run --bun --cwd apps/biyori release:compile",

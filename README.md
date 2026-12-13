@@ -53,6 +53,7 @@ bun run dev
 | Command | Description |
 | --- | --- |
 | `bun run dev` | Dev Electron app (builds Hana debug first) |
+| `bun run dev:fast` | Same, without the startup library scan and matching (`--skip-scan`) |
 | `bun run build` | Typecheck + electron-vite production build |
 | `bun run release:compile` | Compile app without packaging |
 | `bun run release:pack:win` | Windows NSIS installer |

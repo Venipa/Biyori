@@ -11,6 +11,7 @@ import { attachTrayState, setTrayState } from "./handlers/tray-state";
 import { installBiyoriProtocol, startProtocolHandling } from "./protocol";
 import { boot, scheduleAfterInit } from "./services";
 import { loadAppSettings } from "./settings";
+import { shouldSkipStartupScan } from "./skip-scan";
 import { isStartupLaunch, syncLoginItem } from "./startup";
 import { shouldStartInTray } from "./startup-login";
 import { beginStep, endStep, failActiveSteps, planSteps } from "./startup-status";
@@ -95,10 +96,11 @@ async function start(): Promise<void> {
 
 	const settings = loadAppSettings();
 	const hidden = shouldStartInTray(isStartupLaunch(), settings.autostartTray);
+	const skipScan = shouldSkipStartupScan(process.argv);
 
 	planSteps([
 		{ id: "services", label: t("main.startup.services") },
-		...(isStartupLaunch() ? [] : [{ id: "library", label: t("main.startup.checkingLibrary") }]),
+		...(isStartupLaunch() || skipScan ? [] : [{ id: "library", label: t("main.startup.checkingLibrary") }]),
 		{ id: "window", label: t("main.startup.window") },
 	]);
 	// trpc before services so the splash can stream their boot; tray launches skip the splash
@@ -136,7 +138,9 @@ async function start(): Promise<void> {
 	const mainWindow = openMainHidden();
 	// subscribe before the scan so ready-to-show is not missed
 	const painted = hidden ? Promise.resolve() : waitUntilPainted(mainWindow);
-	if (isStartupLaunch()) {
+	if (skipScan) {
+		logger.info("startup library scan skipped");
+	} else if (isStartupLaunch()) {
 		// login launch: get to the tray/window fast, progress shows in the activity center
 		void runStartupScan();
 	} else {

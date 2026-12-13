@@ -3,6 +3,7 @@ import { is, platform } from "@electron-toolkit/utils";
 import { app, type BrowserWindow } from "electron";
 import { autoUpdater } from "electron-updater";
 import { loadAppSettings, subscribeSettings } from "../settings";
+import { markSkipNextScan } from "../skip-scan";
 import { stopLibraryWatch } from "../track/library";
 import { windowManager } from "../windows";
 import { isAppQuitting, markAppQuitting, shouldCancelWindowClose } from "./quit-policy";
@@ -73,6 +74,12 @@ export async function requestAppRelaunch(): Promise<void> {
 /** Cleanup once, then electron-updater install. Idempotent via `quitting`. */
 export async function requestQuitAndInstall(): Promise<void> {
 	await finishQuit(() => {
+		// the restarted app comes straight back: the library didn't change in those seconds
+		try {
+			markSkipNextScan();
+		} catch (error) {
+			log.warn("skip-scan marker not written", error);
+		}
 		autoUpdater.quitAndInstall(true, true);
 	});
 }
