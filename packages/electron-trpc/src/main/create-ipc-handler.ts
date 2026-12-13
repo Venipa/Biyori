@@ -14,22 +14,22 @@ function getInternalId(event: IpcMainEvent, request: ETRPCRequest): string {
 	return `${event.sender.id}-${frameId}:${messageId}`;
 }
 
+// per process, not per instance: a second handler must not add a second listener
+let listening = false;
+
 class IPCHandler<TRouter extends AnyRouter> {
 	#windows: BrowserWindow[] = [];
 	#subscriptions = new Map<string, SubscriptionHandle>();
-	#listening = false;
 
 	constructor({
 		createContext,
 		router,
-		windows = [],
 	}: {
 		createContext?: (opts: CreateContextOptions) => Awaitable<inferRouterContext<TRouter>>;
 		router: TRouter;
-		windows?: BrowserWindow[];
 	}) {
-		if (!this.#listening) {
-			this.#listening = true;
+		if (!listening) {
+			listening = true;
 			ipcMain.on(ELECTRON_TRPC_CHANNEL, (event: IpcMainEvent, request: ETRPCRequest) => {
 				// only the main frame of an attached window: no iframe or foreign webContents reaches the router
 				if (event.senderFrame !== event.sender.mainFrame || !this.#windows.some((win) => !win.isDestroyed() && win.webContents === event.sender)) {
@@ -44,10 +44,6 @@ class IPCHandler<TRouter extends AnyRouter> {
 					subscriptions: this.#subscriptions,
 				});
 			});
-		}
-
-		for (const win of windows) {
-			this.attachWindow(win);
 		}
 	}
 
@@ -97,11 +93,9 @@ class IPCHandler<TRouter extends AnyRouter> {
 export function createIPCHandler<TRouter extends AnyRouter>({
 	createContext,
 	router,
-	windows = [],
 }: {
 	createContext?: (opts: CreateContextOptions) => Awaitable<inferRouterContext<TRouter>>;
 	router: TRouter;
-	windows?: BrowserWindow[];
 }): IPCHandler<TRouter> {
-	return new IPCHandler({ createContext, router, windows });
+	return new IPCHandler({ createContext, router });
 }

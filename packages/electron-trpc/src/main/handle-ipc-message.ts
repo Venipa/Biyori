@@ -1,12 +1,11 @@
 import type { AnyRouter, inferRouterContext } from "@trpc/server";
-import { TRPCError } from "@trpc/server";
+import { getTRPCErrorFromUnknown, TRPCError } from "@trpc/server";
 import { isObservable, observableToAsyncIterable } from "@trpc/server/observable";
 import type { TRPCResponseMessage } from "@trpc/server/rpc";
 import { callProcedure, getErrorShape, isAsyncIterable, transformTRPCResponse } from "@trpc/server/unstable-core-do-not-import";
 import type { IpcMainEvent } from "electron";
 import { ELECTRON_TRPC_CHANNEL } from "../constants";
 import type { ETRPCRequest } from "../types";
-import { getTRPCErrorFromUnknown } from "./errors";
 import type { CreateContextOptions } from "./types";
 
 type Awaitable<T> = T | Promise<T>;
