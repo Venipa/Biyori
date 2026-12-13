@@ -1,44 +1,14 @@
 import type { ColumnSizingState, OnChangeFn } from "@tanstack/react-table";
-import { useState } from "react";
 import { z } from "zod";
+import { useStoredState } from "./use-stored-state";
 
 const STORAGE_PREFIX = "biyori.table-columns.";
-const sizingSchema = z.record(z.string(), z.number().finite().min(1).max(4000));
-
-export function parseColumnSizing(raw: unknown): ColumnSizingState {
-	const parsed = sizingSchema.safeParse(raw);
-	return parsed.success ? parsed.data : {};
-}
-
-export function readColumnSizing(tableId: string): ColumnSizingState {
-	try {
-		const raw = window.localStorage.getItem(`${STORAGE_PREFIX}${tableId}`);
-		if (raw == null) {
-			return {};
-		}
-		return parseColumnSizing(JSON.parse(raw));
-	} catch {
-		return {};
-	}
-}
-
-export function writeColumnSizing(tableId: string, sizing: ColumnSizingState): void {
-	window.localStorage.setItem(`${STORAGE_PREFIX}${tableId}`, JSON.stringify(sizing));
-}
+export const columnSizingSchema = z.record(z.string(), z.number().finite().min(1).max(4000));
 
 export function usePersistedColumnSizing(tableId: string): {
 	columnSizing: ColumnSizingState;
 	onColumnSizingChange: OnChangeFn<ColumnSizingState>;
 } {
-	const [columnSizing, setColumnSizing] = useState(() => readColumnSizing(tableId));
-	return {
-		columnSizing,
-		onColumnSizingChange: (updater) => {
-			setColumnSizing((prev) => {
-				const next = typeof updater === "function" ? updater(prev) : updater;
-				writeColumnSizing(tableId, next);
-				return next;
-			});
-		},
-	};
+	const [columnSizing, setColumnSizing] = useStoredState(window.localStorage, `${STORAGE_PREFIX}${tableId}`, columnSizingSchema, {});
+	return { columnSizing, onColumnSizingChange: setColumnSizing };
 }

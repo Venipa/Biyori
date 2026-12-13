@@ -53,6 +53,7 @@ import { useListFilterText } from "@/mainview/lib/list-filter";
 import { libraryEpisodeTooltip, listProgressRatio } from "@/mainview/lib/list-progress";
 import { requestAnimeDelete, type SelectedAnime, setOrderedAnimeIds, setSelectedAnime, useSelectedAnime } from "@/mainview/lib/selected-anime";
 import { usePersistedColumnSizing } from "@/mainview/lib/table-column-sizing";
+import { useStoredState } from "@/mainview/lib/use-stored-state";
 import { cn } from "@/mainview/lib/utils";
 import { trpc } from "@/mainview/trpc";
 import type { AppRouter } from "@/shared/app-router";
@@ -422,7 +423,7 @@ export function AnimeListView({
 	const playNext = trpc.library.playNext.useMutation();
 	const playRandom = trpc.library.playRandom.useMutation();
 	const selected = useSelectedAnime();
-	const [sorting, setSorting] = useState<SortingState>(readStoredSort);
+	const [sorting, setSorting] = useStoredState(sessionStorage, SORT_KEY, sortSchema, DEFAULT_SORT);
 	const [menuRow, setMenuRow] = useState<AnimeRow | null>(null);
 	const compactSizing = usePersistedColumnSizing("anime-list");
 	const viewAs: AnimeListViewAs = settingsQuery.data?.animeListViewAs ?? "compact";
@@ -443,11 +444,7 @@ export function AnimeListView({
 		getSortedRowModel: getSortedRowModel(),
 		getRowId: (row) => String(row.id),
 		globalFilterFn: (row, _columnId, filterValue: ListGlobalFilter) => matchesFacet(row.original, filterValue.facet) && animeMatchesListFilter(row.original, filterValue.text),
-		onSortingChange: (updater) => {
-			const next = typeof updater === "function" ? updater(sorting) : updater;
-			sessionStorage.setItem(SORT_KEY, JSON.stringify(next));
-			setSorting(next);
-		},
+		onSortingChange: setSorting,
 		onColumnSizingChange,
 		state: { sorting, globalFilter, columnSizing },
 		meta: { playingId },

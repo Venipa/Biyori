@@ -1,5 +1,6 @@
 import { useTranslation } from "@biyori/translations/react";
-import { type ReactNode, useState } from "react";
+import type { ReactNode } from "react";
+import { z } from "zod";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { AnimeCover } from "@/mainview/components/app/anime/cover";
 import { ContinueHero, ContinueRow, ContinueWatchingEmpty } from "@/mainview/components/app/now-playing/continue-card";
@@ -10,6 +11,7 @@ import { airingCaption } from "@/mainview/components/app/now-playing/utils";
 import { Button } from "@/mainview/components/ui/button";
 import { useAnimeInfoNav } from "@/mainview/lib/anime-info-nav";
 import { buildAiringSoon, buildContinueWatching, buildUpcoming, CONTINUE_WATCHING_LIMIT, type ContinueWatchingItem } from "@/mainview/lib/now-playing-idle";
+import { useStoredState } from "@/mainview/lib/use-stored-state";
 import { trpc } from "@/mainview/trpc";
 
 export function NowPlayingPage() {
@@ -204,17 +206,11 @@ function IdleNowPlaying() {
 	);
 }
 
+const shownCountSchema = z.number().int().positive();
+
 /** Shown-count that survives view switches; sessionStorage clears on app restart. */
-function useSessionCount(key: string): [number, (update: (count: number) => number) => void] {
-	const [count, setCount] = useState(() => Number(sessionStorage.getItem(key)) || CONTINUE_WATCHING_LIMIT);
-	return [
-		count,
-		(update) => {
-			const next = update(count);
-			sessionStorage.setItem(key, String(next));
-			setCount(next);
-		},
-	];
+function useSessionCount(key: string) {
+	return useStoredState(sessionStorage, key, shownCountSchema, CONTINUE_WATCHING_LIMIT);
 }
 
 function LoadMore({ remaining, onClick }: { remaining: number; onClick: () => void }) {
