@@ -43,6 +43,8 @@ export const featureChapters: FeatureChapter[] = [
 			{ name: "Delta sync", line: "Only changed Kitsu entries", since: "v0.13.1" },
 			{ name: "History per account", line: "Kept per service", since: "v0.13.1" },
 			{ name: "Sign-in prompt", line: "When the service rejects login", since: "v0.13.1" },
+			{ name: "Service settings", line: "Take over adult content and score format", since: "v0.16.0" },
+			{ name: "Delta sync everywhere", line: "AniList and MyAnimeList too, hourly while open", since: "v0.16.0" },
 		],
 	},
 	{
@@ -57,6 +59,9 @@ export const featureChapters: FeatureChapter[] = [
 			{ name: "Episode rules", line: "Split cours and specials" },
 			{ name: "Grid list, s/m/l tiles", line: "Title over poster", since: "v0.13.0" },
 			{ name: "Poster lightbox", line: "Zoom and pan", since: "v0.13.0" },
+			{ name: "Fitted list", line: "Columns fit their content, a square per episode", since: "v0.16.0" },
+			{ name: "Posters fill the row", line: "s/m/l/xl, a column added once one fits", since: "v0.16.0" },
+			{ name: "Manga and novels", line: "Pages from your list service", since: "v0.16.0" },
 		],
 	},
 	{
