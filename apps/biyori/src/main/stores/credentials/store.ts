@@ -1,4 +1,5 @@
 import type { DefaultService } from "../../../lib/schemas/app-settings";
+import type { ServicePrefs } from "../../../lib/service-prefs";
 import { createEncryptedStore } from "../../lib/store/createYmlStore";
 import { credentialsStoreMigrations } from "./migrations";
 
@@ -25,6 +26,8 @@ export type CredentialsFile = {
 	pendingAccount?: AccountRef | null;
 	/** keyed by accountKey() */
 	tokens?: Record<string, AccountToken>;
+	/** the account's own settings on its service, keyed by accountKey(); `offered` once the first-login offer was answered */
+	servicePrefs?: Record<string, ServicePrefs & { offered: boolean }>;
 	/** legacy, migrated to activeAccount */
 	activeAccountId?: number | null;
 };

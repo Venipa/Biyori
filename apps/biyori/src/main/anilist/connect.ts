@@ -1,6 +1,7 @@
 import { log } from "@biyori/logger";
 import { t } from "@biyori/translations/i18n";
 import { emitAuthEvent } from "../accounts/auth-events";
+import { saveServicePrefs } from "../accounts/service-prefs";
 import { activateAccount } from "../accounts/switch";
 import { credentialsStore } from "../stores";
 import { requestAniListSync } from "../sync";
@@ -62,6 +63,7 @@ export async function connectAnilistAccessToken(token: string) {
 		avatarUrl: viewer.avatarUrl ?? undefined,
 		scoreFormat: viewer.scoreFormat,
 	});
+	saveServicePrefs({ service: "anilist", id: viewer.id }, viewer.prefs);
 	if (activateAccount({ service: "anilist", id: viewer.id }, previous) === "relaunching") {
 		return toPublicStatus(readAnilistAuth());
 	}

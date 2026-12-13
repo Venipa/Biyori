@@ -5,6 +5,7 @@ import { useState } from "react";
 import { profileInitials } from "@/lib/profile-initials";
 import { AccountAvatar, openServiceProfile, serviceLabel } from "@/mainview/components/app/shell/account-avatar";
 import { ReauthDialog } from "@/mainview/components/app/shell/reauth-dialog";
+import { ServicePrefsDialog } from "@/mainview/components/app/shell/service-prefs-dialog";
 import { Button } from "@/mainview/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/mainview/components/ui/dropdown-menu";
 import { Spinner } from "@/mainview/components/ui/spinner";
@@ -245,6 +246,7 @@ export function AppToolbar() {
 				<ActivityTitleButton />
 				<AccountButton />
 				<ReauthDialog />
+				<ServicePrefsDialog />
 			</div>
 		</TooltipProvider>
 	);

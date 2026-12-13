@@ -9,7 +9,7 @@ import { profileInitials } from "@/lib/profile-initials";
 import { ConfirmDialog } from "@/mainview/components/app/confirm/dialog";
 import { AniListAccountCard } from "@/mainview/components/app/onboarding/anilist-account-card";
 import { KitsuSignInDialog } from "@/mainview/components/app/settings/kitsu-sign-in-dialog";
-import { SettingsSectionCard } from "@/mainview/components/app/settings/settings-section-card";
+import { ServicePrefsCard } from "@/mainview/components/app/settings/service-prefs-card";
 import { AccountAvatar, type AccountService, openServiceProfile, serviceLabel } from "@/mainview/components/app/shell/account-avatar";
 import { Badge } from "@/mainview/components/ui/badge";
 import { Button } from "@/mainview/components/ui/button";
@@ -203,12 +203,7 @@ export function ServicesPanel() {
 					{disconnect.error ? <p className='text-sm text-destructive'>{disconnect.error.message}</p> : null}
 				</CardContent>
 			</Card>
-			<SettingsSectionCard title={t("settings.services.displayTitle")} description={t("settings.services.displayDescription")}>
-				<div className='flex items-center justify-between gap-3 text-sm'>
-					<span className='font-medium'>{t("settings.services.scoreFormat")}</span>
-					<span className='text-muted-foreground'>{scoreFormatLabel(format)}</span>
-				</div>
-			</SettingsSectionCard>
+			<ServicePrefsCard service={service} scoreLabel={scoreFormatLabel(format)} />
 			<ConfirmDialog
 				open={switchTarget != null}
 				onOpenChange={(open) => {

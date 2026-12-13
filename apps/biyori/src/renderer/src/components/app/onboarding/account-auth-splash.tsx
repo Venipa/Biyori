@@ -26,6 +26,7 @@ export function AccountAuthSplash() {
 			if (next.phase !== "loading") {
 				void utils.anilist.status.invalidate();
 				void utils.account.status.invalidate();
+				void utils.account.servicePrefs.invalidate();
 			}
 		},
 	});

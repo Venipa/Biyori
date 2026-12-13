@@ -7,6 +7,10 @@ query {
       large
     }
     createdAt
+    options {
+      titleLanguage
+      displayAdultContent
+    }
     mediaListOptions {
       scoreFormat
     }

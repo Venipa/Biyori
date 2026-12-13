@@ -168,6 +168,13 @@ export const viewerSchema = z.object({
 		})
 		.nullable()
 		.optional(),
+	options: z
+		.object({
+			titleLanguage: z.string().nullable().optional(),
+			displayAdultContent: z.boolean().nullable().optional(),
+		})
+		.nullable()
+		.optional(),
 	mediaListOptions: z
 		.object({
 			scoreFormat: z.string().nullable().optional(),

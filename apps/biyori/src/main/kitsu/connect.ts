@@ -1,5 +1,6 @@
 import { log } from "@biyori/logger";
 import { emitAuthEvent } from "../accounts/auth-events";
+import { saveServicePrefs } from "../accounts/service-prefs";
 import { activateAccount } from "../accounts/switch";
 import { credentialsStore } from "../stores";
 import { requestAniListSync } from "../sync";
@@ -20,6 +21,7 @@ export async function connectKitsu(username: string, password: string): Promise<
 		const user = toKitsuUser(self);
 		const previous = credentialsStore.get("activeAccount");
 		const ref = writeKitsuAuth({ ...tokens, userId: user.id, username: user.name, avatarUrl: user.avatarUrl });
+		saveServicePrefs(ref, user.prefs);
 		emitAuthEvent({ phase: "success", service: "kitsu", username: user.name });
 		const state = activateAccount(ref, previous);
 		if (state === "active") {

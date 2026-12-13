@@ -384,8 +384,10 @@ export function AnimeListView({
 			return previousData.filter((row) => row.status === listStatus);
 		},
 	});
-	// adult entries stay hidden unless the user ticks them on (not saved: every visit starts hidden)
-	const [showAdult, setShowAdult] = useState(false);
+	// the "Show adult entries" setting is where each visit starts; the filter checkbox changes it for this visit only
+	const adultDefault = trpc.settings.get.useQuery(undefined, { select: (settings) => settings.showAdult }).data ?? false;
+	const [adultOverride, setShowAdult] = useState<boolean | null>(null);
+	const showAdult = adultOverride ?? adultDefault;
 	const rows = useMemo(() => {
 		const all = listQuery.data ?? EMPTY_ROWS;
 		return showAdult ? all : all.filter((row) => !row.isAdult);

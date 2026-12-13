@@ -143,10 +143,11 @@ export function SearchPage() {
 	const listed = listedQuery.data;
 	const listedById = useMemo(() => new Map((listed ?? []).map((row) => [row.id, row.status])), [listed]);
 	const historyIds = useHistoryIds();
+	const showAdult = trpc.settings.get.useQuery(undefined, { select: (settings) => settings.showAdult }).data ?? false;
 	const items = useMemo(() => {
-		const rows = (query.data?.items ?? []).filter((item) => !item.isAdult).map((item) => ({ ...item, listStatus: parseListStatus(listedById.get(item.id)) }));
+		const rows = (query.data?.items ?? []).filter((item) => showAdult || !item.isAdult).map((item) => ({ ...item, listStatus: parseListStatus(listedById.get(item.id)) }));
 		return rankWithHistory(rows, historyIds);
-	}, [listedById, query.data?.items, historyIds]);
+	}, [listedById, query.data?.items, historyIds, showAdult]);
 	const [sorting, setSorting] = useState<SortingState>([]);
 	const [menuRow, setMenuRow] = useState<SearchRow | null>(null);
 	const { columnSizing, onColumnSizingChange } = usePersistedColumnSizing("search");

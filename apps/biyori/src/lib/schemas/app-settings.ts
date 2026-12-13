@@ -134,6 +134,8 @@ export const appSettingsSchema = z.object({
 	animeListPosterSize: animeListPosterSizeSchema.default("m"),
 	seasonsLastSeason: anilistSeasonNameSchema.nullish(),
 	seasonsLastYear: z.number().int().nullish(),
+	/** adult entries on the list and in search; the list filter can still show them for one visit */
+	showAdult: z.boolean().default(false),
 	onboardingComplete: z.boolean(),
 });
 
@@ -233,6 +235,7 @@ export const appSettingsDefaultValues: AppSettingsInput = {
 	animeListPosterSize: "m",
 	seasonsLastSeason: null,
 	seasonsLastYear: null,
+	showAdult: false,
 	onboardingComplete: false,
 };
 

@@ -6,6 +6,7 @@ import { defaultServiceSchema } from "../../lib/schemas/app-settings";
 import { kitsuLoginSchema } from "../../lib/schemas/kitsu-login";
 import { type AuthEvent, subscribeAuthEvents } from "../accounts/auth-events";
 import { isReauthFlagged } from "../accounts/reauth";
+import { markPrefsOffered, readServicePrefs } from "../accounts/service-prefs";
 import { storedAccount } from "../accounts/stored-account";
 import { activateAccount } from "../accounts/switch";
 import { getAnilistLoginError } from "../anilist/oauth";
@@ -131,6 +132,22 @@ export const accountRouter = trpc.router({
 		}
 		abortAniListSync();
 		return activateAccount(ref, credentialsStore.get("activeAccount"));
+	}),
+	/** The active account's settings on its service (read on login and each sync); null until read or for MAL. */
+	servicePrefs: trpc.procedure.query(() => {
+		const active = credentialsStore.get("activeAccount");
+		const stored = active ? readServicePrefs(active) : null;
+		return {
+			service: activeService(),
+			prefs: stored ? { titleLanguage: stored.titleLanguage, showAdult: stored.showAdult, ratingSystem: stored.ratingSystem } : null,
+			offered: stored?.offered ?? false,
+		};
+	}),
+	markPrefsOffered: trpc.procedure.mutation(() => {
+		const active = credentialsStore.get("activeAccount");
+		if (active) {
+			markPrefsOffered(active);
+		}
 	}),
 	disconnect: trpc.procedure.mutation(({ ctx }) => {
 		abortAniListSync();

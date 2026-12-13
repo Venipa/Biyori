@@ -104,11 +104,12 @@ function PaletteBody() {
 			void invalidateAnimeQueries(utils, "added", variables.mediaId);
 		},
 	});
+	const showAdult = trpc.settings.get.useQuery(undefined, { select: (settings) => settings.showAdult }).data ?? false;
 	const listedIds = new Set((listed ?? []).map((row) => row.id));
 	const localHits = searching ? rankWithHistory(local.data ?? [], historyIds).slice(0, SECTION_LIMIT) : [];
 	const remoteHits = searching
 		? rankWithHistory(
-				(remote.data?.items ?? []).filter((item) => !listedIds.has(item.id) && !item.isAdult),
+				(remote.data?.items ?? []).filter((item) => !listedIds.has(item.id) && (showAdult || !item.isAdult)),
 				historyIds,
 			).slice(0, SECTION_LIMIT)
 		: [];

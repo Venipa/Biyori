@@ -478,6 +478,26 @@ declare module "i18next" {
 					services: {
 						displayTitle: string;
 						displayDescription: string;
+						prefsNone: string;
+						prefsNotRead: string;
+						prefsSetting: string;
+						prefsBiyori: string;
+						prefsUseService: string;
+						prefsResetAll: string;
+						prefsSame: string;
+						prefsUnknown: string;
+						prefsAdult: string;
+						prefsShown: string;
+						prefsHidden: string;
+						prefsScoreFollows: string;
+						kitsuRatingSimple: string;
+						kitsuRatingRegular: string;
+						kitsuRatingAdvanced: string;
+						prefsDialogTitle: string;
+						prefsDialogDescription: string;
+						prefsDialogNow: string;
+						prefsApplySelected: string;
+						prefsKeep: string;
 						listService: string;
 						connectService: string;
 						switchTitle: string;

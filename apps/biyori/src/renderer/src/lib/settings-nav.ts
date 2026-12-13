@@ -100,6 +100,7 @@ export function matchSettingsNav(pathname: string): {
 export const settingsFieldNav: Record<string, { section: SettingsSectionId; child?: string }> = {
 	defaultService: { section: "services" },
 	titleLanguage: { section: "application" },
+	showAdult: { section: "services" },
 	uiZoom: { section: "application" },
 	uiFont: { section: "application" },
 	uiFontSize: { section: "application" },

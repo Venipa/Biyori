@@ -8,6 +8,7 @@ import type { AnilistMediaCardCached } from "../../lib/schemas/anilist-media-car
 import type { TitleLanguage } from "../../lib/schemas/app-settings";
 import type { RelatedMedia } from "../../lib/schemas/related-media";
 import type { AnilistSeasonName, SeasonItem } from "../../lib/schemas/seasons";
+import { type ServicePrefs, titleLanguageFromService } from "../../lib/service-prefs";
 import type { DatabaseClient } from "../db";
 import { anime, listEntry, syncQueue } from "../db/schema";
 import type { Anime, AnimeInsert, ListEntryInsert } from "../db/types";
@@ -61,6 +62,7 @@ export async function fetchViewer(
 	name: string;
 	avatarUrl: string | null;
 	scoreFormat: ReturnType<typeof parseScoreFormat>;
+	prefs: ServicePrefs;
 }> {
 	const data = await anilistGraphql<{ Viewer: unknown }>({
 		query: GET_CURRENT_USER,
@@ -74,6 +76,11 @@ export async function fetchViewer(
 		name: viewer.name,
 		avatarUrl,
 		scoreFormat: parseScoreFormat(viewer.mediaListOptions?.scoreFormat),
+		prefs: {
+			titleLanguage: titleLanguageFromService(viewer.options?.titleLanguage),
+			showAdult: viewer.options?.displayAdultContent ?? null,
+			ratingSystem: null,
+		},
 	};
 }
 

@@ -1,6 +1,7 @@
 import { count, eq } from "drizzle-orm";
 import { isAnimeStale } from "../../lib/anime-stale";
 import { parseStoredTitles } from "../../lib/anime-titles";
+import { saveServicePrefs } from "../accounts/service-prefs";
 import { withMediaCardTitle } from "../anilist/map";
 import { deleteStaleListEntries, queuedAnimeIds } from "../anilist/sync";
 import type { DatabaseClient } from "../db";
@@ -167,6 +168,7 @@ export const kitsuProvider: ListProvider = {
 		}
 		const user = toKitsuUser(self);
 		writeKitsuAuth({ ...(readKitsuAuth() ?? auth), username: user.name, avatarUrl: user.avatarUrl });
+		saveServicePrefs({ service: "kitsu", id: user.id }, user.prefs);
 	},
 	async importList(db, options) {
 		const keep = await importPages(db, listPath(), options);

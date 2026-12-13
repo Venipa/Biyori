@@ -4,6 +4,7 @@ import type { AnilistMediaCardCached } from "../../lib/schemas/anilist-media-car
 import type { TitleLanguage } from "../../lib/schemas/app-settings";
 import type { RelatedMedia } from "../../lib/schemas/related-media";
 import type { AnilistSeasonName } from "../../lib/schemas/seasons";
+import { type ServicePrefs, titleLanguageFromService } from "../../lib/service-prefs";
 import type { ListStatus } from "../../shared/list";
 import { isAdultMedia, pickTitle } from "../anilist/map";
 import type { AnimeInsert, ListEntryInsert } from "../db/types";
@@ -13,7 +14,7 @@ import type { BookResult, EntryPatch } from "../providers/types";
 /** Every anime attribute the unified anime row and discover cards use. */
 export const KITSU_ANIME_FIELDS =
 	"canonicalTitle,titles,abbreviatedTitles,description,synopsis,averageRating,userCount,popularityRank,ratingRank,startDate,endDate,nextRelease,ageRating,subtype,status,posterImage,coverImage,episodeCount,episodeLength,nsfw,youtubeVideoId";
-export const KITSU_SELF_PATH = "/users?filter[self]=true&fields[users]=name,avatar";
+export const KITSU_SELF_PATH = "/users?filter[self]=true&fields[users]=name,avatar,titleLanguagePreference,sfwFilter,sfwFilterPreference,ratingSystem";
 export const KITSU_ENTRY_FIELDS = "status,progress,reconsuming,reconsumeCount,notes,private,ratingTwenty,startedAt,finishedAt,progressedAt,updatedAt,anime";
 
 const refSchema = z.object({ type: z.string(), id: z.string() });
@@ -103,14 +104,28 @@ const entryAttributesSchema = z.object({
 
 export type KitsuEntryAttributes = z.infer<typeof entryAttributesSchema>;
 
-const userAttributesSchema = z.object({ name: z.string().nullish(), avatar: imageSchema });
+const userAttributesSchema = z.object({
+	name: z.string().nullish(),
+	avatar: imageSchema,
+	titleLanguagePreference: z.string().nullish(),
+	sfwFilter: z.boolean().nullish(),
+	sfwFilterPreference: z.string().nullish(),
+	ratingSystem: z.string().nullish(),
+});
 
-export type KitsuUser = { id: number; name: string; avatarUrl: string };
+export type KitsuUser = { id: number; name: string; avatarUrl: string; prefs: ServicePrefs };
 
 export function toKitsuUser(resource: KitsuResource): KitsuUser {
 	const attributes = userAttributesSchema.parse(resource.attributes ?? {});
 	const avatar = attributes.avatar;
-	return { id: Number(resource.id), name: attributes.name ?? "", avatarUrl: avatar?.medium ?? avatar?.small ?? avatar?.original ?? "" };
+	// sfwFilterPreference (sfw / nsfw_sometimes / nsfw_everywhere) is the newer field; sfwFilter (true = hide) the older one
+	const showAdult = attributes.sfwFilterPreference ? attributes.sfwFilterPreference !== "sfw" : attributes.sfwFilter == null ? null : !attributes.sfwFilter;
+	return {
+		id: Number(resource.id),
+		name: attributes.name ?? "",
+		avatarUrl: avatar?.medium ?? avatar?.small ?? avatar?.original ?? "",
+		prefs: { titleLanguage: titleLanguageFromService(attributes.titleLanguagePreference), showAdult, ratingSystem: attributes.ratingSystem ?? null },
+	};
 }
 
 function refs(resource: KitsuResource, name: string): z.infer<typeof refSchema>[] {

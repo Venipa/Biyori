@@ -1,3 +1,4 @@
+import { saveServicePrefs } from "../accounts/service-prefs";
 import { loadAnilistBook } from "../anilist/book";
 import { AnilistApiError } from "../anilist/client";
 import { toAnilistStatus, toFuzzyDateInput, toListEntryRow } from "../anilist/map";
@@ -38,6 +39,7 @@ export const anilistProvider: ListProvider = {
 		const auth = requireAuth();
 		const viewer = await fetchViewer(auth.accessToken, signal);
 		writeAnilistAuth({ ...auth, username: viewer.name, avatarUrl: viewer.avatarUrl ?? undefined, scoreFormat: viewer.scoreFormat });
+		saveServicePrefs({ service: "anilist", id: viewer.id }, viewer.prefs);
 	},
 	importList(db, options) {
 		const auth = requireAuth();

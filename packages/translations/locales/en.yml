@@ -431,8 +431,28 @@ settings:
     unsavedTitle: Save your settings?
     unsavedDescription: You have unsaved changes. Save them before leaving settings, or discard them.
   services:
-    displayTitle: Preferences
-    displayDescription: Scoring from your list service. Change it on the service's website.
+    displayTitle: Preferences from {{service}}
+    displayDescription: Differences are highlighted. Nothing changes until you press a button. Change {{service}}'s side on its website.
+    prefsNone: "{{service}} doesn't share these settings."
+    prefsNotRead: Sync once to read your {{service}} settings.
+    prefsSetting: Setting
+    prefsBiyori: Biyori
+    prefsUseService: Use {{service}}'s
+    prefsResetAll: Reset all to {{service}}
+    prefsSame: Same
+    prefsUnknown: —
+    prefsAdult: Adult content
+    prefsShown: Shown
+    prefsHidden: Hidden
+    prefsScoreFollows: Follows {{service}}
+    kitsuRatingSimple: Simple (faces)
+    kitsuRatingRegular: Regular (5 stars, half stars)
+    kitsuRatingAdvanced: Advanced (10 point)
+    prefsDialogTitle: Use your {{service}} settings?
+    prefsDialogDescription: Your {{service}} account is set up differently from Biyori. Tick what you want to take over. You can change it later in Settings → Services.
+    prefsDialogNow: (now {{value}})
+    prefsApplySelected: Apply selected
+    prefsKeep: Keep Biyori's
     listService: List service
     connectService: Connect {{service}}
     switchTitle: Switch to {{service}}?
