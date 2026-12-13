@@ -27,7 +27,7 @@ import { type Candidate, ensureHanaStore, invalidateCandidateCache, loadCandidat
 import { parsePlayback } from "./parse";
 import { enqueueUpdate, initQueueFlush } from "./queue";
 import { redirectEpisode, refreshRelations } from "./relations";
-import { canApplyProgress, isSkipAhead, progressPayload, unrecognizedNotice, withAppliedProgress } from "./tracker-progress";
+import { canApplyProgress, isSkipAhead, progressPayload, unrecognizedNotice, watchGapSeconds, withAppliedProgress } from "./tracker-progress";
 import type { MatchedAnime, NowPlayingMedia, NowPlayingSnapshot, NowPlayingUser, PendingConfirm } from "./types";
 
 type Listener = (snapshot: NowPlayingSnapshot) => void;
@@ -184,12 +184,14 @@ async function flushPendingExit(settings: ReturnType<typeof loadAppSettings>): P
 		return null;
 	}
 	const exit = pendingExit;
-	pendingExit = null;
 	const match = matchById(exit.animeId, await loadCandidates(db));
 	if (!match || !canApplyProgress(match, exit.episode, settings)) {
+		pendingExit = pendingExit === exit ? null : pendingExit;
 		return null;
 	}
 	await applyProgress(match, exit.episode);
+	// cleared only after the write: a failed one is tried again next tick
+	pendingExit = pendingExit === exit ? null : pendingExit;
 	return match.id;
 }
 
@@ -389,7 +391,7 @@ async function runTick(): Promise<void> {
 	const now = Date.now();
 	const isActive = !settings.playerMustBeInFocus || media.foreground;
 	if (isActive && delayLastTickAt > 0) {
-		delayElapsedSeconds += Math.max(0, (now - delayLastTickAt) / 1000);
+		delayElapsedSeconds += watchGapSeconds(now, delayLastTickAt, settings.mediaDetectionInterval);
 	}
 	delayLastTickAt = now;
 	const episode = parsed.episode;
@@ -461,20 +463,27 @@ async function runTick(): Promise<void> {
 }
 
 export async function confirmPendingUpdate(): Promise<void> {
-	if (!db || !pending) {
+	const confirmed = pending;
+	if (!db || !confirmed) {
 		return;
 	}
+	// taken before any await: a second click (or the tray) finds nothing to confirm
+	pending = null;
 	const match = (snapshot.match && (await reloadMatch(snapshot.match.id))) || snapshot.match;
 	let nextMatch = match;
-	if (match && match.id === pending.animeId) {
-		nextMatch = await applyProgress(match, pending.episode);
+	if (match && match.id === confirmed.animeId) {
+		try {
+			nextMatch = await applyProgress(match, confirmed.episode);
+		} catch (error) {
+			pending = confirmed;
+			throw error;
+		}
 		pushNotice({
 			source: "watch-confirm",
-			title: t("main.playback.updateTitle", { title: pending.title }),
-			body: t("main.playback.updatedToEpisode", { episode: pending.episode }),
+			title: t("main.playback.updateTitle", { title: confirmed.title }),
+			body: t("main.playback.updatedToEpisode", { episode: confirmed.episode }),
 		});
 	}
-	pending = null;
 	emit({ ...snapshot, match: nextMatch, pendingConfirm: null, progressRevision });
 }
 

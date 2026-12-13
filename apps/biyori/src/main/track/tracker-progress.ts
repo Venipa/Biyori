@@ -119,3 +119,8 @@ export function historyChanges(current: ListState | undefined, payload: QueuePay
 	}
 	return changes;
 }
+
+/** Seconds to add to the watch delay since the last tick; capped so sleep or a stalled timer is not counted as watching. */
+export function watchGapSeconds(now: number, lastTickAt: number, pollSeconds: number): number {
+	return Math.min(Math.max(0, (now - lastTickAt) / 1000), Math.max(1, pollSeconds) * 3);
+}
