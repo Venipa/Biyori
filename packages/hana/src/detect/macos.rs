@@ -12,7 +12,7 @@ use core_graphics::window::{
 };
 use std::collections::HashSet;
 use std::ffi::c_void;
-use sysinfo::{ProcessesToUpdate, System};
+use sysinfo::{ProcessRefreshKind, ProcessesToUpdate, System, UpdateKind};
 
 fn dict_i64(dict: &CFDictionary<CFString, CFType>, key: CFStringRef) -> Option<i64> {
 	let key = unsafe { CFString::wrap_under_get_rule(key) };
@@ -74,7 +74,8 @@ fn list_windows() -> Vec<MacWindow> {
 
 pub fn now_playing(input: NowPlayingInput) -> Option<NowPlaying> {
 	let mut sys = System::new();
-	sys.refresh_processes(ProcessesToUpdate::All, true);
+	// refresh_processes skips argv; the file fallback reads it from cmd()
+	sys.refresh_processes_specifics(ProcessesToUpdate::All, true, ProcessRefreshKind::nothing().with_cmd(UpdateKind::OnlyIfNotSet));
 	let mut hits: Vec<NowPlaying> = Vec::new();
 	let mut seen: HashSet<u32> = HashSet::new();
 	for row in list_windows() {

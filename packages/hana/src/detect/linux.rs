@@ -4,7 +4,7 @@ use crate::types::{NowPlaying, NowPlayingInput};
 use std::collections::HashMap;
 use std::sync::Mutex;
 use std::time::Duration;
-use sysinfo::{ProcessesToUpdate, System};
+use sysinfo::{ProcessRefreshKind, ProcessesToUpdate, System, UpdateKind};
 use zbus::blocking::{connection, fdo::DBusProxy, Connection};
 use zvariant::OwnedValue;
 
@@ -77,7 +77,8 @@ pub fn now_playing(input: NowPlayingInput) -> Option<NowPlaying> {
 		None => Vec::new(),
 	};
 	let mut sys = System::new();
-	sys.refresh_processes(ProcessesToUpdate::All, true);
+	// refresh_processes skips argv; the file fallback reads it from cmd()
+	sys.refresh_processes_specifics(ProcessesToUpdate::All, true, ProcessRefreshKind::nothing().with_cmd(UpdateKind::OnlyIfNotSet));
 	for (pid, proc) in sys.processes() {
 		let name = proc.name().to_string_lossy().to_string();
 		let Some((key, is_browser)) = classify_player(&name, &input) else {
