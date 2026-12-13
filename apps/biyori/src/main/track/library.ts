@@ -23,6 +23,7 @@ import { loadAppSettings, patchAppSettings } from "../settings";
 import { updateStep } from "../startup-status";
 import { continueReadyEpisodes } from "./continue-ready";
 import { hana, type LibraryWatchHandle, type ScanHit, type ScanProgress } from "./hana-client";
+import { filesUnderRootSql, writeScanRows } from "./library-rows";
 import { ensureHanaStore, invalidateCandidateCache } from "./match";
 import { refreshRelations } from "./relations";
 
@@ -60,78 +61,12 @@ export function initLibrary(database: DatabaseClient): void {
 	db = database;
 }
 
-const INSERT_CHUNK = 80;
-const KEEP_CHUNK = 400;
-
-function filesUnderRootSql(root: string) {
-	// sqlite lower() folds ASCII only, so fold the same way here; escape LIKE wildcards in the folder name
-	const folder = root
-		.replaceAll("\\", "/")
-		.replace(/[A-Z]/g, (c) => c.toLowerCase())
-		.replace(/\/+$/, "");
-	const like = `${folder.replace(/[\\%_]/g, "\\$&")}/%`;
-	return sql`(lower(replace(${episodeFile.path}, char(92), '/')) = ${folder} or lower(replace(${episodeFile.path}, char(92), '/')) like ${like} escape '\\')`;
-}
-
-function filesUnderAnyRootSql(roots: string[]) {
-	return sql.join(
-		roots.map((root) => filesUnderRootSql(root)),
-		sql` or `,
-	);
-}
-
 function applyScanHits(database: DatabaseClient, scannedRoots: string[], hits: ScanHit[]): void {
 	const matched = hits.filter((hit) => hit.animeId > 0);
 	const before = totalChanges(database);
 	let scratch = 0;
 	database.transaction((tx) => {
-		for (let index = 0; index < matched.length; index += INSERT_CHUNK) {
-			const chunk = matched.slice(index, index + INSERT_CHUNK);
-			tx.insert(episodeFile)
-				.values(
-					chunk.map((hit) => ({
-						id: randomUUID(),
-						animeId: hit.animeId,
-						episode: hit.episode,
-						path: hit.path,
-						size: hit.size,
-						releaseGroup: hit.group,
-						resolution: hit.resolution,
-						createdAt: new Date().toISOString(),
-					})),
-				)
-				.onConflictDoUpdate({
-					target: episodeFile.path,
-					set: {
-						animeId: sql`excluded.anime_id`,
-						episode: sql`excluded.episode`,
-						size: sql`excluded.size`,
-						releaseGroup: sql`excluded.release_group`,
-						resolution: sql`excluded.resolution`,
-					},
-					// rows from before release_group existed fill in on the next scan
-					setWhere: sql`${episodeFile.animeId} is not excluded.anime_id or ${episodeFile.episode} is not excluded.episode or ${episodeFile.size} is not excluded.size or ${episodeFile.releaseGroup} is not excluded.release_group or ${episodeFile.resolution} is not excluded.resolution`,
-				})
-				.run();
-		}
-		if (scannedRoots.length > 0) {
-			const scratchBefore = totalChanges(database);
-			tx.run(sql`create temp table if not exists scan_keep (path text primary key not null)`);
-			tx.run(sql`delete from scan_keep`);
-			for (let index = 0; index < matched.length; index += KEEP_CHUNK) {
-				const chunk = matched.slice(index, index + KEEP_CHUNK);
-				tx.run(
-					sql`insert or ignore into scan_keep (path) values ${sql.join(
-						chunk.map((hit) => sql`(${hit.path})`),
-						sql`, `,
-					)}`,
-				);
-			}
-			scratch += totalChanges(database) - scratchBefore;
-			tx.delete(episodeFile)
-				.where(sql`(${filesUnderAnyRootSql(scannedRoots)}) and ${episodeFile.path} not in (select path from scan_keep)`)
-				.run();
-		}
+		scratch += writeScanRows(tx, scannedRoots, matched, () => totalChanges(database));
 		// rule targets must not claim the folder, or hana would title-match the folder's other files to them
 		const assignedFolder = new Set<number>(loadAppSettings().folderRules.map((rule) => rule.animeId));
 		const library = libraryRoots();
@@ -498,7 +433,9 @@ async function applyFolderRulesToHits(rules: readonly FolderRule[], hits: ScanHi
 				return hit;
 			}
 			const parsed = await hana.parse({ input: hit.path, path: true }).catch(() => null);
-			const routed = applyFolderRules(rules, { path: hit.path, season: parsed?.season ?? null, episode: parsed?.episode ?? hit.episode });
+			// a range file has one hit per episode: route that hit's own number, not the range's last
+			const inRange = parsed?.episodeLow != null && parsed.episodeHigh != null && parsed.episodeLow < parsed.episodeHigh;
+			const routed = applyFolderRules(rules, { path: hit.path, season: parsed?.season ?? null, episode: inRange ? hit.episode : (parsed?.episode ?? hit.episode) });
 			return routed ? { ...hit, ...routed } : hit;
 		}),
 	);

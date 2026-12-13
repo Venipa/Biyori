@@ -2,6 +2,18 @@ import { describe, expect, test } from "bun:test";
 import { classifyRootFolders, dropIgnoredHits, type RootFolderAnimeInfo, summarizeLibraryFolders } from "./library-summary";
 
 describe("summarizeLibraryFolders", () => {
+	test("a double-episode file counts as one file with two episodes", () => {
+		const summary = summarizeLibraryFolders(
+			[{ path: "D:\\Anime", missing: false }],
+			[
+				{ path: "D:\\Anime\\Show\\01-02.mkv", animeId: 1, episode: 1, size: 100 },
+				{ path: "D:\\Anime\\Show\\01-02.mkv", animeId: 1, episode: 2, size: 100 },
+			],
+			[],
+		);
+		expect(summary.folders[0]).toMatchObject({ files: 1, bytes: 100, episodes: 2 });
+	});
+
 	test("assigns nested files to the longest library root", () => {
 		const summary = summarizeLibraryFolders(
 			[

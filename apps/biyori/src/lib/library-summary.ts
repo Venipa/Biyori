@@ -71,11 +71,17 @@ export function summarizeLibraryFolders(
 
 	let outsideFiles = 0;
 	let outsideBytes = 0;
+	// a double-episode file has a row per episode: count its file and bytes once
+	const counted = new Set<string>();
 	for (const file of files) {
+		const firstRow = !counted.has(file.path);
+		counted.add(file.path);
 		const root = longestContainingFolder(file.path, roots);
 		if (!root) {
-			outsideFiles += 1;
-			outsideBytes += file.size;
+			if (firstRow) {
+				outsideFiles += 1;
+				outsideBytes += file.size;
+			}
 			continue;
 		}
 		const bucket = buckets.get(root);
@@ -84,8 +90,10 @@ export function summarizeLibraryFolders(
 		}
 		bucket.series.add(file.animeId);
 		bucket.episodes.add(`${file.animeId}:${file.episode}`);
-		bucket.files += 1;
-		bucket.bytes += file.size;
+		if (firstRow) {
+			bucket.files += 1;
+			bucket.bytes += file.size;
+		}
 	}
 
 	for (const series of seriesFolders) {
@@ -229,7 +237,8 @@ export function classifyRootFolders(
 			name: folderDisplayName(path),
 			status,
 			episodes: owners.reduce((sum, owner) => sum + owner.episodes, 0),
-			files: inside.length,
+			// rows are per episode: a double-episode file is still one file
+			files: new Set(inside.map((file) => file.path)).size,
 			owners,
 			rules: rules.filter((rule) => sameFolderPath(rule.path, path)),
 		};

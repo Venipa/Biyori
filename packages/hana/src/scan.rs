@@ -175,14 +175,16 @@ pub fn scan_library(input: ScanInput, store: &Store, mut report: impl FnMut(Scan
 		let display = file.path.to_string_lossy().to_string();
 		if let Some(parsed) = parsed.filter(|parsed| !parsed.extra) {
 			if let Some((anime_id, episode)) = match_in_store(&parsed, store, Some(&display)) {
-				hits.push(ScanHit {
-					path: display,
-					anime_id,
-					episode,
-					size: file.size.min(i64::MAX as u64) as i64,
-					group: parsed.group.clone().unwrap_or_default(),
-					resolution: parsed.video_resolution.clone(),
-				});
+				for episode in hit_episodes(&parsed, episode) {
+					hits.push(ScanHit {
+						path: display.clone(),
+						anime_id,
+						episode,
+						size: file.size.min(i64::MAX as u64) as i64,
+						group: parsed.group.clone().unwrap_or_default(),
+						resolution: parsed.video_resolution.clone(),
+					});
+				}
 			}
 		}
 		gate.emit(
@@ -241,6 +243,16 @@ pub fn find_episode(input: FindEpisodeInput, store: &Store) -> Option<String> {
 		}
 	}
 	None
+}
+
+/// Every episode a file holds: "01-02" is both 1 and 2. Only when the match kept the file's own last number;
+/// a relation redirect renumbers one episode, so a redirected range stays a single hit.
+pub(crate) fn hit_episodes(parsed: &Parsed, matched: i32) -> Vec<i32> {
+	match (parsed.episode_low, parsed.episode_high) {
+		// shortcut: ranges above 200 are treated as one file of its last episode; no real release packs more
+		(Some(low), Some(high)) if low < high && high == matched && high - low < 200 => (low..=high).collect(),
+		_ => vec![matched],
+	}
 }
 
 #[cfg(test)]
@@ -512,5 +524,14 @@ mod tests {
 		assert_eq!(examined.last().copied(), Some((2, 2, 0)));
 		assert!(examined.iter().any(|item| item.0 > 0 && item.2 == 0));
 		let _ = fs::remove_dir_all(folder);
+	}
+	#[test]
+	fn range_file_is_a_hit_for_every_episode() {
+		let parsed = crate::parse::parse_filename("[Group] Title - 01-02 [1080p].mkv").unwrap();
+		assert_eq!(super::hit_episodes(&parsed, 2), vec![1, 2]);
+		// redirected by a relation rule: one hit with the new number
+		assert_eq!(super::hit_episodes(&parsed, 14), vec![14]);
+		let single = crate::parse::parse_filename("[Group] Title - 05 [1080p].mkv").unwrap();
+		assert_eq!(super::hit_episodes(&single, 5), vec![5]);
 	}
 }

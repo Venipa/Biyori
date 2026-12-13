@@ -1,4 +1,4 @@
-import { index, integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
+import { index, integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
 
 type AnimeType = string;
 /**
@@ -87,14 +87,15 @@ export const episodeFile = sqliteTable(
 			.notNull()
 			.references(() => anime.id),
 		episode: integer("episode").notNull(),
-		path: text("path").notNull().unique(),
+		// one row per episode: a double-episode file ("01-02") has a row for each, same path
+		path: text("path").notNull(),
 		size: integer("size").notNull(),
 		/** release group and resolution parsed at scan time ("" when the name has none) */
 		releaseGroup: text("release_group").notNull().default(""),
 		resolution: text("resolution").notNull().default(""),
 		createdAt: text("created_at").notNull(),
 	},
-	(table) => [index("episode_file_anime_episode_idx").on(table.animeId, table.episode)],
+	(table) => [index("episode_file_anime_episode_idx").on(table.animeId, table.episode), uniqueIndex("episode_file_path_episode_idx").on(table.path, table.episode)],
 );
 
 export const syncQueue = sqliteTable("sync_queue", {
