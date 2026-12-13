@@ -227,33 +227,27 @@ async function loadAnimeDetail(db: SelectDatabase, id: number): Promise<AnimeDet
 	};
 }
 
-async function libraryEpisodesByAnime(db: SelectDatabase): Promise<Map<number, number[]>> {
-	const episodeRows = await db.select({ animeId: episodeFile.animeId, episode: episodeFile.episode }).from(episodeFile);
-	const libraryById = new Map<number, Set<number>>();
+/** One pass over the episode files: episodes per anime, and when each was first seen. */
+async function libraryEpisodes(db: SelectDatabase): Promise<{ byAnime: Map<number, number[]>; seenAt: Map<number, Record<string, string>> }> {
+	const episodeRows = await db.select({ animeId: episodeFile.animeId, episode: episodeFile.episode, createdAt: episodeFile.createdAt }).from(episodeFile);
+	const episodesById = new Map<number, Set<number>>();
+	const seenAt = new Map<number, Record<string, string>>();
 	for (const file of episodeRows) {
-		const episodes = libraryById.get(file.animeId);
+		const episodes = episodesById.get(file.animeId);
 		if (episodes) {
 			episodes.add(file.episode);
-			continue;
+		} else {
+			episodesById.set(file.animeId, new Set([file.episode]));
 		}
-		libraryById.set(file.animeId, new Set([file.episode]));
-	}
-	return new Map([...libraryById].map(([id, episodes]) => [id, [...episodes]]));
-}
-
-async function episodeSeenAtByAnime(db: SelectDatabase): Promise<Map<number, Record<string, string>>> {
-	const episodeRows = await db.select({ animeId: episodeFile.animeId, episode: episodeFile.episode, createdAt: episodeFile.createdAt }).from(episodeFile);
-	const seenById = new Map<number, Record<string, string>>();
-	for (const file of episodeRows) {
-		const seen = seenById.get(file.animeId) ?? {};
+		const seen = seenAt.get(file.animeId) ?? {};
 		const key = String(file.episode);
 		const current = seen[key];
 		if (!current || file.createdAt < current) {
 			seen[key] = file.createdAt;
 		}
-		seenById.set(file.animeId, seen);
+		seenAt.set(file.animeId, seen);
 	}
-	return seenById;
+	return { byAnime: new Map([...episodesById].map(([id, episodes]) => [id, [...episodes]])), seenAt };
 }
 
 /** Rows having any of `types` (none = all). Rows from before `changes` existed (`{}`) count as episode updates. */
@@ -314,7 +308,7 @@ export const appRouter = trpc.router({
 				.where(input.status ? eq(listEntry.status, input.status) : undefined)
 				.orderBy(desc(listEntry.lastUpdated));
 
-			const libraryById = await libraryEpisodesByAnime(ctx.db);
+			const { byAnime: libraryById } = await libraryEpisodes(ctx.db);
 
 			return rows.map((row) => {
 				const libraryEpisodes = libraryById.get(row.id) ?? [];
@@ -379,7 +373,7 @@ export const appRouter = trpc.router({
 				})
 				.from(anime)
 				.innerJoin(listEntry, eq(listEntry.animeId, anime.id));
-			const [libraryById, seenById] = await Promise.all([libraryEpisodesByAnime(ctx.db), episodeSeenAtByAnime(ctx.db)]);
+			const { byAnime: libraryById, seenAt: seenById } = await libraryEpisodes(ctx.db);
 			return rows.map((row) => {
 				const { titles, ...rest } = row;
 				return {
