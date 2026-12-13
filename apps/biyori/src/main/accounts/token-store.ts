@@ -66,13 +66,18 @@ export function createTokenStore(options: {
 		refreshing ??= options
 			.refresh(auth.refreshToken)
 			.then((next) => {
-				write({ ...auth, ...next });
+				// a disconnect or account switch during the refresh must not bring these tokens back
+				if (read()?.userId === auth.userId) {
+					write({ ...auth, ...next });
+				}
 				return next.accessToken;
 			})
 			.catch((error: unknown) => {
 				// invalid_grant: the refresh token is revoked or expired; drop it so the account shows as disconnected
 				if (error instanceof ApiError && (error.status === 400 || error.status === 401)) {
-					write({ ...auth, accessToken: "", refreshToken: "", expiresAt: 0 });
+					if (read()?.userId === auth.userId) {
+						write({ ...auth, accessToken: "", refreshToken: "", expiresAt: 0 });
+					}
 					markReauthRequired(service);
 					throw new ApiError(`${label} login expired, connect the account again`, 401);
 				}
