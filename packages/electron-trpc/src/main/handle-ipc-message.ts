@@ -42,6 +42,11 @@ export async function handleIPCMessage<TRouter extends AnyRouter>({
 
 	const { type, input: serializedInput, path, id } = message.operation;
 	const input = serializedInput ? router._def._config.transformer.input.deserialize(serializedInput) : undefined;
+	const abortController = new AbortController();
+	if (type === "subscription") {
+		// registered before any await: a stop that arrives while the context loads must still find it
+		subscriptions.set(internalId, { unsubscribe: () => abortController.abort() });
+	}
 
 	const ctx = (await createContext?.({ event })) ?? {};
 
@@ -68,7 +73,6 @@ export async function handleIPCMessage<TRouter extends AnyRouter>({
 	};
 
 	try {
-		const abortController = new AbortController();
 		const result = await callProcedure({
 			router,
 			path,
@@ -104,11 +108,10 @@ export async function handleIPCMessage<TRouter extends AnyRouter>({
 			});
 		}
 
+		if (abortController.signal.aborted) {
+			return;
+		}
 		const iterable = isObservable(result) ? observableToAsyncIterable(result, abortController.signal) : result;
-
-		subscriptions.set(internalId, {
-			unsubscribe: () => abortController.abort(),
-		});
 
 		void (async () => {
 			try {
@@ -142,6 +145,9 @@ export async function handleIPCMessage<TRouter extends AnyRouter>({
 			}
 		})();
 	} catch (cause) {
+		if (type === "subscription") {
+			subscriptions.delete(internalId);
+		}
 		respond(await buildErrorResponse(cause));
 	}
 }
