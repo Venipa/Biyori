@@ -25,7 +25,8 @@ pub fn rank(store: &Store, parsed: &Parsed, ids: &Option<Vec<i64>>) -> Vec<Score
 /// Like the TS foldText: NFKD, marks dropped, lowercase, punctuation to single spaces.
 pub fn fold_text(value: &str) -> String {
 	let mut out = String::new();
-	for ch in value.nfkd().filter(|ch| !is_combining_mark(*ch)).flat_map(char::to_lowercase) {
+	// kana voicing marks (U+3099/U+309A) stay: が is not か
+	for ch in value.nfkd().filter(|ch| !is_combining_mark(*ch) || matches!(*ch, '\u{3099}' | '\u{309A}')).flat_map(char::to_lowercase) {
 		if ch.is_alphanumeric() {
 			out.push(ch);
 		} else if !out.is_empty() && !out.ends_with(' ') {
@@ -45,7 +46,8 @@ fn dice(left: &str, right: &str) -> f64 {
 	}
 	let grams: HashSet<(char, char)> = r.windows(2).map(|p| (p[0], p[1])).collect();
 	let hits = l.windows(2).filter(|p| grams.contains(&(p[0], p[1]))).count();
-	(2 * hits) as f64 / ((l.len() - 1) as f64 + grams.len() as f64)
+	// capped: a repeated pair ("dandadan") counts its bigram more than once and passed 1
+	((2 * hits) as f64 / ((l.len() - 1) as f64 + grams.len() as f64)).min(1.0)
 }
 
 /// A stored name folded once (in Store::new) instead of on every keystroke.
@@ -94,23 +96,10 @@ fn solid_score(name: &SearchName, query: &Query) -> f64 {
 	0.0
 }
 
-// typo tier; dice passes 1 on a token with a repeated letter pair ("hunterxhunter"), lifting it over FUZZY_CAP
+// typo tier, never above FUZZY_CAP
 fn fuzzy_score(name: &SearchName, query: &Query) -> f64 {
 	let fuzzy = query.tokens.iter().map(|token| name.words.iter().map(|word| dice(token, word)).fold(0.0, f64::max)).sum::<f64>() / query.tokens.len() as f64;
 	if fuzzy >= FUZZY_FLOOR { fuzzy * FUZZY_CAP } else { 0.0 }
-}
-
-fn any_score(name: &SearchName, query: &Query) -> f64 {
-	match solid_score(name, query) {
-		0.0 => fuzzy_score(name, query),
-		solid => solid,
-	}
-}
-
-fn has_repeated_pair(token: &str) -> bool {
-	let chars: Vec<char> = token.chars().collect();
-	let mut seen = HashSet::new();
-	chars.windows(2).any(|pair| !seen.insert((pair[0], pair[1])))
 }
 
 /// For typed queries.
@@ -135,9 +124,8 @@ pub fn search(store: &Store, raw_query: &str, limit: usize, ids: &Option<Vec<i64
 			.filter(|hit| hit.score > 0.0)
 			.collect()
 	};
-	// typo matches show only when nothing scored above FUZZY_CAP; they can pass it only on a repeated letter pair,
-	// so otherwise the typo pass (most of the cost) runs only when the solid pass found nothing
-	let mut ranked = if query.tokens.iter().any(|token| has_repeated_pair(token)) { score_all(any_score) } else { score_all(solid_score) };
+	// typo matches show only when nothing scored above FUZZY_CAP, so the typo pass (most of the cost) runs only then
+	let mut ranked = score_all(solid_score);
 	if ranked.is_empty() {
 		ranked = score_all(fuzzy_score);
 	}
@@ -168,8 +156,18 @@ mod tests {
 		assert!(search(&s, "one", 10, &None).iter().map(|h| h.id).collect::<Vec<_>>().starts_with(&[1, 0]));
 		assert!(search(&s, "one", 10, &Some(vec![0])).iter().all(|h| h.id == 0));
 		assert!(search(&s, "  ", 10, &None).is_empty());
-		// typo pass only when nothing else matched, unless a repeated letter pair can lift a typo past the cap
-		assert_eq!(top("jujustu"), Some(2));
-		assert!(has_repeated_pair("hunterxhunter") && !has_repeated_pair("frieren"));
+	}
+
+	#[test]
+	fn a_repeated_pair_does_not_lift_a_short_word_into_the_solid_hits() {
+		let names = ["Dandadan", "Dan Machi"];
+		let s = Store::new(names.iter().enumerate().map(|(i, n)| Candidate { id: i as i64, names: vec![n.to_string()], episodes: 12, folder: None, series_season: None }).collect(), vec![]);
+		assert_eq!(search(&s, "dandadan", 10, &None).iter().map(|h| h.id).collect::<Vec<_>>(), vec![0]);
+	}
+	#[test]
+	fn dakuten_are_kept_when_folding() {
+		assert_ne!(fold_text("ガンダム"), fold_text("カンタム"));
+		assert_ne!(fold_text("ばか"), fold_text("はか"));
+		assert_eq!(fold_text("Pokémon"), "pokemon");
 	}
 }

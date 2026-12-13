@@ -4,6 +4,7 @@ import { foldText, textIncludes } from "./title-search";
 describe("foldText", () => {
 	test("strips accents and punctuation", () => {
 		expect(foldText("Pokémon: Re-Zero!")).toBe("pokemon re zero");
+		expect(foldText("ガンダム")).not.toBe(foldText("カンタム"));
 	});
 });
 
