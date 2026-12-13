@@ -16,6 +16,7 @@ export function ListFilterChip({
 	size = "xs",
 	popover = false,
 	openOnMount = false,
+	onClose,
 }: {
 	label: string;
 	value: string;
@@ -26,6 +27,8 @@ export function ListFilterChip({
 	popover?: boolean;
 	/** A chip just added from the menu opens its editor so the value can be set right away. */
 	openOnMount?: boolean;
+	/** Editor closed (picked or not). */
+	onClose?: () => void;
 }) {
 	const [hovered, setHovered] = useState(false);
 	const { t } = useTranslation();
@@ -50,6 +53,9 @@ export function ListFilterChip({
 			open={menuOpen}
 			onOpenChange={(open) => {
 				setMenuOpen(open);
+				if (!open) {
+					onClose?.();
+				}
 			}}>
 			<div
 				className='relative inline-flex items-center'

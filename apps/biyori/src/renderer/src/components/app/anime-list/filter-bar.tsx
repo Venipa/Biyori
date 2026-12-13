@@ -124,12 +124,6 @@ function defaultClause(field: FilterClause["field"]): FilterClause {
 			return { field, op: "eq", value: "true" };
 		case "year":
 			return { field, op: "eq", value: String(new Date().getFullYear()) };
-		case "type":
-			return { field, op: "eq", value: "TV" };
-		case "genre":
-			return { field, op: "eq", value: "Action" };
-		case "tags":
-			return { field, op: "eq", value: "" };
 		default:
 			return { field, op: "eq", value: "" };
 	}
@@ -449,6 +443,12 @@ export function ListFilterChips({ clauses, tagNames, onClausesChange }: ListFilt
 					value={clauseValue(chip.clause)}
 					onRemove={() => {
 						remove(chip.index);
+					}}
+					onClose={() => {
+						// closed without a pick: the chip has nothing to filter, so it goes
+						if (!chip.clause.value.trim()) {
+							remove(chip.index);
+						}
 					}}>
 					<ClauseEditor
 						clause={chip.clause}
@@ -464,9 +464,11 @@ export function ListFilterChips({ clauses, tagNames, onClausesChange }: ListFilt
 }
 
 /** Add-filter menu; `children` is the trigger element. */
-export function ListFilterMenu({ clauses, tagNames, onClausesChange, children }: ListFilterProps & { children: ReactElement }) {
+export function ListFilterMenu({ clauses, onClausesChange, children }: ListFilterProps & { children: ReactElement }) {
 	const { t } = useTranslation();
 	const usedFields = new Set(clauses.map((clause) => clause.field));
+	// only AniList has tags; MAL and Kitsu keep themes (Isekai, …) in their genres
+	const hasTags = useActiveService() === "anilist";
 
 	return (
 		<DropdownMenu>
@@ -474,15 +476,12 @@ export function ListFilterMenu({ clauses, tagNames, onClausesChange, children }:
 			<DropdownMenuContent align='end'>
 				<DropdownMenuGroup>
 					<DropdownMenuLabel>{t("list.addFilter")}</DropdownMenuLabel>
-					{ADDABLE_FIELDS.map((item) => (
+					{ADDABLE_FIELDS.filter((item) => hasTags || item.field !== "tags").map((item) => (
 						<DropdownMenuItem
 							key={item.field}
 							disabled={usedFields.has(item.field)}
 							onClick={() => {
 								const next = defaultClause(item.field);
-								if (item.field === "tags" && tagNames[0]) {
-									next.value = tagNames[0];
-								}
 								addedField = item.field;
 								onClausesChange(appendFilterClauses(clauses, [next]));
 							}}>

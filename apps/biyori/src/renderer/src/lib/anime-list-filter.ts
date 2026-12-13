@@ -161,12 +161,13 @@ function fieldFromPrefix(prefix: string): SearchField | null {
 }
 
 export function parseTerm(raw: string): SearchTerm {
-	const match = /^([a-z]+):([!<>=]+)?(.+)$/i.exec(raw);
+	const match = /^([a-z]+):([!<>=]+)?(.*)$/i.exec(raw);
 	if (!match) {
 		return { field: "none", op: "eq", value: raw };
 	}
 	const field = fieldFromPrefix(match[1].toLowerCase());
-	if (!field) {
+	// "word:" with nothing after it is a filter still being set up, unless the prefix is unknown
+	if (!field || (!match[3] && match[2])) {
 		return { field: "none", op: "eq", value: raw };
 	}
 	return { field, op: parseOperator(match[2]), value: match[3] };
@@ -204,7 +205,8 @@ export function appendFilterClauses(current: FilterClause[], extra: FilterClause
 }
 
 export function serializeFilterQuery(query: ParsedFilterQuery): string {
-	const tokens = query.clauses.filter((clause) => clause.value.trim().length > 0).map((clause) => `${clause.field}:${formatSearchOperator(clause.op)}${clause.value.trim()}`);
+	// an empty clause is kept ("genre:") so a chip the user just added waits for their pick instead of vanishing
+	const tokens = query.clauses.map((clause) => (clause.value.trim() ? `${clause.field}:${formatSearchOperator(clause.op)}${clause.value.trim()}` : `${clause.field}:`));
 	const free = query.freeText.trim();
 	if (free) {
 		tokens.push(free);
@@ -305,6 +307,10 @@ export function animeMatchesListFilter(row: ListFilterRow, rawFilter: string | n
 
 	for (const word of words) {
 		const term = parseTerm(word);
+		if (term.field !== "none" && !term.value.trim()) {
+			// nothing picked yet: the clause filters nothing
+			continue;
+		}
 		const amount = Number(term.value);
 		switch (term.field) {
 			case "none":

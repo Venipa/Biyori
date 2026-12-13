@@ -90,4 +90,10 @@ describe("parseFilterQuery / serializeFilterQuery", () => {
 			{ field: "tags", op: "eq", value: "Isekai" },
 		]);
 	});
+
+	test("an empty clause waits for a pick: kept when saved, filters nothing", () => {
+		expect(serializeFilterQuery({ freeText: "", clauses: [{ field: "genre", op: "eq", value: "" }] })).toBe("genre:");
+		expect(parseFilterQuery("genre:").clauses).toEqual([{ field: "genre", op: "eq", value: "" }]);
+		expect(animeMatchesListFilter(row, "genre: tags:")).toBe(true);
+	});
 });
