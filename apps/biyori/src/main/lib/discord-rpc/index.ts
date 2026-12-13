@@ -141,18 +141,6 @@ export default class DiscordClient extends EventEmitter {
 		return this.connectionPromise;
 	}
 
-	public close() {
-		this.abortConnect = true;
-		this.connectionPromise = null;
-		if (this.connected) {
-			this.ipcClient.once("close", () => {
-				this.ipcClient.removeAllListeners();
-			});
-			this.ipcClient.close();
-		}
-		this.connected = false;
-	}
-
 	public destroy() {
 		this.abortConnect = true;
 		this.destroyed = true;

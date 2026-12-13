@@ -6,7 +6,7 @@ import { serviceAnimeUrl, serviceName } from "../lib/service-label";
 import type { NowPlayingSnapshot } from "../track/types";
 
 const CONNECT_RETRY_MS = 5_000;
-const MAX_CONNECTION_RETRIES = 30;
+const MAX_RETRY_MS = 5 * 60_000;
 const COVER_PROXY_ORIGIN = "https://corx.venipa.workers.dev";
 const DISCORD_CLIENT_ID = import.meta.env.VITE_DISCORD_CLIENT_ID;
 if (!DISCORD_CLIENT_ID) {
@@ -36,6 +36,11 @@ function clientIdFrom(settings: AppSettings): string {
 	return settings.discordApplicationId.trim() || DISCORD_CLIENT_ID || "";
 }
 
+/** 5 s, doubling up to 5 min while Discord stays closed; a successful connect starts over. */
+function retryDelayMs(): number {
+	return Math.min(CONNECT_RETRY_MS * 2 ** Math.min(Math.max(retries - 1, 0), 6), MAX_RETRY_MS);
+}
+
 function clearRetry(): void {
 	if (retryTimer) {
 		clearTimeout(retryTimer);
@@ -58,14 +63,10 @@ function scheduleReconnect(settings: AppSettings): void {
 	if (retryTimer || connectPromise) {
 		return;
 	}
-	if (retries >= MAX_CONNECTION_RETRIES) {
-		retries = 0;
-		return;
-	}
 	retryTimer = setTimeout(() => {
 		retryTimer = null;
 		void ensureConnected(settings);
-	}, CONNECT_RETRY_MS);
+	}, retryDelayMs());
 }
 
 async function ensureConnected(settings: AppSettings): Promise<boolean> {
@@ -79,8 +80,12 @@ async function ensureConnected(settings: AppSettings): Promise<boolean> {
 	if (connectPromise) {
 		return connectPromise;
 	}
+	if (lastClientId !== clientId) {
+		// another app id is a fresh start
+		retries = 0;
+	}
 	// snapshots arrive ~1/s: don't build a new client while a retry is pending or the last try was recent
-	if (retryTimer || Date.now() - lastAttempt < CONNECT_RETRY_MS) {
+	else if (retryTimer || Date.now() - lastAttempt < retryDelayMs()) {
 		return false;
 	}
 	lastAttempt = Date.now();
