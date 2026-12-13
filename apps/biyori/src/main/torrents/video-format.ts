@@ -1,3 +1,5 @@
+import { pixelsToHeight } from "./size";
+
 function detectCodec(title: string, term: string | undefined): string {
 	const source = `${term ?? ""} ${title}`;
 	if (/\b(hevc|x265|h\.?265)\b/i.test(source)) {
@@ -19,7 +21,7 @@ function detectResolution(title: string, resolution: string | undefined): string
 	if (resolution) {
 		const pixels = resolution.match(/^(\d+)\s*x\s*(\d+)$/i);
 		if (pixels) {
-			const height = Number(pixels[2]);
+			const height = pixelsToHeight(Number(pixels[1]), Number(pixels[2]));
 			if (height >= 2160) {
 				return "2160p";
 			}

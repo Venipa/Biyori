@@ -43,12 +43,19 @@ export function torrentInfoUrl(guid: string, link: string, comments = ""): strin
 }
 
 function decodeXml(value: string): string {
-	return value
-		.replace(/&amp;/g, "&")
-		.replace(/&lt;/g, "<")
-		.replace(/&gt;/g, ">")
-		.replace(/&quot;/g, '"')
-		.replace(/&#39;/g, "'");
+	return (
+		value
+			.replace(/&lt;/g, "<")
+			.replace(/&gt;/g, ">")
+			.replace(/&quot;/g, '"')
+			.replace(/&apos;/g, "'")
+			.replace(/&#(x[0-9a-f]+|\d+);/gi, (entity, code: string) => {
+				const point = code[0] === "x" || code[0] === "X" ? Number.parseInt(code.slice(1), 16) : Number(code);
+				return point > 0 && point <= 0x10ffff ? String.fromCodePoint(point) : entity;
+			})
+			// last: "&amp;lt;" is the text "&lt;", not "<"
+			.replace(/&amp;/g, "&")
+	);
 }
 
 function stripTags(value: string): string {
