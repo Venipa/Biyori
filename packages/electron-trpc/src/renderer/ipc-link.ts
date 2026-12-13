@@ -23,24 +23,30 @@ function getElectronTRPC(): RendererGlobalElectronTRPC {
 	return electronTRPC;
 }
 
+// one id space and one listener per renderer: every tRPC client numbers its ops from 1, so op ids collide across clients
+let nextWireId = 0;
+const pending = new Map<number, (response: TRPCResponseMessage) => void>();
+let listening = false;
+
+function listen(electronTRPC: RendererGlobalElectronTRPC): void {
+	if (listening) {
+		return;
+	}
+	listening = true;
+	electronTRPC.onMessage((response) => {
+		if (typeof response.id !== "number") {
+			return;
+		}
+		pending.get(response.id)?.(response);
+	});
+}
+
 export function ipcLink<TRouter extends AnyRouter>(options: IpcLinkOptions = {}): TRPCLink<TRouter> {
 	const transformer = options.transformer ?? identityTransformer;
 
 	return () => {
 		const electronTRPC = getElectronTRPC();
-		const pending = new Map<
-			number | string,
-			{
-				next: (value: TRPCResponseMessage) => void;
-			}
-		>();
-
-		electronTRPC.onMessage((response) => {
-			if (response.id == null) {
-				return;
-			}
-			pending.get(response.id)?.next(response);
-		});
+		listen(electronTRPC);
 
 		return ({ op }) => {
 			return observable((observer) => {
@@ -66,22 +72,25 @@ export function ipcLink<TRouter extends AnyRouter>(options: IpcLinkOptions = {})
 					}
 				};
 
-				pending.set(op.id, { next: handleResponse });
+				nextWireId += 1;
+				const wireId = nextWireId;
+				pending.set(wireId, handleResponse);
 
 				electronTRPC.sendMessage({
 					method: "request",
 					operation: {
 						...op,
+						id: wireId,
 						input: transformer.serialize(op.input),
 					},
 				});
 
 				return () => {
 					didUnsubscribe = true;
-					pending.delete(op.id);
+					pending.delete(wireId);
 					if (op.type === "subscription") {
 						electronTRPC.sendMessage({
-							id: Number(op.id),
+							id: wireId,
 							method: "subscription.stop",
 						});
 					}
