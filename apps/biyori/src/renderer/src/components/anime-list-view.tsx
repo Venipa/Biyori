@@ -10,7 +10,7 @@ import { desktopRpc } from "@/desktop-rpc";
 import { formatScore } from "@/lib/anilist-score";
 import type { AnimeListViewAs } from "@/lib/schemas/app-settings";
 import { listStatusLabel } from "@/mainview/components/app/anime/list-action";
-import { AnimeListProgress } from "@/mainview/components/app/anime/list-progress";
+import { AnimeListProgress, AnimeListProgressLegend } from "@/mainview/components/app/anime/list-progress";
 import { AnimeItemCommands } from "@/mainview/components/app/anime-info/item-commands";
 import { ListClauseChips, useListClauses } from "@/mainview/components/app/anime-list/clause-filter";
 import { ListFilterMenu } from "@/mainview/components/app/anime-list/filter-bar";
@@ -189,9 +189,15 @@ const columns: ColumnDef<AnimeRow>[] = [
 	{
 		id: "progress",
 		accessorFn: (row) => listProgressRatio(row.episodesWatched, row.episodes),
-		header: () => t("list.progress"),
-		size: 180,
-		minSize: 120,
+		header: () => (
+			<span className='inline-flex items-center gap-1'>
+				{t("list.progress")}
+				<AnimeListProgressLegend />
+			</span>
+		),
+		// 32 squares (5 px + 1 px gap) and the cell padding never cut off
+		size: 220,
+		minSize: 208,
 		cell: ({ row }) => {
 			const finished = isAiringFinished(row.original.airingStatus);
 			const nextAiring = row.original.nextAiringAt ? formatLocalDateTime(row.original.nextAiringAt) : undefined;

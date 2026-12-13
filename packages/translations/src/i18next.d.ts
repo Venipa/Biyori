@@ -911,6 +911,15 @@ declare module "i18next" {
 					};
 					tileProgress: string;
 					nextEpisodeIn: string;
+					progressLegend: {
+						title: string;
+						watched: string;
+						library: string;
+						aired: string;
+						future: string;
+						ready: string;
+						long: string;
+					};
 					tileReady: string;
 					tileNext: string;
 					playNext: string;

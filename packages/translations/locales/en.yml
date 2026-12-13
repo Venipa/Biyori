@@ -841,6 +841,14 @@ list:
     behind: Behind
   tileProgress: "{{watched}} / {{total}}"
   nextEpisodeIn: "Ep {{episode}} · {{when}}"
+  progressLegend:
+    title: How to read progress
+    watched: "1–3 watched (colour follows the list status)"
+    library: "4–5 in your library, not watched yet"
+    aired: "6–9 aired, not in your library"
+    future: "10–13 not aired yet"
+    ready: "+2: the next 2 episodes are ready to play"
+    long: "Over {{count}} episodes: one bar with the same colours"
   tileReady: "ep {{episode}} ready"
   tileNext: "Ep {{episode}} · {{when}}"
   playNext: Play next episode
