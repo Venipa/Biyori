@@ -132,10 +132,11 @@ async function importPages(db: DatabaseClient, first: string, options: { signal?
 		const entries = docList(doc);
 		// read per page: an edit queued while earlier pages loaded must win over this page
 		const queued = queuedAnimeIds(db);
+		const includedById = new Map((doc.included ?? []).filter((item) => item.type === "anime").map((item) => [Number(item.id), item]));
 		db.transaction((tx) => {
 			for (const resource of entries) {
 				const animeId = kitsuEntryAnimeId(resource);
-				const included = doc.included?.find((item) => item.type === "anime" && Number(item.id) === animeId);
+				const included = animeId == null ? undefined : includedById.get(animeId);
 				if (animeId == null) {
 					continue;
 				}
