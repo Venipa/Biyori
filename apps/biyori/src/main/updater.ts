@@ -107,6 +107,8 @@ async function fetchReleases(): Promise<unknown> {
 			Accept: "application/vnd.github+json",
 			"User-Agent": "biyori",
 		},
+		// a stalled request would leave the updater on "checking" for the session
+		signal: AbortSignal.timeout(15_000),
 	});
 	if (!response.ok) {
 		throw new Error(`GitHub releases request failed: ${response.status}`);
@@ -244,7 +246,8 @@ export async function loadChangelog(): Promise<ChangelogResult> {
 }
 
 export async function checkForAppUpdate(): Promise<AppUpdateState> {
-	if (checking) {
+	// a downloaded update stays ready: a failed or other-channel recheck must not hide Restart
+	if (checking || state.updateReady) {
 		return state;
 	}
 	checking = true;
