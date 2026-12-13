@@ -6,7 +6,7 @@ use std::collections::HashMap;
 use std::path::Path;
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
-use windows::Win32::Foundation::{CloseHandle, BOOL, HWND, LPARAM, MAX_PATH};
+use windows::Win32::Foundation::{CloseHandle, BOOL, HWND, LPARAM};
 use windows::Win32::System::Threading::{
 	OpenProcess, QueryFullProcessImageNameW, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION,
 };
@@ -53,7 +53,8 @@ fn window_title(hwnd: HWND) -> String {
 
 fn process_image_path(pid: u32) -> Option<String> {
 	let handle = unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid) }.ok()?;
-	let mut buf = [0u16; MAX_PATH as usize];
+	// long-path installs pass MAX_PATH; 32767 is the Windows path limit
+	let mut buf = vec![0u16; 32_768];
 	let mut size = buf.len() as u32;
 	let ok = unsafe { QueryFullProcessImageNameW(handle, PROCESS_NAME_WIN32, windows::core::PWSTR(buf.as_mut_ptr()), &mut size) };
 	let _ = unsafe { CloseHandle(handle) };
@@ -186,17 +187,18 @@ fn query_mpv_pipe(name: &str) -> Option<String> {
 
 fn mpv_ipc_path(pid: u32) -> Option<String> {
 	static CACHE: OnceLock<Mutex<HashMap<u32, (Instant, Option<String>)>>> = OnceLock::new();
-	let Ok(mut cache) = CACHE.get_or_init(|| Mutex::new(HashMap::new())).lock() else {
-		return query_mpv_ipc(pid);
-	};
-	if let Some((at, value)) = cache.get(&pid) {
+	let cache = CACHE.get_or_init(|| Mutex::new(HashMap::new()));
+	if let Some((at, value)) = cache.lock().ok().and_then(|cache| cache.get(&pid).cloned()) {
 		if at.elapsed() < Duration::from_secs(2) {
-			return value.clone();
+			return value;
 		}
 	}
+	// the pipe I/O (up to 6 x 250 ms) runs without the lock, so other players are not held up
 	let value = query_mpv_ipc(pid);
-	cache.retain(|_, (at, _)| at.elapsed() < Duration::from_secs(10));
-	cache.insert(pid, (Instant::now(), value.clone()));
+	if let Ok(mut cache) = cache.lock() {
+		cache.retain(|_, (at, _)| at.elapsed() < Duration::from_secs(10));
+		cache.insert(pid, (Instant::now(), value.clone()));
+	}
 	value
 }
 

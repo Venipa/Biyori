@@ -418,15 +418,26 @@ where
 	S: Read + Write + Send + 'static,
 {
 	let mut stream = stream;
-	stream.write_all(b"{\"command\":[\"get_property\",\"path\"]}\n").ok()?;
+	// mpv sends events ({"event":"pause"}) to every client: read until the reply that carries our request_id
+	stream.write_all(b"{\"command\":[\"get_property\",\"path\"],\"request_id\":7}\n").ok()?;
 	let (tx, rx) = mpsc::channel();
 	thread::spawn(move || {
-		let mut line = String::new();
-		let _ = BufReader::new(stream).read_line(&mut line);
-		let _ = tx.send(line);
+		let mut reader = BufReader::new(stream);
+		for _ in 0..32 {
+			let mut line = String::new();
+			if reader.read_line(&mut line).unwrap_or(0) == 0 {
+				return;
+			}
+			let Ok(value) = serde_json::from_str::<serde_json::Value>(&line) else {
+				continue;
+			};
+			if value.get("request_id").and_then(|id| id.as_i64()) == Some(7) || value.get("event").is_none() {
+				let _ = tx.send(value);
+				return;
+			}
+		}
 	});
-	let line = rx.recv_timeout(Duration::from_millis(250)).ok()?;
-	let value: serde_json::Value = serde_json::from_str(&line).ok()?;
+	let value = rx.recv_timeout(Duration::from_millis(250)).ok()?;
 	if value.get("error").and_then(|item| item.as_str()) != Some("success") {
 		return None;
 	}
@@ -813,4 +824,27 @@ n/Users/a/Show 05.mkv
 		assert_eq!(extract_file_path("/home/a/Show/05.mkv - mpv").as_deref(), Some("/home/a/Show/05.mkv"));
 	}
 
+	struct FakePipe {
+		reply: std::io::Cursor<Vec<u8>>,
+	}
+	impl std::io::Read for FakePipe {
+		fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+			self.reply.read(buf)
+		}
+	}
+	impl std::io::Write for FakePipe {
+		fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+			Ok(buf.len())
+		}
+		fn flush(&mut self) -> std::io::Result<()> {
+			Ok(())
+		}
+	}
+
+	#[test]
+	fn mpv_reply_is_found_after_an_event_line() {
+		let reply = "{\"event\":\"pause\"}\n{\"data\":\"D:/Anime/Show/05.mkv\",\"error\":\"success\",\"request_id\":7}\n";
+		let pipe = FakePipe { reply: std::io::Cursor::new(reply.as_bytes().to_vec()) };
+		assert!(super::query_mpv_json(pipe).is_some_and(|path| path.ends_with("05.mkv")));
+	}
 }
