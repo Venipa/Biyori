@@ -243,6 +243,18 @@ export function toAnilistStatus(status: ListStatus, rewatching: boolean): Anilis
 	}
 }
 
+/** List dates keep only what AniList knows ("2024", "2024-05"); a save skips incomplete dates, so AniList's stays as is. */
+export function formatListDate(date: { year?: number | null; month?: number | null; day?: number | null } | null | undefined): string | null {
+	if (!date?.year) {
+		return null;
+	}
+	if (!date.month) {
+		return String(date.year);
+	}
+	const month = String(date.month).padStart(2, "0");
+	return date.day ? `${date.year}-${month}-${String(date.day).padStart(2, "0")}` : `${date.year}-${month}`;
+}
+
 export function formatFuzzyDate(
 	date:
 		| {
@@ -473,8 +485,8 @@ export function toRelatedMedia(media: AnilistMedia, titleLanguage: TitleLanguage
 }
 
 export function toListEntryRow(animeId: number, entry: AnilistMediaList): ListEntryInsert {
-	const started = formatFuzzyDate(entry.startedAt);
-	const completed = formatFuzzyDate(entry.completedAt);
+	const started = formatListDate(entry.startedAt);
+	const completed = formatListDate(entry.completedAt);
 	const updated = entry.updatedAt != null ? new Date(entry.updatedAt * 1000).toISOString() : new Date().toISOString();
 
 	return {
