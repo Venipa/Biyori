@@ -598,21 +598,38 @@ export const appRouter = trpc.router({
 			};
 		}),
 		// several ids: the history page merges episode runs into one row
-		remove: trpc.procedure.input(z.object({ ids: z.array(z.string().min(1)).min(1).max(500) })).mutation(async ({ ctx, input }) => {
-			const rows = await ctx.db.select().from(history).where(inArray(history.id, input.ids));
-			for (const row of rows) {
-				if (row.kind === "queued") {
-					await ctx.db.delete(syncQueue).where(eq(syncQueue.animeId, row.animeId));
+		remove: trpc.procedure.input(z.object({ ids: z.array(z.string().min(1)).min(1).max(500) })).mutation(({ ctx, input }) => {
+			// one transaction, own rows only: a queue entry and its history row go together
+			ctx.db.transaction((tx) => {
+				const mine = and(inArray(history.id, input.ids), ownHistory());
+				const queued = tx
+					.select({ animeId: history.animeId })
+					.from(history)
+					.where(and(mine, eq(history.kind, "queued")))
+					.all();
+				if (queued.length > 0) {
+					tx.delete(syncQueue)
+						.where(
+							inArray(
+								syncQueue.animeId,
+								queued.map((row) => row.animeId),
+							),
+						)
+						.run();
 				}
-			}
-			await ctx.db.delete(history).where(inArray(history.id, input.ids));
+				tx.delete(history).where(mine).run();
+			});
 			return { ok: true as const };
 		}),
-		clear: trpc.procedure.input(z.object({ kind: z.enum(["history", "queued"]) })).mutation(async ({ ctx, input }) => {
-			if (input.kind === "queued") {
-				await ctx.db.delete(syncQueue);
-			}
-			await ctx.db.delete(history).where(and(eq(history.kind, input.kind), ownHistory()));
+		clear: trpc.procedure.input(z.object({ kind: z.enum(["history", "queued"]) })).mutation(({ ctx, input }) => {
+			ctx.db.transaction((tx) => {
+				if (input.kind === "queued") {
+					tx.delete(syncQueue).run();
+				}
+				tx.delete(history)
+					.where(and(eq(history.kind, input.kind), ownHistory()))
+					.run();
+			});
 			return { ok: true as const };
 		}),
 	}),
