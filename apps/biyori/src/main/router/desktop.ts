@@ -1,6 +1,7 @@
-import { readFile, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { readFile, realpath, stat, writeFile } from "node:fs/promises";
+import { extname, join } from "node:path";
 import { logger } from "@biyori/logger";
+import { VIDEO_EXT } from "@biyori/recognition";
 import { observable } from "@trpc/server/observable";
 import { app, dialog, Menu, shell } from "electron";
 import { z } from "zod";
@@ -135,6 +136,11 @@ export const desktopRouter = t.router({
 		const roots = [...loadAppSettings().libraryFolders.map((entry) => entry.path), ...folders.map((row) => row.folder)];
 		if (!isPathInsideAny(input.path, roots)) {
 			throw new Error("Path is outside the library");
+		}
+		// realpath: a link or junction in the library must not open a program elsewhere
+		const target = await realpath(input.path);
+		if (!(await stat(target)).isDirectory() && !VIDEO_EXT.test(extname(target).slice(1))) {
+			throw new Error("Only folders and video files can be opened");
 		}
 		const win = ctx.getBrowserWindow();
 		void shell.openPath(input.path).finally(() => {
