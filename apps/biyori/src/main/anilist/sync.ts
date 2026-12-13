@@ -380,6 +380,10 @@ function writeListChunk(db: DatabaseClient, entries: AnilistMediaList[], titleLa
 	const seen = new Set<number>();
 	for (const entry of entries) {
 		if (!entry.media) {
+			// still listed: keep the local row away from the stale-delete
+			if (entry.mediaId != null) {
+				ids.push(entry.mediaId);
+			}
 			continue;
 		}
 		if (seen.has(entry.media.id)) {

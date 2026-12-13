@@ -135,7 +135,12 @@ async function importPages(db: DatabaseClient, first: string, options: { signal?
 			for (const resource of entries) {
 				const animeId = kitsuEntryAnimeId(resource);
 				const included = doc.included?.find((item) => item.type === "anime" && Number(item.id) === animeId);
-				if (animeId == null || !included) {
+				if (animeId == null) {
+					continue;
+				}
+				if (!included) {
+					// still listed: keep the local row away from the stale-delete
+					keep.push(animeId);
 					continue;
 				}
 				// the list call has no genres: keep the ones a detail load stored

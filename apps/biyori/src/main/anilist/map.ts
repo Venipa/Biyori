@@ -145,6 +145,7 @@ export type AnilistMedia = z.infer<typeof anilistMediaSchema>;
 
 export const anilistMediaListSchema = z.object({
 	id: z.number(),
+	mediaId: z.number().nullable().optional(),
 	media: anilistMediaSchema.nullable().optional(),
 	status: z.string().nullable().optional(),
 	score: z.number().nullable().optional(),

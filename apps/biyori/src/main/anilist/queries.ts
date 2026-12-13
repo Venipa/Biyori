@@ -78,6 +78,7 @@ rankings {
 
 const MEDIA_LIST_FIELDS = `
 id
+mediaId
 media {
   ${MEDIA_FIELDS}
 }
