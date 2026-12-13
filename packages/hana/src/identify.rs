@@ -540,6 +540,16 @@ fn with_redirect(hit: &Candidate, episode: i32, store: &Store) -> (i64, i32) {
 	}
 }
 
+/// "1080p" -> 1080, "1920x1080" -> 1080.
+fn resolution_height(value: &str) -> Option<i32> {
+	let lower = value.to_ascii_lowercase();
+	let digits = match lower.split_once('x') {
+		Some((_, height)) => height,
+		None => lower.strip_suffix('p').unwrap_or(&lower),
+	};
+	digits.parse().ok()
+}
+
 fn resolve_on_pool<'a>(parsed: &Parsed, pool: &[&'a Candidate], store: &'a Store) -> Option<(i64, i32)> {
 	let rules = &store.relations;
 	if pool.is_empty() {
@@ -550,6 +560,11 @@ fn resolve_on_pool<'a>(parsed: &Parsed, pool: &[&'a Candidate], store: &'a Store
 	let Some(episode) = parsed.episode else {
 		return matched.map(|hit| (hit.id, 1));
 	};
+	// "Title - 1080 [1080p]": the resolution was read as the episode. Only when the title has a known, smaller count;
+	// a long runner (episodes 0 = unknown) can really be at episode 1080
+	if matched.is_some_and(|hit| hit.episodes > 0 && episode > hit.episodes && resolution_height(&parsed.video_resolution) == Some(episode)) {
+		return None;
+	}
 	if let Some(hit) = matched {
 		if season_compatible(parsed, hit) {
 			return Some(with_redirect(hit, episode, store));
@@ -920,5 +935,18 @@ mod tests {
 			match_candidates(&parts("Re - ZERO, Starting Life in Another World", 4, 2016, 16), &list, None, &rules),
 			Some((4, 16))
 		);
+	}
+	#[test]
+	fn resolution_is_not_read_as_an_episode_of_a_short_show() {
+		let show = candidate(10, "title", r"D:\Anime\Title");
+		let parsed = crate::parse::parse_filename("[Group] Title - 1080 [1080p].mkv").unwrap();
+		assert_eq!(match_candidates(&parsed, &[show.clone()], None, &[]), None);
+		let parsed = crate::parse::parse_filename("[Group] Title - 05 [1080p].mkv").unwrap();
+		assert_eq!(match_candidates(&parsed, &[show], None, &[]), Some((10, 5)));
+		// a long runner with no fixed count keeps episode 1080
+		let mut long = candidate(30, "long show", r"D:\Anime\Long Show");
+		long.episodes = 0;
+		let parsed = crate::parse::parse_filename("[Group] Long Show - 1080 [1080p].mkv").unwrap();
+		assert_eq!(match_candidates(&parsed, &[long], None, &[]), Some((30, 1080)));
 	}
 }
