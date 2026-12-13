@@ -34,17 +34,12 @@ export function toAnilistBook(media: BookMedia, titleLanguage: TitleLanguage): B
 
 /** A manga or novel from AniList, cached under "manga:<id>"; nothing goes into the anime or list tables. */
 export async function loadAnilistBook(db: Pick<DatabaseClient, "select" | "insert">, id: number, titleLanguage: TitleLanguage, signal?: AbortSignal): Promise<BookResult> {
-	const body = await cachedBookBody(
-		db,
-		`manga:${id}`,
-		async () => {
-			const data = await anilistGraphql<{ Media: unknown }>({ query: GET_MANGA_BY_ID, variables: { id }, signal });
-			if (data.Media == null) {
-				throw new Error(`AniList media ${id} not found`);
-			}
-			return data.Media;
-		},
-		(value) => bookMediaSchema.safeParse(value).success,
-	);
-	return toAnilistBook(bookMediaSchema.parse(body), titleLanguage);
+	const media = await cachedBookBody(db, `manga:${id}`, bookMediaSchema, async () => {
+		const data = await anilistGraphql<{ Media: unknown }>({ query: GET_MANGA_BY_ID, variables: { id }, signal });
+		if (data.Media == null) {
+			throw new Error(`AniList media ${id} not found`);
+		}
+		return data.Media;
+	});
+	return toAnilistBook(media, titleLanguage);
 }

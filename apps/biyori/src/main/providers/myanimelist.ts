@@ -113,13 +113,8 @@ export const myAnimeListProvider: ListProvider = {
 		return { id };
 	},
 	async bookById(db, id, signal) {
-		const body = await cachedBookBody(
-			db,
-			`mal-manga:${id}`,
-			() => get(`/manga/${id}?fields=${MAL_MANGA_FIELDS}`, signal),
-			(value) => malMangaNodeSchema.safeParse(value).success,
-		);
-		return toMalBook(malMangaNodeSchema.parse(body), loadAppSettings().titleLanguage);
+		const node = await cachedBookBody(db, `mal-manga:${id}`, malMangaNodeSchema, () => get(`/manga/${id}?fields=${MAL_MANGA_FIELDS}`, signal));
+		return toMalBook(node, loadAppSettings().titleLanguage);
 	},
 	async search(query, page) {
 		const { titleLanguage } = loadAppSettings();

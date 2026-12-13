@@ -216,13 +216,7 @@ export const kitsuProvider: ListProvider = {
 		return { id };
 	},
 	async bookById(db, id, signal) {
-		const body = await cachedBookBody(
-			db,
-			`kitsu-manga:${id}`,
-			() => get(`/manga/${id}?${BOOK_QUERY}`, signal),
-			(value) => kitsuDocSchema.safeParse(value).success,
-		);
-		const doc = kitsuDocSchema.parse(body);
+		const doc = await cachedBookBody(db, `kitsu-manga:${id}`, kitsuDocSchema, () => get(`/manga/${id}?${BOOK_QUERY}`, signal));
 		const resource = docList(doc)[0];
 		if (!resource) {
 			throw new KitsuApiError("Kitsu returned no manga", 404);
