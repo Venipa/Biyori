@@ -202,6 +202,10 @@ export const kitsuProvider: ListProvider = {
 			if (!(error instanceof KitsuApiError && error.status === 404)) {
 				throw error;
 			}
+			// the stored id can be stale (removed and re-added on the site): look the entry up by title once
+			if (remoteEntryId != null) {
+				await kitsuProvider.deleteEntry(animeId, null);
+			}
 		}
 	},
 	async ensureAnime(db, id, signal) {

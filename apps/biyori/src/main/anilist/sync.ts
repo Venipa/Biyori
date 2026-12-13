@@ -190,6 +190,10 @@ export async function deleteMediaListEntry(options: { token: string; userId: num
 		if (!(error instanceof AnilistApiError && error.status === 404)) {
 			throw error;
 		}
+		// the stored id can be stale (removed and re-added on the site): look the entry up by title once
+		if (options.entryId != null) {
+			await deleteMediaListEntry({ ...options, entryId: null });
+		}
 	}
 }
 
