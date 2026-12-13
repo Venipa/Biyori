@@ -19,9 +19,12 @@ export function seedRendererHash(): void {
 	if (window.location.hash.replace(/^#/, "")) {
 		return;
 	}
-	window.location.hash = resolveRendererRoutePath({
+	// replace, not `location.hash =`: that pushed a second entry under the first page, so the mouse Back button
+	// left the app's first page for a blank one while the titlebar Back (router index 0) showed disabled
+	const path = resolveRendererRoutePath({
 		hash: "",
 		to: new URLSearchParams(window.location.search).get("to"),
 		start: window.__BIYORI_START__,
 	});
+	window.history.replaceState(window.history.state, "", `#${path}`);
 }

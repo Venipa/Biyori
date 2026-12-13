@@ -32,6 +32,11 @@ function track(history: RouterHistory) {
 	return entry;
 }
 
+/** The same answer as useHistoryNav, outside React (mouse side buttons, Alt+arrows). */
+export function historyNav(history: RouterHistory): HistoryNav {
+	return track(history).snapshot;
+}
+
 /** Whether Back and Forward have somewhere to go in this window's history. */
 export function useHistoryNav(history: RouterHistory): HistoryNav {
 	const entry = track(history);

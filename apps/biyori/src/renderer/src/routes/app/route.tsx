@@ -9,6 +9,7 @@ import { AppSidebar } from "@/mainview/components/app/shell/sidebar";
 import { AppStatusBar } from "@/mainview/components/app/shell/status-bar";
 import { TooltipProvider } from "@/mainview/components/ui/tooltip";
 import { useAnimeInfoOpen } from "@/mainview/lib/anime-info-nav";
+import { historyNav } from "@/mainview/lib/history-nav";
 import { useAppLiveSync } from "@/mainview/lib/hooks/use-app-live-sync";
 import { trpc } from "@/mainview/trpc";
 
@@ -58,7 +59,17 @@ function MainLayout(): ReactElement {
 function useHistoryButtons(): void {
 	const router = useRouter();
 	useEffect(() => {
-		const step = (forward: boolean) => (forward ? router.history.forward() : router.history.back());
+		// same rule as the titlebar buttons: never step out of the app's own history
+		const step = (forward: boolean) => {
+			const nav = historyNav(router.history);
+			if (forward ? nav.canForward : nav.canBack) {
+				if (forward) {
+					router.history.forward();
+				} else {
+					router.history.back();
+				}
+			}
+		};
 		const onMouseUp = (event: MouseEvent) => {
 			if (event.button === 3 || event.button === 4) {
 				event.preventDefault();
