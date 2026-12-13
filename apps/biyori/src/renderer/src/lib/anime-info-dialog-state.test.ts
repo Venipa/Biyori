@@ -13,6 +13,12 @@ const a = { id: 1 };
 const b = { id: 2 };
 
 describe("anime info dialog load gate", () => {
+	test("does not load again after a failed load until Retry", () => {
+		expect(shouldEnsureAnimeInfo({ id: 5, matching: false, stale: true, isFetched: true, isPlaceholderData: false, ensurePendingForId: false, ensureError: "offline" })).toBe(
+			false,
+		);
+	});
+
 	test("stays closed until armed with data", () => {
 		expect(isAnimeInfoDialogOpen(21000, false)).toBe(false);
 		expect(isAnimeInfoDialogOpen(21000, true)).toBe(true);

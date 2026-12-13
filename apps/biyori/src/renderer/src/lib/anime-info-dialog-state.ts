@@ -33,8 +33,10 @@ export function shouldEnsureAnimeInfo(input: {
 	isFetched: boolean;
 	isPlaceholderData: boolean;
 	ensurePendingForId: boolean;
+	ensureError?: string;
 }): boolean {
-	if (input.id == null || !input.isFetched || input.isPlaceholderData || input.ensurePendingForId) {
+	// a failed load waits for Retry; firing again at once loops against the service
+	if (input.id == null || !input.isFetched || input.isPlaceholderData || input.ensurePendingForId || input.ensureError) {
 		return false;
 	}
 	if (input.matching && !input.stale) {
@@ -83,6 +85,7 @@ export function selectAnimeInfoDialog<T extends { id: number; staleAt?: string |
 			isFetched: input.isFetched,
 			isPlaceholderData: input.isPlaceholderData,
 			ensurePendingForId: input.ensurePendingForId,
+			ensureError: input.ensureError,
 		}),
 		pending: isPendingAnimeInfoOpen(input.id, dialogOpen),
 	};
