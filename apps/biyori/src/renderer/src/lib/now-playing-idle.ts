@@ -187,10 +187,7 @@ export function buildContinueWatching(
 			earlier.push(item);
 			continue;
 		}
-		const stale = fileStale || !played || now - updated >= staleMs;
-		if (stale) {
-			older.push(item);
-		}
+		older.push(item);
 	}
 	recent.sort((left, right) => right.playedAt - left.playedAt || left.title.localeCompare(right.title));
 	return {
