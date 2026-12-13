@@ -8,7 +8,7 @@ import { listProgressRatio } from "@/mainview/lib/list-progress";
 import { airingLineClass } from "@/mainview/lib/season-view";
 import { cn } from "@/mainview/lib/utils";
 
-export const POSTER_TILE_WIDTHS = { s: 120, m: 136, l: 168 } as const;
+export const POSTER_TILE_WIDTHS = { s: 120, m: 136, l: 168, xl: 200 } as const;
 export type PosterTileSize = keyof typeof POSTER_TILE_WIDTHS;
 // the tile is the 2:3 cover; PosterWall rows add the 12px gap
 export const posterRowHeight = (width: number): number => width * 1.5 + 12;

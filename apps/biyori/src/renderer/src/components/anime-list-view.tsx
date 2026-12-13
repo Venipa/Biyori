@@ -327,13 +327,14 @@ function AnimeListViewToggle({
 					<DropdownMenuRadioGroup
 						value={posterSize}
 						onValueChange={(next) => {
-							if (next === "s" || next === "m" || next === "l") {
+							if (next === "s" || next === "m" || next === "l" || next === "xl") {
 								onPosterSizeChange(next);
 							}
 						}}>
 						<DropdownMenuRadioItem value='s'>{t("list.posterSize.small")}</DropdownMenuRadioItem>
 						<DropdownMenuRadioItem value='m'>{t("list.posterSize.medium")}</DropdownMenuRadioItem>
 						<DropdownMenuRadioItem value='l'>{t("list.posterSize.large")}</DropdownMenuRadioItem>
+						<DropdownMenuRadioItem value='xl'>{t("list.posterSize.extraLarge")}</DropdownMenuRadioItem>
 					</DropdownMenuRadioGroup>
 				</DropdownMenuContent>
 			</DropdownMenu>
@@ -407,7 +408,6 @@ export function AnimeListView({
 	const viewAs: AnimeListViewAs = settingsQuery.data?.animeListViewAs ?? "compact";
 	const posters = viewAs === "posters";
 	const posterSize: PosterTileSize = settingsQuery.data?.animeListPosterSize ?? "m";
-	const tileWidth = POSTER_TILE_WIDTHS[posterSize];
 	const { columnSizing, onColumnSizingChange } = compactSizing;
 	const setSettings = trpc.settings.set.useMutation({
 		onSuccess: (settings) => {
@@ -670,9 +670,9 @@ export function AnimeListView({
 									<PosterWall
 										items={posterItems}
 										getKey={(row) => String(row.id)}
-										key={posterSize}
-										tileWidth={tileWidth}
-										rowHeight={posterRowHeight(tileWidth)}
+										tileWidth={POSTER_TILE_WIDTHS[posterSize]}
+										stretch
+										rowHeight={posterRowHeight}
 										renderTile={(row) => (
 											<AnimeListPosterTile
 												row={row}

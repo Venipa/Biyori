@@ -898,6 +898,7 @@ declare module "i18next" {
 						small: string;
 						medium: string;
 						large: string;
+						extraLarge: string;
 					};
 					filter: string;
 					sort: string;

@@ -830,6 +830,7 @@ list:
     small: Small
     medium: Medium
     large: Large
+    extraLarge: Extra large
   filter: Filter
   sort: Sort
   facet:

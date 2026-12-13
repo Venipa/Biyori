@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { chunk, posterColumns } from "./poster-wall";
+import { chunk, posterColumns, stretchedColumns } from "./poster-wall";
 
 describe("posterColumns", () => {
 	test("fits tiles plus gaps", () => {
@@ -23,5 +23,15 @@ describe("chunk", () => {
 			[1, 2],
 			[3, 4],
 		]);
+	});
+});
+
+describe("stretchedColumns", () => {
+	test("fits columns by the minimum width and stretches tiles to fill the row", () => {
+		// 743 px at 136 min: 5 columns, (743 - 48) / 5
+		expect(stretchedColumns(743, 136, 12)).toEqual({ columns: 5, tileWidth: 139 });
+		// one pixel short of a 6th column, then it appears
+		expect(stretchedColumns(875, 136, 12).columns).toBe(5);
+		expect(stretchedColumns(876, 136, 12)).toEqual({ columns: 6, tileWidth: 136 });
 	});
 });

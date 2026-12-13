@@ -24,7 +24,8 @@ export const animeListViewAsSchema = z.preprocess((value) => (value === undefine
 export type DefaultService = z.infer<typeof defaultServiceSchema>;
 export type NowPlayingView = z.infer<typeof nowPlayingViewSchema>;
 export type AnimeListViewAs = z.infer<typeof animeListViewAsSchema>;
-export const animeListPosterSizeSchema = z.enum(["s", "m", "l"]);
+/** Minimum poster width; posters stretch to fill the row and a column is added once another fits. */
+export const animeListPosterSizeSchema = z.enum(["s", "m", "l", "xl"]);
 export {
 	anilistSeasonNameSchema,
 	seasonGroupBySchema,
@@ -136,7 +137,7 @@ export const appSettingsSchema = z.object({
 	seasonsViewAs: z.preprocess((value) => (value === "billboard" || value === "skyline" ? "tiles" : value), seasonViewAsSchema).default("tiles"),
 	nowPlayingView: nowPlayingViewSchema.default("cards"),
 	animeListViewAs: animeListViewAsSchema.default("compact"),
-	animeListPosterSize: animeListPosterSizeSchema.default("m"),
+	animeListPosterSize: animeListPosterSizeSchema.catch("m").default("m"),
 	seasonsLastSeason: anilistSeasonNameSchema.nullish(),
 	seasonsLastYear: z.number().int().nullish(),
 	/** adult entries on the list and in search; the list filter can still show them for one visit */
