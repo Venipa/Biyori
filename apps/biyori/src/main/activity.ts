@@ -69,7 +69,11 @@ function persistRow(row: PersistedActivity): void {
 	}
 	// drizzle builders are lazy: without .run() nothing is written
 	try {
-		database.insert(activity).values(row).run();
+		database
+			.insert(activity)
+			.values(row)
+			.onConflictDoUpdate({ target: activity.id, set: { createdAt: row.createdAt } })
+			.run();
 	} catch (error) {
 		logger.warn("activity persist failed", error);
 	}
@@ -143,8 +147,12 @@ export function completeActivity(input: { source: string; title: string; body?: 
 		emit();
 		return;
 	}
+	// the same failure again (e.g. a retry while offline) moves the existing row up instead of adding one
+	const same = items.find(
+		(item) => item.kind === "activity" && item.source === input.source && item.title === input.title && item.body === (input.body ?? "") && item.status === input.status,
+	);
 	persistRow({
-		id: randomUUID(),
+		id: same?.id ?? randomUUID(),
 		kind: "activity",
 		source: input.source,
 		title: input.title,

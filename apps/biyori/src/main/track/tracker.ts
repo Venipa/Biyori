@@ -1,3 +1,4 @@
+import { logger } from "@biyori/logger";
 import { normalizeTitle } from "@biyori/recognition";
 import { t } from "@biyori/translations/i18n";
 import { observable } from "@trpc/server/observable";
@@ -199,8 +200,9 @@ async function tick(): Promise<void> {
 	tickInFlight = true;
 	try {
 		await runTick();
-	} catch {
-		/* hana/native failures must not stop the poll loop */
+	} catch (error) {
+		// hana/native failures must not stop the poll loop
+		logger.warn("tracker tick failed", error);
 	} finally {
 		tickInFlight = false;
 	}
