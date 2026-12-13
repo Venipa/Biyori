@@ -1,5 +1,4 @@
 import { z } from "zod";
-import { estimateLastAired } from "../../lib/aired-estimate";
 import { stringifyMediaTitles } from "../../lib/anime-titles";
 import type { AnilistMediaCardCached } from "../../lib/schemas/anilist-media-card";
 import type { TitleLanguage } from "../../lib/schemas/app-settings";
@@ -8,6 +7,7 @@ import type { AnilistSeasonName } from "../../lib/schemas/seasons";
 import type { ListStatus } from "../../shared/list";
 import { isAdultMedia, pickTitle } from "../anilist/map";
 import type { AnimeInsert, ListEntryInsert } from "../db/types";
+import { rowFromCard } from "../providers/card-row";
 import type { BookResult, EntryPatch } from "../providers/types";
 
 /** Every anime attribute the unified anime row and discover cards use. */
@@ -123,12 +123,15 @@ function findIncluded(included: KitsuResource[] | undefined, ref: { type: string
 }
 
 /** Anime with genres from side-loaded `categories` (empty when not included). */
-export function toKitsuAnime(resource: KitsuResource, included?: KitsuResource[]): KitsuAnime {
-	const genres = refs(resource, "categories").flatMap((ref) => {
+function kitsuGenres(resource: KitsuResource, included?: KitsuResource[]): string[] {
+	return refs(resource, "categories").flatMap((ref) => {
 		const title = findIncluded(included, ref)?.attributes?.title;
 		return typeof title === "string" ? [title] : [];
 	});
-	return { ...animeAttributesSchema.parse(resource.attributes ?? {}), id: Number(resource.id), genres };
+}
+
+export function toKitsuAnime(resource: KitsuResource, included?: KitsuResource[]): KitsuAnime {
+	return { ...animeAttributesSchema.parse(resource.attributes ?? {}), id: Number(resource.id), genres: kitsuGenres(resource, included) };
 }
 
 export function mapKitsuStatus(status: KitsuEntryAttributes["status"]): ListStatus {
@@ -300,37 +303,15 @@ function isoOrNull(value: string | null | undefined): string | null {
 }
 
 export function toKitsuAnimeRow(anime: KitsuAnime, titleLanguage: TitleLanguage, now = Date.now()): AnimeInsert & { id: number } {
-	const titles = kitsuTitles(anime);
-	const season = kitsuSeason(anime.startDate);
-	const airingStatus = mapKitsuAiringStatus(anime.status);
-	// Kitsu can keep a next release on finished shows; it only means something while airing
-	const nextAiringAt = airingStatus === "Finished airing" ? null : isoOrNull(anime.nextRelease);
-	return {
-		id: anime.id,
-		title: pickTitle(titles, titleLanguage),
-		titles: stringifyMediaTitles(titles, anime.abbreviatedTitles ?? []),
-		type: mapKitsuFormat(anime.subtype),
-		episodes: anime.episodeCount ?? 0,
+	const card = toKitsuCard(anime);
+	return rowFromCard(card, titleLanguage, {
+		synonyms: anime.abbreviatedTitles ?? [],
 		durationMinutes: anime.episodeLength ?? 0,
-		averageScore: averageScore(anime),
-		popularity: anime.userCount ?? 0,
-		isAdult: isAdult(anime) ? 1 : 0,
-		ratedRank: anime.ratingRank ?? null,
-		popularRank: anime.popularityRank ?? null,
-		season: season ? `${season.season.charAt(0)}${season.season.slice(1).toLowerCase()} ${season.year}` : "",
-		airingStatus,
-		genres: JSON.stringify(anime.genres),
-		tags: "[]",
-		producers: "[]",
-		synopsis: anime.description ?? anime.synopsis ?? "",
-		nextAiringAt,
-		lastAiredEpisode: estimateLastAired({ airingStatus, episodes: anime.episodeCount ?? 0, startDate: anime.startDate, nextAiringAt, now }),
+		// Kitsu can keep a next release on finished shows; it only means something while airing
+		nextAiringAt: card.status === "Finished airing" ? null : isoOrNull(anime.nextRelease),
 		broadcast: null,
-		startDate: anime.startDate ?? null,
-		endDate: anime.endDate ?? null,
-		coverUrl: posterUrl(anime),
-		bannerUrl: bannerUrl(anime),
-	};
+		now,
+	});
 }
 
 export function toKitsuCard(anime: KitsuAnime): AnilistMediaCardCached {
@@ -423,7 +404,7 @@ function mapKitsuPublishing(status: string | null | undefined): string {
 
 /** A Kitsu manga document (with side-loaded categories and relations) in the book page's row shape. */
 export function toKitsuBook(resource: KitsuResource, included: KitsuResource[] | undefined, titleLanguage: TitleLanguage): BookResult {
-	const manga = { ...mangaAttributesSchema.parse(resource.attributes ?? {}), id: Number(resource.id), genres: toKitsuAnime(resource, included).genres };
+	const manga = { ...mangaAttributesSchema.parse(resource.attributes ?? {}), id: Number(resource.id), genres: kitsuGenres(resource, included) };
 	const titles = kitsuTitles(manga);
 	return {
 		row: {

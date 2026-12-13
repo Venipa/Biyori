@@ -1,5 +1,4 @@
 import { z } from "zod";
-import { estimateLastAired } from "../../lib/aired-estimate";
 import { stringifyMediaTitles } from "../../lib/anime-titles";
 import type { AnilistMediaCardCached } from "../../lib/schemas/anilist-media-card";
 import type { TitleLanguage } from "../../lib/schemas/app-settings";
@@ -7,6 +6,7 @@ import type { RelatedMedia } from "../../lib/schemas/related-media";
 import type { ListStatus } from "../../shared/list";
 import { isAdultMedia, pickTitle } from "../anilist/map";
 import type { AnimeInsert, ListEntryInsert } from "../db/types";
+import { rowFromCard } from "../providers/card-row";
 import type { BookResult, EntryPatch } from "../providers/types";
 
 export const malListStatusSchema = z.object({
@@ -189,11 +189,6 @@ function mapMalAiringStatus(status: string | null | undefined): string {
 	}
 }
 
-function malSeason(node: MalAnimeNode): string {
-	const season = node.start_season;
-	return season ? `${season.season.charAt(0).toUpperCase()}${season.season.slice(1)} ${season.year}` : "";
-}
-
 function malBroadcast(node: MalAnimeNode): string | null {
 	const slot = node.broadcast;
 	if (!slot) {
@@ -208,39 +203,13 @@ function malTitles(node: MalAnimeNode) {
 }
 
 export function toMalAnimeRow(node: MalAnimeNode, titleLanguage: TitleLanguage, now = Date.now()): AnimeInsert & { id: number } {
-	const titles = malTitles(node);
-	const airingStatus = mapMalAiringStatus(node.status);
-	return {
-		id: node.id,
-		title: pickTitle(titles, titleLanguage),
-		titles: stringifyMediaTitles(titles, node.alternative_titles?.synonyms ?? []),
-		type: mapMalFormat(node.media_type),
-		episodes: node.num_episodes ?? 0,
+	return rowFromCard(toMalCard(node), titleLanguage, {
+		synonyms: node.alternative_titles?.synonyms ?? [],
 		durationMinutes: Math.round((node.average_episode_duration ?? 0) / 60),
-		averageScore: Math.round((node.mean ?? 0) * 10),
-		popularity: node.num_list_users ?? 0,
-		isAdult: isAdultMedia(
-			node.nsfw === "black",
-			(node.genres ?? []).map((genre) => genre.name),
-		)
-			? 1
-			: 0,
-		ratedRank: node.rank ?? null,
-		popularRank: node.popularity ?? null,
-		season: malSeason(node),
-		airingStatus,
-		lastAiredEpisode: estimateLastAired({ airingStatus, episodes: node.num_episodes ?? 0, startDate: node.start_date, nextAiringAt: null, now }),
-		genres: JSON.stringify((node.genres ?? []).map((genre) => genre.name)),
-		tags: "[]",
-		producers: JSON.stringify((node.studios ?? []).map((studio) => studio.name)),
-		synopsis: node.synopsis ?? "",
 		nextAiringAt: null,
 		broadcast: malBroadcast(node),
-		startDate: node.start_date ?? null,
-		endDate: node.end_date ?? null,
-		coverUrl: node.main_picture?.large ?? node.main_picture?.medium ?? "",
-		bannerUrl: "",
-	};
+		now,
+	});
 }
 
 export function toMalCard(node: MalAnimeNode): AnilistMediaCardCached {
