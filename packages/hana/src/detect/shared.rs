@@ -485,6 +485,16 @@ pub fn extract_file_path(title: &str) -> Option<String> {
 	if let Some(idx) = prefix.rfind("\\\\") {
 		return Some(prefix[idx..].to_string());
 	}
+	// "D:/Anime/x.mkv": a drive with forward slashes, before the unix branch strips the "D:"
+	if let Some(idx) = prefix.rfind(":/") {
+		if idx > 0 {
+			let start = idx - 1;
+			let before_ok = start == 0 || !prefix[..start].ends_with(|ch: char| ch.is_ascii_alphanumeric());
+			if before_ok && prefix.as_bytes().get(start).is_some_and(|b| b.is_ascii_alphabetic()) {
+				return Some(prefix[start..].to_string());
+			}
+		}
+	}
 	if let Some(idx) = prefix.rfind('/') {
 		let start = prefix[..idx].rfind(|ch: char| !is_path_char(ch)).map(|i| i + 1).unwrap_or(0);
 		let path = &prefix[start..];
@@ -794,6 +804,13 @@ n/Users/a/Show 05.mkv
 		};
 		assert!(!browser_media_ok("Frieren Episode 12 discussion - Reddit", None, &[], &input));
 		assert!(browser_media_ok("Frieren Episode 12 - Watch on Crunchyroll", None, &[], &input));
+	}
+
+	#[test]
+	fn forward_slash_windows_path_keeps_its_drive() {
+		assert_eq!(extract_file_path("D:/Anime/Show/05.mkv - mpv").as_deref(), Some("D:/Anime/Show/05.mkv"));
+		assert_eq!(extract_file_path(r"D:\Anime\Show\05.mkv - mpv").as_deref(), Some(r"D:\Anime\Show\05.mkv"));
+		assert_eq!(extract_file_path("/home/a/Show/05.mkv - mpv").as_deref(), Some("/home/a/Show/05.mkv"));
 	}
 
 }
