@@ -194,6 +194,7 @@ export const catalogRouter = trpc.router({
 						episodesWatched: listEntry.episodesWatched,
 						notes: listEntry.notes,
 						rewatching: listEntry.rewatching,
+						episodes: anime.episodes,
 					})
 					.from(anime)
 					.innerJoin(listEntry, eq(listEntry.animeId, anime.id))
@@ -206,7 +207,9 @@ export const catalogRouter = trpc.router({
 						message: t("main.anilist.animeNotFound"),
 					});
 				}
-				const progress = input.progress ?? row.episodesWatched;
+				const wanted = input.progress ?? row.episodesWatched;
+				// no more than the known episode count (0 = unknown, e.g. still airing)
+				const progress = row.episodes > 0 ? Math.min(wanted, row.episodes) : wanted;
 				await enqueueUpdate(ctx.db, {
 					animeId: input.animeId,
 					title: row.title,

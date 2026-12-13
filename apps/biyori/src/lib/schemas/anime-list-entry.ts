@@ -15,6 +15,8 @@ function scoreValue(value: unknown): unknown {
 	return Math.trunc(n);
 }
 
+const LIST_DATE = /^\d{4}(-\d{2}(-\d{2})?)?$/;
+
 export const animeListEntrySchema = z.object({
 	status: listStatusSchema,
 	progress: z.coerce.number().int().min(0, "common.required"),
@@ -22,8 +24,9 @@ export const animeListEntrySchema = z.object({
 	rewatching: z.boolean(),
 	score: z.preprocess(scoreValue, z.number().int().min(1).max(100).nullable().optional()),
 	timesRewatched: z.number().int().min(0).optional(),
-	dateStarted: z.string().nullable().optional(),
-	dateCompleted: z.string().nullable().optional(),
+	// a full or partial ISO date ("2024", "2024-05", "2024-05-03")
+	dateStarted: z.string().regex(LIST_DATE).nullable().optional(),
+	dateCompleted: z.string().regex(LIST_DATE).nullable().optional(),
 });
 
 export const animeInfoFormSchema = animeListEntrySchema.extend({
