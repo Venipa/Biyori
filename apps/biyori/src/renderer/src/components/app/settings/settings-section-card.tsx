@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { useSettingsPageCard } from "@/mainview/components/app/settings/settings-page-nav";
+import { PanelBoundary } from "@/mainview/components/app/shared/panel-boundary";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/mainview/components/ui/card";
 import { FieldGroup } from "@/mainview/components/ui/field";
 import { settingsCardElementId } from "@/mainview/lib/settings-nav";
@@ -21,7 +22,10 @@ export function SettingsSectionCard({ id, title, description, children, footer }
 				{description ? <CardDescription>{description}</CardDescription> : null}
 			</CardHeader>
 			<CardContent>
-				<FieldGroup>{children}</FieldGroup>
+				{/* one broken card must not unmount the whole form and its unsaved edits */}
+				<PanelBoundary>
+					<FieldGroup>{children}</FieldGroup>
+				</PanelBoundary>
 			</CardContent>
 			{footer ? <CardFooter>{footer}</CardFooter> : null}
 		</Card>
