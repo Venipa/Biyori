@@ -51,7 +51,13 @@ function nowStamp(): string {
 }
 
 function parsePayload(raw: string): QueuePayload {
-	const parsed = queuePayloadSchema.safeParse(JSON.parse(raw) as unknown);
+	let json: unknown;
+	try {
+		json = JSON.parse(raw);
+	} catch {
+		return {};
+	}
+	const parsed = queuePayloadSchema.safeParse(json);
 	return parsed.success ? parsed.data : {};
 }
 
