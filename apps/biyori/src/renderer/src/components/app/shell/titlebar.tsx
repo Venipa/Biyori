@@ -1,6 +1,7 @@
 import { useTranslation } from "@biyori/translations/react";
 import { cn } from "@renderer/lib/utils";
-import { useRouterState } from "@tanstack/react-router";
+import { useRouter, useRouterState } from "@tanstack/react-router";
+import { ArrowLeftIcon, ArrowRightIcon } from "lucide-react";
 import { useState } from "react";
 import { SearchPalette } from "@/mainview/components/app/search/palette";
 import { requestWindowClose } from "@/mainview/components/app/settings/settings-leave-guard";
@@ -8,7 +9,9 @@ import { PanelBoundary } from "@/mainview/components/app/shared/panel-boundary";
 import Logo from "@/mainview/components/app/shell/logo";
 import { APP_TOOLBAR_HEIGHT, AppToolbar } from "@/mainview/components/app/shell/toolbar";
 import { TopMenuBar } from "@/mainview/components/app/shell/top-menu-bar";
+import { Button } from "@/mainview/components/ui/button";
 import { ControlButton } from "@/mainview/components/ui/control-button";
+import { useHistoryNav } from "@/mainview/lib/history-nav";
 import { trpc } from "@/mainview/trpc";
 
 const INITIAL_CHROME = {
@@ -57,6 +60,8 @@ export function AppTitleBar() {
 					<div className='app-region-drag min-w-0 flex-1 self-stretch' onDoubleClick={maximizeFromDrag} />
 					<AppToolbar />
 					<div className='app-region-no-drag absolute top-1/2 left-1/2 z-40 w-56 max-w-[30vw] -translate-x-1/2 -translate-y-1/2'>
+						{/* hangs off the search box's left edge so the search stays centred */}
+						<HistoryButtons />
 						<PanelBoundary>
 							<SearchPalette />
 						</PanelBoundary>
@@ -98,5 +103,29 @@ export function AppTitleBar() {
 				/>
 			</div>
 		</header>
+	);
+}
+
+/** Back / Forward for the app's own history (same as the mouse side buttons and Alt+Left/Right). */
+function HistoryButtons() {
+	const { t } = useTranslation();
+	const router = useRouter();
+	const { canBack, canForward } = useHistoryNav(router.history);
+	return (
+		<div className='app-region-no-drag absolute top-1/2 right-full mr-1.5 flex -translate-y-1/2 gap-0.5'>
+			<Button type='button' size='icon-xs' variant='ghost' aria-label={t("shell.goBack")} title={t("shell.goBackHint")} disabled={!canBack} onClick={() => router.history.back()}>
+				<ArrowLeftIcon />
+			</Button>
+			<Button
+				type='button'
+				size='icon-xs'
+				variant='ghost'
+				aria-label={t("shell.goForward")}
+				title={t("shell.goForwardHint")}
+				disabled={!canForward}
+				onClick={() => router.history.forward()}>
+				<ArrowRightIcon />
+			</Button>
+		</div>
 	);
 }

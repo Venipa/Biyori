@@ -1,6 +1,15 @@
 import { describe, expect, test } from "bun:test";
 import type { SeasonItem } from "@/lib/schemas/seasons";
-import { airStamp, flattenSeasonVirtualItems, formatPopularityCompact, groupSeasonItems, parseSeasonLabel, seasonGridColumns } from "./season-view";
+import {
+	airStamp,
+	flattenSeasonVirtualItems,
+	formatPopularityCompact,
+	groupSeasonItems,
+	matchesSeasonFacet,
+	parseSeasonLabel,
+	seasonGridColumns,
+	seasonStrip,
+} from "./season-view";
 
 describe("seasonGridColumns", () => {
 	test("fits fixed-width cards", () => {
@@ -62,8 +71,8 @@ describe("flattenSeasonVirtualItems", () => {
 		);
 		expect(items).toEqual([
 			{ type: "header", key: "h-airing", label: "Currently airing", count: 3 },
-			{ type: "row", key: "r-airing-0", items: [{ id: 1 }, { id: 2 }] },
-			{ type: "row", key: "r-airing-2", items: [{ id: 3 }] },
+			{ type: "row", key: "r-airing-0", items: [{ id: 1 }, { id: 2 }], last: false },
+			{ type: "row", key: "r-airing-2", items: [{ id: 3 }], last: true },
 		]);
 	});
 });
@@ -77,5 +86,25 @@ describe("parseSeasonLabel", () => {
 		expect(parseSeasonLabel("")).toBeNull();
 		expect(parseSeasonLabel("2026")).toBeNull();
 		expect(parseSeasonLabel("Fall")).toBeNull();
+	});
+});
+
+describe("matchesSeasonFacet", () => {
+	const listed = new Set([1]);
+	test("splits by airing status and list membership", () => {
+		const airing = { id: 1, status: "Currently airing" };
+		const upcoming = { id: 2, status: "Not yet released" };
+		expect(matchesSeasonFacet(airing, "airing", listed)).toBe(true);
+		expect(matchesSeasonFacet(upcoming, "airing", listed)).toBe(false);
+		expect(matchesSeasonFacet(upcoming, "upcoming", listed)).toBe(true);
+		expect(matchesSeasonFacet(airing, "onList", listed)).toBe(true);
+		expect(matchesSeasonFacet(upcoming, "notOnList", listed)).toBe(true);
+		expect(matchesSeasonFacet(upcoming, "all", listed)).toBe(true);
+	});
+});
+
+describe("seasonStrip", () => {
+	test("wraps across years", () => {
+		expect(seasonStrip("WINTER", 2027).map((item) => `${item.season} ${item.seasonYear}`)).toEqual(["SUMMER 2026", "FALL 2026", "WINTER 2027", "SPRING 2027", "SUMMER 2027"]);
 	});
 });

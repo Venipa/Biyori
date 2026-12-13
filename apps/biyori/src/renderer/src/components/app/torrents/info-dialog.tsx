@@ -87,15 +87,7 @@ export function TorrentInfoDialog({
 										}
 										onViewAnime(row.animeId);
 									}}>
-									<AnimeCover
-										id={row.animeId}
-										coverUrl={row.coverUrl || undefined}
-										alt=''
-										lazy
-										width={40}
-										height={60}
-										className='aspect-2/3 w-10 shrink-0 overflow-hidden rounded-md bg-muted'
-									/>
+									<AnimeCover id={row.animeId} coverUrl={row.coverUrl || undefined} alt='' lazy className='aspect-2/3 w-10 shrink-0 overflow-hidden rounded-md bg-muted' />
 									<span className='flex min-w-0 flex-1 flex-col gap-0.5'>
 										<span className='flex min-w-0 items-center gap-2'>
 											<AiringStatusMark status={row.airingStatus || null} shape='dot' />

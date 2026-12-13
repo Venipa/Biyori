@@ -139,7 +139,7 @@ export function AnimeInfoPoster({ id, title, coverUrl }: { id: number; title: st
 					setLightbox(true);
 				}
 			}}>
-			<AnimeCover id={id} coverUrl={coverUrl || undefined} alt={alt} width={224} height={336} className='size-full' />
+			<AnimeCover id={id} coverUrl={coverUrl || undefined} alt={alt} className='size-full' />
 		</button>
 	);
 

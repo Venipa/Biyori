@@ -9,17 +9,15 @@ type AnimeCoverProps = {
 	coverUrl?: string;
 	alt: string;
 	className?: string;
-	width?: number;
-	height?: number;
 	lazy?: boolean;
 };
 
 /** Served by the biyori-media:// protocol, so Chromium's image cache handles reuse across mounts and pages. */
-export function AnimeCover({ id, kind = "cover", sourceUrl, coverUrl, alt, className, width, height, lazy = false }: AnimeCoverProps) {
+export function AnimeCover({ id, kind = "cover", sourceUrl, coverUrl, alt, className, lazy = false }: AnimeCoverProps) {
 	const src = id == null ? null : mediaImageUrl(kind, id, sourceUrl || (kind === "cover" ? coverUrl : undefined));
 	return (
 		<div className={className}>
-			<Image src={src} alt={alt} width={width} height={height} loading={lazy ? "lazy" : undefined} className='size-full' />
+			<Image src={src} alt={alt} loading={lazy ? "lazy" : undefined} className='size-full' />
 		</div>
 	);
 }

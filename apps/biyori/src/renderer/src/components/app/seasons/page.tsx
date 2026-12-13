@@ -1,25 +1,50 @@
 import { useTranslation } from "@biyori/translations/react";
 import { useSearch } from "@tanstack/react-router";
-import { CalendarDaysIcon, ChevronLeftIcon, ChevronRightIcon, CircleAlertIcon, FilterIcon, RefreshCwIcon } from "lucide-react";
+import {
+	ArrowUpDownIcon,
+	CalendarDaysIcon,
+	ChevronDownIcon,
+	ChevronLeftIcon,
+	ChevronRightIcon,
+	CircleAlertIcon,
+	FilterIcon,
+	LayoutGridIcon,
+	LayoutListIcon,
+	ListIcon,
+	RefreshCwIcon,
+} from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { pickTitle } from "@/lib/anime-titles";
 import type { AnilistSeasonName, SeasonGroupBy, SeasonItem, SeasonSortBy, SeasonViewAs } from "@/lib/schemas/seasons";
-import { ListClauseFilter } from "@/mainview/components/app/anime-list/clause-filter";
+import { useListClauses } from "@/mainview/components/app/anime-list/clause-filter";
+import { ListFilterChips, ListFilterMenu } from "@/mainview/components/app/anime-list/filter-bar";
 import { SeasonGridSkeleton } from "@/mainview/components/app/seasons/grid-skeleton";
 import { SeasonVirtualGrid } from "@/mainview/components/app/seasons/virtual-grid";
+import { CategoryNav } from "@/mainview/components/app/shared/category-nav";
 import { PlaceholderView } from "@/mainview/components/app/shared/placeholder-view";
 import { ListFilterInput } from "@/mainview/components/app/shell/title-search";
-import { Badge } from "@/mainview/components/ui/badge";
 import { Button } from "@/mainview/components/ui/button";
-import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuTrigger } from "@/mainview/components/ui/dropdown-menu";
+import {
+	DropdownMenu,
+	DropdownMenuCheckboxItem,
+	DropdownMenuContent,
+	DropdownMenuGroup,
+	DropdownMenuLabel,
+	DropdownMenuRadioGroup,
+	DropdownMenuRadioItem,
+	DropdownMenuSeparator,
+	DropdownMenuTrigger,
+} from "@/mainview/components/ui/dropdown-menu";
+import { Popover, PopoverContent, PopoverTrigger } from "@/mainview/components/ui/popover";
 import { ScrollArea } from "@/mainview/components/ui/scroll-area";
-import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/mainview/components/ui/select";
 import { Spinner } from "@/mainview/components/ui/spinner";
 import { useAnimeInfoNav } from "@/mainview/lib/anime-info-nav";
 import { animeMatchesListFilter } from "@/mainview/lib/anime-list-filter";
+import { formatTimeAgo } from "@/mainview/lib/format-date";
 import { invalidateAnimeQueries } from "@/mainview/lib/invalidate-anime";
 import { useListFilterText } from "@/mainview/lib/list-filter";
-import { formatSeasonLabel, groupSeasonItems, shiftSeason, sortSeasonItems } from "@/mainview/lib/season-view";
+import { formatSeasonLabel, groupSeasonItems, matchesSeasonFacet, SEASON_FACETS, type SeasonFacet, seasonStrip, shiftSeason, sortSeasonItems } from "@/mainview/lib/season-view";
+import { cn } from "@/mainview/lib/utils";
 import { trpc } from "@/mainview/trpc";
 import type { ListStatus } from "@/shared/list";
 import { listStatusSchema } from "@/shared/list";
@@ -66,6 +91,8 @@ export function SeasonsPage() {
 	const [local, setLocal] = useState<SeasonLocalPrefs>({});
 	const [refreshing, setRefreshing] = useState(false);
 	const [showAdult, setShowAdult] = useState(false);
+	const [facet, setFacet] = useState<SeasonFacet>("all");
+	const clauseProps = useListClauses();
 	const listFilter = useListFilterText();
 	const animeInfo = useAnimeInfoNav();
 	const settings = settingsQuery.data;
@@ -150,7 +177,7 @@ export function SeasonsPage() {
 		});
 	}
 
-	const filtered = useMemo(() => {
+	const matched = useMemo(() => {
 		// titles re-picked locally so a title-language change needs no season refetch
 		const raw = (query.data?.items ?? []).map((item) => ({ ...item, title: pickTitle(item.titles, settings?.titleLanguage) }));
 		return raw.filter((item) => {
@@ -173,6 +200,11 @@ export function SeasonsPage() {
 			);
 		});
 	}, [query.data?.items, listFilter, showAdult, settings?.titleLanguage]);
+	const filtered = useMemo(() => (facet === "all" ? matched : matched.filter((item) => matchesSeasonFacet(item, facet, inListIds))), [matched, facet, inListIds]);
+	const facetTabs = useMemo(
+		() => SEASON_FACETS.map((id) => ({ id, label: `${t(`seasons.facet.${id}`)} ${matched.filter((item) => matchesSeasonFacet(item, id, inListIds)).length}` })),
+		[matched, inListIds, t],
+	);
 
 	const groups = useMemo(() => {
 		const sorted = sortSeasonItems(filtered, sortBy);
@@ -208,180 +240,170 @@ export function SeasonsPage() {
 		guide: t("seasons.guide"),
 	} as const;
 	const busy = query.isFetching || refreshing;
-	const activeFilterCount = showAdult ? 1 : 0;
+	const fetchedAt = query.data?.fetchedAt ?? null;
+	const ViewIcon = viewAs === "images" ? LayoutGridIcon : viewAs === "tiles" ? LayoutListIcon : ListIcon;
 
 	return (
 		<div className='flex h-full min-h-0 flex-col'>
-			<div className='flex shrink-0 flex-wrap items-center gap-2 border-b bg-card px-3 py-2'>
-				<Button
-					type='button'
-					size='icon-sm'
-					variant='outline'
-					aria-label={t("seasons.previousSeason")}
-					onClick={() => {
-						persistPrefs(shiftSeason(season, seasonYear, -1));
-					}}>
-					<ChevronLeftIcon />
-				</Button>
-				<Select
-					value={season}
-					items={seasonLabels}
-					onValueChange={(value) => {
-						if (typeof value === "string") {
-							persistPrefs({ season: value as AnilistSeasonName });
-						}
-					}}>
-					<SelectTrigger id='season' size='sm' aria-label={t("seasons.season")}>
-						<SelectValue />
-					</SelectTrigger>
-					<SelectContent side='bottom' alignItemWithTrigger={false} collisionAvoidance={{ side: "none", fallbackAxisSide: "none" }}>
-						<SelectGroup>
-							{seasons.map((item) => (
-								<SelectItem key={item} value={item}>
-									{seasonLabels[item]}
-								</SelectItem>
-							))}
-						</SelectGroup>
-					</SelectContent>
-				</Select>
-				<input
-					id='season-year'
-					type='number'
-					className='h-8 w-20 rounded-md border bg-background px-2 text-sm'
-					aria-label={t("seasons.year")}
-					value={seasonYear}
-					onChange={(event) => {
-						const next = Number.parseInt(event.target.value, 10);
-						if (!Number.isFinite(next) || next < 1900 || next > 2100) {
-							return;
-						}
-						persistPrefs({ seasonYear: next });
-					}}
-				/>
-				<Button
-					type='button'
-					size='icon-sm'
-					variant='outline'
-					aria-label={t("seasons.nextSeason")}
-					onClick={() => {
-						persistPrefs(shiftSeason(season, seasonYear, 1));
-					}}>
-					<ChevronRightIcon />
-				</Button>
-				<Button
-					type='button'
-					size='icon-sm'
-					variant='outline'
-					aria-label={t("seasons.refreshSeason")}
-					disabled={busy}
-					onClick={() => {
-						void refreshSeason();
-					}}>
-					{busy ? <Spinner size='sm' /> : <RefreshCwIcon />}
-				</Button>
-				<label className='ml-2 text-xs text-muted-foreground' htmlFor='season-group'>
-					{t("seasons.group")}
-				</label>
-				<Select
-					value={groupBy}
-					items={groupLabels}
-					onValueChange={(value) => {
-						if (typeof value === "string") {
-							persistPrefs({ groupBy: value as SeasonGroupBy });
-						}
-					}}>
-					<SelectTrigger id='season-group' size='sm'>
-						<SelectValue />
-					</SelectTrigger>
-					<SelectContent side='bottom' alignItemWithTrigger={false} collisionAvoidance={{ side: "none", fallbackAxisSide: "none" }}>
-						<SelectGroup>
-							{(Object.keys(groupLabels) as SeasonGroupBy[]).map((value) => (
-								<SelectItem key={value} value={value}>
-									{groupLabels[value]}
-								</SelectItem>
-							))}
-						</SelectGroup>
-					</SelectContent>
-				</Select>
-				<label className='text-xs text-muted-foreground' htmlFor='season-sort'>
-					{t("seasons.sort")}
-				</label>
-				<Select
-					value={sortBy}
-					items={sortLabels}
-					onValueChange={(value) => {
-						if (typeof value === "string") {
-							persistPrefs({ sortBy: value as SeasonSortBy });
-						}
-					}}>
-					<SelectTrigger id='season-sort' size='sm'>
-						<SelectValue />
-					</SelectTrigger>
-					<SelectContent side='bottom' alignItemWithTrigger={false} collisionAvoidance={{ side: "none", fallbackAxisSide: "none" }}>
-						<SelectGroup>
-							{(Object.keys(sortLabels) as SeasonSortBy[]).map((value) => (
-								<SelectItem key={value} value={value}>
-									{sortLabels[value]}
-								</SelectItem>
-							))}
-						</SelectGroup>
-					</SelectContent>
-				</Select>
-				<label className='text-xs text-muted-foreground' htmlFor='season-view'>
-					{t("seasons.view")}
-				</label>
-				<Select
-					value={viewAs}
-					items={viewLabels}
-					onValueChange={(value) => {
-						if (typeof value === "string") {
-							persistPrefs({ viewAs: value as SeasonViewAs });
-						}
-					}}>
-					<SelectTrigger id='season-view' size='sm'>
-						<SelectValue />
-					</SelectTrigger>
-					<SelectContent side='bottom' alignItemWithTrigger={false} collisionAvoidance={{ side: "none", fallbackAxisSide: "none" }}>
-						<SelectGroup>
-							{(Object.keys(viewLabels) as SeasonViewAs[]).map((value) => (
-								<SelectItem key={value} value={value}>
-									{viewLabels[value]}
-								</SelectItem>
-							))}
-						</SelectGroup>
-					</SelectContent>
-				</Select>
-				<DropdownMenu>
-					<DropdownMenuTrigger
-						render={
-							<Button
-								type='button'
-								size='icon-sm'
-								variant='outline'
-								className='relative'
-								aria-label={activeFilterCount > 0 ? t("seasons.filtersActive", { count: activeFilterCount }) : t("seasons.filters")}
-							/>
-						}>
-						<FilterIcon />
-						{activeFilterCount > 0 ? (
-							<Badge size='xs' className='absolute -top-1.5 -right-1.5 min-w-4 px-1 tabular-nums'>
-								{activeFilterCount}
-							</Badge>
-						) : null}
-					</DropdownMenuTrigger>
-					<DropdownMenuContent side='bottom' align='start' collisionAvoidance={{ side: "none", fallbackAxisSide: "none" }} className='min-w-40'>
-						<DropdownMenuCheckboxItem checked={showAdult} onCheckedChange={(checked) => setShowAdult(checked === true)}>
-							{t("seasons.adult")}
-						</DropdownMenuCheckboxItem>
-					</DropdownMenuContent>
-				</DropdownMenu>
-				<ListFilterInput placeholder={t("shell.filterThisSeason")} className='ml-auto' />
-				<p className='text-xs text-muted-foreground'>
-					{t("seasons.titleCount", { count: filtered.length })}
-					{query.data?.fromCache ? t("seasons.cachedSuffix") : ""}
-				</p>
-				<div className='min-w-0 basis-full'>
-					<ListClauseFilter />
+			<div className='flex shrink-0 flex-col gap-1.5 border-b bg-card px-3 py-1.5'>
+				<div className='flex min-w-0 items-center gap-1'>
+					<Button
+						type='button'
+						size='icon-sm'
+						variant='ghost'
+						aria-label={t("seasons.previousSeason")}
+						onClick={() => {
+							persistPrefs(shiftSeason(season, seasonYear, -1));
+						}}>
+						<ChevronLeftIcon />
+					</Button>
+					<nav aria-label={t("seasons.pickSeason")} className='flex min-w-0 gap-0.5 overflow-hidden'>
+						{seasonStrip(season, seasonYear, 1).map((item) => {
+							const current = item.season === season && item.seasonYear === seasonYear;
+							return (
+								<Button
+									key={`${item.season}-${item.seasonYear}`}
+									type='button'
+									size='sm'
+									variant={current ? "secondary" : "ghost"}
+									aria-current={current ? "true" : undefined}
+									className={cn("shrink-0 tabular-nums", !current && "text-muted-foreground")}
+									onClick={() => {
+										persistPrefs(item);
+									}}>
+									{seasonLabels[item.season]} {item.seasonYear}
+								</Button>
+							);
+						})}
+					</nav>
+					<Button
+						type='button'
+						size='icon-sm'
+						variant='ghost'
+						aria-label={t("seasons.nextSeason")}
+						onClick={() => {
+							persistPrefs(shiftSeason(season, seasonYear, 1));
+						}}>
+						<ChevronRightIcon />
+					</Button>
+					<SeasonPicker
+						season={season}
+						seasonYear={seasonYear}
+						labels={seasonLabels}
+						onPick={(next) => {
+							persistPrefs(next);
+						}}
+					/>
+					<span className='flex-1' />
+					<ListFilterInput placeholder={t("shell.filterThisSeason")} collapsible />
+					<ListFilterMenu {...clauseProps}>
+						<Button type='button' variant='ghost' size={clauseProps.clauses.length > 0 ? "sm" : "icon-sm"} aria-label={t("list.filter")} title={t("list.filter")}>
+							<FilterIcon />
+							{clauseProps.clauses.length > 0 ? <span className='tabular-nums text-muted-foreground'>{clauseProps.clauses.length}</span> : null}
+						</Button>
+					</ListFilterMenu>
+					<DropdownMenu>
+						<DropdownMenuTrigger
+							render={
+								<Button
+									type='button'
+									size='icon-sm'
+									variant='ghost'
+									aria-label={`${t("seasons.sort")}: ${sortLabels[sortBy]}`}
+									title={`${t("seasons.sort")}: ${sortLabels[sortBy]}`}
+								/>
+							}>
+							<ArrowUpDownIcon />
+						</DropdownMenuTrigger>
+						<DropdownMenuContent align='end'>
+							<DropdownMenuRadioGroup
+								value={sortBy}
+								onValueChange={(value) => {
+									if (typeof value === "string" && value in sortLabels) {
+										persistPrefs({ sortBy: value as SeasonSortBy });
+									}
+								}}>
+								{(Object.keys(sortLabels) as SeasonSortBy[]).map((value) => (
+									<DropdownMenuRadioItem key={value} value={value}>
+										{sortLabels[value]}
+									</DropdownMenuRadioItem>
+								))}
+							</DropdownMenuRadioGroup>
+						</DropdownMenuContent>
+					</DropdownMenu>
+					<DropdownMenu>
+						<DropdownMenuTrigger render={<Button type='button' variant='ghost' aria-label={t("seasons.view")} />}>
+							<ViewIcon />
+							<ChevronDownIcon className='-ml-0.5 size-3' />
+						</DropdownMenuTrigger>
+						<DropdownMenuContent align='end' className='min-w-44'>
+							<DropdownMenuGroup>
+								<DropdownMenuLabel>{t("seasons.view")}</DropdownMenuLabel>
+								<DropdownMenuRadioGroup
+									value={viewAs}
+									onValueChange={(value) => {
+										if (typeof value === "string" && value in viewLabels) {
+											persistPrefs({ viewAs: value as SeasonViewAs });
+										}
+									}}>
+									{(Object.keys(viewLabels) as SeasonViewAs[]).map((value) => (
+										<DropdownMenuRadioItem key={value} value={value}>
+											{viewLabels[value]}
+										</DropdownMenuRadioItem>
+									))}
+								</DropdownMenuRadioGroup>
+							</DropdownMenuGroup>
+							<DropdownMenuSeparator />
+							<DropdownMenuGroup>
+								<DropdownMenuLabel>{t("seasons.group")}</DropdownMenuLabel>
+								<DropdownMenuRadioGroup
+									value={groupBy}
+									onValueChange={(value) => {
+										if (typeof value === "string" && value in groupLabels) {
+											persistPrefs({ groupBy: value as SeasonGroupBy });
+										}
+									}}>
+									{(Object.keys(groupLabels) as SeasonGroupBy[]).map((value) => (
+										<DropdownMenuRadioItem key={value} value={value}>
+											{groupLabels[value]}
+										</DropdownMenuRadioItem>
+									))}
+								</DropdownMenuRadioGroup>
+							</DropdownMenuGroup>
+							<DropdownMenuSeparator />
+							<DropdownMenuCheckboxItem checked={showAdult} onCheckedChange={(checked) => setShowAdult(checked === true)}>
+								{t("seasons.showAdult")}
+							</DropdownMenuCheckboxItem>
+						</DropdownMenuContent>
+					</DropdownMenu>
+				</div>
+				<div className='flex min-w-0 flex-wrap items-center gap-1'>
+					<div className='mr-1 rounded-lg border border-border/60 p-0.5'>
+						<CategoryNav
+							items={facetTabs}
+							value={facet}
+							onValueChange={(id) => setFacet(id as SeasonFacet)}
+							aria-label={t("seasons.facet.label")}
+							layoutId='season-facets'
+							arrows={false}
+							compact
+						/>
+					</div>
+					{clauseProps.clauses.length > 0 ? <ListFilterChips {...clauseProps} /> : null}
+					<span className='flex-1' />
+					{fetchedAt ? <span className='shrink-0 text-xs text-muted-foreground'>{t("seasons.updatedAgo", { when: formatTimeAgo(fetchedAt) })}</span> : null}
+					<Button
+						type='button'
+						size='icon-sm'
+						variant='ghost'
+						aria-label={t("seasons.refreshSeason")}
+						title={t("seasons.refreshSeason")}
+						disabled={busy}
+						onClick={() => {
+							void refreshSeason();
+						}}>
+						{busy ? <Spinner size='sm' /> : <RefreshCwIcon />}
+					</Button>
 				</div>
 			</div>
 			<div className='min-h-0 flex-1'>
@@ -410,5 +432,62 @@ export function SeasonsPage() {
 				</ScrollArea>
 			</div>
 		</div>
+	);
+}
+
+/** Reaches any season beyond the strip: a year stepper over the four seasons. */
+function SeasonPicker({
+	season,
+	seasonYear,
+	labels,
+	onPick,
+}: {
+	season: AnilistSeasonName;
+	seasonYear: number;
+	labels: Record<AnilistSeasonName, string>;
+	onPick: (next: { season: AnilistSeasonName; seasonYear: number }) => void;
+}) {
+	const { t } = useTranslation();
+	const [open, setOpen] = useState(false);
+	const [year, setYear] = useState(seasonYear);
+	return (
+		<Popover
+			open={open}
+			onOpenChange={(next) => {
+				setOpen(next);
+				if (next) {
+					setYear(seasonYear);
+				}
+			}}>
+			<PopoverTrigger render={<Button type='button' size='icon-sm' variant='ghost' aria-label={t("seasons.anySeason")} title={t("seasons.anySeason")} />}>
+				<ChevronDownIcon />
+			</PopoverTrigger>
+			<PopoverContent className='flex w-64 flex-col gap-2 p-2'>
+				<div className='flex items-center justify-between'>
+					<Button type='button' size='icon-sm' variant='ghost' aria-label={t("seasons.previousYear")} disabled={year <= 1940} onClick={() => setYear(year - 1)}>
+						<ChevronLeftIcon />
+					</Button>
+					<span className='text-sm font-semibold tabular-nums'>{year}</span>
+					<Button type='button' size='icon-sm' variant='ghost' aria-label={t("seasons.nextYear")} disabled={year >= 2100} onClick={() => setYear(year + 1)}>
+						<ChevronRightIcon />
+					</Button>
+				</div>
+				<div className='grid grid-cols-4 gap-1'>
+					{seasons.map((item) => (
+						<Button
+							key={item}
+							type='button'
+							size='sm'
+							variant={item === season && year === seasonYear ? "default" : "ghost"}
+							onClick={() => {
+								onPick({ season: item, seasonYear: year });
+								setOpen(false);
+							}}>
+							{labels[item]}
+						</Button>
+					))}
+				</div>
+			</PopoverContent>
+		</Popover>
 	);
 }

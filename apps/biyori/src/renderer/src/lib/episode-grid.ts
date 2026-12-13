@@ -19,6 +19,14 @@ export function episodeState(episode: number, progress: number, local: ReadonlyS
 	return episode <= aired ? "aired" : "upcoming";
 }
 
+/** `size` episodes around `center`, kept inside 1..total (total 0 = unknown, the window just ends past center). */
+export function episodeWindow(center: number, total: number, size = 5): number[] {
+	const last = total > 0 ? total : center + Math.floor(size / 2);
+	const start = Math.max(1, Math.min(center - Math.floor(size / 2), last - size + 1));
+	const end = Math.min(last, start + size - 1);
+	return Array.from({ length: Math.max(0, end - start + 1) }, (_, index) => start + index);
+}
+
 /** Episodes per collapsible block in the episode table. */
 export const EPISODE_BLOCK = 50;
 

@@ -29,6 +29,14 @@ common:
   viewFailed: This view failed to open.
   viewMissing: This view does not exist.
 nowPlaying:
+  updateCountdown: "List updates to episode {{episode}} in {{seconds}}s"
+  updateAsk: "Update your list to episode {{episode}}?"
+  episodes: Episodes
+  playing: Playing
+  searchYourList: Search your list
+  searchService: "Search {{service}}"
+  listMatches: On your list
+  noListMatches: "Nothing on your list matches \"{{query}}\"."
   link: Link
   linkTitle: "Link this file to {{title}}"
   airing: Airing
@@ -39,7 +47,6 @@ nowPlaying:
   airingTomorrow: "Tomorrow, {{date}}"
   cards: Cards
   chooseOrSearch: Biyori could not identify this episode. Choose the correct anime from the list below, or search {{service}}.
-  confirmUpdate: Confirm update
   continueWatching: Continue watching
   edit: Edit
   editList: Edit list
@@ -89,7 +96,6 @@ nowPlaying:
   unknownTitle: Unknown title
   upNext: Up next
   upcoming: Upcoming
-  updatingIn: Updating in {{seconds}}s
   view: View
   waitingDescription: They show up here once a new episode is in your library.
   waitingTitle: Waiting for new anime episodes.
@@ -97,6 +103,10 @@ nowPlaying:
   watchedLastWeek_one: You've watched {{count}} episode last week.
   watchedLastWeek_other: You've watched {{count}} episodes last week.
 shell:
+  goBack: Back
+  goBackHint: Back (Alt+Left)
+  goForward: Forward
+  goForwardHint: Forward (Alt+Right)
   about: About
   aboutBiyori: About Biyori
   account: Account
@@ -1046,10 +1056,19 @@ seasons:
   view: View
   filters: Filters
   filtersActive: "Filters, {{count}} active"
-  adult: Adult
-  titleCount_one: "{{count}} title"
-  titleCount_other: "{{count}} titles"
-  cachedSuffix: " · cached"
+  showAdult: Show adult titles
+  updatedAgo: "updated {{when}}"
+  pickSeason: Seasons
+  anySeason: Pick any season
+  previousYear: Previous year
+  nextYear: Next year
+  facet:
+    label: Season titles
+    all: All
+    airing: Airing
+    upcoming: Upcoming
+    onList: On my list
+    notOnList: Not on list
   couldNotLoad: Could not load season
   noTitles: No titles
   nothingListed: Nothing listed for this season.

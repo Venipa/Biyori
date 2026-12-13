@@ -36,6 +36,14 @@ declare module "i18next" {
 					viewMissing: string;
 				};
 				nowPlaying: {
+					updateCountdown: string;
+					updateAsk: string;
+					episodes: string;
+					playing: string;
+					searchYourList: string;
+					searchService: string;
+					listMatches: string;
+					noListMatches: string;
 					link: string;
 					linkTitle: string;
 					airing: string;
@@ -46,7 +54,6 @@ declare module "i18next" {
 					airingTomorrow: string;
 					cards: string;
 					chooseOrSearch: string;
-					confirmUpdate: string;
 					continueWatching: string;
 					edit: string;
 					editList: string;
@@ -96,7 +103,6 @@ declare module "i18next" {
 					unknownTitle: string;
 					upNext: string;
 					upcoming: string;
-					updatingIn: string;
 					view: string;
 					waitingDescription: string;
 					waitingTitle: string;
@@ -105,6 +111,10 @@ declare module "i18next" {
 					watchedLastWeek_other: string;
 				};
 				shell: {
+					goBack: string;
+					goBackHint: string;
+					goForward: string;
+					goForwardHint: string;
 					about: string;
 					aboutBiyori: string;
 					account: string;
@@ -1121,10 +1131,20 @@ declare module "i18next" {
 					view: string;
 					filters: string;
 					filtersActive: string;
-					adult: string;
-					titleCount_one: string;
-					titleCount_other: string;
-					cachedSuffix: string;
+					showAdult: string;
+					updatedAgo: string;
+					pickSeason: string;
+					anySeason: string;
+					previousYear: string;
+					nextYear: string;
+					facet: {
+						label: string;
+						all: string;
+						airing: string;
+						upcoming: string;
+						onList: string;
+						notOnList: string;
+					};
 					couldNotLoad: string;
 					noTitles: string;
 					nothingListed: string;

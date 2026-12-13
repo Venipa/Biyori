@@ -4,7 +4,15 @@ import type { SeasonItem, SeasonSortBy, SeasonViewAs } from "@/lib/schemas/seaso
 import { SeasonCard } from "@/mainview/components/app/seasons/card";
 import { SeasonDisplay, seasonGridClass } from "@/mainview/components/app/seasons/display";
 import { isAltView } from "@/mainview/components/app/seasons/grid-skeleton";
-import { flattenSeasonVirtualItems, SEASON_CARD_WIDTH, SEASON_HEADER_HEIGHT, SEASON_ROW_HEIGHT, type SeasonGroup, seasonGridColumns } from "@/mainview/lib/season-view";
+import {
+	flattenSeasonVirtualItems,
+	SEASON_CARD_WIDTH,
+	SEASON_GROUP_END,
+	SEASON_HEADER_HEIGHT,
+	SEASON_ROW_HEIGHT,
+	type SeasonGroup,
+	seasonGridColumns,
+} from "@/mainview/lib/season-view";
 import type { ListStatus } from "@/shared/list";
 
 export function stickyHeaderIndex(indexes: number[], startIndex: number): number {
@@ -67,7 +75,14 @@ export function SeasonVirtualGrid({
 		count: items.length,
 		getScrollElement: () => rootRef.current?.closest("[data-slot=scroll-area-viewport]") ?? null,
 		// every row has a fixed height, so positions are exact and nothing is measured (fast scrolls can't overlap)
-		estimateSize: (index) => (items[index]?.type === "header" ? SEASON_HEADER_HEIGHT : SEASON_ROW_HEIGHT[viewAs]),
+		estimateSize: (index) => {
+			const item = items[index];
+			if (item?.type === "header") {
+				return SEASON_HEADER_HEIGHT;
+			}
+			// guide rows are bordered list rows; only card grids need room before the next header
+			return SEASON_ROW_HEIGHT[viewAs] + (item?.last && viewAs !== "guide" ? SEASON_GROUP_END : 0);
+		},
 		overscan: 2,
 		getItemKey: (index) => items[index]?.key ?? index,
 		rangeExtractor: (range) => {

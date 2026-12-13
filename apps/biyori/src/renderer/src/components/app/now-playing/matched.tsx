@@ -6,14 +6,17 @@ import { listStatusLabel } from "@/mainview/components/app/anime/list-action";
 import { AnimeScoreControl } from "@/mainview/components/app/anime-info/score-control";
 import { AnimeSeriesInfo } from "@/mainview/components/app/anime-info/series-info";
 import { AnimeStatusNotice } from "@/mainview/components/app/anime-info/status-notice";
+import { useWatchConfirm, WatchConfirmActions } from "@/mainview/components/app/confirm/watch-actions";
 import { formatNowPlayingLine, type NowPlayingSnapshot } from "@/mainview/components/app/now-playing/utils";
 import { serviceAnimeUrl, serviceLabel, useActiveService } from "@/mainview/components/app/shell/account-avatar";
-import { Badge } from "@/mainview/components/ui/badge";
 import { Button } from "@/mainview/components/ui/button";
 import { Progress, ProgressLabel, ProgressValue } from "@/mainview/components/ui/progress";
 import { Skeleton } from "@/mainview/components/ui/skeleton";
 import { useAnimeInfoNav } from "@/mainview/lib/anime-info-nav";
+import { type EpisodeState, episodeGrid, episodeState, episodeWindow } from "@/mainview/lib/episode-grid";
+import { formatTimeAgo } from "@/mainview/lib/format-date";
 import { nextEpisodeIsAvailable } from "@/mainview/lib/list-progress";
+import { cn } from "@/mainview/lib/utils";
 import { trpc } from "@/mainview/trpc";
 
 export function MatchedPlayback({ snapshot }: { snapshot: NowPlayingSnapshot }) {
@@ -58,6 +61,9 @@ export function MatchedPlayback({ snapshot }: { snapshot: NowPlayingSnapshot }) 
 			<div className='relative h-44 w-full overflow-hidden bg-muted'>
 				{detail?.bannerUrl || match.bannerUrl ? (
 					<AnimeCover id={match.id} kind='banner' sourceUrl={detail?.bannerUrl || match.bannerUrl} alt='' className='size-full object-cover' />
+				) : detail?.coverUrl || match.coverUrl ? (
+					// no banner: the poster, blurred and zoomed so its portrait crop reads as a backdrop
+					<AnimeCover id={match.id} coverUrl={detail?.coverUrl || match.coverUrl || undefined} alt='' className='size-full scale-110 object-cover blur-xl saturate-150' />
 				) : null}
 				{/* one fade keeps the title readable on light and dark banners */}
 				<div aria-hidden className='pointer-events-none absolute inset-0 bg-gradient-to-t from-background via-background/80 to-background/30' />
@@ -66,14 +72,7 @@ export function MatchedPlayback({ snapshot }: { snapshot: NowPlayingSnapshot }) 
 			<div className='relative z-10 -mt-16 grid max-w-6xl grid-cols-[14rem_1fr] items-start gap-x-4 gap-y-3 px-6'>
 				<div className='row-span-2 flex min-w-0 flex-col gap-2'>
 					<div className='aspect-2/3 w-full overflow-hidden rounded-md border bg-muted shadow-md ring-1 ring-foreground/10'>
-						<AnimeCover
-							id={match.id}
-							coverUrl={detail?.coverUrl || match.coverUrl || undefined}
-							alt={t("nowPlaying.keyArt", { title })}
-							width={224}
-							height={336}
-							className='size-full object-cover'
-						/>
+						<AnimeCover id={match.id} coverUrl={detail?.coverUrl || match.coverUrl || undefined} alt={t("nowPlaying.keyArt", { title })} className='size-full object-cover' />
 					</div>
 					{detail ? (
 						<AnimeStatusNotice
@@ -98,12 +97,7 @@ export function MatchedPlayback({ snapshot }: { snapshot: NowPlayingSnapshot }) 
 				</div>
 
 				<div className='flex min-w-0 flex-col gap-4'>
-					{snapshot.delayRemainingSeconds > 0 || snapshot.pendingConfirm ? (
-						<div className='flex flex-wrap items-center gap-1.5'>
-							{snapshot.delayRemainingSeconds > 0 ? <Badge variant='outline'>{t("nowPlaying.updatingIn", { seconds: snapshot.delayRemainingSeconds })}</Badge> : null}
-							{snapshot.pendingConfirm ? <Badge>{t("nowPlaying.confirmUpdate")}</Badge> : null}
-						</div>
-					) : null}
+					<PendingUpdateBar snapshot={snapshot} />
 
 					{progressValue != null ? (
 						<Progress value={progressValue} className='w-full max-w-48'>
@@ -163,6 +157,18 @@ export function MatchedPlayback({ snapshot }: { snapshot: NowPlayingSnapshot }) 
 						</Button>
 					</div>
 
+					{!isMovie ? (
+						<EpisodeStrip
+							playing={currentEpisode}
+							watched={watched}
+							total={totalEpisodes}
+							airingStatus={detail?.airingStatus ?? match.airingStatus ?? null}
+							lastAiredEpisode={lastAiredEpisode}
+							nextAiringAt={detail?.nextAiringAt ?? null}
+							libraryEpisodes={libraryQuery.data?.map((row) => row.episode) ?? []}
+						/>
+					) : null}
+
 					{detailQuery.isLoading && !detail ? (
 						<div className='flex flex-col gap-3'>
 							<Skeleton className='h-4 w-32' />
@@ -191,5 +197,81 @@ export function MatchedPlayback({ snapshot }: { snapshot: NowPlayingSnapshot }) 
 				</div>
 			</div>
 		</div>
+	);
+}
+
+/** The list write that is coming: counting down (can be skipped) or waiting for a yes. */
+function PendingUpdateBar({ snapshot }: { snapshot: NowPlayingSnapshot }) {
+	const { t } = useTranslation();
+	const { pending, confirm, skip } = useWatchConfirm();
+	const counting = snapshot.delayRemainingSeconds > 0 ? snapshot.parsed?.episode : undefined;
+	if (!pending && counting == null) {
+		return null;
+	}
+	return (
+		<div className='flex max-w-xl flex-wrap items-center gap-3 rounded-lg border bg-card px-3 py-2 text-sm'>
+			<span className='min-w-0 flex-1'>
+				{pending ? t("nowPlaying.updateAsk", { episode: pending.episode }) : t("nowPlaying.updateCountdown", { episode: counting, seconds: snapshot.delayRemainingSeconds })}
+			</span>
+			{pending ? (
+				<WatchConfirmActions disabled={confirm.isPending} onSkip={() => skip.mutate()} onUpdate={() => confirm.mutate()} />
+			) : (
+				<Button type='button' variant='outline' size='sm' disabled={skip.isPending} onClick={() => skip.mutate()}>
+					{t("confirm.skip")}
+				</Button>
+			)}
+		</div>
+	);
+}
+
+const STRIP_STATE: Record<
+	EpisodeState,
+	{ className: string; key: "anime.episodeStatusWatched" | "anime.episodeStatusLibrary" | "anime.episodeStatusMissing" | "anime.episodeStatusUpcoming" }
+> = {
+	watched: { className: "text-muted-foreground", key: "anime.episodeStatusWatched" },
+	library: { className: "text-emerald-300", key: "anime.episodeStatusLibrary" },
+	aired: { className: "text-amber-300", key: "anime.episodeStatusMissing" },
+	upcoming: { className: "border-dashed text-muted-foreground", key: "anime.episodeStatusUpcoming" },
+};
+
+/** Five episodes around the playing one, coloured like the title page's episode blocks. */
+function EpisodeStrip({
+	playing,
+	watched,
+	total,
+	airingStatus,
+	lastAiredEpisode,
+	nextAiringAt,
+	libraryEpisodes,
+}: {
+	playing: number;
+	watched: number;
+	total: number;
+	airingStatus: string | null;
+	lastAiredEpisode: number | null;
+	nextAiringAt: string | null;
+	libraryEpisodes: number[];
+}) {
+	const { t } = useTranslation();
+	const local = new Set(libraryEpisodes);
+	const grid = episodeGrid({ episodes: total, airingStatus, lastAiredEpisode, progress: watched, localMax: Math.max(0, ...libraryEpisodes) });
+	const episodes = episodeWindow(Math.max(playing, 1), total);
+	return (
+		<section aria-label={t("nowPlaying.episodes")} className='flex max-w-2xl gap-1.5'>
+			{episodes.map((episode) => {
+				const state = episodeState(episode, watched, local, grid.aired);
+				const current = episode === playing;
+				const airs = state === "upcoming" && episode === grid.aired + 1 && nextAiringAt ? t("anime.airsAt", { when: formatTimeAgo(nextAiringAt) }) : null;
+				return (
+					<div
+						key={episode}
+						aria-current={current ? "true" : undefined}
+						className={cn("min-w-0 flex-1 rounded-md border px-2 py-1.5 text-xs", current ? "border-emerald-400/70 bg-emerald-400/10" : STRIP_STATE[state].className)}>
+						<div className='font-medium text-foreground tabular-nums'>{t("nowPlaying.episodeNumber", { episode })}</div>
+						<div className='truncate'>{current ? t("nowPlaying.playing") : (airs ?? t(STRIP_STATE[state].key))}</div>
+					</div>
+				);
+			})}
+		</section>
 	);
 }

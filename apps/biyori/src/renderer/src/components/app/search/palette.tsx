@@ -302,7 +302,7 @@ function Badge({ children }: { children: ReactNode }) {
 function Hit({ id, coverUrl, title, meta }: { id: number; coverUrl?: string | null; title: string; meta: Array<string | null | undefined> }) {
 	return (
 		<>
-			<AnimeCover id={id} coverUrl={coverUrl || undefined} alt='' lazy width={24} height={36} className='aspect-2/3 w-6 shrink-0 overflow-hidden rounded-sm bg-muted' />
+			<AnimeCover id={id} coverUrl={coverUrl || undefined} alt='' lazy className='aspect-2/3 w-6 shrink-0 overflow-hidden rounded-sm bg-muted' />
 			<span className='flex min-w-0 flex-1 flex-col'>
 				<span className='truncate'>{title}</span>
 				<span className='truncate text-xs text-muted-foreground tabular-nums'>{meta.filter(Boolean).join(" · ")}</span>

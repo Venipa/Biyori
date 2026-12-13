@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { currentBlock, episodeGrid, episodeState, matchesEpisodeFilter, paneAnchorIndex } from "./episode-grid";
+import { currentBlock, episodeGrid, episodeState, episodeWindow, matchesEpisodeFilter, paneAnchorIndex } from "./episode-grid";
 
 describe("episodeGrid", () => {
 	test("finished show: every episode aired", () => {
@@ -62,5 +62,14 @@ describe("paneAnchorIndex", () => {
 	test("a block ahead of it opens at the top", () => {
 		expect(paneAnchorIndex([101, 102], 50)).toBeNull();
 		expect(paneAnchorIndex([], 5)).toBeNull();
+	});
+});
+
+describe("episodeWindow", () => {
+	test("centres, clamps to the ends and handles unknown totals", () => {
+		expect(episodeWindow(22, 24)).toEqual([20, 21, 22, 23, 24]);
+		expect(episodeWindow(1, 24)).toEqual([1, 2, 3, 4, 5]);
+		expect(episodeWindow(2, 3)).toEqual([1, 2, 3]);
+		expect(episodeWindow(10, 0)).toEqual([8, 9, 10, 11, 12]);
 	});
 });

@@ -71,26 +71,25 @@ function SeasonCardImpl(props: SeasonCardProps) {
 			<ContextMenuTrigger
 				className={
 					viewAs === "images"
-						? "group relative flex w-full cursor-pointer flex-col overflow-hidden rounded-lg bg-muted ring-1 ring-foreground/10 transition-shadow duration-150 hover:ring-foreground/25"
+						? "group relative aspect-2/3 w-full cursor-pointer overflow-hidden rounded-lg bg-muted text-left outline-none ring-1 ring-foreground/10 transition-shadow duration-150 hover:ring-foreground/25 focus-visible:ring-2 focus-visible:ring-ring"
 						: "group relative flex h-[170px] w-full cursor-pointer gap-3 overflow-hidden rounded-lg border bg-card p-3 text-left transition-colors duration-150 hover:bg-muted/40"
 				}
 				onClick={onOpen}>
 				{viewAs === "images" ? (
 					<>
-						<div className='relative aspect-2/3 w-full'>
-							<AnimeCover id={item.id} coverUrl={item.coverUrl || undefined} alt='' className='size-full' lazy />
-							{inList ? (
-								<span className='absolute top-1.5 left-1.5 max-w-[calc(100%-0.75rem)] truncate rounded bg-black/55 px-1.5 py-0.5 text-[0.625rem] font-medium text-white backdrop-blur-sm'>
-									{listStatusLabel(listStatus)}
-								</span>
-							) : null}
-						</div>
-						<div className='flex h-2 shrink-0 items-center justify-center bg-card'>
-							<span aria-hidden className={cn("h-[3px] w-6 rounded-full", airing)} />
-						</div>
-						<div className='flex h-[52px] min-w-0 flex-col gap-0.5 bg-card px-2 py-1.5 text-left'>
-							<span className='line-clamp-2 min-h-8 text-xs leading-4 font-medium'>{item.title}</span>
-							<span className='truncate text-[0.6875rem] text-muted-foreground tabular-nums'>{imageFooterText(item, sortBy)}</span>
+						{/* same anatomy as the list's poster tile (anime-list/poster-tile.tsx): cover with the text on a bottom fade */}
+						<AnimeCover id={item.id} coverUrl={item.coverUrl || undefined} alt='' className='size-full' lazy />
+						{inList ? (
+							<span className='absolute top-1.5 left-1.5 max-w-[calc(100%-0.75rem)] truncate rounded bg-black/55 px-1.5 py-0.5 text-[0.625rem] font-medium text-white backdrop-blur-sm'>
+								{listStatusLabel(listStatus)}
+							</span>
+						) : null}
+						<div className='pointer-events-none absolute inset-x-0 bottom-0 flex flex-col items-start gap-0.5 bg-linear-to-t from-black/88 from-30% via-black/55 via-70% to-transparent px-2 pt-8 pb-2.5'>
+							<span aria-hidden className={cn("mb-1 h-[3px] w-6 rounded-full", airing)} />
+							<span title={item.title} className='line-clamp-4 text-xs leading-[15px] font-semibold text-white'>
+								{item.title}
+							</span>
+							<span className='max-w-full truncate text-[0.6875rem] leading-[15px] text-white/80 tabular-nums'>{imageFooterText(item, sortBy)}</span>
 						</div>
 					</>
 				) : (

@@ -43,11 +43,12 @@ type SeasonDisplayProps = {
 export function seasonGridClass(viewAs: SeasonAltView | "tiles" | "images"): string {
 	switch (viewAs) {
 		case "images":
-			return "grid gap-3 p-4";
+			// top padding only: rows stack 12 px apart, the same as the column gap (p-4 made it 32)
+			return "grid gap-3 px-4 pt-3";
 		case "guide":
 			return "grid divide-y border-b";
 		default:
-			return "grid gap-3 p-3";
+			return "grid gap-3 px-3 pt-3";
 	}
 }
 

@@ -145,6 +145,25 @@ export function shiftSeason(season: "WINTER" | "SPRING" | "SUMMER" | "FALL", yea
 	return { season: order[nextIndex], seasonYear: year };
 }
 
+/** The picked season with `radius` neighbours on each side, oldest first. */
+export function seasonStrip(
+	season: "WINTER" | "SPRING" | "SUMMER" | "FALL",
+	year: number,
+	radius = 2,
+): Array<{ season: "WINTER" | "SPRING" | "SUMMER" | "FALL"; seasonYear: number }> {
+	const before: Array<{ season: "WINTER" | "SPRING" | "SUMMER" | "FALL"; seasonYear: number }> = [];
+	const after: typeof before = [];
+	let back = { season, seasonYear: year };
+	let ahead = { season, seasonYear: year };
+	for (let step = 0; step < radius; step += 1) {
+		back = shiftSeason(back.season, back.seasonYear, -1);
+		ahead = shiftSeason(ahead.season, ahead.seasonYear, 1);
+		before.unshift(back);
+		after.push(ahead);
+	}
+	return [...before, { season, seasonYear: year }, ...after];
+}
+
 function seasonName(season: string): string {
 	switch (season.toUpperCase()) {
 		case "WINTER":
@@ -283,12 +302,33 @@ export function formatPopularityCompact(popularity: number): string {
 	return String(popularity);
 }
 
+/** Status chips over the season grid. */
+export const SEASON_FACETS = ["all", "airing", "upcoming", "onList", "notOnList"] as const;
+export type SeasonFacet = (typeof SEASON_FACETS)[number];
+
+export function matchesSeasonFacet(item: { id: number; status: string }, facet: SeasonFacet, inListIds: ReadonlySet<number>): boolean {
+	switch (facet) {
+		case "airing":
+			return item.status === "Currently airing";
+		case "upcoming":
+			return item.status === "Not yet released";
+		case "onList":
+			return inListIds.has(item.id);
+		case "notOnList":
+			return !inListIds.has(item.id);
+		default:
+			return true;
+	}
+}
+
 /** Fixed card widths (px) so cards keep their size on resize; guide is a single column. */
 export const SEASON_CARD_WIDTH = { images: 160, tiles: 416 } as const;
 export const SEASON_GRID_GAP = 12;
-/** Fixed virtual row heights (rows are clipped to these): row padding (p-4 / p-3) + card; guide = 64px row + 1px border. */
-export const SEASON_ROW_HEIGHT = { images: 32 + 240 + 8 + 52, tiles: 24 + 170, guide: 65 } as const;
+/** Fixed virtual row heights (rows are clipped to these): row top padding (pt-3) + card; guide = 64px row + 1px border. */
+export const SEASON_ROW_HEIGHT = { images: 12 + 240, tiles: 12 + 170, guide: 65 } as const;
 export const SEASON_HEADER_HEIGHT = 40;
+/** Extra room under a group's last row, so it doesn't touch the next header. */
+export const SEASON_GROUP_END = 16;
 
 export function seasonGridPadding(viewAs: SeasonViewAs): number {
 	return viewAs === "images" ? 16 : 12;
@@ -302,7 +342,7 @@ export function seasonGridColumns(viewAs: SeasonViewAs, width: number): number {
 	return Math.max(1, Math.floor((width - seasonGridPadding(viewAs) * 2 + SEASON_GRID_GAP) / (card + SEASON_GRID_GAP)));
 }
 
-export type SeasonVirtualItem<T> = { type: "header"; key: string; label: string; count: number } | { type: "row"; key: string; items: T[] };
+export type SeasonVirtualItem<T> = { type: "header"; key: string; label: string; count: number } | { type: "row"; key: string; items: T[]; last: boolean };
 
 export function flattenSeasonVirtualItems<T>(groups: Array<{ key: string; label: string; items: T[] }>, columns: number): SeasonVirtualItem<T>[] {
 	const cols = Math.max(1, columns);
@@ -310,7 +350,7 @@ export function flattenSeasonVirtualItems<T>(groups: Array<{ key: string; label:
 	for (const group of groups) {
 		out.push({ type: "header", key: `h-${group.key}`, label: group.label, count: group.items.length });
 		for (let index = 0; index < group.items.length; index += cols) {
-			out.push({ type: "row", key: `r-${group.key}-${index}`, items: group.items.slice(index, index + cols) });
+			out.push({ type: "row", key: `r-${group.key}-${index}`, items: group.items.slice(index, index + cols), last: index + cols >= group.items.length });
 		}
 	}
 	return out;
