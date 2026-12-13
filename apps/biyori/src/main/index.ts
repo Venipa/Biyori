@@ -111,7 +111,12 @@ async function start(): Promise<void> {
 	handleMediaProtocol();
 	startUiLocaleSync();
 	startProtocolHandling();
-	syncLoginItem(settings);
+	try {
+		syncLoginItem(settings);
+	} catch (error) {
+		// a read-only autostart folder must not stop the app from opening
+		logger.warn("autostart sync failed", error);
+	}
 	createAppTray(() => {
 		void requestQuit(true);
 	});

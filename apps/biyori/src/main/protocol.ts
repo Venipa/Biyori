@@ -7,7 +7,8 @@ import { handleMalDeepLink } from "./mal/connect";
 
 const PROTOCOL = "biyori";
 
-let pending: string | null = null;
+// every link that arrives before start: an AniList and a MAL callback can both land during boot
+const pending: string[] = [];
 let live = false;
 
 // tokens never go to the log, dev builds included (dev logs get shared too)
@@ -55,14 +56,13 @@ export function startProtocolHandling(): void {
 	}
 	live = true;
 	const fromArgv = urlFromArgv(process.argv);
-	const url = pending ?? fromArgv;
+	const urls = pending.length > 0 ? pending.splice(0) : fromArgv ? [fromArgv] : [];
 	log.debug("protocol flush", {
-		hadPending: Boolean(pending),
+		hadPending: urls.length > 0 && urls[0] !== fromArgv,
 		fromArgv: fromArgv ? redactDeepLink(fromArgv) : null,
 		argv: process.argv.map(redactDeepLink),
 	});
-	pending = null;
-	if (url) {
+	for (const url of urls) {
 		receiveDeepLink(url);
 	}
 }
@@ -70,7 +70,7 @@ export function startProtocolHandling(): void {
 function receiveDeepLink(raw: string): void {
 	log.debug("protocol receive", { live, url: redactDeepLink(raw) });
 	if (!live) {
-		pending = raw;
+		pending.push(raw);
 		return;
 	}
 	void handleMalDeepLink(raw).then((handled) => {
