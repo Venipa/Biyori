@@ -1,12 +1,14 @@
 import { describe, expect, test } from "bun:test";
 import {
 	collapseEpisodeRanges,
+	episodeDots,
 	estimateEpisodeCount,
 	libraryEpisodeTooltip,
 	listProgressLabel,
 	listProgressLayout,
 	listProgressRatio,
 	nextEpisodeIsAvailable,
+	readyEpisodeCount,
 } from "./list-progress";
 
 describe("estimateEpisodeCount", () => {
@@ -142,5 +144,24 @@ describe("nextEpisodeIsAvailable", () => {
 
 	test("hides past the known total", () => {
 		expect(nextEpisodeIsAvailable({ nextEpisode: 13, totalEpisodes: 12, lastAiredEpisode: 12, libraryEpisodes: [13] })).toBe(false);
+	});
+});
+
+describe("episodeDots", () => {
+	test("one state per episode for short shows", () => {
+		expect(episodeDots({ watched: 2, total: 6, aired: 4, finished: false, libraryEpisodes: [3, 5] })).toEqual(["watched", "watched", "library", "aired", "library", "future"]);
+		expect(episodeDots({ watched: 1, total: 3, aired: 0, finished: true })).toEqual(["watched", "aired", "aired"]);
+	});
+	test("long or unknown-length shows use the bar", () => {
+		expect(episodeDots({ watched: 1, total: 33, aired: 0, finished: false })).toBeNull();
+		expect(episodeDots({ watched: 1, total: 0, aired: 0, finished: false })).toBeNull();
+	});
+});
+
+describe("readyEpisodeCount", () => {
+	test("counts library episodes right after progress", () => {
+		expect(readyEpisodeCount(3, [4, 5, 7])).toBe(2);
+		expect(readyEpisodeCount(3, [5])).toBe(0);
+		expect(readyEpisodeCount(0, undefined)).toBe(0);
 	});
 });

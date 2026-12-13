@@ -69,6 +69,40 @@ export function listProgressLayout(input: { watched: number; total: number; avai
 	return { watched, aired, availableStart, availableEnd };
 }
 
+export type EpisodeDot = "watched" | "library" | "aired" | "future";
+
+/** Shows up to this many episodes get one square per episode; longer ones use the bar. */
+export const EPISODE_DOTS_MAX = 32;
+
+/** One state per episode for a short show, or null when the show is long or its length is unknown. */
+export function episodeDots(input: { watched: number; total: number; aired: number; finished: boolean; libraryEpisodes?: number[] }): EpisodeDot[] | null {
+	if (input.total <= 0 || input.total > EPISODE_DOTS_MAX) {
+		return null;
+	}
+	const library = new Set(input.libraryEpisodes ?? []);
+	const aired = input.finished ? input.total : input.aired;
+	return Array.from({ length: input.total }, (_, index) => {
+		const episode = index + 1;
+		if (episode <= input.watched) {
+			return "watched";
+		}
+		if (library.has(episode)) {
+			return "library";
+		}
+		return episode <= aired ? "aired" : "future";
+	});
+}
+
+/** Library episodes right after progress, so playable one after another ("+2"). */
+export function readyEpisodeCount(watched: number, libraryEpisodes: number[] | undefined): number {
+	const library = new Set(libraryEpisodes ?? []);
+	let count = 0;
+	while (library.has(watched + count + 1)) {
+		count += 1;
+	}
+	return count;
+}
+
 export function listProgressRatio(watched: number, total: number): number {
 	return listProgressLayout({
 		watched,

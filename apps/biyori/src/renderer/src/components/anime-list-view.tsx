@@ -47,7 +47,7 @@ import { ToggleRadio, ToggleRadioItem } from "@/mainview/components/ui/toggle-ra
 import { useAnilistScoreFormat } from "@/mainview/lib/anilist-score-format";
 import { animeMatchesListFilter, animeTypeLabel } from "@/mainview/lib/anime-list-filter";
 import { useAppTable } from "@/mainview/lib/app-table";
-import { formatLocalDateTime, formatTimeAgo } from "@/mainview/lib/format-date";
+import { formatLocalDate, formatLocalDateTime, formatTimeAgo } from "@/mainview/lib/format-date";
 import { useListFilterText } from "@/mainview/lib/list-filter";
 import { libraryEpisodeTooltip, listProgressRatio } from "@/mainview/lib/list-progress";
 import { requestAnimeDelete, type SelectedAnime, setOrderedAnimeIds, setSelectedAnime, useSelectedAnime } from "@/mainview/lib/selected-anime";
@@ -133,7 +133,7 @@ function isAiringFinished(status: string | null | undefined): boolean {
 function ListUserScoreCell({ score }: { score: number | null | undefined }) {
 	const format = useAnilistScoreFormat();
 	const text = formatScore(score, format);
-	return <span className={cn("text-right tabular-nums", score ? undefined : "text-muted-foreground")}>{text}</span>;
+	return <span className={cn("tabular-nums", score ? undefined : "text-muted-foreground")}>{text}</span>;
 }
 
 function PlayingOrAiringCell({ playing, status }: { playing: boolean; status: string | null | undefined }) {
@@ -213,6 +213,7 @@ const columns: ColumnDef<AnimeRow>[] = [
 						aired={row.original.lastAiredEpisode}
 						finished={finished}
 						status={(row.original.status as ListStatus) ?? "Currently watching"}
+						libraryEpisodes={row.original.libraryEpisodes}
 					/>
 				</span>
 			);
@@ -223,21 +224,24 @@ const columns: ColumnDef<AnimeRow>[] = [
 		accessorFn: (row) => row.nextAiringAt ?? (isAiringFinished(row.airingStatus) ? row.endDate : null) ?? undefined,
 		sortUndefined: "last",
 		header: () => t("list.airingDate"),
-		size: 140,
+		size: 148,
 		minSize: 96,
 		cell: ({ row }) => {
 			const next = row.original.nextAiringAt;
 			if (next) {
 				const absolute = formatLocalDateTime(next);
+				const aired = row.original.lastAiredEpisode ?? 0;
+				// the episode number only when the service says how far it aired; "Ep 1" for a 157-episode show is wrong
+				const when = formatTimeAgo(next);
 				return (
 					<span className='tabular-nums text-muted-foreground' title={absolute === "-" ? undefined : absolute}>
-						{formatTimeAgo(next)}
+						{aired > 0 ? t("list.nextEpisodeIn", { episode: aired + 1, when }) : when}
 					</span>
 				);
 			}
 			const last = isAiringFinished(row.original.airingStatus) ? row.original.endDate : null;
 			if (last) {
-				return <span className='tabular-nums text-muted-foreground'>{last}</span>;
+				return <span className='tabular-nums text-muted-foreground'>{formatLocalDate(last)}</span>;
 			}
 			return <span className='text-muted-foreground'>-</span>;
 		},
@@ -245,36 +249,47 @@ const columns: ColumnDef<AnimeRow>[] = [
 	{
 		accessorKey: "score",
 		header: () => t("list.score"),
+		size: 76,
+		minSize: 56,
+		meta: { align: "right" },
 		cell: ({ row }) => <ListUserScoreCell score={row.original.score} />,
 	},
 	{
 		accessorKey: "averageScore",
 		header: () => t("list.average"),
-		cell: ({ row }) => <span className={cn("text-right tabular-nums", row.original.averageScore ? undefined : "text-muted-foreground")}>{row.original.averageScore}%</span>,
+		size: 92,
+		minSize: 64,
+		meta: { align: "right" },
+		cell: ({ row }) => <span className={cn("tabular-nums", row.original.averageScore ? undefined : "text-muted-foreground")}>{row.original.averageScore}%</span>,
 	},
 	{
 		accessorKey: "type",
 		header: () => t("list.type"),
+		size: 84,
 		cell: ({ row }) => <span className={row.original.type ? undefined : "text-muted-foreground"}>{row.original.type ? animeTypeLabel(row.original.type) : "-"}</span>,
 	},
 	{
 		accessorKey: "season",
 		header: () => t("list.season"),
+		size: 116,
 		cell: ({ row }) => <span className={row.original.season ? undefined : "text-muted-foreground"}>{row.original.season || "-"}</span>,
 	},
 	{
 		accessorKey: "started",
 		header: () => t("list.started"),
-		cell: ({ row }) => <span className={row.original.started ? undefined : "text-muted-foreground"}>{row.original.started ?? "-"}</span>,
+		size: 112,
+		cell: ({ row }) => <span className={cn("tabular-nums", row.original.started ? undefined : "text-muted-foreground")}>{formatLocalDate(row.original.started)}</span>,
 	},
 	{
 		accessorKey: "completed",
 		header: () => t("list.completedDate"),
-		cell: ({ row }) => <span className={row.original.completed ? undefined : "text-muted-foreground"}>{row.original.completed ?? "-"}</span>,
+		size: 120,
+		cell: ({ row }) => <span className={cn("tabular-nums", row.original.completed ? undefined : "text-muted-foreground")}>{formatLocalDate(row.original.completed)}</span>,
 	},
 	{
 		accessorKey: "lastUpdated",
 		header: () => t("list.lastUpdated"),
+		size: 128,
 		cell: ({ row }) => {
 			const absolute = formatLocalDateTime(row.original.lastUpdated);
 			return (
@@ -692,6 +707,8 @@ export function AnimeListView({
 									table={table}
 									compact
 									rowSize={32}
+									fillColumn='title'
+									endPad={10}
 									rowVersion={(row) => `${row.original.id === selected?.id ? 1 : 0}${row.original.id === playingId ? 1 : 0}`}
 									groupBy={groupedSearch ? (row) => rowListStatus(row.original, statusFallback) : undefined}
 									groupOrder={tabs}
@@ -701,7 +718,7 @@ export function AnimeListView({
 											data-state={selected?.id === row.original.id ? "selected" : undefined}
 											data-playing={row.original.id === playingId ? "true" : undefined}
 											className={cn(
-												"cursor-pointer data-stripe:bg-muted/25",
+												"cursor-pointer transition-none",
 												row.original.id === playingId
 													? "bg-list-playing text-list-playing-foreground data-stripe:bg-list-playing hover:bg-list-playing data-[state=selected]:bg-list-playing"
 													: null,

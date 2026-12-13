@@ -21,6 +21,21 @@ export function formatTimeAgo(value: string | null | undefined): string {
 	return formatDistanceToNow(date, { addSuffix: true });
 }
 
+/** A list date as people read it ("Sep 30, 2020"); partial dates stay partial ("Sep 2020", "2020"). */
+export function formatLocalDate(value: string | null | undefined): string {
+	if (!value) {
+		return "-";
+	}
+	if (/^\d{4}$/.test(value)) {
+		return value;
+	}
+	const date = toDate(value);
+	if (!date) {
+		return value;
+	}
+	return format(date, /^\d{4}-\d{2}$/.test(value) ? "MMM yyyy" : "PP");
+}
+
 export function formatLocalDateTime(value: string | null | undefined): string {
 	if (!value) {
 		return "-";

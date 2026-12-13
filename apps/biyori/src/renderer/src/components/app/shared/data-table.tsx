@@ -2,7 +2,7 @@ import { useTranslation } from "@biyori/translations/react";
 import { flexRender, type Header, type Row, type Table as TanstackTable } from "@tanstack/react-table";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { ChevronDownIcon, ChevronsUpDownIcon, ChevronUpIcon } from "lucide-react";
-import { type ComponentProps, type CSSProperties, cloneElement, isValidElement, memo, type ReactElement, type ReactNode, useEffect, useRef } from "react";
+import { type ComponentProps, type CSSProperties, cloneElement, isValidElement, memo, type ReactElement, type ReactNode, useEffect, useRef, useState } from "react";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/mainview/components/ui/table";
 import { cn } from "@/mainview/lib/utils";
 
@@ -15,6 +15,8 @@ export const resizableTableOptions = {
 declare module "@tanstack/react-table" {
 	interface ColumnMeta<TData, TValue> {
 		className?: string;
+		/** numbers: header and cells right-aligned */
+		align?: "right";
 	}
 	interface TableMeta<TData> {
 		playingId?: number | null;
@@ -32,7 +34,7 @@ function rowCells<TData>(row: Row<TData>, indent: boolean): ReactNode {
 	return row.getVisibleCells().map((cell, index) => (
 		<TableCell
 			key={cell.id}
-			className={cn("overflow-hidden", cell.column.columnDef.meta?.className, indent && index === 0 && "pl-8")}
+			className={cn("overflow-hidden", cell.column.columnDef.meta?.className, cell.column.columnDef.meta?.align === "right" && "pr-5 text-right", indent && index === 0 && "pl-8")}
 			style={{ width: columnWidth(cell.column.id) }}>
 			{flexRender(cell.column.columnDef.cell, cell.getContext())}
 		</TableCell>
@@ -71,7 +73,10 @@ function SortableHead<TData>({ header }: { header: Header<TData, unknown> }) {
 	return (
 		<button
 			type='button'
-			className='inline-flex h-full min-w-0 w-full items-center gap-1 pr-3 text-left font-medium focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none'
+			className={cn(
+				"inline-flex h-full min-w-0 w-full items-center gap-1 pr-3 text-left font-medium focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none",
+				header.column.columnDef.meta?.align === "right" && "flex-row-reverse text-right",
+			)}
 			onClick={header.column.getToggleSortingHandler()}>
 			<span className='truncate'>{content}</span>
 			<SortGlyph sorted={sorted} />
@@ -192,6 +197,8 @@ export function DataTable<TData>({
 	compact = false,
 	rowSize: rowSizeProp,
 	rowVersion,
+	fillColumn,
+	endPad = 0,
 }: {
 	table: TanstackTable<TData>;
 	onRowClick?: (row: Row<TData>) => void;
@@ -204,6 +211,10 @@ export function DataTable<TData>({
 	rowSize?: number;
 	/** Enables row memoization: rows re-render only when this value changes (or the row/columns do). */
 	rowVersion?: (row: Row<TData>) => string;
+	/** This column takes the width the others leave (never below its own size). */
+	fillColumn?: string;
+	/** Space kept after the last column, in px. */
+	endPad?: number;
 }) {
 	const { t } = useTranslation();
 	const rootRef = useRef<HTMLDivElement>(null);
@@ -214,9 +225,25 @@ export function DataTable<TData>({
 	renderTick.current += 1;
 	const visibleColumns = table.getVisibleLeafColumns();
 	const columnsKey = visibleColumns.map((column) => column.id).join(",");
-	const columnVars: Record<string, string> = { width: `${table.getTotalSize()}px` };
+	const [available, setAvailable] = useState(0);
+	useEffect(() => {
+		const node = rootRef.current;
+		if (!node || !fillColumn) {
+			return;
+		}
+		const observer = new ResizeObserver((entries) => {
+			setAvailable(Math.floor(entries[0]?.contentRect.width ?? 0));
+		});
+		observer.observe(node);
+		return () => {
+			observer.disconnect();
+		};
+	}, [fillColumn]);
+	const total = table.getTotalSize();
+	const extra = fillColumn && available > total ? available - total : 0;
+	const columnVars: Record<string, string> = { width: `${total + extra}px` };
 	for (const column of visibleColumns) {
-		columnVars[`--col-${column.id}-size`] = `${column.getSize()}px`;
+		columnVars[`--col-${column.id}-size`] = `${column.getSize() + (column.id === fillColumn ? extra : 0)}px`;
 	}
 	const virtualizer = useVirtualizer({
 		count: items.length,
@@ -238,7 +265,7 @@ export function DataTable<TData>({
 	}
 
 	return (
-		<div ref={rootRef}>
+		<div ref={rootRef} style={endPad ? { paddingRight: endPad } : undefined}>
 			<Table
 				containerClassName='overflow-visible'
 				className={cn("table-fixed", compact ? "[&_th]:h-8 [&_td]:py-1" : rowSize >= 56 ? "[&_th]:h-10 [&_td]:py-2" : undefined)}

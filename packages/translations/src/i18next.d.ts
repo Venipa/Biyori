@@ -910,6 +910,7 @@ declare module "i18next" {
 						behind: string;
 					};
 					tileProgress: string;
+					nextEpisodeIn: string;
 					tileReady: string;
 					tileNext: string;
 					playNext: string;

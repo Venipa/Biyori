@@ -840,6 +840,7 @@ list:
     next: Next episode
     behind: Behind
   tileProgress: "{{watched}} / {{total}}"
+  nextEpisodeIn: "Ep {{episode}} · {{when}}"
   tileReady: "ep {{episode}} ready"
   tileNext: "Ep {{episode}} · {{when}}"
   playNext: Play next episode
