@@ -106,6 +106,8 @@ export function AppStatusBar() {
 			if (event.key !== "Escape") {
 				return;
 			}
+			// handled: the title page behind must not also step back on the same key
+			event.preventDefault();
 			setActivityPanelOpen(false);
 		};
 		const onPointerDown = (event: PointerEvent) => {
