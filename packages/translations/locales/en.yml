@@ -1439,6 +1439,7 @@ anime:
   publishing: Publishing
   year: Year
   relationAll: All
+  relationCharacterHint: Shares characters only, often through a crossover special. Not part of this story.
   episodeFilterUnwatched: Unwatched
   episodeFilterLibrary: In library
   episodeFilterMissing: Missing

@@ -73,6 +73,7 @@ export function RelatedMediaSection({ items, from }: { items: RelatedMedia[]; fr
 					})}
 				</div>
 			) : null}
+			{relation === "CHARACTER" ? <p className='text-xs text-muted-foreground'>{t("anime.relationCharacterHint")}</p> : null}
 			<div className='grid grid-cols-[repeat(auto-fill,minmax(7.5rem,1fr))] gap-3'>
 				{shown.map((item) => (
 					<RelatedMediaCard

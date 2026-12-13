@@ -1521,6 +1521,7 @@ declare module "i18next" {
 					publishing: string;
 					year: string;
 					relationAll: string;
+					relationCharacterHint: string;
 					episodeFilterUnwatched: string;
 					episodeFilterLibrary: string;
 					episodeFilterMissing: string;
