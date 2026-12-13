@@ -53,6 +53,11 @@
 	--color-fd-ring: rgb(234 58 47 / 0.4);
 }
 
+/* lock the page behind an open image viewer */
+html:has(dialog[open]) {
+	overflow: hidden;
+}
+
 html {
 	scrollbar-gutter: stable;
 	accent-color: var(--color-fd-primary);

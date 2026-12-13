@@ -9,6 +9,7 @@ import { HeroArt } from "@/components/landing/hero-art";
 import { Odometer } from "@/components/landing/odometer";
 import { RevealBlock, Settle } from "@/components/landing-motion";
 import { HeroDownloadButton, ReleaseDownloadPanel } from "@/components/release-download-panel";
+import { Zoomable } from "@/components/zoomable";
 import { cn } from "@/lib/cn";
 import { getLatestReleaseUrl, getRepositoryUrl, groupDownloadsByPlatform, pickPrimaryDownload } from "@/lib/github";
 import { assetPath } from "@/lib/paths";
@@ -123,22 +124,29 @@ function HomePage() {
 					</p>
 				</RevealBlock>
 				<RevealBlock className='mt-10 grid gap-3 md:grid-cols-[1.4fr_1fr]'>
-					<img
-						src={assetPath("/app-1.png")}
-						alt='Biyori watching list with progress, airing dates and scores'
-						width={1550}
-						height={830}
-						loading='lazy'
-						className='h-full w-full rounded-xl object-cover object-left'
-					/>
-					<img
+					<Zoomable src={assetPath("/app-1.png")} alt='Biyori watching list with progress, airing dates and scores' className='h-full w-full rounded-xl'>
+						<img
+							src={assetPath("/app-1.png")}
+							alt='Biyori watching list with progress, airing dates and scores'
+							width={1550}
+							height={830}
+							loading='lazy'
+							className='h-full w-full rounded-xl object-cover object-left'
+						/>
+					</Zoomable>
+					<Zoomable
 						src={assetPath("/app-nowplaying-1.png")}
 						alt='Biyori now playing on a matched episode, with list progress and synopsis'
-						width={1550}
-						height={830}
-						loading='lazy'
-						className='h-full w-full rounded-xl object-cover object-left max-md:hidden'
-					/>
+						className='h-full w-full rounded-xl max-md:hidden'>
+						<img
+							src={assetPath("/app-nowplaying-1.png")}
+							alt='Biyori now playing on a matched episode, with list progress and synopsis'
+							width={1550}
+							height={830}
+							loading='lazy'
+							className='h-full w-full rounded-xl object-cover object-left'
+						/>
+					</Zoomable>
 				</RevealBlock>
 			</section>
 
