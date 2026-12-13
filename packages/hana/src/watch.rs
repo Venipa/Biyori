@@ -2,7 +2,7 @@ use notify::{Config, Event, EventKind, PollWatcher, RecommendedWatcher, Recursiv
 use std::path::Path;
 use std::sync::mpsc::{channel, RecvTimeoutError, Sender};
 use std::thread::JoinHandle;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 /// What the library watcher reports back.
 #[derive(Debug, Clone, PartialEq)]
@@ -41,6 +41,7 @@ impl LibraryWatch {
 					sink(state);
 				}
 			}
+			let mut last_check = Instant::now();
 			loop {
 				let msg = match rx.recv_timeout(poll_interval) {
 					Ok(msg) => msg,
@@ -67,7 +68,20 @@ impl LibraryWatch {
 						}
 						continue;
 					}
-					Err(RecvTimeoutError::Disconnected) => break,
+					let (watcher, is_polled, state) = start_root(index, root, poll_interval, &worker_tx);
+					if watcher.is_some() {
+						watchers[index] = watcher;
+						polled[index] = is_polled;
+						if let Some(state) = state {
+							sink(state);
+						}
+						// files may have changed while it was unwatched
+						sink(WatchEvent::Change { root: root.clone(), paths: vec![root.clone()] });
+					}
+				}
+				}
+				let Some(msg) = msg else {
+					continue;
 				};
 				let (index, result) = match msg {
 					Msg::Stop => break,
