@@ -15,10 +15,11 @@ describe("isAllowedRendererUrl", () => {
 	});
 
 	test("allows the packaged index.html", () => {
-		expect(isAllowedRendererUrl("file:///E:/Biyori/renderer/index.html#/app/anime-list")).toBe(true);
+		expect(isAllowedRendererUrl("file:///E:/Biyori/renderer/index.html#/app/anime-list", undefined, "E:/Biyori/renderer/index.html")).toBe(true);
+		expect(isAllowedRendererUrl("file:///C:/Users/x/Downloads/page/index.html", undefined, "E:/Biyori/renderer/index.html")).toBe(false);
 	});
 
 	test("rejects a folder file url in production", () => {
-		expect(isAllowedRendererUrl("file:///E:/Anime/Show")).toBe(false);
+		expect(isAllowedRendererUrl("file:///E:/Anime/Show", undefined, "E:/Biyori/renderer/index.html")).toBe(false);
 	});
 });
