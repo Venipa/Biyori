@@ -87,7 +87,6 @@ export function attachQuitHandler(window: BrowserWindow): void {
 		if (
 			!shouldCancelWindowClose({
 				quitting: isAppQuitting(),
-				hideToTray: shouldHideToTray(false),
 			})
 		) {
 			return;
