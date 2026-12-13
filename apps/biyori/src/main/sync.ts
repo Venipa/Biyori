@@ -158,6 +158,10 @@ export function initAniListSync(database: DatabaseClient): void {
 	}
 	liveTimer = setInterval(() => {
 		void requestAniListLiveSync();
+		// edits made on the service's site arrive without a restart; runs after the live sync when that one is busy
+		if (listSyncStale()) {
+			requestAniListSync();
+		}
 	}, LIVE_SYNC_MS);
 	void startAniListSyncIfAuthed();
 }
@@ -205,6 +209,15 @@ export async function startAniListSyncIfAuthed(): Promise<void> {
 		return;
 	}
 	requestAniListSync();
+}
+
+function listSyncStale(): boolean {
+	const stampId = activeStampId();
+	if (!db || stampId == null) {
+		return false;
+	}
+	const stamp = readListSyncStamp(db, stampId);
+	return !stamp || isAnimeStale(stamp.at);
 }
 
 /** Sync stamps live in the service's own DB, so the account id is enough. */
