@@ -313,6 +313,7 @@ declare module "i18next" {
 						updateToEpisodeQueued: string;
 						failedWillRetry: string;
 						failedBody: string;
+						rejectedBody: string;
 					};
 					ui: {
 						actionFailed: string;

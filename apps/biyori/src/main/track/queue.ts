@@ -69,6 +69,17 @@ function yieldToEventLoop(): Promise<void> {
 
 let flushing = false;
 let flushAgain = false;
+/** Rejections per anime this session; a change the service keeps refusing is dropped after REJECT_LIMIT. */
+const rejections = new Map<number, number>();
+/** Items that failed in the current flush, so the loop moves on to the others without retrying them. */
+let failedThisFlush = new Set<number>();
+const REJECT_LIMIT = 5;
+
+/** A 4xx other than auth (handled by re-login) and rate limits: sending it again will not help. */
+export function rejectedByService(error: unknown): boolean {
+	const status = (error as { status?: unknown } | null)?.status;
+	return typeof status === "number" && status >= 400 && status < 500 && status !== 401 && status !== 403 && status !== 429;
+}
 let retryTimer: ReturnType<typeof setInterval> | null = null;
 let queueDb: DatabaseClient | null = null;
 
@@ -216,6 +227,7 @@ export async function flushQueue(db: DatabaseClient): Promise<void> {
 		return;
 	}
 	flushing = true;
+	failedThisFlush = new Set();
 	let saved = false;
 	try {
 		do {
@@ -239,7 +251,7 @@ async function flushNext(db: DatabaseClient): Promise<boolean> {
 
 	const items = await db.select().from(syncQueue).orderBy(asc(syncQueue.createdAt)).limit(1);
 	const item = items[0];
-	if (!item) {
+	if (!item || failedThisFlush.has(item.animeId)) {
 		return false;
 	}
 
@@ -342,6 +354,7 @@ async function flushNext(db: DatabaseClient): Promise<boolean> {
 			private: (listRow.private ?? row.private) === 1,
 		});
 
+		rejections.delete(item.animeId);
 		const left = await countQueued(db);
 		if (left === 0) {
 			setAppNotice("");
@@ -353,6 +366,21 @@ async function flushNext(db: DatabaseClient): Promise<boolean> {
 		return true;
 	} catch (error) {
 		logger.warn("list update failed", { animeId: item.animeId, error });
+		failedThisFlush.add(item.animeId);
+		const rejected = rejectedByService(error);
+		// a refused entry must not hold up the others; a network or server error stops this flush
+		flushAgain = rejected;
+		const count = rejected ? (rejections.get(item.animeId) ?? 0) + 1 : 0;
+		if (rejected && count >= REJECT_LIMIT) {
+			rejections.delete(item.animeId);
+			await db.delete(syncQueue).where(eq(syncQueue.animeId, item.animeId));
+			await db.delete(history).where(and(eq(history.kind, "queued"), eq(history.animeId, item.animeId)));
+			completeActivity({ source: "list-update", title: t("main.list.updateTitle", { title: row.title }), body: t("main.list.rejectedBody"), status: "error" });
+			return false;
+		}
+		if (rejected) {
+			rejections.set(item.animeId, count);
+		}
 		// move it behind the others so one entry the remote keeps rejecting cannot block the whole queue
 		await db.update(syncQueue).set({ createdAt: new Date().toISOString() }).where(eq(syncQueue.animeId, item.animeId));
 		const title = t("main.list.failedWillRetry");

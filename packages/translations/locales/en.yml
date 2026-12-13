@@ -294,6 +294,7 @@ main:
     updateToEpisodeQueued: Update to episode {{episode}} - {{queued}} queued
     failedWillRetry: List update failed; will retry
     failedBody: Failed; will retry
+    rejectedBody: Rejected by the list service; stopped retrying
   ui:
     actionFailed: Action failed
   library:
