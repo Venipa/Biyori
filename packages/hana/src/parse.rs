@@ -407,6 +407,19 @@ mod tests {
 	}
 
 	#[test]
+	fn explicit_episode_markers_survive_a_folder_that_repeats_them() {
+		let eps = |v: &[&str]| parse_file_paths(v).into_iter().map(|p| p.and_then(|p| p.episode)).collect::<Vec<_>>();
+		assert_eq!(eps(&["E:\\a\\Show\\Show S01E01.mkv", "E:\\a\\Show\\Show S02E01.mkv"]), vec![Some(1), Some(1)]);
+		assert_eq!(eps(&["E:\\a\\Show\\[A] Show - S01E05.mkv", "E:\\a\\Show\\[B] Show - S01E05.mkv"]), vec![Some(5), Some(5)]);
+	}
+
+	#[test]
+	fn absolute_unix_path_keeps_folders_out_of_the_title() {
+		let parsed = parse_file_path("/Users/x/anime/Frieren/Sousou no Frieren - 01.mkv").expect("parse");
+		assert_eq!((parsed.title.as_str(), parsed.episode), ("Sousou no Frieren", Some(1)));
+	}
+
+	#[test]
 	fn parse_together_query_keeps_order() {
 		let results = parse_together_query(&crate::types::ParseTogetherInput {
 			inputs: vec![

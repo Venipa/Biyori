@@ -129,7 +129,9 @@ fn ancestor_components(chars: &[char], mut end: usize) -> Vec<(usize, usize)> {
 }
 
 fn directory_boundary(chars: &[char], memo: &mut ParseMemo) -> Option<usize> {
-    if has_absolute_windows_prefix(chars) {
+    // an absolute path: no file or folder name can hold the separator, so the last component is the file.
+    // Relative "Fate/Zero - 01.mkv" stays ambiguous and goes through the checks below
+    if has_absolute_windows_prefix(chars) || chars.first() == Some(&'/') {
         return chars
             .iter()
             .rposition(|&c| is_path_separator(c))

@@ -56,7 +56,10 @@ fn demote_invariant_episodes(
             })
         };
         let Some(idx) = result.iter().position(|e| {
-            e.kind == ElementKind::Episode && !varying(e) && preceded_by_word(cs, e.position)
+            e.kind == ElementKind::Episode
+                && !varying(e)
+                && preceded_by_word(cs, e.position)
+                && !after_episode_marker(cs, e.position)
         }) else {
             continue;
         };
@@ -74,6 +77,16 @@ fn preceded_by_word(cs: &[char], pos: usize) -> bool {
         .and_then(|before| before.iter().rposition(|c| !matches!(c, ' ' | '_' | '.')))
         .and_then(|i| cs.get(i))
         .is_some_and(|c| c.is_alphanumeric())
+}
+
+/// Is the word before `pos` an episode marker (`E` of `S01E05`, `Ep`, `Episode`)? Those numbers are
+/// explicit even when every file repeats them: `S01E01` + `S02E01`, or two releases of `S01E05`.
+fn after_episode_marker(cs: &[char], pos: usize) -> bool {
+    let before = cs.get(..pos).unwrap_or(&[]);
+    let end = before.iter().rposition(|c| !matches!(c, ' ' | '_' | '.')).map_or(0, |i| i + 1);
+    let start = before[..end].iter().rposition(|c| !c.is_alphabetic()).map_or(0, |i| i + 1);
+    let word: String = before[start..end].iter().collect::<String>().to_lowercase();
+    matches!(word.as_str(), "e" | "ep" | "eps" | "episode")
 }
 
 /// Extend the title over a demoted episode when the title immediately precedes
