@@ -33,13 +33,15 @@ struct MacWindow {
 	foreground: bool,
 }
 
-fn list_windows() -> Vec<MacWindow> {
+/// Titled windows plus the pid of the frontmost app. Titles need Screen Recording permission; owner pid and
+/// layer do not, so the front app is taken before untitled windows are dropped (else focus is never seen, issue #10).
+fn list_windows() -> (Vec<MacWindow>, Option<u32>) {
 	let options = kCGWindowListOptionOnScreenOnly | kCGWindowListExcludeDesktopElements;
 	let Some(info) = copy_window_info(options, kCGNullWindowID) else {
-		return Vec::new();
+		return (Vec::new(), None);
 	};
 	let mut rows = Vec::new();
-	let mut fg_id: Option<i64> = None;
+	let mut fg_pid: Option<u32> = None;
 	for entry in info.iter() {
 		let dict: CFDictionary<CFString, CFType> =
 			unsafe { TCFType::wrap_under_get_rule(*entry as *const c_void as *const _) };
@@ -49,27 +51,23 @@ fn list_windows() -> Vec<MacWindow> {
 		let Some(pid) = dict_i64(&dict, unsafe { kCGWindowOwnerPID }) else {
 			continue;
 		};
+		// on-screen windows come front to back: the first normal-layer one belongs to the focused app
+		let layer = dict_i64(&dict, unsafe { kCGWindowLayer }).unwrap_or(1);
+		if fg_pid.is_none() && layer == 0 {
+			fg_pid = Some(pid as u32);
+		}
 		let title = dict_string(&dict, unsafe { kCGWindowName }).unwrap_or_default();
 		if title.trim().is_empty() {
 			continue;
-		}
-		let layer = dict_i64(&dict, unsafe { kCGWindowLayer }).unwrap_or(1);
-		if fg_id.is_none() && layer == 0 {
-			fg_id = Some(id);
 		}
 		rows.push(MacWindow {
 			id,
 			pid: pid as u32,
 			title,
-			foreground: false,
+			foreground: fg_pid == Some(pid as u32),
 		});
 	}
-	if let Some(fg) = fg_id {
-		for row in &mut rows {
-			row.foreground = row.id == fg;
-		}
-	}
-	rows
+	(rows, fg_pid)
 }
 
 pub fn now_playing(input: NowPlayingInput) -> Option<NowPlaying> {
@@ -78,7 +76,8 @@ pub fn now_playing(input: NowPlayingInput) -> Option<NowPlaying> {
 	sys.refresh_processes_specifics(ProcessesToUpdate::All, true, ProcessRefreshKind::nothing().with_cmd(UpdateKind::OnlyIfNotSet));
 	let mut hits: Vec<NowPlaying> = Vec::new();
 	let mut seen: HashSet<u32> = HashSet::new();
-	for row in list_windows() {
+	let (windows, fg_pid) = list_windows();
+	for row in windows {
 		let Some(proc) = sys.process(sysinfo::Pid::from_u32(row.pid)) else {
 			continue;
 		};
@@ -146,7 +145,8 @@ pub fn now_playing(input: NowPlayingInput) -> Option<NowPlaying> {
 			title: None,
 			file_path,
 			url: None,
-			foreground: false,
+			// found without a window title (no Screen Recording permission): focus still comes from the owner pid
+			foreground: fg_pid == Some(pid_u32),
 			browser: Some(false),
 		});
 	}
