@@ -377,7 +377,9 @@ pub fn choose_browser_title(caption: &str, tabs: &[String], input: &NowPlayingIn
 	let mut candidates: Vec<String> = Vec::new();
 	for raw in std::iter::once(caption).chain(tabs.iter().map(String::as_str)) {
 		let n = normalize_browser_title(raw);
-		if n.is_empty() || is_brand_only_title(&n, needles) || is_noise_ui_label(&n) || looks_like_spoken_line(&n) {
+		// the length cap is for stray UI labels; a long light-novel title with "S1:E1" is still the episode
+		let noise = is_noise_ui_label(&n) && !looks_like_playback_title(&n);
+		if n.is_empty() || is_brand_only_title(&n, needles) || noise || looks_like_spoken_line(&n) {
 			continue;
 		}
 		if !candidates.iter().any(|item| item.eq_ignore_ascii_case(&n)) {
@@ -727,6 +729,15 @@ n/Users/a/Show 05.mkv
 			choose_browser_title("Google Chrome", &["Show - Crunchyroll".into()], &input).as_deref(),
 			Some("Show")
 		);
+	}
+
+	#[test]
+	fn keeps_long_episode_title() {
+		let input = input_needles(&["Jellyfin"]);
+		let title = "7th Time Loop: The Villainess Enjoys a Carefree Life Married to Her Worst Enemy! - S1:E1 - The Fiance Who Killed Me (2024)";
+		assert_eq!(choose_browser_title(title, &[], &input).as_deref(), Some(title));
+		let label = "Click here to read the full terms and conditions before you continue with the purchase of this item today";
+		assert_eq!(choose_browser_title(label, &[], &input), None, "long text without an episode is still noise");
 	}
 
 	#[test]
