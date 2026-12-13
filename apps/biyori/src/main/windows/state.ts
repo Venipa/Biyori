@@ -81,4 +81,24 @@ export function attachWindowState(win: BrowserWindow, name: string, defaults: { 
 	};
 
 	win.on("close", save);
+	// tray quit, relaunch and update install end with destroy(), which sends no "close": keep the file current while the window changes
+	let pending: ReturnType<typeof setTimeout> | null = null;
+	const saveSoon = (): void => {
+		if (pending) {
+			clearTimeout(pending);
+		}
+		pending = setTimeout(() => {
+			pending = null;
+			save();
+		}, 500);
+	};
+	win.on("resize", saveSoon);
+	win.on("move", saveSoon);
+	win.on("maximize", saveSoon);
+	win.on("unmaximize", saveSoon);
+	win.on("closed", () => {
+		if (pending) {
+			clearTimeout(pending);
+		}
+	});
 }
