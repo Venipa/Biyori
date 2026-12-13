@@ -103,11 +103,16 @@ export const appSettingsSchema = z.object({
 	torrentCreateSubfolder: z.boolean().default(false),
 	torrentDownloadDir: z.preprocess((value) => (typeof value === "string" ? value : ""), z.string()),
 	torrentFileDownloadPath: z.preprocess((value) => (typeof value === "string" ? value : ""), z.string()),
-	torrentUseMagnet: z.boolean().default(false),
 	torrentFlareSolverrUrl: z.preprocess((value) => (typeof value === "string" ? value.trim() : ""), z.string().refine(isTorrentFeedUrl, "common.enterValidUrl")),
 	torrentDownloadSortBy: torrentSortBySchema.default("episode_number"),
 	torrentDownloadSortOrder: torrentSortOrderSchema.default("ascending"),
-	torrentArchiveMaxCount: z.coerce.number().int().min(0).default(1000),
+	// 0 = unlimited; below 500 a trimmed feed item comes back as new on the next poll
+	torrentArchiveMaxCount: z.coerce
+		.number()
+		.int()
+		.min(0)
+		.transform((value) => (value > 0 && value < 500 ? 500 : value))
+		.default(1000),
 	ignoredStrings: z.preprocess((value) => (typeof value === "string" ? value : ""), z.string()),
 	waitUntilPlayerExits: z.boolean().default(false),
 	updateRichPresence: z.boolean(),
@@ -206,7 +211,6 @@ export const appSettingsDefaultValues: AppSettingsInput = {
 	torrentCreateSubfolder: false,
 	torrentDownloadDir: "",
 	torrentFileDownloadPath: "",
-	torrentUseMagnet: false,
 	torrentFlareSolverrUrl: "",
 	torrentDownloadSortBy: "episode_number",
 	torrentDownloadSortOrder: "ascending",

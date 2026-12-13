@@ -17,7 +17,6 @@ export function AdvancedPanel() {
 	const themeId = useId();
 	const sizeId = useId();
 	const intervalId = useId();
-	const magnetId = useId();
 	const torrentFileId = useId();
 	const archiveId = useId();
 	const { form } = useSettingsForm();
@@ -53,23 +52,6 @@ export function AdvancedPanel() {
 				</Field>
 			</SettingsSectionCard>
 			<SettingsSectionCard title={t("settings.advanced.torrentsTitle")}>
-				<form.Field name='torrentUseMagnet'>
-					{(field) => (
-						<Field orientation='horizontal' data-invalid={!field.state.meta.isValid || undefined}>
-							<Checkbox
-								id={magnetId}
-								checked={Boolean(field.state.value)}
-								onCheckedChange={(checked) => {
-									field.handleChange(checked === true);
-								}}
-							/>
-							<FieldLabel htmlFor={magnetId} className='font-normal'>
-								{t("settings.advanced.useMagnet")}
-							</FieldLabel>
-							<FieldError errors={field.state.meta.errors} />
-						</Field>
-					)}
-				</form.Field>
 				<Field>
 					<FieldLabel htmlFor={torrentFileId}>{t("settings.advanced.torrentPath")}</FieldLabel>
 					<InputGroup>

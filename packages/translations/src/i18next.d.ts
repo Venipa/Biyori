@@ -838,7 +838,6 @@ declare module "i18next" {
 						recognitionTitle: string;
 						detectionInterval: string;
 						torrentsTitle: string;
-						useMagnet: string;
 						torrentPath: string;
 						browse: string;
 						archiveLimit: string;

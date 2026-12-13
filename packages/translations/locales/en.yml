@@ -774,7 +774,6 @@ settings:
     recognitionTitle: Recognition
     detectionInterval: Media detection interval
     torrentsTitle: Torrents
-    useMagnet: Use magnet links if available
     torrentPath: Download path for .torrent files
     browse: Browse...
     archiveLimit: Archive limit

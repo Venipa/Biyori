@@ -315,7 +315,6 @@ async function openTorrent(link: string, title: string, settings: AppSettings, m
 		throw new Error("Unsupported torrent link");
 	}
 	const dir = await resolveDownloadDir(settings, title, match);
-	// the feed gives one link: "use magnet" can only apply when that link is a magnet
 	const useMagnet = link.startsWith("magnet:");
 	if (dir && useMagnet) {
 		await writeFile(join(dir, `${torrentFileStem(title, link)}.magnet`), link, "utf8");
@@ -443,8 +442,8 @@ async function ingestFeed(database: DatabaseClient, feedUrl: string, force: bool
 			}
 		}
 	}
-	// shortcut: a floor of 500 assumes all feeds together list fewer items; a trimmed item still in a feed is announced again
-	await trimTorrentArchive(database, settings.torrentArchiveMaxCount > 0 ? Math.max(settings.torrentArchiveMaxCount, 500) : 0);
+	// shortcut: the 500 floor (settings schema) assumes all feeds together list fewer items
+	await trimTorrentArchive(database, settings.torrentArchiveMaxCount);
 	return visible;
 }
 
@@ -506,8 +505,17 @@ export async function downloadSelectedTorrents(guids: string[], database: Databa
 		items.filter((item) => guids.includes(item.guid)),
 		settings,
 	);
+	const failed: string[] = [];
 	for (const item of selected) {
-		await downloadTorrent(item.guid, database);
+		try {
+			await downloadTorrent(item.guid, database);
+		} catch (error) {
+			logger.warn("[torrents] download failed", { title: item.title, error });
+			failed.push(item.title);
+		}
+	}
+	if (failed.length > 0) {
+		throw new Error(`${failed.length} of ${selected.length} downloads failed: ${failed.join(", ")}`);
 	}
 }
 
@@ -578,16 +586,16 @@ export async function restartTorrentPoll(): Promise<void> {
 		if (!db) {
 			return;
 		}
-		void checkTorrents(db).catch(() => {
-			/* ignore poll errors */
+		void checkTorrents(db).catch((error: unknown) => {
+			logger.warn("[torrents] poll failed", error);
 		});
 		setTorrentPollStatus({ enabled: true, nextCheckAt: Date.now() + intervalMs });
 		pollTimer = setInterval(() => {
 			if (!db) {
 				return;
 			}
-			void checkTorrents(db).catch(() => {
-				/* ignore */
+			void checkTorrents(db).catch((error: unknown) => {
+				logger.warn("[torrents] poll failed", error);
 			});
 			setTorrentPollStatus({ enabled: true, nextCheckAt: Date.now() + intervalMs });
 		}, intervalMs);

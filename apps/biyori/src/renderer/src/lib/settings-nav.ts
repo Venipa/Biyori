@@ -149,7 +149,6 @@ export const settingsFieldNav: Record<string, { section: SettingsSectionId; chil
 	torrentCreateSubfolder: { section: "torrents", child: "general" },
 	torrentDownloadDir: { section: "torrents", child: "general" },
 	torrentFileDownloadPath: { section: "advanced", child: "general" },
-	torrentUseMagnet: { section: "advanced", child: "general" },
 	torrentFlareSolverrUrl: { section: "torrents", child: "general" },
 	torrentDownloadSortBy: { section: "torrents", child: "general" },
 	torrentDownloadSortOrder: { section: "torrents", child: "general" },
