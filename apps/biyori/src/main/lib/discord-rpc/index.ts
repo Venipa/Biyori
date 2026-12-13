@@ -17,7 +17,8 @@ function stringLimit(str: string, limit: number, minimum: number) {
 	return str;
 }
 
-function activityDetailString(activity: DiscordActivity) {
+/** Discord rejects activity text over 128 characters. */
+function limitActivityText(activity: DiscordActivity) {
 	if (activity.details) {
 		activity.details = stringLimit(activity.details, 128, 2);
 	}
@@ -42,12 +43,7 @@ export default class DiscordClient extends EventEmitter {
 	private connected = false;
 	private destroyed = false;
 	private abortConnect = false;
-	private currentActivity: DiscordActivity | undefined;
-	private previousActivity: string | null = null;
-
-	get presence() {
-		return this.currentActivity;
-	}
+	private lastSent: string | null = null;
 
 	get isConnected() {
 		return this.connected && !this.destroyed;
@@ -106,6 +102,7 @@ export default class DiscordClient extends EventEmitter {
 						}
 
 						this.connected = true;
+						this.lastSent = null;
 						this.ipcClient.send(
 							{
 								v: 1,
@@ -160,8 +157,6 @@ export default class DiscordClient extends EventEmitter {
 		this.abortConnect = true;
 		this.destroyed = true;
 		this.connected = false;
-		this.currentActivity = undefined;
-		this.previousActivity = null;
 		this.connectionPromise = null;
 		this.removeAllListeners();
 		this.ipcClient.destroy();
@@ -171,7 +166,13 @@ export default class DiscordClient extends EventEmitter {
 		if (!this.isConnected) {
 			return;
 		}
-		this.currentActivity = activityDetailString(activity);
+		// Discord allows about 5 updates per 20 s: an unchanged activity would use them up
+		limitActivityText(activity);
+		const sent = JSON.stringify(activity);
+		if (sent === this.lastSent) {
+			return;
+		}
+		this.lastSent = sent;
 		try {
 			this.ipcClient.send({
 				cmd: "SET_ACTIVITY",
@@ -181,16 +182,13 @@ export default class DiscordClient extends EventEmitter {
 				},
 				nonce: randomUUID(),
 			});
-			if (this.previousActivity !== activity.details) {
-				this.previousActivity = activity.details ?? null;
-			}
 		} catch {
 			/* ignore */
 		}
 	}
 
 	public clearActivity() {
-		this.currentActivity = undefined;
+		this.lastSent = null;
 		if (!this.isConnected) {
 			return;
 		}
