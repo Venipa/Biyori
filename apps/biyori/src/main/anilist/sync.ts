@@ -1,4 +1,4 @@
-import { count, eq, inArray, isNotNull, or, sql } from "drizzle-orm";
+import { count, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { parseScoreFormat } from "../../lib/anilist-score";
 import { isAnimeStale } from "../../lib/anime-stale";
@@ -11,6 +11,7 @@ import type { AnilistSeasonName, SeasonItem } from "../../lib/schemas/seasons";
 import type { DatabaseClient } from "../db";
 import { anime, listEntry, syncQueue } from "../db/schema";
 import type { Anime, AnimeInsert, ListEntryInsert } from "../db/types";
+import { listedAiringRows } from "../providers/anime-rows";
 import { loadAppSettings } from "../settings";
 import { AnilistApiError, anilistGraphql } from "./client";
 import {
@@ -548,7 +549,6 @@ export async function syncAniListChanges(
 	return db.select({ total: count() }).from(listEntry).get()?.total ?? 0;
 }
 
-const LIVE_AIRING_STATUS = ["Currently airing", "Not yet released", "Hiatus"];
 const LIVE_PAGE = 25;
 
 export async function syncAniListLive(
@@ -559,12 +559,7 @@ export async function syncAniListLive(
 	},
 ): Promise<number> {
 	const { titleLanguage } = loadAppSettings();
-	const listed = await db
-		.select({ id: anime.id })
-		.from(anime)
-		.innerJoin(listEntry, eq(listEntry.animeId, anime.id))
-		.where(or(inArray(anime.airingStatus, LIVE_AIRING_STATUS), isNotNull(anime.nextAiringAt)));
-	const ids = [...new Set(listed.map((row) => row.id))];
+	const ids = [...new Set(listedAiringRows(db).map((row) => row.id))];
 	if (ids.length === 0) {
 		return 0;
 	}

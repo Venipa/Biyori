@@ -1,4 +1,5 @@
 import { count, eq } from "drizzle-orm";
+import { estimateLastAired, nextBroadcastAt } from "../../lib/aired-estimate";
 import { isAnimeStale } from "../../lib/anime-stale";
 import { parseStoredTitles } from "../../lib/anime-titles";
 import { changedSince } from "../../lib/list-sync-delta";
@@ -26,7 +27,7 @@ import {
 } from "../mal/map";
 import { readMalAuth, withMalToken, writeMalAuth } from "../mal/store";
 import { loadAppSettings } from "../settings";
-import { insertRelatedStubs, upsertAnimeRow } from "./anime-rows";
+import { insertRelatedStubs, listedAiringRows, upsertAnimeRow } from "./anime-rows";
 import { cachedBookBody } from "./book-cache";
 import type { ListProvider } from "./types";
 
@@ -154,5 +155,19 @@ export const myAnimeListProvider: ListProvider = {
 			items.push(...nodes.map(toMalCard));
 		}
 		return items;
+	},
+	/** No network: MAL has no air times, so they follow from the stored weekly slot and start date. */
+	async refreshAiring(db) {
+		const now = Date.now();
+		let wrote = 0;
+		db.transaction((tx) => {
+			for (const row of listedAiringRows(tx)) {
+				const nextAiringAt = row.airingStatus === "Currently airing" ? nextBroadcastAt(row.broadcast, now) : null;
+				const lastAiredEpisode = estimateLastAired({ airingStatus: row.airingStatus, episodes: row.episodes, startDate: row.startDate, nextAiringAt, now });
+				tx.update(anime).set({ nextAiringAt, lastAiredEpisode }).where(eq(anime.id, row.id)).run();
+				wrote += 1;
+			}
+		});
+		return wrote;
 	},
 };

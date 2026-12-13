@@ -29,7 +29,7 @@ import {
 } from "../kitsu/map";
 import { readKitsuAuth, withKitsuToken, writeKitsuAuth } from "../kitsu/store";
 import { loadAppSettings } from "../settings";
-import { insertRelatedStubs, upsertAnimeRow } from "./anime-rows";
+import { insertRelatedStubs, listedAiringRows, upsertAnimeRow } from "./anime-rows";
 import { cachedBookBody } from "./book-cache";
 import type { ListProvider } from "./types";
 
@@ -236,5 +236,24 @@ export const kitsuProvider: ListProvider = {
 			items.push(...docList(doc).map((resource) => ({ ...toKitsuCard(toKitsuAnime(resource)), season, seasonYear: year })));
 		}
 		return items;
+	},
+	/** Re-fetches only listed shows still airing, so air times stay current between full imports (delta syncs skip entries you did not change). */
+	async refreshAiring(db, signal) {
+		const ids = listedAiringRows(db).map((row) => row.id);
+		const { titleLanguage } = loadAppSettings();
+		let wrote = 0;
+		for (let start = 0; start < ids.length; start += PAGE_LIMIT) {
+			const part = ids.slice(start, start + PAGE_LIMIT);
+			const doc = await get(`/anime?filter[id]=${part.join(",")}&page[limit]=${PAGE_LIMIT}&${ANIME_FIELDS}`, signal);
+			db.transaction((tx) => {
+				for (const resource of docList(doc)) {
+					// the list call has no genres: keep the ones a detail load stored
+					const { genres: _genres, ...row } = toKitsuAnimeRow(toKitsuAnime(resource), titleLanguage);
+					upsertAnimeRow(tx, row);
+					wrote += 1;
+				}
+			});
+		}
+		return wrote;
 	},
 };

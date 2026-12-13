@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { estimateLastAired } from "./aired-estimate";
+import { estimateLastAired, nextBroadcastAt } from "./aired-estimate";
 
 const now = Date.parse("2026-12-13T12:00:00Z");
 
@@ -18,5 +18,21 @@ describe("estimateLastAired", () => {
 	test("not yet aired or no start date", () => {
 		expect(estimateLastAired({ airingStatus: "Not yet released", episodes: 12, startDate: "2027-01-10", nextAiringAt: null, now })).toBe(0);
 		expect(estimateLastAired({ airingStatus: "Currently airing", episodes: 12, startDate: null, nextAiringAt: null, now })).toBe(0);
+	});
+});
+
+describe("nextBroadcastAt", () => {
+	// 2026-12-13 12:00 UTC is Sunday 21:00 JST
+	test("later this week in JST, returned in UTC", () => {
+		expect(nextBroadcastAt("Saturday 23:00 JST", now)).toBe("2026-12-19T14:00:00.000Z");
+		expect(nextBroadcastAt("Sunday 23:30 JST", now)).toBe("2026-12-13T14:30:00.000Z");
+	});
+	test("a slot already passed today moves a week on; no time means midnight JST", () => {
+		expect(nextBroadcastAt("Sunday 20:00 JST", now)).toBe("2026-12-20T11:00:00.000Z");
+		expect(nextBroadcastAt("Monday", now)).toBe("2026-12-13T15:00:00.000Z");
+	});
+	test("unknown slots give null", () => {
+		expect(nextBroadcastAt(null, now)).toBeNull();
+		expect(nextBroadcastAt("Other", now)).toBeNull();
 	});
 });

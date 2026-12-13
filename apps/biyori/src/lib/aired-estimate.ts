@@ -27,3 +27,24 @@ export function estimateLastAired(input: {
 	const aired = Number.isNaN(next) ? (input.now >= start ? Math.floor((input.now - start) / WEEK_MS) + 1 : 0) : Math.round((next - start) / WEEK_MS);
 	return Math.max(0, input.episodes > 0 ? Math.min(aired, input.episodes) : aired);
 }
+
+const DAYS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
+const JST_MS = 9 * 60 * 60 * 1000;
+
+/** Next airing from MAL's weekly slot ("Saturday 23:00 JST", or just "Saturday" = midnight JST); null when unparseable. */
+export function nextBroadcastAt(broadcast: string | null | undefined, now: number): string | null {
+	const match = broadcast ? /^(\w+)(?: (\d{1,2}):(\d{2}))?(?: JST)?$/.exec(broadcast.trim()) : null;
+	const day = match ? DAYS.indexOf(match[1].toLowerCase()) : -1;
+	if (!match || day < 0) {
+		return null;
+	}
+	const minutes = Number(match[2] ?? 0) * 60 + Number(match[3] ?? 0);
+	// work in JST wall-clock time, shifted into a UTC Date
+	const jstNow = new Date(now + JST_MS);
+	const slot = new Date(Date.UTC(jstNow.getUTCFullYear(), jstNow.getUTCMonth(), jstNow.getUTCDate()) + minutes * 60_000);
+	slot.setUTCDate(slot.getUTCDate() + ((day - jstNow.getUTCDay() + 7) % 7));
+	if (slot.getTime() <= jstNow.getTime()) {
+		slot.setUTCDate(slot.getUTCDate() + 7);
+	}
+	return new Date(slot.getTime() - JST_MS).toISOString();
+}

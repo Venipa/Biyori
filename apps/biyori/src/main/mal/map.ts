@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { nextBroadcastAt } from "../../lib/aired-estimate";
 import { stringifyMediaTitles } from "../../lib/anime-titles";
 import type { AnilistMediaCardCached } from "../../lib/schemas/anilist-media-card";
 import type { TitleLanguage } from "../../lib/schemas/app-settings";
@@ -203,11 +204,14 @@ function malTitles(node: MalAnimeNode) {
 }
 
 export function toMalAnimeRow(node: MalAnimeNode, titleLanguage: TitleLanguage, now = Date.now()): AnimeInsert & { id: number } {
-	return rowFromCard(toMalCard(node), titleLanguage, {
+	const card = toMalCard(node);
+	const broadcast = malBroadcast(node);
+	return rowFromCard(card, titleLanguage, {
 		synonyms: node.alternative_titles?.synonyms ?? [],
 		durationMinutes: Math.round((node.average_episode_duration ?? 0) / 60),
-		nextAiringAt: null,
-		broadcast: malBroadcast(node),
+		// MAL has no air times, only the weekly slot
+		nextAiringAt: card.status === "Currently airing" ? nextBroadcastAt(broadcast, now) : null,
+		broadcast,
 		now,
 	});
 }
