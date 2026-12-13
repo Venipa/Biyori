@@ -108,7 +108,7 @@ function PaletteBody() {
 	const localHits = searching ? rankWithHistory(local.data ?? [], historyIds).slice(0, SECTION_LIMIT) : [];
 	const remoteHits = searching
 		? rankWithHistory(
-				(remote.data?.items ?? []).filter((item) => !listedIds.has(item.id)),
+				(remote.data?.items ?? []).filter((item) => !listedIds.has(item.id) && !item.isAdult),
 				historyIds,
 			).slice(0, SECTION_LIMIT)
 		: [];

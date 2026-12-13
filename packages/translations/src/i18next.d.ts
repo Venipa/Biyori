@@ -905,6 +905,7 @@ declare module "i18next" {
 					yes: string;
 					no: string;
 					noGenres: string;
+					showAdult: string;
 					noTags: string;
 					searchField: string;
 					value: string;

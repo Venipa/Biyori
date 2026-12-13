@@ -836,6 +836,7 @@ list:
   yes: Yes
   no: No
   noGenres: No genres
+  showAdult: Show adult entries
   noTags: No tags yet. Sync {{service}} to fill them.
   searchField: Search {{field}}
   value: Value

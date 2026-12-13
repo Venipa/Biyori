@@ -1,6 +1,6 @@
 import { t, useTranslation } from "@biyori/translations/react";
 import { CheckIcon } from "lucide-react";
-import { type KeyboardEvent, type ReactElement, useEffect, useId, useState } from "react";
+import { type KeyboardEvent, type ReactElement, type ReactNode, useEffect, useId, useState } from "react";
 import { ListFilterChip } from "@/mainview/components/app/anime-list/filter-chip";
 import { serviceLabel, useActiveService } from "@/mainview/components/app/shell/account-avatar";
 import {
@@ -464,7 +464,8 @@ export function ListFilterChips({ clauses, tagNames, onClausesChange }: ListFilt
 }
 
 /** Add-filter menu; `children` is the trigger element. */
-export function ListFilterMenu({ clauses, onClausesChange, children }: ListFilterProps & { children: ReactElement }) {
+/** `extra`: page-only options (checkboxes) shown under the addable filters. */
+export function ListFilterMenu({ clauses, onClausesChange, children, extra }: ListFilterProps & { children: ReactElement; extra?: ReactNode }) {
 	const { t } = useTranslation();
 	const usedFields = new Set(clauses.map((clause) => clause.field));
 	// only AniList has tags; MAL and Kitsu keep themes (Isekai, …) in their genres
@@ -489,6 +490,12 @@ export function ListFilterMenu({ clauses, onClausesChange, children }: ListFilte
 						</DropdownMenuItem>
 					))}
 				</DropdownMenuGroup>
+				{extra ? (
+					<>
+						<DropdownMenuSeparator />
+						<DropdownMenuGroup>{extra}</DropdownMenuGroup>
+					</>
+				) : null}
 				{clauses.length > 0 ? (
 					<>
 						<DropdownMenuSeparator />

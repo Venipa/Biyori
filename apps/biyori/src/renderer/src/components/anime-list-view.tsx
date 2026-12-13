@@ -32,7 +32,14 @@ import {
 	ContextMenuSubTrigger,
 	ContextMenuTrigger,
 } from "@/mainview/components/ui/context-menu";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from "@/mainview/components/ui/dropdown-menu";
+import {
+	DropdownMenu,
+	DropdownMenuCheckboxItem,
+	DropdownMenuContent,
+	DropdownMenuRadioGroup,
+	DropdownMenuRadioItem,
+	DropdownMenuTrigger,
+} from "@/mainview/components/ui/dropdown-menu";
 import { ScrollArea } from "@/mainview/components/ui/scroll-area";
 import { TableRow } from "@/mainview/components/ui/table";
 import { TableRowsSkeleton } from "@/mainview/components/ui/table-rows-skeleton";
@@ -377,6 +384,12 @@ export function AnimeListView({
 			return previousData.filter((row) => row.status === listStatus);
 		},
 	});
+	// adult entries stay hidden unless the user ticks them on (not saved: every visit starts hidden)
+	const [showAdult, setShowAdult] = useState(false);
+	const rows = useMemo(() => {
+		const all = listQuery.data ?? EMPTY_ROWS;
+		return showAdult ? all : all.filter((row) => !row.isAdult);
+	}, [listQuery.data, showAdult]);
 	const settingsQuery = trpc.settings.get.useQuery();
 	const playingId =
 		trpc.media.nowPlaying.useQuery(undefined, {
@@ -400,7 +413,7 @@ export function AnimeListView({
 		},
 	});
 	const table = useAppTable({
-		data: listQuery.data ?? EMPTY_ROWS,
+		data: rows,
 		columns,
 		...resizableTableOptions,
 		getCoreRowModel: getCoreRowModel(),
@@ -564,7 +577,7 @@ export function AnimeListView({
 	const menuAnime = menuRow ? toSelected(menuRow, rowListStatus(menuRow, statusFallback)) : null;
 	const skeletonHeaders = table.getFlatHeaders().map((header) => flexRender(header.column.columnDef.header, header.getContext()));
 
-	const statusRows = listQuery.data ?? EMPTY_ROWS;
+	const statusRows = rows;
 	const facetTabs = useMemo(() => FACETS.map((id) => ({ id, label: `${t(`list.facet.${id}`)} ${statusRows.filter((row) => matchesFacet(row, id)).length}` })), [statusRows, t]);
 	const sortOption = SORT_OPTIONS.find((option) => option.id === sorting[0]?.id && option.desc === sorting[0]?.desc);
 
@@ -598,7 +611,13 @@ export function AnimeListView({
 				</div>
 				<span className='flex-1' />
 				<ListFilterInput placeholder={t("shell.filterThisList")} />
-				<ListFilterMenu {...clauseProps}>
+				<ListFilterMenu
+					{...clauseProps}
+					extra={
+						<DropdownMenuCheckboxItem checked={showAdult} onCheckedChange={(checked) => setShowAdult(checked === true)}>
+							{t("list.showAdult")}
+						</DropdownMenuCheckboxItem>
+					}>
 					<Button type='button' variant='ghost' aria-label={t("list.filter")}>
 						<FilterIcon data-icon='inline-start' />
 						<span className='max-lg:hidden'>{t("list.filter")}</span>
@@ -642,9 +661,7 @@ export function AnimeListView({
 							{listQuery.isPending && !listQuery.data ? <TableRowsSkeleton columnCount={skeletonHeaders.length} headers={skeletonHeaders} /> : null}
 							{listQuery.error ? <PlaceholderView icon={CircleAlertIcon} title={t("list.couldNotLoad")} description={listQuery.error.message} /> : null}
 							{listQuery.data && listQuery.data.length === 0 ? <PlaceholderView icon={ListIcon} title={t("list.noAnime")} description={t("list.nothingInList")} /> : null}
-							{listQuery.data && listQuery.data.length > 0 && filteredRows.length === 0 ? (
-								<PlaceholderView icon={FilterIcon} title={t("list.noMatches")} description={t("list.nothingMatched")} />
-							) : null}
+							{rows.length > 0 && filteredRows.length === 0 ? <PlaceholderView icon={FilterIcon} title={t("list.noMatches")} description={t("list.nothingMatched")} /> : null}
 							{filteredRows.length > 0 && posters ? (
 								<div className='p-3'>
 									<PosterWall

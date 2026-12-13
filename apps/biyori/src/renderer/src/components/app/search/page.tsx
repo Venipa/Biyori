@@ -144,7 +144,7 @@ export function SearchPage() {
 	const listedById = useMemo(() => new Map((listed ?? []).map((row) => [row.id, row.status])), [listed]);
 	const historyIds = useHistoryIds();
 	const items = useMemo(() => {
-		const rows = (query.data?.items ?? []).map((item) => ({ ...item, listStatus: parseListStatus(listedById.get(item.id)) }));
+		const rows = (query.data?.items ?? []).filter((item) => !item.isAdult).map((item) => ({ ...item, listStatus: parseListStatus(listedById.get(item.id)) }));
 		return rankWithHistory(rows, historyIds);
 	}, [listedById, query.data?.items, historyIds]);
 	const [sorting, setSorting] = useState<SortingState>([]);
