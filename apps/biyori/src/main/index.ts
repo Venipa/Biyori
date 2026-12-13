@@ -108,6 +108,10 @@ async function start(): Promise<void> {
 	}
 
 	await boot();
+	// the splash was closed during boot: the app is quitting, do not open the tray and main window now
+	if (isAppQuitting()) {
+		return;
+	}
 	handleMediaProtocol();
 	startUiLocaleSync();
 	startProtocolHandling();
