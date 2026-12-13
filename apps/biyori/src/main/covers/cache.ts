@@ -9,6 +9,7 @@ import type { DatabaseClient } from "../db";
 import { anime, listEntry, mediaCache } from "../db/schema";
 import { trackedFetch } from "../http-stats";
 import { appCacheDir } from "../lib/app-paths";
+import { activeProvider } from "../providers";
 import { isAllowedMediaUrl } from "./allowed-url";
 
 export class MediaCacheError extends Error {
@@ -25,8 +26,24 @@ export type CachedMediaImage = {
 	bytes: Buffer;
 };
 
+const MAX_IMAGE_BYTES = 15 * 1024 * 1024;
+
+const SIGNED_URL = /[?&]X-Amz-Expires=/;
+
+/** The URL without its query: a signed link gets a new signature on every load but is the same image. */
+function stableUrl(url: string): string {
+	return url.split("?")[0];
+}
+
+async function freshImageUrl(db: DatabaseClient, animeId: number, kind: MediaImageKind): Promise<string> {
+	await db.update(anime).set({ staleAt: null }).where(eq(anime.id, animeId));
+	await activeProvider().ensureAnime(db, animeId);
+	const [row] = await db.select({ coverUrl: anime.coverUrl, bannerUrl: anime.bannerUrl }).from(anime).where(eq(anime.id, animeId)).limit(1);
+	return ((kind === "banner" ? row?.bannerUrl : row?.coverUrl) ?? "").trim();
+}
+
 function fileNameFor(kind: MediaImageKind, animeId: number, sourceUrl: string): string {
-	const hash = createHash("sha256").update(sourceUrl).digest("hex").slice(0, 16);
+	const hash = createHash("sha256").update(stableUrl(sourceUrl)).digest("hex").slice(0, 16);
 	return `${kind}-${animeId}-${hash}`;
 }
 
@@ -41,11 +58,22 @@ async function downloadImage(kind: MediaImageKind, url: string): Promise<CachedM
 	if (!response.ok) {
 		throw new MediaCacheError(`${kind} download failed (${response.status})`);
 	}
+	// a redirect must land on an allowed host too
+	if (response.url && !isAllowedMediaUrl(kind, response.url)) {
+		throw new MediaCacheError(`Prohibited ${kind} URL`);
+	}
+	if (Number(response.headers.get("content-length") ?? 0) > MAX_IMAGE_BYTES) {
+		throw new MediaCacheError(`${kind} is too large`);
+	}
 	const mime = (response.headers.get("content-type") ?? "image/jpeg").split(";")[0].trim().toLowerCase();
 	if (!ALLOWED_MIME.has(mime)) {
 		throw new MediaCacheError(`Unsupported ${kind} type: ${mime}`);
 	}
-	return { mime, bytes: Buffer.from(await response.arrayBuffer()) };
+	const bytes = Buffer.from(await response.arrayBuffer());
+	if (bytes.length > MAX_IMAGE_BYTES) {
+		throw new MediaCacheError(`${kind} is too large`);
+	}
+	return { mime, bytes };
 }
 
 const PRUNE_AGE_MS = 60 * 24 * 3600_000;
@@ -85,7 +113,7 @@ export async function resolveMediaImage(db: DatabaseClient, input: { animeId: nu
 	const [row] = await db.select({ coverUrl: anime.coverUrl, bannerUrl: anime.bannerUrl }).from(anime).where(eq(anime.id, input.animeId)).limit(1);
 	const sourceUrl = ((input.kind === "banner" ? row?.bannerUrl : row?.coverUrl) || input.fallbackUrl || "").trim();
 
-	if (cached?.mime && cached.fileName && (!sourceUrl || cached.sourceUrl === sourceUrl)) {
+	if (cached?.mime && cached.fileName && (!sourceUrl || stableUrl(cached.sourceUrl) === stableUrl(sourceUrl))) {
 		const file = join(appCacheDir(), cached.fileName);
 		if (existsSync(file)) {
 			return { mime: cached.mime, bytes: await readFile(file) };
@@ -95,8 +123,20 @@ export async function resolveMediaImage(db: DatabaseClient, input: { animeId: nu
 		throw new MediaCacheError(`No ${input.kind} URL to fetch`);
 	}
 
-	const downloaded = await downloadImage(input.kind, sourceUrl);
-	const fileName = fileNameFor(input.kind, input.animeId, sourceUrl);
+	let url = sourceUrl;
+	let downloaded: CachedMediaImage;
+	try {
+		downloaded = await downloadImage(input.kind, url);
+	} catch (error) {
+		// Kitsu's signed links expire after 15 minutes: load the title again for a fresh one
+		const fresh = SIGNED_URL.test(url) ? await freshImageUrl(db, input.animeId, input.kind) : "";
+		if (!fresh || fresh === url) {
+			throw error;
+		}
+		url = fresh;
+		downloaded = await downloadImage(input.kind, url);
+	}
+	const fileName = fileNameFor(input.kind, input.animeId, url);
 	if (cached?.fileName && cached.fileName !== fileName) {
 		await rm(join(appCacheDir(), cached.fileName), { force: true });
 	}
@@ -104,8 +144,8 @@ export async function resolveMediaImage(db: DatabaseClient, input: { animeId: nu
 	const fetchedAt = new Date().toISOString();
 	await db
 		.insert(mediaCache)
-		.values({ id, kind: input.kind, animeId: input.animeId, sourceUrl, mime: downloaded.mime, fileName, fetchedAt })
-		.onConflictDoUpdate({ target: mediaCache.id, set: { sourceUrl, mime: downloaded.mime, fileName, fetchedAt } });
+		.values({ id, kind: input.kind, animeId: input.animeId, sourceUrl: url, mime: downloaded.mime, fileName, fetchedAt })
+		.onConflictDoUpdate({ target: mediaCache.id, set: { sourceUrl: url, mime: downloaded.mime, fileName, fetchedAt } });
 	if (Date.now() - lastPrune > PRUNE_EVERY_MS) {
 		lastPrune = Date.now();
 		void pruneMediaCache(db).catch((error: unknown) => logger.warn("media cache prune failed", error));

@@ -305,7 +305,8 @@ function isAdult(anime: KitsuAnime): boolean {
 }
 
 function posterUrl(anime: KitsuAnime): string {
-	return anime.posterImage?.large ?? anime.posterImage?.medium ?? "";
+	// newer uploads only have `original` (a signed link that expires after 15 minutes)
+	return anime.posterImage?.large ?? anime.posterImage?.medium ?? anime.posterImage?.original ?? "";
 }
 
 function bannerUrl(anime: KitsuAnime): string {
@@ -382,7 +383,7 @@ export function toKitsuRelated(resource: KitsuResource, included: KitsuResource[
 				mediaType: target.type === "anime" ? ("ANIME" as const) : ("MANGA" as const),
 				relationType: RELATION_TYPE[role] ?? role.toUpperCase(),
 				title: media.canonicalTitle ?? "",
-				coverUrl: media.posterImage?.large ?? media.posterImage?.medium ?? "",
+				coverUrl: media.posterImage?.large ?? media.posterImage?.medium ?? media.posterImage?.original ?? "",
 				format: target.type === "anime" ? mapKitsuFormat(media.subtype) : mapKitsuBookFormat(media.subtype),
 				episodes: media.episodeCount ?? 0,
 				chapters: media.chapterCount ?? null,

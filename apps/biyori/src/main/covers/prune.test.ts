@@ -7,6 +7,7 @@ import { drizzle } from "drizzle-orm/bun-sqlite";
 
 mock.module("../http-stats", () => ({ trackedFetch: fetch }));
 mock.module("../lib/app-paths", () => ({ appCacheDir: () => "" }));
+mock.module("../providers", () => ({ activeProvider: () => ({}) }));
 const { pruneMediaCache } = await import("./cache");
 
 test("prunes only old rows of titles that are not on the list", async () => {

@@ -16,6 +16,9 @@ describe("isAllowedMediaUrl", () => {
 	});
 
 	test("allows kitsu posters and covers only", () => {
+		expect(isAllowedCoverUrl("https://kitsu-production-media.s3.us-west-002.backblazeb2.com/anime/poster_image/0a66.jpg?X-Amz-Expires=900")).toBe(true);
+		expect(isAllowedMediaUrl("banner", "https://kitsu-production-media.s3.us-west-002.backblazeb2.com/anime/cover_image/0a66.jpg")).toBe(true);
+		expect(isAllowedCoverUrl("https://kitsu-production-media.s3.us-west-002.backblazeb2.com/users/avatar/1.jpg")).toBe(false);
 		expect(isAllowedCoverUrl("https://media.kitsu.app/anime/poster_images/1/large.jpg")).toBe(true);
 		expect(isAllowedCoverUrl("https://media.kitsu.app/anime/48323/poster_image/large-5548db6509abef22a2ee53233c97edc9.jpeg")).toBe(true);
 		expect(isAllowedCoverUrl("https://media.kitsu.app/users/avatars/1/large.jpg")).toBe(false);
