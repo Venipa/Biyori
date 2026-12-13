@@ -65,9 +65,11 @@ export function startWindowZoomSync(forEach: (fn: (win: BrowserWindow) => void) 
 	settingsWatchStarted = true;
 	subscribeSettings((settings) => {
 		forEach((win) => {
-			// a save ends the preview
-			previewZoom.delete(win);
-			applyUiZoom(win, settings.uiZoom);
+			// saving the previewed value ends the preview; any other save (a torrent menu, a sync) keeps it
+			if (previewZoom.get(win) === settings.uiZoom) {
+				previewZoom.delete(win);
+			}
+			applyUiZoom(win, previewZoom.get(win) ?? settings.uiZoom);
 		});
 	});
 }
