@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { existsSync, statSync } from "node:fs";
 import { readdir } from "node:fs/promises";
-import { dirname, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { logger as log } from "@biyori/logger";
 import { pathUnderRoot, VIDEO_EXT } from "@biyori/recognition";
 import { t } from "@biyori/translations/i18n";
@@ -95,6 +95,8 @@ function applyScanHits(database: DatabaseClient, scannedRoots: string[], hits: S
 						episode: hit.episode,
 						path: hit.path,
 						size: hit.size,
+						releaseGroup: hit.group,
+						resolution: hit.resolution,
 						createdAt: new Date().toISOString(),
 					})),
 				)
@@ -104,8 +106,11 @@ function applyScanHits(database: DatabaseClient, scannedRoots: string[], hits: S
 						animeId: sql`excluded.anime_id`,
 						episode: sql`excluded.episode`,
 						size: sql`excluded.size`,
+						releaseGroup: sql`excluded.release_group`,
+						resolution: sql`excluded.resolution`,
 					},
-					setWhere: sql`${episodeFile.animeId} is not excluded.anime_id or ${episodeFile.episode} is not excluded.episode or ${episodeFile.size} is not excluded.size`,
+					// rows from before release_group existed fill in on the next scan
+					setWhere: sql`${episodeFile.animeId} is not excluded.anime_id or ${episodeFile.episode} is not excluded.episode or ${episodeFile.size} is not excluded.size or ${episodeFile.releaseGroup} is not excluded.release_group or ${episodeFile.resolution} is not excluded.resolution`,
 				})
 				.run();
 		}
@@ -677,6 +682,24 @@ export async function listEpisodes(database: DatabaseClient, animeId: number): P
 			.where(eq(episodeFile.animeId, animeId)),
 	]);
 	return rows.filter((row) => !folder || pathUnderRoot(row.path, folder)).sort((a, b) => a.episode - b.episode);
+}
+
+/** Library files of one anime with the release group and resolution stored at scan time. */
+export async function listEpisodeFiles(
+	database: DatabaseClient,
+	animeId: number,
+): Promise<Array<{ episode: number; path: string; name: string; group: string; resolution: string }>> {
+	const [folder, rows] = await Promise.all([
+		seriesFolder(database, animeId),
+		database
+			.select({ episode: episodeFile.episode, path: episodeFile.path, group: episodeFile.releaseGroup, resolution: episodeFile.resolution })
+			.from(episodeFile)
+			.where(eq(episodeFile.animeId, animeId)),
+	]);
+	return rows
+		.filter((row) => !folder || pathUnderRoot(row.path, folder))
+		.sort((a, b) => a.episode - b.episode)
+		.map((row) => ({ ...row, name: basename(row.path) }));
 }
 
 async function findEpisodePath(database: DatabaseClient, animeId: number, episode: number): Promise<string | null> {

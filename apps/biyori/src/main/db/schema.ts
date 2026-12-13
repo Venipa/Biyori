@@ -89,6 +89,9 @@ export const episodeFile = sqliteTable(
 		episode: integer("episode").notNull(),
 		path: text("path").notNull().unique(),
 		size: integer("size").notNull(),
+		/** release group and resolution parsed at scan time ("" when the name has none) */
+		releaseGroup: text("release_group").notNull().default(""),
+		resolution: text("resolution").notNull().default(""),
 		createdAt: text("created_at").notNull(),
 	},
 	(table) => [index("episode_file_anime_episode_idx").on(table.animeId, table.episode)],

@@ -49,6 +49,10 @@ pub struct ScanHit {
 	pub anime_id: i64,
 	pub episode: i32,
 	pub size: i64,
+	/// Release group from the file name; empty when there is none.
+	pub group: String,
+	/// Video resolution from the file name (e.g. "1080p"); empty when there is none.
+	pub resolution: String,
 }
 
 #[napi(object)]

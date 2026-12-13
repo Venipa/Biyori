@@ -38,6 +38,10 @@ export type ScanHit = {
 	animeId: number;
 	episode: number;
 	size: number;
+	/** Release group from the file name; empty when there is none. */
+	group: string;
+	/** Video resolution from the file name (e.g. "1080p"); empty when there is none. */
+	resolution: string;
 };
 
 export type ScanInput = {

@@ -180,6 +180,8 @@ pub fn scan_library(input: ScanInput, store: &Store, mut report: impl FnMut(Scan
 					anime_id,
 					episode,
 					size: file.size.min(i64::MAX as u64) as i64,
+					group: parsed.group.clone().unwrap_or_default(),
+					resolution: parsed.video_resolution.clone(),
 				});
 			}
 		}
