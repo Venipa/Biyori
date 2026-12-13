@@ -71,7 +71,8 @@ export function malPatchForm(patch: EntryPatch): Record<string, string> {
 		status: toMalStatus(patch.status),
 		is_rewatching: String(patch.rewatching),
 		num_watched_episodes: String(patch.progress),
-		score: String(Math.round((patch.score ?? 0) / 10)),
+		// 1-4 must not round to 0, which clears the score on MAL
+		score: String(patch.score ? Math.max(1, Math.round(patch.score / 10)) : 0),
 		num_times_rewatched: String(patch.timesRewatched),
 		comments: patch.notes,
 		// shortcut: a cleared date is not sent (MAL's clear value is unverified), so the old one comes back; send it once checked against the live API

@@ -99,6 +99,8 @@ describe("malPatchForm", () => {
 		expect(form.score).toBe("9");
 		expect(malListEntryRow(1, { score: Number(form.score) }).score).toBe(90);
 		expect(malPatchForm({ ...patch, score: null }).score).toBe("0");
+		// a low score must not round to 0, which clears it on MAL
+		expect(malPatchForm({ ...patch, score: 4 }).score).toBe("1");
 	});
 
 	test("sends dates only when set", () => {
