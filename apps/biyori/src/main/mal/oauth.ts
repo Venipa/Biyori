@@ -55,7 +55,10 @@ export function parseMalDeepLink(raw: string): { code: string; verifier: string 
 	}
 	const denied = parsed.searchParams.get("error_description") ?? parsed.searchParams.get("error");
 	if (denied) {
-		pending = null;
+		// only the login this app started can be cancelled; any web page can open this link
+		if (pending && parsed.searchParams.get("state") === pending.state) {
+			pending = null;
+		}
 		return { error: denied };
 	}
 	const code = parsed.searchParams.get("code");
