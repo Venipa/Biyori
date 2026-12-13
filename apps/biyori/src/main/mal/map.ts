@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { estimateLastAired } from "../../lib/aired-estimate";
 import { stringifyMediaTitles } from "../../lib/anime-titles";
 import type { AnilistMediaCardCached } from "../../lib/schemas/anilist-media-card";
 import type { TitleLanguage } from "../../lib/schemas/app-settings";
@@ -197,8 +198,9 @@ function malTitles(node: MalAnimeNode) {
 	return { romaji: node.title, english: node.alternative_titles?.en ?? "", native: node.alternative_titles?.ja ?? "" };
 }
 
-export function toMalAnimeRow(node: MalAnimeNode, titleLanguage: TitleLanguage): AnimeInsert & { id: number } {
+export function toMalAnimeRow(node: MalAnimeNode, titleLanguage: TitleLanguage, now = Date.now()): AnimeInsert & { id: number } {
 	const titles = malTitles(node);
+	const airingStatus = mapMalAiringStatus(node.status);
 	return {
 		id: node.id,
 		title: pickTitle(titles, titleLanguage),
@@ -217,7 +219,8 @@ export function toMalAnimeRow(node: MalAnimeNode, titleLanguage: TitleLanguage):
 		ratedRank: node.rank ?? null,
 		popularRank: node.popularity ?? null,
 		season: malSeason(node),
-		airingStatus: mapMalAiringStatus(node.status),
+		airingStatus,
+		lastAiredEpisode: estimateLastAired({ airingStatus, episodes: node.num_episodes ?? 0, startDate: node.start_date, nextAiringAt: null, now }),
 		genres: JSON.stringify((node.genres ?? []).map((genre) => genre.name)),
 		tags: "[]",
 		producers: JSON.stringify((node.studios ?? []).map((studio) => studio.name)),

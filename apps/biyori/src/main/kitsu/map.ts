@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { estimateLastAired } from "../../lib/aired-estimate";
 import { stringifyMediaTitles } from "../../lib/anime-titles";
 import type { AnilistMediaCardCached } from "../../lib/schemas/anilist-media-card";
 import type { TitleLanguage } from "../../lib/schemas/app-settings";
@@ -291,9 +292,12 @@ function isoOrNull(value: string | null | undefined): string | null {
 	return date && !Number.isNaN(date.getTime()) ? date.toISOString() : null;
 }
 
-export function toKitsuAnimeRow(anime: KitsuAnime, titleLanguage: TitleLanguage): AnimeInsert & { id: number } {
+export function toKitsuAnimeRow(anime: KitsuAnime, titleLanguage: TitleLanguage, now = Date.now()): AnimeInsert & { id: number } {
 	const titles = kitsuTitles(anime);
 	const season = kitsuSeason(anime.startDate);
+	const airingStatus = mapKitsuAiringStatus(anime.status);
+	// Kitsu can keep a next release on finished shows; it only means something while airing
+	const nextAiringAt = airingStatus === "Finished airing" ? null : isoOrNull(anime.nextRelease);
 	return {
 		id: anime.id,
 		title: pickTitle(titles, titleLanguage),
@@ -307,12 +311,13 @@ export function toKitsuAnimeRow(anime: KitsuAnime, titleLanguage: TitleLanguage)
 		ratedRank: anime.ratingRank ?? null,
 		popularRank: anime.popularityRank ?? null,
 		season: season ? `${season.season.charAt(0)}${season.season.slice(1).toLowerCase()} ${season.year}` : "",
-		airingStatus: mapKitsuAiringStatus(anime.status),
+		airingStatus,
 		genres: JSON.stringify(anime.genres),
 		tags: "[]",
 		producers: "[]",
 		synopsis: anime.description ?? anime.synopsis ?? "",
-		nextAiringAt: isoOrNull(anime.nextRelease),
+		nextAiringAt,
+		lastAiredEpisode: estimateLastAired({ airingStatus, episodes: anime.episodeCount ?? 0, startDate: anime.startDate, nextAiringAt, now }),
 		broadcast: null,
 		startDate: anime.startDate ?? null,
 		endDate: anime.endDate ?? null,
