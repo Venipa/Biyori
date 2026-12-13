@@ -43,26 +43,26 @@ impl LibraryWatch {
 			}
 			let mut last_check = Instant::now();
 			loop {
-				let msg = match rx.recv_timeout(poll_interval) {
-					Ok(msg) => msg,
-					Err(RecvTimeoutError::Timeout) => {
-						// a root that was gone (unplugged drive) gets a fresh watcher once it is back
-						for (index, root) in roots.iter().enumerate() {
-							if watchers[index].is_some() {
-								if !Path::new(root).exists() {
-									watchers[index] = None;
-									sink(WatchEvent::Unwatched { root: root.clone(), reason: "root not found".into() });
-								}
-								continue;
-							}
-							let (watcher, is_polled, state) = start_root(index, root, poll_interval, &worker_tx);
-							if watcher.is_some() {
-								watchers[index] = watcher;
-								polled[index] = is_polled;
-								if let Some(state) = state {
-									sink(state);
-								}
-								// files may have changed while it was unwatched
+				let msg = match rx.recv_timeout(poll_interval.saturating_sub(last_check.elapsed())) {
+					Ok(msg) => Some(msg),
+					Err(RecvTimeoutError::Timeout) => None,
+					Err(RecvTimeoutError::Disconnected) => break,
+				};
+				// on a clock, not only when idle: a busy root must not keep an unplugged one from coming back
+				if last_check.elapsed() >= poll_interval {
+					last_check = Instant::now();
+				// a root that was gone (unplugged drive) gets a fresh watcher once it is back
+				for (index, root) in roots.iter().enumerate() {
+					if watchers[index].is_some() {
+						if !Path::new(root).exists() {
+							watchers[index] = None;
+							sink(WatchEvent::Unwatched { root: root.clone(), reason: "root not found".into() });
+						} else if polled[index] {
+							// the poller only sees the top level: after a native hiccup, go back to recursive watching.
+							// shortcut: a root whose native watcher keeps failing after start flips back each interval (one rescan each), add a backoff if that shows up
+							if let Ok(watcher) = native_watcher(index, root, &worker_tx) {
+								watchers[index] = Some(watcher);
+								polled[index] = false;
 								sink(WatchEvent::Change { root: root.clone(), paths: vec![root.clone()] });
 							}
 						}
