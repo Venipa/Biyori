@@ -16,9 +16,11 @@ import { serviceName } from "../lib/service-label";
 import { activeProvider } from "../providers";
 import { loadSeason } from "../providers/season";
 import { loadAppSettings } from "../settings";
+import { accountKey, credentialsStore } from "../stores";
 import { abortAniListSync, getSyncSnapshot, requestAniListSync, subscribeSyncStatus } from "../sync";
 import { ensureHanaStore, loadCandidates, suggestTitles } from "../track/match";
 import { enqueueUpdate } from "../track/queue";
+import { markQueueOwner } from "../track/queue-owner";
 import { noteManualListUpdate, rematchIfUnrecognized } from "../track/tracker";
 import { t as trpc } from "../trpc";
 
@@ -84,9 +86,14 @@ export const catalogRouter = trpc.router({
 			mapAnilistError(error);
 		}
 	}),
-	disconnect: trpc.procedure.mutation(() => {
+	disconnect: trpc.procedure.mutation(({ ctx }) => {
 		clearAnilistLoginError();
 		abortAniListSync();
+		const active = credentialsStore.get("activeAccount");
+		if (active) {
+			// same rule as account.disconnect: another account signing in drops these unsent edits
+			markQueueOwner(ctx.db, accountKey(active));
+		}
 		clearAnilistAuth();
 		return {
 			...toPublicStatus(null),
