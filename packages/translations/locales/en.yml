@@ -569,6 +569,7 @@ settings:
     streamingTitle: Streaming media
     streamingDescription: Supported browsers are Google Chrome, Microsoft Edge, Brave, Mozilla Firefox, Zen, Opera, and Helium. Works best with a browser in English.
     enableStreaming: Enable streaming media detection
+    streamingMacPermission: On macOS, Biyori reads most browsers directly, and macOS asks once to let Biyori control each one. Opera needs Screen Recording access instead. Turn on Biyori in System Settings → Privacy & Security → Screen & System Audio Recording, then restart Biyori.
     yourSites: Your sites
     yourPlayers: Your players
     experimental: Experimental

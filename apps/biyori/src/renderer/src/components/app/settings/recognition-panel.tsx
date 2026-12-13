@@ -1,8 +1,9 @@
 import { t, useTranslation } from "@biyori/translations/react";
 import { useStore } from "@tanstack/react-form";
-import { PencilIcon, PlusIcon, Trash2Icon } from "lucide-react";
+import { InfoIcon, PencilIcon, PlusIcon, Trash2Icon } from "lucide-react";
 import { type KeyboardEvent, useId, useState } from "react";
 import { cleanProcessName, cleanSiteAddress, MEDIA_PLAYERS, processOwner, STREAMING_PROVIDERS } from "@/lib/recognition-catalog";
+import { Alert, AlertDescription } from "@/mainview/components/ui/alert";
 
 function playerLabel(id: string): string {
 	switch (id) {
@@ -275,6 +276,8 @@ function MediaPlayersFields() {
 	);
 }
 
+const isMac = typeof navigator !== "undefined" && /mac/i.test(navigator.platform);
+
 function StreamingFields() {
 	const streamEnableId = useId();
 	const streamAllId = useId();
@@ -285,6 +288,12 @@ function StreamingFields() {
 	return (
 		<SettingsSectionCard id='streaming' title={t("settings.recognition.streamingTitle")} description={t("settings.recognition.streamingDescription")}>
 			<SettingsCheckbox name='enableStreamingDetection' id={streamEnableId} label={t("settings.recognition.enableStreaming")} />
+			{isMac ? (
+				<Alert>
+					<InfoIcon />
+					<AlertDescription>{t("settings.recognition.streamingMacPermission")}</AlertDescription>
+				</Alert>
+			) : null}
 			<form.Field name='enabledStreamingProviders'>
 				{(field) => {
 					const selected = field.state.value ?? [];

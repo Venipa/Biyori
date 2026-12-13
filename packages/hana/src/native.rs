@@ -343,6 +343,22 @@ pub fn version() -> String {
 	crate::VERSION.into()
 }
 
+#[cfg(target_os = "macos")]
+#[link(name = "CoreGraphics", kind = "framework")]
+extern "C" {
+	fn CGRequestScreenCaptureAccess() -> bool;
+}
+
+/// macOS: true when Screen Recording is granted; when undecided, also shows the OS prompt (macOS asks once per app).
+/// Electron's desktopCapturer can't do this: it gives up on "denied" before macOS ever prompts (issue #10).
+#[napi(js_name = "requestScreenCapture")]
+pub fn request_screen_capture_js() -> bool {
+	#[cfg(target_os = "macos")]
+	return unsafe { CGRequestScreenCaptureAccess() };
+	#[cfg(not(target_os = "macos"))]
+	true
+}
+
 #[napi(js_name = "playerMarkers")]
 pub fn player_markers_js() -> Vec<String> {
 	player_markers().map(str::to_string).collect()

@@ -618,6 +618,7 @@ declare module "i18next" {
 						streamingTitle: string;
 						streamingDescription: string;
 						enableStreaming: string;
+						streamingMacPermission: string;
 						yourSites: string;
 						yourPlayers: string;
 						experimental: string;

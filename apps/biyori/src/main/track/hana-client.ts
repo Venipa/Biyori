@@ -11,4 +11,4 @@ export type {
 	ScanProgress,
 	ScanResult,
 } from "@biyori/hana";
-export { Hana, hana, playerMarkers, version as hanaVersion } from "@biyori/hana";
+export { Hana, hana, playerMarkers, requestScreenCapture, version as hanaVersion } from "@biyori/hana";

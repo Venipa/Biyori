@@ -172,4 +172,9 @@ function playerMarkers() {
 	return [];
 }
 
-module.exports = { Hana, hana, version, playerMarkers };
+/** macOS: true when Screen Recording is granted, and asks for it once while undecided. Elsewhere true. */
+function requestScreenCapture() {
+	return binding().requestScreenCapture();
+}
+
+module.exports = { Hana, hana, version, playerMarkers, requestScreenCapture };
