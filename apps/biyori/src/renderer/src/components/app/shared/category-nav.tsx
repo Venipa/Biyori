@@ -25,12 +25,12 @@ type CategoryNavProps = {
 	compact?: boolean;
 };
 
-function measureOverflow(el: HTMLElement): { left: boolean; right: boolean } {
+export function measureOverflow(el: HTMLElement): { left: boolean; right: boolean } {
 	const max = el.scrollWidth - el.clientWidth;
 	return { left: el.scrollLeft > 1, right: el.scrollLeft < max - 1 };
 }
 
-function edgeMask(overflow: { left: boolean; right: boolean }): React.CSSProperties | undefined {
+export function edgeMask(overflow: { left: boolean; right: boolean }): React.CSSProperties | undefined {
 	if (!overflow.left && !overflow.right) {
 		return undefined;
 	}

@@ -4,9 +4,9 @@ import type { ReactElement } from "react";
 import { animeInfoSearchSchema } from "@/lib/schemas/anime-info-search";
 import { PanelBoundary } from "@/mainview/components/app/shared/panel-boundary";
 import { RouterError } from "@/mainview/components/app/shared/router-fallback";
+import { TorrentsEmptyState } from "@/mainview/components/app/torrents/empty-state";
 import { TorrentFeed } from "@/mainview/components/app/torrents/feed";
 import { CheckNewTorrentsButton, TorrentToolbar } from "@/mainview/components/app/torrents/toolbar";
-import { Empty, EmptyDescription, EmptyTitle } from "@/mainview/components/ui/empty";
 import { TableRowsSkeleton } from "@/mainview/components/ui/table-rows-skeleton";
 import { trpc } from "@/mainview/trpc";
 
@@ -53,10 +53,9 @@ function TorrentsPage(): ReactElement {
 				/>
 			) : null}
 			{items.length === 0 && !query.isLoading ? (
-				<Empty>
-					<EmptyTitle>{t("torrents.noTorrents")}</EmptyTitle>
-					<EmptyDescription>{t("torrents.emptyDescription")}</EmptyDescription>
-				</Empty>
+				<PanelBoundary>
+					<TorrentsEmptyState />
+				</PanelBoundary>
 			) : null}
 			{items.length > 0 ? (
 				<PanelBoundary>

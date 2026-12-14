@@ -1256,6 +1256,20 @@ torrents:
   emptyDescription: Matching torrents for your list will be listed here.
   episodeLine: "{{episode}} · {{group}}"
   episodeVideo: "{{episode}} · {{video}}"
+  checkNow: Check now
+  torrentSettings: Torrent settings
+  watchingFor: "Next episodes we're watching for:"
+  nextEpisodeDay: "Ep {{episode}} · {{day}}"
+  feedChip: "Feed · {{host}}"
+  filtersChip_one: 1 filter on
+  filtersChip_other: "{{count}} filters on"
+  intervalChip: "Every {{minutes}} min"
+  checksOffDescription: Turn them on to get new releases for your list.
+  turnOnChecks: Turn on checks
+  checkOnceNow: Check once now
+  noFeedTitle: No torrent feed set
+  noFeedDescription: Add an RSS feed URL so biyori has somewhere to look.
+  addFeed: Add a feed
   episodeGroupVideo: "{{episode}} · {{group}} · {{video}}"
 search:
   animeTitle: Anime title

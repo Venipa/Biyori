@@ -1335,6 +1335,20 @@ declare module "i18next" {
 					emptyDescription: string;
 					episodeLine: string;
 					episodeVideo: string;
+					checkNow: string;
+					torrentSettings: string;
+					watchingFor: string;
+					nextEpisodeDay: string;
+					feedChip: string;
+					filtersChip_one: string;
+					filtersChip_other: string;
+					intervalChip: string;
+					checksOffDescription: string;
+					turnOnChecks: string;
+					checkOnceNow: string;
+					noFeedTitle: string;
+					noFeedDescription: string;
+					addFeed: string;
 					episodeGroupVideo: string;
 				};
 				search: {
