@@ -54,7 +54,7 @@ export function attachWindowState(win: BrowserWindow, name: string, defaults: { 
 
 	// A window as tall as the screen does not fit under the panel: Wayland reports the whole screen as the
 	// work area, so clamping leaves the title bar (or the bottom edge) under it. Maximize works it out.
-	if (restored.maximized || restored.height > display.workArea.height) {
+	if (restored.maximized || restored.height >= display.workArea.height) {
 		win.maximize();
 	}
 

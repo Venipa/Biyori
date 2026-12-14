@@ -6,8 +6,9 @@ export const windowManager = new WindowManager({
 		title: t("shell.biyori"),
 		width: 1200,
 		height: 960,
-		minWidth: 960,
-		minHeight: 800,
+		// half of a 1440 px screen; also below the Wayland work area, which reports the whole screen and so misses the panel
+		minWidth: 720,
+		minHeight: 540,
 		saveState: true,
 	},
 	update: {
