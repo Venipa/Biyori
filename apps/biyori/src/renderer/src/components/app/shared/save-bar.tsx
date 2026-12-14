@@ -39,13 +39,13 @@ const saveBarPanelVariants = cva("pointer-events-auto min-w-0 items-center borde
 		{ variant: "island", rows: "two", class: "grid grid-cols-[minmax(0,1fr)_auto] grid-rows-[auto_auto] gap-y-0.5" },
 		{ variant: "island", rows: "one", size: "sm", class: "gap-2 py-1 pr-1 pl-3 text-xs" },
 		{ variant: "island", rows: "one", size: "md", class: "gap-3 py-1.5 pr-1.5 pl-4 text-sm" },
-		{ variant: "island", rows: "one", size: "lg", class: "gap-4 py-2 pr-2 pl-5 text-base" },
+		{ variant: "island", rows: "one", size: "lg", class: "min-h-14 gap-4 py-2 pr-2 pl-6 text-base" },
 		{ variant: "island", rows: "two", size: "sm", class: "gap-x-2 rounded-2xl py-1.5 pr-1.5 pl-3 text-xs" },
 		{ variant: "island", rows: "two", size: "md", class: "gap-x-3 rounded-3xl py-2 pr-2 pl-4 text-sm" },
 		{ variant: "island", rows: "two", size: "lg", class: "gap-x-4 rounded-[1.75rem] py-2.5 pr-2.5 pl-5 text-base" },
 		{ variant: "island", rows: "two", expanded: true, class: "relative flex w-[min(100%,30rem)] flex-col items-stretch gap-2 pt-3" },
 	],
-	defaultVariants: { variant: "island", size: "md", rows: "one", expanded: false },
+	defaultVariants: { variant: "island", size: "lg", rows: "one", expanded: false },
 });
 
 /** Button sizes follow the island size; "two" rows: actions span both rows on the right. */
@@ -63,7 +63,7 @@ const saveBarActionsVariants = cva("ml-auto flex shrink-0 items-center gap-1.5",
 	compoundVariants: [
 		{ variant: "island", size: "sm", class: "[&_button]:h-6 [&_button]:px-3 [&_button]:text-xs" },
 		{ variant: "island", size: "md", class: "[&_button]:px-4" },
-		{ variant: "island", size: "lg", class: "[&_button]:h-9 [&_button]:px-5 [&_button]:text-sm" },
+		{ variant: "island", size: "lg", class: "[&_button]:h-9 [&_button]:px-6 [&_button]:text-base" },
 		{ variant: "island", expanded: false, class: "self-stretch [&_button]:h-auto [&_button]:self-stretch" },
 		{ variant: "island", rows: "two", expanded: false, class: "col-start-2 row-span-2 row-start-1" },
 		// two-row radius (style) minus right padding: sm 16-6, md 24-8, lg 28-10
@@ -71,7 +71,7 @@ const saveBarActionsVariants = cva("ml-auto flex shrink-0 items-center gap-1.5",
 		{ variant: "island", rows: "two", size: "md", class: "[&_button]:rounded-[16px]" },
 		{ variant: "island", rows: "two", size: "lg", class: "[&_button]:rounded-[18px]" },
 	],
-	defaultVariants: { variant: "island", size: "md", rows: "one", expanded: false },
+	defaultVariants: { variant: "island", size: "lg", rows: "one", expanded: false },
 });
 
 const saveBarDotVariants = cva("size-2 shrink-0 rounded-full", {
@@ -122,7 +122,7 @@ export type SaveBarRows = NonNullable<VariantProps<typeof saveBarPanelVariants>[
 export type SaveBarTone = NonNullable<VariantProps<typeof saveBarDotVariants>["tone"]>;
 
 type SaveBarLayout = { variant: SaveBarVariant; size: SaveBarSize; rows: SaveBarRows; expanded: boolean; setExpanded: (expanded: boolean) => void };
-const SaveBarVariantContext = createContext<SaveBarLayout>({ variant: "island", size: "md", rows: "one", expanded: false, setExpanded: () => undefined });
+const SaveBarVariantContext = createContext<SaveBarLayout>({ variant: "island", size: "lg", rows: "one", expanded: false, setExpanded: () => undefined });
 
 /** One unsaved field; `from`/`to` are the shown values. */
 export type SaveBarChange = { label: string; from?: string; to?: string };
@@ -143,7 +143,7 @@ const TWO_ROW_SHOWN = 2;
 export function SaveBar({
 	open,
 	variant = "island",
-	size = "md",
+	size = "lg",
 	rows = "one",
 	onSaveShortcut,
 	children,
