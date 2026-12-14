@@ -15,7 +15,9 @@ import { runFileDialog } from "../lib/file";
 import { isPathInsideAny } from "../lib/open-guard";
 import { decryptPublicData, encryptPublicData } from "../lib/store/createYmlStore";
 import { onOpenSettings } from "../open-settings";
+import { onScrollGesture } from "../scroll-gesture";
 import { loadAppSettings } from "../settings";
+import type { ScrollGestureEvent } from "../track/hana-client";
 import { t } from "../trpc";
 import { downloadAppUpdate, getUpdateState } from "../updater";
 import { windowManager } from "../windows";
@@ -114,6 +116,7 @@ export const desktopRouter = t.router({
 	}),
 	onAppMenuAction: t.procedure.subscription(() => observable<string>((emit) => onAppMenuAction((id) => emit.next(id)))),
 	onOpenSettings: t.procedure.subscription(() => observable<true>((emit) => onOpenSettings(() => emit.next(true)))),
+	onScrollGesture: t.procedure.subscription(() => observable<ScrollGestureEvent>((emit) => onScrollGesture((event) => emit.next(event)))),
 	minimizeWindow: t.procedure.mutation(({ ctx }) => {
 		requireWindow(ctx.getBrowserWindow).minimize();
 		return { ok: true as const };

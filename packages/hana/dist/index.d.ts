@@ -191,3 +191,12 @@ export declare const hana: Hana;
 export declare const version: string;
 export declare function playerMarkers(): string[];
 export declare function requestScreenCapture(): boolean;
+export type ScrollGestureEvent = {
+	/** began: fingers start scrolling; ended: they lifted; cancelled: touched and left without scrolling */
+	phase: "began" | "ended" | "cancelled";
+	/** natural scrolling (content follows the fingers) */
+	natural: boolean;
+	/** System Settings > Trackpad > Swipe between pages */
+	swipeEnabled: boolean;
+};
+export declare function watchScrollGestures(onPhase: (event: ScrollGestureEvent) => void): { close(): void };

@@ -5,6 +5,8 @@ pub mod identify;
 pub mod native;
 pub mod parse;
 pub mod scan;
+#[cfg(target_os = "macos")]
+pub mod scroll_gesture;
 pub mod search;
 pub mod store;
 pub mod types;

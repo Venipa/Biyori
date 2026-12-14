@@ -2,6 +2,7 @@ import { log } from "@biyori/logger";
 import { is, platform } from "@electron-toolkit/utils";
 import { app, type BrowserWindow } from "electron";
 import { autoUpdater } from "electron-updater";
+import { stopScrollGestures } from "../scroll-gesture";
 import { loadAppSettings, subscribeSettings } from "../settings";
 import { markSkipNextScan } from "../skip-scan";
 import { stopLibraryWatch } from "../track/library";
@@ -19,6 +20,7 @@ async function ensureCleanup(): Promise<void> {
 		cleanupPromise = (async () => {
 			stopLibraryWatch();
 			destroyAppTray();
+			stopScrollGestures();
 			windowManager.destroyAll();
 		})().catch((error) => {
 			log.error("Error while running app cleanup during quit", error);

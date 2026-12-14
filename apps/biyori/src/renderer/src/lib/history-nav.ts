@@ -37,6 +37,19 @@ export function historyNav(history: RouterHistory): HistoryNav {
 	return track(history).snapshot;
 }
 
+/** Back or forward, never out of the app's own history (mouse side buttons, Alt+arrows, trackpad swipe). */
+export function stepHistory(history: RouterHistory, forward: boolean): void {
+	const nav = historyNav(history);
+	if (!(forward ? nav.canForward : nav.canBack)) {
+		return;
+	}
+	if (forward) {
+		history.forward();
+	} else {
+		history.back();
+	}
+}
+
 /** Whether Back and Forward have somewhere to go in this window's history. */
 export function useHistoryNav(history: RouterHistory): HistoryNav {
 	const entry = track(history);

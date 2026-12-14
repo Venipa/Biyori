@@ -37,6 +37,10 @@ zvariant = "5"
 [target.'cfg(target_os = "macos")'.dependencies]
 core-foundation = "0.10"
 core-graphics = "0.25"
+# trackpad scroll phases (fingers down / lifted) for swipe navigation
+objc2 = "0.6"
+block2 = "0.6"
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSEvent", "block2"] }
 
 [dev-dependencies]
 # MPRIS metadata parsing (detect/mpris.rs) is tested on every OS

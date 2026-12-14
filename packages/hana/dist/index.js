@@ -177,4 +177,14 @@ function requestScreenCapture() {
 	return binding().requestScreenCapture();
 }
 
-module.exports = { Hana, hana, version, playerMarkers, requestScreenCapture };
+/** macOS: trackpad scroll phases (began / ended / cancelled) of this app; a no-op elsewhere. Call from the main process. */
+function watchScrollGestures(onPhase) {
+	const monitor = new (binding().ScrollGestureMonitor)((err, event) => {
+		if (!err) {
+			onPhase(event);
+		}
+	});
+	return { close: () => monitor.close() };
+}
+
+module.exports = { Hana, hana, version, playerMarkers, requestScreenCapture, watchScrollGestures };

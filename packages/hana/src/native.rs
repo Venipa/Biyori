@@ -365,6 +365,50 @@ pub fn player_markers_js() -> Vec<String> {
 }
 
 #[napi(object)]
+pub struct ScrollGestureEvent {
+	/// `began` (fingers start scrolling), `ended` (fingers lifted) or `cancelled`.
+	pub phase: String,
+	pub natural: bool,
+	pub swipe_enabled: bool,
+}
+
+type ScrollGestureFn = ThreadsafeFunction<ScrollGestureEvent, ErrorStrategy::CalleeHandled>;
+
+/// macOS: trackpad scroll phases of this app's windows, for swipe navigation. Does nothing elsewhere.
+#[napi]
+pub struct ScrollGestureMonitor {
+	#[cfg(target_os = "macos")]
+	inner: Option<crate::scroll_gesture::Monitor>,
+}
+
+#[napi]
+impl ScrollGestureMonitor {
+	/// Call on the main thread (Electron's main process).
+	#[napi(constructor)]
+	pub fn new(on_phase: ScrollGestureFn) -> Self {
+		#[cfg(target_os = "macos")]
+		{
+			let inner = crate::scroll_gesture::Monitor::start(move |event| {
+				let event = ScrollGestureEvent { phase: event.phase.into(), natural: event.natural, swipe_enabled: event.swipe_enabled };
+				on_phase.call(Ok(event), ThreadsafeFunctionCallMode::NonBlocking);
+			});
+			Self { inner: Some(inner) }
+		}
+		#[cfg(not(target_os = "macos"))]
+		{
+			let _ = on_phase;
+			Self {}
+		}
+	}
+
+	#[napi]
+	pub fn close(&mut self) {
+		#[cfg(target_os = "macos")]
+		self.inner.take();
+	}
+}
+
+#[napi(object)]
 pub struct LibraryWatchEvent {
 	/// `change`, `polling` or `unwatched`.
 	pub kind: String,

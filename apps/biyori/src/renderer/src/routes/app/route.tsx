@@ -7,9 +7,10 @@ import { RouterError } from "@/mainview/components/app/shared/router-fallback";
 import { PageLoad } from "@/mainview/components/app/shell/page-load";
 import { AppSidebar } from "@/mainview/components/app/shell/sidebar";
 import { AppStatusBar } from "@/mainview/components/app/shell/status-bar";
+import { TrackpadSwipeNav } from "@/mainview/components/app/shell/trackpad-swipe-nav";
 import { TooltipProvider } from "@/mainview/components/ui/tooltip";
 import { useAnimeInfoOpen } from "@/mainview/lib/anime-info-nav";
-import { historyNav } from "@/mainview/lib/history-nav";
+import { stepHistory } from "@/mainview/lib/history-nav";
 import { useAppLiveSync } from "@/mainview/lib/hooks/use-app-live-sync";
 import { matchesShortcut, SHORTCUTS } from "@/mainview/lib/shortcut";
 import { trpc } from "@/mainview/trpc";
@@ -48,6 +49,7 @@ function MainLayout(): ReactElement {
 								<Outlet />
 							</div>
 							<AppAnimeTitlePage />
+							<TrackpadSwipeNav />
 						</main>
 					</div>
 					<AppStatusBar />
@@ -63,17 +65,7 @@ function MainLayout(): ReactElement {
 function useHistoryButtons(): void {
 	const router = useRouter();
 	useEffect(() => {
-		// same rule as the titlebar buttons: never step out of the app's own history
-		const step = (forward: boolean) => {
-			const nav = historyNav(router.history);
-			if (forward ? nav.canForward : nav.canBack) {
-				if (forward) {
-					router.history.forward();
-				} else {
-					router.history.back();
-				}
-			}
-		};
+		const step = (forward: boolean) => stepHistory(router.history, forward);
 		const onMouseUp = (event: MouseEvent) => {
 			if (event.button === 3 || event.button === 4) {
 				event.preventDefault();

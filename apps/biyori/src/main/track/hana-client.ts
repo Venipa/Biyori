@@ -10,5 +10,6 @@ export type {
 	ScanHit,
 	ScanProgress,
 	ScanResult,
+	ScrollGestureEvent,
 } from "@biyori/hana";
-export { Hana, hana, playerMarkers, requestScreenCapture, version as hanaVersion } from "@biyori/hana";
+export { Hana, hana, playerMarkers, requestScreenCapture, version as hanaVersion, watchScrollGestures } from "@biyori/hana";
