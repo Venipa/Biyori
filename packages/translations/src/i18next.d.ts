@@ -508,11 +508,13 @@ declare module "i18next" {
 						prefsDialogNow: string;
 						prefsApplySelected: string;
 						prefsKeep: string;
-						listService: string;
+						rowActive: string;
+						rowSaved: string;
+						rowNotConnected: string;
+						rowUnavailable: string;
+						switch: string;
+						connect: string;
 						connectService: string;
-						switchTitle: string;
-						switchDescription: string;
-						switchConfirm: string;
 						switchStoredDescription: string;
 						switchStoredConfirm: string;
 						kitsuSignInTitle: string;
