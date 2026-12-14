@@ -1,13 +1,15 @@
 import { join } from "node:path";
 import { logger } from "@biyori/logger";
 import { is, platform } from "@electron-toolkit/utils";
-import { app, BrowserWindow, type BrowserWindowConstructorOptions, nativeTheme, shell } from "electron";
+import { app, BrowserWindow, type BrowserWindowConstructorOptions, nativeTheme, screen, shell } from "electron";
 import iconWin from "../../../resources/icon.ico?asset";
 import icon from "../../../resources/logo.png?asset";
 import { isHttpUrl } from "../../lib/http-url";
 import { attachTrpcWindow } from "../trpc-handler";
+import { attachFullscreenShortcut } from "./fullscreen";
 import { attachRendererNavigationGuard } from "./navigation";
 import { attachWindowState } from "./state";
+import { fitWindowSize } from "./work-area";
 import { attachWindowZoom, startWindowZoomSync } from "./zoom";
 
 export type WindowDefinition = {
@@ -118,12 +120,17 @@ export class WindowManager<TId extends string> {
 		const parent = id === "main" ? undefined : (this.get("main" as TId) ?? undefined);
 		const isMac = process.platform === "darwin";
 		const skipTaskbar = options.skipTaskbar ?? Boolean(parent && !isMac);
+		// fit the requested size to the display, so a small or scaled screen still gets a window it can maximize
+		const size = fitWindowSize(
+			{ width: definition.width, height: definition.height, minWidth: definition.minWidth, minHeight: definition.minHeight },
+			screen.getPrimaryDisplay().workArea,
+		);
 		const win = this.createChrome({
 			title: definition.title,
-			width: definition.width,
-			height: definition.height,
-			minWidth: definition.minWidth,
-			minHeight: definition.minHeight,
+			width: size.width,
+			height: size.height,
+			minWidth: size.minWidth,
+			minHeight: size.minHeight,
 			maxWidth: definition.maxWidth,
 			maxHeight: definition.maxHeight,
 			show,
@@ -239,6 +246,7 @@ export class WindowManager<TId extends string> {
 		};
 
 		const win = new BrowserWindow(ctor);
+		attachFullscreenShortcut(win);
 
 		win.on("ready-to-show", () => {
 			if (!options.show) {

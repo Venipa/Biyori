@@ -37,22 +37,24 @@ export function attachWindowState(win: BrowserWindow, name: string, defaults: { 
 	const store = createYmlStore<SavedWindowState>(`window-state-${name}`, { ext: ".yml", zodSchema: schema });
 	const storeValues = store.store;
 	const restored: SavedWindowState = schema.parse(storeValues);
+	const bounds: Rectangle = {
+		x: restored.x ?? 0,
+		y: restored.y ?? 0,
+		width: restored.width,
+		height: restored.height,
+	};
+	const display = screen.getDisplayMatching(bounds);
 
 	if (typeof restored.x === "number" && typeof restored.y === "number") {
-		win.setBounds(
-			clampBoundsToWorkArea({
-				x: restored.x,
-				y: restored.y,
-				width: restored.width,
-				height: restored.height,
-			}),
-		);
+		win.setBounds(clampRectToWorkArea(bounds, display.workArea));
 	} else {
 		win.setSize(restored.width, restored.height);
 		clampWindowToWorkArea(win);
 	}
 
-	if (restored.maximized) {
+	// A window as tall as the screen does not fit under the panel: Wayland reports the whole screen as the
+	// work area, so clamping leaves the title bar (or the bottom edge) under it. Maximize works it out.
+	if (restored.maximized || restored.height > display.workArea.height) {
 		win.maximize();
 	}
 
