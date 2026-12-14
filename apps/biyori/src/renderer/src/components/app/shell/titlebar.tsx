@@ -64,7 +64,7 @@ export function AppTitleBar() {
 					<TopMenuBar />
 					<div className='app-region-drag min-w-0 flex-1 self-stretch' onDoubleClick={maximizeFromDrag} />
 					<AppToolbar />
-					<div className='app-region-no-drag absolute top-1/2 left-1/2 z-40 w-56 max-w-[30vw] -translate-x-1/2 -translate-y-1/2'>
+					<div className='app-region-no-drag absolute top-1/2 left-1/2 z-40 w-56 max-w-[30vw] -translate-x-1/2 -translate-y-1/2 max-[900px]:w-6'>
 						{/* hangs off the search box's left edge so the search stays centred */}
 						<HistoryButtons />
 						<PanelBoundary>

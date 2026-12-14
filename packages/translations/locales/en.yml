@@ -104,6 +104,7 @@ nowPlaying:
   watchedLastWeek_other: You've watched {{count}} episodes last week.
 shell:
   goBack: Back
+  appMenu: Menu
   goBackHint: Back ({{keys}})
   goForward: Forward
   goForwardHint: Forward ({{keys}})

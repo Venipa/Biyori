@@ -112,6 +112,7 @@ declare module "i18next" {
 				};
 				shell: {
 					goBack: string;
+					appMenu: string;
 					goBackHint: string;
 					goForward: string;
 					goForwardHint: string;

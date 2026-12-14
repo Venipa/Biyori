@@ -57,10 +57,13 @@ export function SearchPalette() {
 			<button
 				type='button'
 				onClick={() => setSearchPaletteOpen(true)}
-				className='flex h-6 w-full items-center gap-2 rounded-md border border-input bg-background/60 px-2 text-xs text-muted-foreground hover:bg-muted hover:text-foreground dark:bg-input/30 dark:hover:bg-input/50 focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none'>
+				aria-label={t("common.search")}
+				className='flex h-6 w-full items-center gap-2 max-[900px]:justify-center max-[900px]:px-0 rounded-md border border-input bg-background/60 px-2 text-xs text-muted-foreground hover:bg-muted hover:text-foreground dark:bg-input/30 dark:hover:bg-input/50 focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none'>
 				<SearchIcon aria-hidden className='size-3.5 shrink-0' />
-				<span className='flex-1 text-left'>{t("common.search")}</span>
-				<Kbd>{formatShortcut(SHORTCUTS.search)}</Kbd>
+				<span className='flex-1 text-left max-[900px]:hidden'>{t("common.search")}</span>
+				<span className='max-[900px]:hidden'>
+					<Kbd>{formatShortcut(SHORTCUTS.search)}</Kbd>
+				</span>
 			</button>
 			<Dialog open={open} onOpenChange={setSearchPaletteOpen}>
 				<DialogContent showCloseButton={false} className='top-[12vh] translate-y-0 grid-cols-[minmax(0,1fr)] gap-0 overflow-hidden p-0 sm:max-w-xl'>

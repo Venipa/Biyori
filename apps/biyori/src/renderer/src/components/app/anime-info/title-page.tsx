@@ -676,15 +676,15 @@ function AnimeInfoBody({
 			{/* relative: the Save bar floats over the whole page */}
 			<div className='relative flex min-h-0 min-w-0 flex-1'>
 				<ScrollArea gutter={false} className='h-full min-w-0 flex-1' viewportRef={setViewport}>
-					{/* bottom room so the docked Save bar never covers the last section */}
-					<div className='flex flex-col pb-20'>
-						<header className='relative isolate overflow-hidden px-6 pt-4 pb-6'>
+					{/* bottom room so the docked Save bar never covers the last section; narrow: stacked layout (@container/title) */}
+					<div className='@container/title flex flex-col pb-20'>
+						<header className='relative isolate overflow-hidden px-6 pt-4 pb-6 @max-[44rem]/title:px-4'>
 							<div aria-hidden className='absolute inset-0 -z-10'>
 								<AnimeCover id={anime.id} coverUrl={anime.coverUrl || undefined} alt='' className='size-full scale-125 opacity-40 blur-3xl saturate-150' />
 								<div className='absolute inset-0 bg-linear-to-b from-background/30 via-background/70 to-background' />
 							</div>
-							<div className='flex gap-6'>
-								<div className='flex w-44 shrink-0 flex-col gap-2'>
+							<div className='flex gap-6 @max-[44rem]/title:gap-4'>
+								<div className='flex w-44 shrink-0 flex-col gap-2 @max-[44rem]/title:w-24'>
 									<AnimeInfoPoster id={anime.id} title={anime.title} coverUrl={anime.coverUrl} />
 									{book ? null : <ServiceLinks anime={anime} />}
 									{book == null && readOnly ? <AnimeListAction mediaId={anime.id} onAdded={onAdded} /> : null}
@@ -696,7 +696,7 @@ function AnimeInfoBody({
 										<h1
 											className={cn(
 												"line-clamp-3 cursor-text font-bold tracking-tight text-balance text-foreground select-text",
-												anime.title.length > 60 ? "text-2xl" : "text-4xl",
+												anime.title.length > 60 ? "text-2xl" : "text-4xl @max-[44rem]/title:text-2xl",
 											)}>
 											{anime.title}
 										</h1>
@@ -727,7 +727,7 @@ function AnimeInfoBody({
 							</div>
 						</header>
 						<JumpBar title={anime.title} status={readOnly ? null : defaultValues.status} sections={sections} viewport={viewport} />
-						<div className='flex flex-col px-6 pb-24'>
+						<div className='flex flex-col px-6 pb-24 @max-[44rem]/title:px-4'>
 							<TitleSection id='overview' label={t("anime.overview")}>
 								<div className='flex flex-col gap-4'>
 									<AnimeOverview anime={anime} book={book != null} />
@@ -823,7 +823,7 @@ function TitleSection({ id, label, aside, children }: { id: string; label: strin
 			id={`title-${id}`}
 			data-title-section={id}
 			aria-label={label}
-			className='grid scroll-mt-12 grid-cols-[7.5rem_minmax(0,1fr)] gap-x-6 border-t border-border/60 py-6 first:border-t-0'>
+			className='grid scroll-mt-12 grid-cols-[7.5rem_minmax(0,1fr)] gap-x-6 border-t border-border/60 py-6 first:border-t-0 @max-[44rem]/title:grid-cols-1 @max-[44rem]/title:gap-y-3'>
 			<div className='flex flex-col gap-2'>
 				<h2 className='text-xs font-medium tracking-[0.14em] text-muted-foreground uppercase'>{label}</h2>
 				{aside}
@@ -1004,7 +1004,7 @@ function ServiceLinks({ anime }: { anime: AnimeDetail }) {
 		}
 	};
 	return (
-		<div className='grid grid-cols-4 gap-1'>
+		<div className='grid grid-cols-4 gap-1 @max-[44rem]/title:grid-cols-2'>
 			{POSTER_LINK_KINDS.map((kind) => (
 				<Button key={kind} type='button' variant='outline' title={externalLabel(kind)} aria-label={externalLabel(kind)} onClick={() => open(kind)}>
 					{posterLinkIcon(kind)}

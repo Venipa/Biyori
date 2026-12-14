@@ -2,15 +2,18 @@ import { useTranslation } from "@biyori/translations/react";
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { ArrowLeftIcon, BarChart3Icon, CalendarDaysIcon, DownloadIcon, FolderIcon, HistoryIcon, HomeIcon, PlayIcon, RssIcon, SettingsIcon } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import type { ReactNode } from "react";
+import { createContext, type ReactElement, type ReactNode, useContext } from "react";
 import { desktopRpc } from "@/desktop-rpc";
 import { AnimeCover } from "@/mainview/components/app/anime/cover";
 import { childCopy, sectionCopy } from "@/mainview/components/app/settings/chrome";
+import { Popover, PopoverContent, PopoverTrigger } from "@/mainview/components/ui/popover";
 import { ScrollArea } from "@/mainview/components/ui/scroll-area";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/mainview/components/ui/tooltip";
 import { useAnimeInfoNav } from "@/mainview/lib/anime-info-nav";
 import { clearListFilterText, useListFilterText } from "@/mainview/lib/list-filter";
 import { matchSettingsNav, settingsSectionHref, settingsSections } from "@/mainview/lib/settings-nav";
 import { useUpdateStatus } from "@/mainview/lib/update-status";
+import { NAV_RAIL_QUERY, useMediaQuery } from "@/mainview/lib/use-media-query";
 import { cn } from "@/mainview/lib/utils";
 import { trpc } from "@/mainview/trpc";
 import { ANIME_LIST_SEARCH_TAB, animeListTabSchema, listStatusSchema } from "@/shared/list";
@@ -37,16 +40,37 @@ const otherStatusNav = {
 
 // midarr's sidebar row states 1:1 (muted text at rest is biyori's); the active row also needs data-active for the pill
 const navItemClass =
-	"nav-pill flex h-8 w-full items-center gap-2 rounded-md p-2 text-left text-sm text-muted-foreground hover:bg-sidebar-accent/60 hover:text-sidebar-accent-foreground focus-visible:bg-foreground/20 active:bg-sidebar-accent active:text-sidebar-accent-foreground data-active:bg-sidebar-accent data-active:font-medium data-active:text-sidebar-accent-foreground [&_svg]:size-4 [&_svg]:shrink-0";
+	"nav-pill flex h-8 w-full items-center gap-2 rounded-md p-2 text-left text-sm text-muted-foreground hover:bg-sidebar-accent/60 hover:text-sidebar-accent-foreground focus-visible:bg-foreground/20 active:bg-sidebar-accent active:text-sidebar-accent-foreground data-active:bg-sidebar-accent data-active:font-medium data-active:text-sidebar-accent-foreground [&_svg]:size-4 [&_svg]:shrink-0 in-data-rail:justify-center in-data-rail:px-0 in-data-rail:[&>span:not([data-rail-show])]:sr-only";
+
+/** True while the sidebar is the narrow-window icon rail. */
+const RailContext = createContext(false);
+
+/** In the rail the label is hidden, so the row gets it as a tooltip. */
+function RailTip({ label, children }: { label: string; children: ReactElement }) {
+	const rail = useContext(RailContext);
+	if (!rail) {
+		return children;
+	}
+	return (
+		<Tooltip>
+			<TooltipTrigger render={children} />
+			<TooltipContent side='right'>{label}</TooltipContent>
+		</Tooltip>
+	);
+}
+
+/** Dot that marks an indented (icon-less) row while the labels are hidden. */
+const railDot = <span aria-hidden data-rail-show className='hidden size-1.5 shrink-0 rounded-full bg-current in-data-rail:block' />;
 
 function navItemProps(active: boolean) {
 	return { "aria-current": active ? ("page" as const) : undefined, "data-active": active ? "" : undefined, className: navItemClass };
 }
 
 function NavGroup({ label, children }: { label: string; children: ReactNode }) {
+	const rail = useContext(RailContext);
 	return (
 		<div className='flex flex-col gap-px'>
-			<p className='px-2.5 pt-3 pb-1 text-[0.6875rem] text-muted-foreground/80'>{label}</p>
+			{rail ? <div aria-hidden className='mx-auto my-2 w-6 border-t' /> : <p className='px-2.5 pt-3 pb-1 text-[0.6875rem] text-muted-foreground/80'>{label}</p>}
 			{children}
 		</div>
 	);
@@ -86,70 +110,79 @@ export function AppSidebar() {
 	const navigate = useNavigate();
 	const reduceMotion = useReducedMotion();
 	const inSettings = pathname.startsWith("/app/settings");
+	const rail = useMediaQuery(NAV_RAIL_QUERY);
 	if (!inSettings) {
 		lastAppHref = href;
 	}
 
 	return (
-		<div className='relative z-30 h-full min-h-0 w-56 shrink-0 overflow-hidden border-r bg-sidebar'>
-			<AnimatePresence initial={false}>
-				{inSettings ? (
-					<motion.div key='settings' className='absolute inset-0 flex flex-col gap-1 p-2' {...layerMotion(reduceMotion, "100%")}>
-						<button
-							type='button'
-							className={cn(navItemClass, "shrink-0 font-medium text-foreground")}
-							aria-label={t("nav.backToApp")}
-							onClick={() => {
-								void navigate({ href: lastAppHref });
-							}}>
-							<ArrowLeftIcon />
-							<span className='flex-1 truncate'>{t("shell.settings")}</span>
-						</button>
-						<div className='mx-2 my-1 shrink-0 border-t' />
-						<ScrollArea className='min-h-0 flex-1'>
-							<SettingsNavItems pathname={pathname} />
-						</ScrollArea>
-					</motion.div>
-				) : (
-					<motion.nav key='app' aria-label={t("nav.main")} className='absolute inset-0 flex flex-col gap-2 p-2' {...layerMotion(reduceMotion, "-35%")}>
-						<ScrollArea className='min-h-0 flex-1'>
-							<div className='flex min-h-full flex-col'>
-								<NowPlayingNavLink active={pathname === "/app/now-playing"} />
-								<NavGroup label={t("nav.library")}>
-									<AnimeListNavSection pathname={pathname} />
-									{listItems.map((item) => (
-										<NavLink key={item.to} {...item} active={pathname === item.to} badge={item.to === "/app/history" ? queuedCount : undefined} />
-									))}
-								</NavGroup>
-								<NavGroup label={t("nav.discover")}>
-									{toolItems.map((item) => (
-										<NavLink key={item.to} {...item} active={pathname === item.to} />
-									))}
-								</NavGroup>
-								<div className='mt-auto flex flex-col gap-px pt-2'>
-									{update.updateAvailable ? (
-										<button
-											type='button'
-											className={navItemClass}
-											title={update.updateReady ? t("nav.downloaded") : undefined}
-											onClick={() => {
-												void desktopRpc.request.openUpdate({});
-											}}>
-											<DownloadIcon className='size-4 shrink-0' />
-											<span className='flex-1 truncate'>{update.remoteVersion ? t("nav.version", { version: update.remoteVersion }) : t("nav.updateAvailable")}</span>
-											<span aria-hidden className='size-1.5 rounded-full bg-primary' />
-										</button>
-									) : null}
-									<Link to='/app/settings/services' {...navItemProps(false)}>
-										<SettingsIcon />
-										<span className='flex-1 truncate'>{t("shell.settings")}</span>
-									</Link>
+		<div data-rail={rail ? "" : undefined} className={cn("relative z-30 h-full min-h-0 shrink-0 overflow-hidden border-r bg-sidebar", rail ? "w-13" : "w-56")}>
+			<RailContext value={rail}>
+				<AnimatePresence initial={false}>
+					{inSettings ? (
+						<motion.div key='settings' className='absolute inset-0 flex flex-col gap-1 p-2' {...layerMotion(reduceMotion, "100%")}>
+							<RailTip label={t("nav.backToApp")}>
+								<button
+									type='button'
+									className={cn(navItemClass, "shrink-0 font-medium text-foreground")}
+									aria-label={t("nav.backToApp")}
+									onClick={() => {
+										void navigate({ href: lastAppHref });
+									}}>
+									<ArrowLeftIcon />
+									<span className='flex-1 truncate'>{t("shell.settings")}</span>
+								</button>
+							</RailTip>
+							<div className='mx-2 my-1 shrink-0 border-t' />
+							<ScrollArea className='min-h-0 flex-1'>
+								<SettingsNavItems pathname={pathname} />
+							</ScrollArea>
+						</motion.div>
+					) : (
+						<motion.nav key='app' aria-label={t("nav.main")} className='absolute inset-0 flex flex-col gap-2 p-2' {...layerMotion(reduceMotion, "-35%")}>
+							<ScrollArea className='min-h-0 flex-1'>
+								<div className='flex min-h-full flex-col'>
+									<NowPlayingNavLink active={pathname === "/app/now-playing"} />
+									<NavGroup label={t("nav.library")}>
+										<AnimeListNavSection pathname={pathname} />
+										{listItems.map((item) => (
+											<NavLink key={item.to} {...item} active={pathname === item.to} badge={item.to === "/app/history" ? queuedCount : undefined} />
+										))}
+									</NavGroup>
+									<NavGroup label={t("nav.discover")}>
+										{toolItems.map((item) => (
+											<NavLink key={item.to} {...item} active={pathname === item.to} />
+										))}
+									</NavGroup>
+									<div className='mt-auto flex flex-col gap-px pt-2'>
+										{update.updateAvailable ? (
+											<RailTip label={update.remoteVersion ? t("nav.version", { version: update.remoteVersion }) : t("nav.updateAvailable")}>
+												<button
+													type='button'
+													className={navItemClass}
+													title={update.updateReady ? t("nav.downloaded") : undefined}
+													onClick={() => {
+														void desktopRpc.request.openUpdate({});
+													}}>
+													<DownloadIcon className='size-4 shrink-0' />
+													<span className='flex-1 truncate'>{update.remoteVersion ? t("nav.version", { version: update.remoteVersion }) : t("nav.updateAvailable")}</span>
+													<span aria-hidden className='size-1.5 rounded-full bg-primary' />
+												</button>
+											</RailTip>
+										) : null}
+										<RailTip label={t("shell.settings")}>
+											<Link to='/app/settings/services' {...navItemProps(false)}>
+												<SettingsIcon />
+												<span className='flex-1 truncate'>{t("shell.settings")}</span>
+											</Link>
+										</RailTip>
+									</div>
 								</div>
-							</div>
-						</ScrollArea>
-					</motion.nav>
-				)}
-			</AnimatePresence>
+							</ScrollArea>
+						</motion.nav>
+					)}
+				</AnimatePresence>
+			</RailContext>
 		</div>
 	);
 }
@@ -209,13 +242,16 @@ function NowPlayingNavLink({ active }: { active: boolean }) {
 		</>
 	) : null;
 
+	const rail = useContext(RailContext);
 	return (
 		<div className='flex flex-col gap-0.5'>
-			<Link to='/app/now-playing' {...navItemProps(active)}>
-				<HomeIcon />
-				<span className='flex-1 truncate'>{t("nav.home")}</span>
-			</Link>
-			{media && playing ? (
+			<RailTip label={t("nav.home")}>
+				<Link to='/app/now-playing' {...navItemProps(active)}>
+					<HomeIcon />
+					<span className='flex-1 truncate'>{t("nav.home")}</span>
+				</Link>
+			</RailTip>
+			{rail ? null : media && playing ? (
 				<Link to='/app/now-playing' className={rowClass}>
 					{media}
 				</Link>
@@ -264,6 +300,50 @@ function AnimeListNavSection({ pathname }: { pathname: string }) {
 	}
 
 	const watchingActive = childTab === "Currently watching";
+	const rail = useContext(RailContext);
+
+	const statusLinks = otherListStatuses.map((status) => {
+		const childActive = childTab === status;
+		return (
+			<Link
+				key={status}
+				to='/app/anime-list'
+				search={{ tab: status }}
+				{...navItemProps(childActive)}
+				onClick={goToStatus}
+				className={cn(navItemClass, rail ? "text-[0.8125rem]" : "pl-8.5 text-[0.8125rem]")}>
+				<span aria-hidden className={cn("size-1.5 shrink-0 rounded-full", otherStatusNav[status].dot)} />
+				<span className='flex-1 truncate'>{t(otherStatusNav[status].labelKey)}</span>
+				<NavCount value={countsQuery.data?.[status]} />
+			</Link>
+		);
+	});
+
+	if (rail) {
+		// the statuses don't fit the rail: hovering Watching lists them, and its active pill covers them too
+		return (
+			<Popover>
+				<PopoverTrigger
+					openOnHover
+					delay={150}
+					render={
+						<Link to='/app/anime-list' search={{ tab: "Currently watching" }} {...navItemProps(childTab != null)} aria-label={t("nav.currentlyWatching")} onClick={goToStatus}>
+							<PlayIcon />
+							<span className='flex-1 truncate'>{t("nav.watching")}</span>
+						</Link>
+					}
+				/>
+				<PopoverContent side='right' align='start' className='flex w-52 flex-col gap-px p-1'>
+					<Link to='/app/anime-list' search={{ tab: "Currently watching" }} {...navItemProps(watchingActive)} onClick={goToStatus}>
+						<PlayIcon />
+						<span className='flex-1 truncate'>{t("nav.watching")}</span>
+						<NavCount value={countsQuery.data?.["Currently watching"]} />
+					</Link>
+					{statusLinks}
+				</PopoverContent>
+			</Popover>
+		);
+	}
 
 	return (
 		<>
@@ -272,22 +352,7 @@ function AnimeListNavSection({ pathname }: { pathname: string }) {
 				<span className='flex-1 truncate'>{t("nav.watching")}</span>
 				<NavCount value={countsQuery.data?.["Currently watching"]} />
 			</Link>
-			{otherListStatuses.map((status) => {
-				const childActive = childTab === status;
-				return (
-					<Link
-						key={status}
-						to='/app/anime-list'
-						search={{ tab: status }}
-						{...navItemProps(childActive)}
-						onClick={goToStatus}
-						className={cn(navItemClass, "pl-8.5 text-[0.8125rem]")}>
-						<span aria-hidden className={cn("size-1.5 shrink-0 rounded-full", otherStatusNav[status].dot)} />
-						<span className='flex-1 truncate'>{t(otherStatusNav[status].labelKey)}</span>
-						<NavCount value={countsQuery.data?.[status]} />
-					</Link>
-				);
-			})}
+			{statusLinks}
 		</>
 	);
 }
@@ -316,12 +381,14 @@ function SettingsNavItems({ pathname }: { pathname: string }) {
 					const href = settingsSectionHref(item.id);
 					const isActive = pathname === href;
 					return (
-						<Link key={item.id} to={href} {...navItemProps(isActive)} className={rowClass}>
-							{isActive ? highlight("settings-nav-group") : null}
-							{isActive ? highlight("settings-nav-row") : null}
-							<item.icon />
-							<span className='flex-1 truncate'>{sectionCopy(item.id).label}</span>
-						</Link>
+						<RailTip key={item.id} label={sectionCopy(item.id).label}>
+							<Link to={href} {...navItemProps(isActive)} className={rowClass}>
+								{isActive ? highlight("settings-nav-group") : null}
+								{isActive ? highlight("settings-nav-row") : null}
+								<item.icon />
+								<span className='flex-1 truncate'>{sectionCopy(item.id).label}</span>
+							</Link>
+						</RailTip>
 					);
 				}
 				// the group row opens its first page itself, so that page gets no row of its own
@@ -329,19 +396,24 @@ function SettingsNavItems({ pathname }: { pathname: string }) {
 				return (
 					<div key={item.id} className='relative isolate flex flex-col gap-px'>
 						{groupActive ? highlight("settings-nav-group") : null}
-						<Link to={firstHref} {...navItemProps(pathname === firstHref)} className={cn(rowClass, groupActive && "text-sidebar-accent-foreground")}>
-							{pathname === firstHref ? highlight("settings-nav-row") : null}
-							<item.icon />
-							<span className='flex-1 truncate'>{sectionCopy(item.id).label}</span>
-						</Link>
+						<RailTip label={sectionCopy(item.id).label}>
+							<Link to={firstHref} {...navItemProps(pathname === firstHref)} className={cn(rowClass, groupActive && "text-sidebar-accent-foreground")}>
+								{pathname === firstHref ? highlight("settings-nav-row") : null}
+								<item.icon />
+								<span className='flex-1 truncate'>{sectionCopy(item.id).label}</span>
+							</Link>
+						</RailTip>
 						{children.slice(1).map((child) => {
 							const href = settingsSectionHref(item.id, child.id);
 							const isActive = pathname === href;
 							return (
-								<Link key={child.id} to={href} {...navItemProps(isActive)} className={cn(rowClass, "pl-8.5 text-[0.8125rem]")}>
-									{isActive ? highlight("settings-nav-row") : null}
-									<span className='flex-1 truncate'>{childCopy(item.id, child.id).label}</span>
-								</Link>
+								<RailTip key={child.id} label={childCopy(item.id, child.id).label}>
+									<Link to={href} {...navItemProps(isActive)} className={cn(rowClass, "pl-8.5 text-[0.8125rem] in-data-rail:pl-0")}>
+										{isActive ? highlight("settings-nav-row") : null}
+										{railDot}
+										<span className='flex-1 truncate'>{childCopy(item.id, child.id).label}</span>
+									</Link>
+								</RailTip>
 							);
 						})}
 					</div>
@@ -366,10 +438,12 @@ function NavLink({
 }) {
 	const { t } = useTranslation();
 	return (
-		<Link to={to} {...navItemProps(active)}>
-			<Icon />
-			<span className='flex-1 truncate'>{t(labelKey)}</span>
-			<NavCount value={badge} />
-		</Link>
+		<RailTip label={t(labelKey)}>
+			<Link to={to} {...navItemProps(active)}>
+				<Icon />
+				<span className='flex-1 truncate'>{t(labelKey)}</span>
+				<NavCount value={badge} />
+			</Link>
+		</RailTip>
 	);
 }

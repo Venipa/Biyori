@@ -1,5 +1,6 @@
 import { useTranslation } from "@biyori/translations/react";
 import { useNavigate } from "@tanstack/react-router";
+import { MenuIcon } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { desktopRpc } from "@/desktop-rpc";
 import type { AppMenu, AppMenuNode } from "@/lib/schemas/app-menu";
@@ -267,13 +268,15 @@ function MenuNodesView({ nodes }: { nodes: MenuNode[] }) {
 }
 
 export function TopMenuBar() {
+	const { t } = useTranslation();
 	const model = useAppMenuModel();
 	if (isMac) {
 		return <NativeAppMenu model={model} />;
 	}
 	return (
 		<div className='app-region-no-drag ml-3 flex h-full shrink-0 items-stretch'>
-			<Menubar className='h-full gap-0 rounded-none border-none bg-transparent p-0'>
+			{/* narrow window: the menus fold into one, so the title bar keeps room to drag */}
+			<Menubar className='h-full gap-0 rounded-none border-none bg-transparent p-0 max-[900px]:hidden'>
 				{model.map((menu) => (
 					<MenubarMenu key={menu.label}>
 						<MenubarTrigger>{menu.label}</MenubarTrigger>
@@ -282,6 +285,23 @@ export function TopMenuBar() {
 						</MenubarContent>
 					</MenubarMenu>
 				))}
+			</Menubar>
+			<Menubar className='h-full gap-0 rounded-none border-none bg-transparent p-0 min-[900px]:hidden'>
+				<MenubarMenu>
+					<MenubarTrigger aria-label={t("shell.appMenu")}>
+						<MenuIcon className='size-4' />
+					</MenubarTrigger>
+					<MenubarContent>
+						{model.map((menu) => (
+							<MenubarSub key={menu.label}>
+								<MenubarSubTrigger>{menu.label}</MenubarSubTrigger>
+								<MenubarSubContent>
+									<MenuNodesView nodes={menu.items} />
+								</MenubarSubContent>
+							</MenubarSub>
+						))}
+					</MenubarContent>
+				</MenubarMenu>
 			</Menubar>
 		</div>
 	);
