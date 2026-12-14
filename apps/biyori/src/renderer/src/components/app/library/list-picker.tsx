@@ -1,6 +1,5 @@
 import { useTranslation } from "@biyori/translations/react";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { InfoIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { folderDisplayName } from "@/lib/folder-path";
 import type { AnilistMediaCard } from "@/lib/schemas/anilist-media-card";
@@ -12,7 +11,7 @@ import { ScrollArea } from "@/mainview/components/ui/scroll-area";
 import { Skeleton } from "@/mainview/components/ui/skeleton";
 import { cn } from "@/mainview/lib/utils";
 import { trpc } from "@/mainview/trpc";
-import { SearchPeek } from "./search-peek";
+import { type PeekItem, SearchPeek } from "./search-peek";
 
 const ITEM_HEIGHT = 52;
 
@@ -22,34 +21,41 @@ export function ListPicker({
 	excludeIds,
 	onPick,
 	pending = false,
+	initialQuery = "",
 }: {
 	path: string;
 	excludeIds: ReadonlySet<number>;
+	/** starts the search with this text, e.g. the folder name */
+	initialQuery?: string;
 	/** replaces the default folder assignment */
 	onPick?: (animeId: number) => void;
 	pending?: boolean;
 }) {
 	const { t } = useTranslation();
-	const [filter, setFilter] = useState("");
+	const [filter, setFilter] = useState(initialQuery);
 	const rootRef = useRef<HTMLDivElement>(null);
 	const listed = trpc.anime.listed.useQuery();
 	const assign = trpc.library.assignFolder.useMutation();
 	const needle = filter.trim().toLowerCase();
-	const [query, setQuery] = useState("");
+	const [query, setQuery] = useState(initialQuery.trim());
 	useEffect(() => {
 		const timer = setTimeout(() => setQuery(filter.trim()), 400);
 		return () => clearTimeout(timer);
 	}, [filter]);
 	// the clicked search result; kept even if a new filter drops it from the list
-	const [peek, setPeek] = useState<AnilistMediaCard | null>(null);
+	const [peek, setPeek] = useState<PeekItem | null>(null);
 	const search = trpc.anilist.search.useQuery({ q: query, page: 1 }, { enabled: query.length >= 2 });
-	const listItems = (listed.data ?? []).filter((item) => !excludeIds.has(item.id) && item.title.toLowerCase().includes(needle));
-	const listedIds = new Set((listed.data ?? []).map((item) => item.id));
-	const items = [
-		...listItems.map((item) => ({ id: item.id, title: item.title, coverUrl: item.coverUrl, folder: item.folder, card: null as AnilistMediaCard | null })),
+	// fuzzy, ranked list matches (a folder name rarely is a substring of the title); plain filter for short input
+	const suggest = trpc.anime.suggest.useQuery({ q: query }, { enabled: query.length >= 2 });
+	const listedById = new Map((listed.data ?? []).map((item) => [item.id, item]));
+	const substring = (listed.data ?? []).filter((item) => item.title.toLowerCase().includes(needle));
+	const ranked = query.length >= 2 ? (suggest.data ?? []).map((hit) => listedById.get(hit.id)).filter((item) => item != null) : [];
+	const listItems = [...new Map([...ranked, ...substring].map((item) => [item.id, item])).values()].filter((item) => !excludeIds.has(item.id));
+	const items: Array<PeekItem & { folder: string }> = [
+		...listItems.map((item) => ({ id: item.id, title: item.title, coverUrl: item.coverUrl, folder: item.folder ?? "", card: null })),
 		...(query.length >= 2 ? (search.data?.items ?? []) : [])
-			.filter((item) => !excludeIds.has(item.id) && !listedIds.has(item.id))
-			.map((item) => ({ id: item.id, title: item.title, coverUrl: item.coverUrl, folder: "", card: item as AnilistMediaCard | null })),
+			.filter((item) => !excludeIds.has(item.id) && !listedById.has(item.id))
+			.map((item) => ({ id: item.id, title: item.title, coverUrl: item.coverUrl, folder: "", card: item as AnilistMediaCard })),
 	];
 	const choose = (animeId: number) => {
 		setPeek(null);
@@ -87,16 +93,11 @@ export function ListPicker({
 							const card = item.card;
 							const label = (
 								<>
-									<AnimeCover id={item.id} coverUrl={item.coverUrl} alt='' lazy className='h-10 w-7 shrink-0 overflow-hidden rounded-sm' />
+									<AnimeCover id={item.id} coverUrl={item.coverUrl ?? undefined} alt='' lazy className='h-10 w-7 shrink-0 overflow-hidden rounded-sm' />
 									<span className='min-w-0 flex-1'>
 										<span className='block truncate'>{item.title}</span>
 										{item.folder ? <span className='block truncate text-xs text-muted-foreground'>{folderDisplayName(item.folder)}</span> : null}
-										{card ? (
-											<span className='flex items-center gap-1'>
-												<Badge variant='secondary'>{t("library.notOnList")}</Badge>
-												<InfoIcon aria-hidden className='size-3.5 text-muted-foreground' />
-											</span>
-										) : null}
+										{card ? <Badge variant='secondary'>{t("library.notOnList")}</Badge> : null}
 									</span>
 								</>
 							);
@@ -105,22 +106,18 @@ export function ListPicker({
 									key={item.id}
 									className='absolute top-0 left-0 flex w-full items-center gap-2 px-1'
 									style={{ height: ITEM_HEIGHT, transform: `translateY(${virtualItem.start}px)` }}>
-									{card ? (
-										<button
-											type='button'
-											aria-expanded={peek?.id === item.id}
-											aria-controls='library-search-peek'
-											title={t("library.showDetails")}
-											className={cn(
-												"-ml-1 flex min-w-0 flex-1 items-center gap-2 rounded-md py-0.5 pl-1 text-left outline-none transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring/50",
-												peek?.id === item.id && "bg-muted",
-											)}
-											onClick={() => setPeek(peek?.id === item.id ? null : card)}>
-											{label}
-										</button>
-									) : (
-										label
-									)}
+									<button
+										type='button'
+										aria-expanded={peek?.id === item.id}
+										aria-controls='library-search-peek'
+										title={t("library.showDetails")}
+										className={cn(
+											"-ml-1 flex min-w-0 flex-1 items-center gap-2 rounded-md py-0.5 pl-1 text-left outline-none transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring/50",
+											peek?.id === item.id && "bg-muted",
+										)}
+										onClick={() => setPeek(peek?.id === item.id ? null : item)}>
+										{label}
+									</button>
 									<Button type='button' variant='outline' size='xs' disabled={assign.isPending || pending} onClick={() => choose(item.id)}>
 										{t("library.assign")}
 									</Button>
@@ -130,7 +127,7 @@ export function ListPicker({
 					</div>
 				)}
 			</ScrollArea>
-			{peek ? <SearchPeek key={peek.id} card={peek} disabled={assign.isPending || pending} onAssign={() => choose(peek.id)} onClose={() => setPeek(null)} /> : null}
+			{peek ? <SearchPeek key={peek.id} item={peek} disabled={assign.isPending || pending} onAssign={() => choose(peek.id)} onClose={() => setPeek(null)} /> : null}
 		</div>
 	);
 }

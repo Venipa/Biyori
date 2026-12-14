@@ -1,6 +1,6 @@
 import { useTranslation } from "@biyori/translations/react";
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
-import { ArrowLeftIcon, BarChart3Icon, CalendarDaysIcon, DownloadIcon, FolderIcon, HistoryIcon, HomeIcon, PlayIcon, RssIcon, SettingsIcon } from "lucide-react";
+import { ArrowLeftIcon, BarChart3Icon, CalendarDaysIcon, DownloadIcon, HardDriveIcon, HistoryIcon, HomeIcon, PlayIcon, RssIcon, SettingsIcon } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { createContext, type ReactElement, type ReactNode, useContext } from "react";
 import { desktopRpc } from "@/desktop-rpc";
@@ -19,7 +19,7 @@ import { trpc } from "@/mainview/trpc";
 import { ANIME_LIST_SEARCH_TAB, animeListTabSchema, listStatusSchema } from "@/shared/list";
 
 const listItems = [
-	{ to: "/app/library", labelKey: "nav.library", icon: FolderIcon },
+	{ to: "/app/library", labelKey: "nav.storage", icon: HardDriveIcon },
 	{ to: "/app/history", labelKey: "nav.history", icon: HistoryIcon },
 	{ to: "/app/statistics", labelKey: "nav.statistics", icon: BarChart3Icon },
 ] as const;
