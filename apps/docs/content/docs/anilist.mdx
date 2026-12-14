@@ -7,21 +7,21 @@ Biyori talks to one list service at a time: **AniList**, **MyAnimeList** (beta) 
 
 ## Connect AniList
 
-1. Open **Settings -> Services** and press **Authorize**.
+1. Open **Settings -> Services** and press **Connect** on the AniList row.
 2. Approve Biyori in the browser. AniList sends you back to `biyori://anilist/callback` and Biyori shows you as connected.
-3. If the browser does not return to Biyori, use **or paste access token/redirect url** and paste the token or the full redirect URL.
+3. If the browser does not return to Biyori, use **Paste a token instead** on the AniList row and paste the token or the full redirect URL.
 
 Press **Disconnect** to sign out. Disconnecting does not show the wizard again.
 
 ## Connect MyAnimeList
 
-Press **Connect MyAnimeList** and approve Biyori in the browser. MyAnimeList returns to `biyori://mal/callback`; until then Biyori shows "Finish signing in to MyAnimeList in your browser."
+Press **Connect** on the MyAnimeList row and approve Biyori in the browser. MyAnimeList returns to `biyori://mal/callback`; until then the row shows "Finish signing in to MyAnimeList in your browser." with **Reopen browser** and **Cancel**. Other services stay locked while a login is pending.
 
 The button is disabled in builds made without a MyAnimeList client id (`VITE_MAL_CLIENT_ID`). Official builds include it.
 
 ## Connect Kitsu
 
-Kitsu has no browser login. Press **Connect Kitsu**, enter your **Email or username** and **Password**, then **Sign in**. The password goes to Kitsu once and is never saved; Biyori keeps only the login token. If you signed up to Kitsu with Google or Facebook, set a password on kitsu.app first.
+Kitsu has no browser login. Press **Connect** on the Kitsu row, enter your **Email or username** and **Password**, then **Sign in**. The password goes to Kitsu once and is never saved; Biyori keeps only the login token. If you signed up to Kitsu with Google or Facebook, set a password on kitsu.app first.
 
 ## Switch the active account
 
@@ -36,7 +36,7 @@ Disconnecting a service other than AniList also restarts Biyori.
 
 ## Use your service's settings
 
-When your list service is set up differently from Biyori (adult content, score format), Biyori asks **Use your … settings?** after a sync. Tick what to take over and press **Apply selected**, or **Keep Biyori's**. **Settings -> Services** shows the same comparison any time.
+When your list service is set up differently from Biyori (adult content, score format), Biyori asks **Use your … settings?** after a sync. Tick what to take over and press **Apply selected**, or **Keep Biyori's**. **Settings -> Services** shows the same comparison any time: one row per setting with your service's value under its name, and a **Use …** button where the two differ.
 
 ## Signed out by the service
 
