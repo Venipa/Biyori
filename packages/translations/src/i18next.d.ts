@@ -490,11 +490,10 @@ declare module "i18next" {
 						displayDescription: string;
 						prefsNone: string;
 						prefsNotRead: string;
-						prefsSetting: string;
-						prefsBiyori: string;
-						prefsUseService: string;
 						prefsResetAll: string;
-						prefsSame: string;
+						prefsServiceUses: string;
+						prefsSameAs: string;
+						prefsUseValue: string;
 						prefsUnknown: string;
 						prefsAdult: string;
 						prefsShown: string;
@@ -508,13 +507,16 @@ declare module "i18next" {
 						prefsDialogNow: string;
 						prefsApplySelected: string;
 						prefsKeep: string;
-						rowActive: string;
+						activeService: string;
+						otherTitle: string;
+						otherDescription: string;
+						connectTitle: string;
+						connectDescription: string;
 						rowSaved: string;
 						rowNotConnected: string;
 						rowUnavailable: string;
 						switch: string;
 						connect: string;
-						connectService: string;
 						switchStoredDescription: string;
 						switchStoredConfirm: string;
 						kitsuSignInTitle: string;
@@ -529,6 +531,8 @@ declare module "i18next" {
 						kitsuSigningIn: string;
 						viewProfile: string;
 						waitingForLogin: string;
+						reopenBrowser: string;
+						tryAgain: string;
 						scoreFormat: string;
 						scoreFormatPoint100: string;
 						scoreFormatPoint10Decimal: string;
@@ -1380,15 +1384,8 @@ declare module "i18next" {
 					foldersAdded_other: string;
 					noFoldersYet: string;
 					changeLater: string;
-					notConnected: string;
-					connected: string;
-					authorizeHint: string;
 					disconnect: string;
-					authorize: string;
 					pasteTokenLink: string;
-					defaultService: string;
-					servicesUnavailableConnected: string;
-					servicesUnavailable: string;
 				};
 				confirm: {
 					confirm: string;

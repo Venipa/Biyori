@@ -1,10 +1,11 @@
 import { useTranslation } from "@biyori/translations/react";
 import { RotateCcwIcon } from "lucide-react";
+import type { ReactNode } from "react";
 import { type PrefDiff, prefDiffs, prefsPatch } from "@/lib/service-prefs";
 import { type AccountService, serviceLabel } from "@/mainview/components/app/shell/account-avatar";
+import { Badge } from "@/mainview/components/ui/badge";
 import { Button } from "@/mainview/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/mainview/components/ui/card";
-import { cn } from "@/mainview/lib/utils";
 import { trpc } from "@/mainview/trpc";
 
 /** Text for one preference value, shared with the first-login dialog. */
@@ -49,22 +50,33 @@ export function ServicePrefsCard({ service, scoreLabel }: { service: AccountServ
 				: t("settings.services.kitsuRatingAdvanced");
 	const scoreService = service === "kitsu" && prefs?.ratingSystem ? kitsuRating : scoreLabel;
 
-	function row(key: PrefDiff["key"], name: string, serviceValue: string | boolean | null | undefined, biyoriValue: string | boolean) {
-		const diff = diffOf(key);
+	function row(key: string, name: string, value: string, hint: string, action?: ReactNode) {
 		return (
-			<div className='contents'>
-				<span>{name}</span>
-				<span className={cn(diff ? "font-medium text-amber-500" : "text-muted-foreground")}>{valueLabel(key, serviceValue)}</span>
-				<span>{valueLabel(key, biyoriValue)}</span>
-				{diff ? (
-					<Button type='button' variant='link' size='sm' className='h-auto justify-self-end p-0' disabled={setSettings.isPending} onClick={() => apply([diff])}>
-						{t("settings.services.prefsUseService", { service: label })}
-					</Button>
-				) : (
-					<span className='justify-self-end text-xs text-muted-foreground'>{serviceValue == null ? "" : t("settings.services.prefsSame")}</span>
-				)}
+			<div key={key} className='flex items-center gap-3 border-t py-2.5'>
+				<div className='min-w-0 flex-1'>
+					<p>{name}</p>
+					{hint ? <p className='text-xs text-muted-foreground'>{hint}</p> : null}
+				</div>
+				<Badge variant='outline'>{value}</Badge>
+				{action}
 			</div>
 		);
+	}
+
+	function prefRow(key: PrefDiff["key"], name: string, serviceValue: string | boolean | null | undefined, biyoriValue: string | boolean) {
+		const diff = diffOf(key);
+		const hint =
+			serviceValue == null
+				? ""
+				: diff
+					? t("settings.services.prefsServiceUses", { service: label, value: valueLabel(key, serviceValue) })
+					: t("settings.services.prefsSameAs", { service: label });
+		const action = diff ? (
+			<Button type='button' variant='outline' size='sm' disabled={setSettings.isPending} onClick={() => apply([diff])}>
+				{t("settings.services.prefsUseValue", { value: valueLabel(key, serviceValue) })}
+			</Button>
+		) : null;
+		return row(key, name, valueLabel(key, biyoriValue), hint, action);
 	}
 
 	return (
@@ -88,18 +100,9 @@ export function ServicePrefsCard({ service, scoreLabel }: { service: AccountServ
 				) : null}
 			</CardHeader>
 			<CardContent>
-				<div className='grid grid-cols-[1fr_auto_auto_auto] items-center gap-x-6 gap-y-2 text-sm'>
-					<span className='text-xs text-muted-foreground'>{t("settings.services.prefsSetting")}</span>
-					<span className='text-xs text-muted-foreground'>{label}</span>
-					<span className='text-xs text-muted-foreground'>{t("settings.services.prefsBiyori")}</span>
-					<span />
-					{shares && settings ? row("titleLanguage", t("settings.application.titleLanguage"), prefs?.titleLanguage, settings.titleLanguage) : null}
-					{shares && settings ? row("showAdult", t("settings.services.prefsAdult"), prefs?.showAdult, settings.showAdult) : null}
-					<span>{t("settings.services.scoreFormat")}</span>
-					<span className='text-muted-foreground'>{scoreService}</span>
-					<span>{t("settings.services.prefsScoreFollows", { service: label })}</span>
-					<span />
-				</div>
+				{shares && settings ? prefRow("titleLanguage", t("settings.application.titleLanguage"), prefs?.titleLanguage, settings.titleLanguage) : null}
+				{shares && settings ? prefRow("showAdult", t("settings.services.prefsAdult"), prefs?.showAdult, settings.showAdult) : null}
+				{row("scoreFormat", t("settings.services.scoreFormat"), scoreService, t("settings.services.prefsScoreFollows", { service: label }))}
 			</CardContent>
 		</Card>
 	);

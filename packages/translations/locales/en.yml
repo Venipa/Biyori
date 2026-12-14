@@ -441,19 +441,18 @@ settings:
     unsavedDescription: You have unsaved changes. Save them before leaving settings, or discard them.
   services:
     displayTitle: Preferences from {{service}}
-    displayDescription: Differences are highlighted. Nothing changes until you press a button. Change {{service}}'s side on its website.
+    displayDescription: Biyori's value is on the right. Nothing changes until you press a button. Change {{service}}'s side on its website.
     prefsNone: "{{service}} doesn't share these settings."
     prefsNotRead: Sync once to read your {{service}} settings.
-    prefsSetting: Setting
-    prefsBiyori: Biyori
-    prefsUseService: Use {{service}}'s
     prefsResetAll: Reset all to {{service}}
-    prefsSame: Same
+    prefsServiceUses: "{{service}} uses {{value}}"
+    prefsSameAs: Same as {{service}}
+    prefsUseValue: Use {{value}}
     prefsUnknown: —
     prefsAdult: Adult content
     prefsShown: Shown
     prefsHidden: Hidden
-    prefsScoreFollows: Follows {{service}}
+    prefsScoreFollows: Always follows {{service}}
     kitsuRatingSimple: Simple (faces)
     kitsuRatingRegular: Regular (5 stars, half stars)
     kitsuRatingAdvanced: Advanced (10 point)
@@ -462,13 +461,16 @@ settings:
     prefsDialogNow: (now {{value}})
     prefsApplySelected: Apply selected
     prefsKeep: Keep Biyori's
-    rowActive: "Active · {{name}}"
+    activeService: "{{service}} · active list service"
+    otherTitle: Other services
+    otherDescription: Switching restarts Biyori. A saved login switches without signing in again.
+    connectTitle: Connect a list service
+    connectDescription: Pick where your anime list lives. You can add the others later and switch between them.
     rowSaved: Signed in · saved login
     rowNotConnected: Not connected
     rowUnavailable: Not available in this build
     switch: Switch
     connect: Connect
-    connectService: Connect {{service}}
     switchStoredDescription: "You are still signed in to {{service}}, so Biyori restarts and shows your {{service}} list. Library links, watch history and downloads are kept per service, so your {{current}} data stays as it is and returns when you switch back. Updates not yet sent to {{current}} are sent then."
     switchStoredConfirm: Switch and restart
     kitsuSignInTitle: Sign in to Kitsu
@@ -483,6 +485,8 @@ settings:
     kitsuSigningIn: Signing in…
     viewProfile: View on {{service}}
     waitingForLogin: Finish signing in to {{service}} in your browser.
+    reopenBrowser: Reopen browser
+    tryAgain: Try again
     scoreFormat: Score format
     scoreFormatPoint100: 100 point
     scoreFormatPoint10Decimal: 10 point decimal
@@ -1298,15 +1302,8 @@ onboarding:
   foldersAdded_other: "{{count}} library folders added."
   noFoldersYet: No library folders yet.
   changeLater: You can change these later in Settings.
-  notConnected: Not connected
-  connected: Connected
-  authorizeHint: Authorize opens your browser and returns here.
   disconnect: Disconnect
-  authorize: Authorize
-  pasteTokenLink: or paste access token/redirect url
-  defaultService: Default service
-  servicesUnavailableConnected: Kitsu is not available yet. Disconnect applies immediately and is not included when you Save other settings.
-  servicesUnavailable: Kitsu is not available yet.
+  pasteTokenLink: Paste a token instead
 confirm:
   confirm: Confirm
   updateList: Update list?
