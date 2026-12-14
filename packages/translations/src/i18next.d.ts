@@ -993,8 +993,9 @@ declare module "i18next" {
 					queuedSummary_one: string;
 					queuedSummary_other: string;
 					loadOlder: string;
-					noHistory: string;
+					emptyTitle: string;
 					emptyDescription: string;
+					openWatching: string;
 					queuedForUpdate: string;
 					history: string;
 					information: string;

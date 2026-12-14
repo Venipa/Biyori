@@ -921,8 +921,9 @@ history:
   queuedSummary_one: "{{count}} update waiting to sync to {{service}}"
   queuedSummary_other: "{{count}} updates waiting to sync to {{service}}"
   loadOlder: Load older
-  noHistory: No history
-  emptyDescription: Watched episodes show up here.
+  emptyTitle: Your history starts with your next episode
+  emptyDescription: Watched episodes and changes to status, score, notes and dates show up here, newest first.
+  openWatching: Open Watching
   queuedForUpdate: Queued for update
   history: History
   information: Information

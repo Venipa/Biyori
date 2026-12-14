@@ -1,7 +1,9 @@
 import { t, useTranslation } from "@biyori/translations/react";
-import { getRouteApi } from "@tanstack/react-router";
+import { getRouteApi, useNavigate } from "@tanstack/react-router";
 import { type ColumnDef, flexRender, getCoreRowModel, getSortedRowModel, type SortingState } from "@tanstack/react-table";
+import { HistoryIcon } from "lucide-react";
 import { useMemo, useState } from "react";
+import { exampleHistoryRows } from "@/lib/history-examples";
 import { groupHistory, HISTORY_CHANGE_TYPES, type HistoryChangeType, type HistoryGroupRow, parseHistoryTypes } from "@/lib/history-timeline";
 import { AnimeCover } from "@/mainview/components/app/anime/cover";
 import { listStatusLabel } from "@/mainview/components/app/anime/list-action";
@@ -19,7 +21,7 @@ import {
 } from "@/mainview/components/ui/alert-dialog";
 import { Button } from "@/mainview/components/ui/button";
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger } from "@/mainview/components/ui/context-menu";
-import { Empty, EmptyDescription, EmptyTitle } from "@/mainview/components/ui/empty";
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/mainview/components/ui/empty";
 import { ScrollArea } from "@/mainview/components/ui/scroll-area";
 import { Spinner } from "@/mainview/components/ui/spinner";
 import { TableRow } from "@/mainview/components/ui/table";
@@ -127,6 +129,67 @@ const columns: ColumnDef<HistoryTableRow>[] = [
 	},
 ];
 
+/** No history yet: the real History table filled with make-believe rows from the user's own titles (never stored), faded. */
+function HistoryExampleTable() {
+	const listed = trpc.anime.listed.useQuery();
+	const sizing = usePersistedColumnSizing("history");
+	const data = useMemo<HistoryTableRow[]>(() => exampleHistoryRows(listed.data ?? [], Date.now()).map((row) => ({ ...row, group: dayLabel(row.time) })), [listed.data]);
+	const table = useAppTable({
+		data,
+		columns,
+		...resizableTableOptions,
+		getCoreRowModel: getCoreRowModel(),
+		getRowId: (row) => row.ids[0] ?? row.title,
+		onColumnSizingChange: sizing.onColumnSizingChange,
+		state: { columnSizing: sizing.columnSizing },
+	});
+	return (
+		<div className='relative h-full min-h-0 overflow-hidden'>
+			{/* the real History table (same columns, your saved widths): the header is the real one, only the example rows are faded */}
+			<div aria-hidden inert className='pointer-events-none absolute inset-0 overflow-hidden select-none'>
+				<ScrollArea className='h-full'>
+					<DataTable
+						table={table}
+						compact
+						rowSize={32}
+						groupBy={(row) => row.original.group}
+						groupLabel={(value) => <span className='opacity-40'>{String(value)}</span>}
+						renderRow={(row, cells) => (
+							<TableRow key={row.id} className='opacity-25 saturate-50'>
+								{cells}
+							</TableRow>
+						)}
+					/>
+				</ScrollArea>
+			</div>
+		</div>
+	);
+}
+
+/** No history yet: an explainer over the whole page (filters and table header included), on a light scrim. */
+function HistoryEmptyOverlay() {
+	const { t } = useTranslation();
+	const navigate = useNavigate();
+	return (
+		<div className='absolute inset-0 z-30 flex items-center justify-center bg-background/40 p-6'>
+			<Empty className='max-w-md flex-none border border-solid bg-background/95 shadow-lg'>
+				<EmptyHeader>
+					<EmptyMedia variant='icon'>
+						<HistoryIcon />
+					</EmptyMedia>
+					<EmptyTitle>{t("history.emptyTitle")}</EmptyTitle>
+					<EmptyDescription>{t("history.emptyDescription")}</EmptyDescription>
+				</EmptyHeader>
+				<EmptyContent>
+					<Button size='sm' onClick={() => void navigate({ to: "/app/anime-list", search: { tab: "Currently watching" } })}>
+						{t("history.openWatching")}
+					</Button>
+				</EmptyContent>
+			</Empty>
+		</div>
+	);
+}
+
 export function HistoryView() {
 	const { t } = useTranslation();
 	const serviceName = serviceLabel(useActiveService());
@@ -187,18 +250,12 @@ export function HistoryView() {
 		}
 	}
 
-	if (!query.isPending && types.length === 0 && rows.length === 0) {
-		return (
-			<Empty>
-				<EmptyTitle>{t("history.noHistory")}</EmptyTitle>
-				<EmptyDescription>{t("history.emptyDescription")}</EmptyDescription>
-			</Empty>
-		);
-	}
+	// nothing logged and no filters: the page shows example rows under an explainer
+	const showExamples = !query.isPending && rows.length === 0 && types.length === 0;
 
 	return (
-		<div className='flex h-full min-h-0 flex-col'>
-			<div role='group' aria-label={t("history.filterLabel")} className='flex shrink-0 flex-wrap items-center gap-1 border-b bg-card px-3 py-1.5'>
+		<div className='relative flex h-full min-h-0 flex-col'>
+			<div role='group' aria-label={t("history.filterLabel")} inert={showExamples} className='flex shrink-0 flex-wrap items-center gap-1 border-b bg-card px-3 py-1.5'>
 				{HISTORY_CHANGE_TYPES.map((type) => (
 					<Toggle
 						key={type}
@@ -213,89 +270,110 @@ export function HistoryView() {
 				))}
 			</div>
 			<div className='min-h-0 flex-1'>
-				<ContextMenu>
-					<ContextMenuTrigger className='block h-full min-h-0'>
-						<ScrollArea className='h-full'>
-							{query.isPending ? (
-								<TableRowsSkeleton columnCount={columns.length} headers={table.getFlatHeaders().map((header) => flexRender(header.column.columnDef.header, header.getContext()))} />
-							) : rows.length === 0 ? (
-								<Empty>
-									<EmptyTitle>{t("history.noMatches")}</EmptyTitle>
-									<EmptyDescription>{t("history.noMatchesDescription")}</EmptyDescription>
-								</Empty>
-							) : (
-								<DataTable
-									table={table}
-									compact
-									rowSize={32}
-									groupBy={(row) => row.original.group}
-									groupLabel={(value) => groupLabels.get(String(value)) ?? String(value)}
-									renderRow={(row, cells) => (
-										<TableRow
-											className='cursor-pointer data-stripe:bg-muted/25'
-											onClick={() => {
-												openInfo(row.original);
-											}}
-											onContextMenu={() => {
-												setMenuRow(row.original);
-											}}>
-											{cells}
-										</TableRow>
-									)}
-								/>
-							)}
-							{query.hasNextPage ? (
+				{showExamples ? (
+					<HistoryExampleTable />
+				) : !query.isPending && rows.length === 0 ? (
+					<div className='flex h-full items-center justify-center p-6'>
+						<Empty className='flex-none'>
+							<EmptyHeader>
+								<EmptyTitle>{t("history.noMatches")}</EmptyTitle>
+								<EmptyDescription>{t("history.noMatchesDescription")}</EmptyDescription>
+							</EmptyHeader>
+							<EmptyContent>
 								<Button
-									variant='ghost'
 									size='sm'
-									className='m-2 text-muted-foreground'
-									disabled={query.isFetchingNextPage}
+									variant='outline'
 									onClick={() => {
-										void query.fetchNextPage();
+										void navigate({ search: (prev) => ({ ...prev, types: undefined }), replace: true });
 									}}>
-									{query.isFetchingNextPage ? <Spinner size='xs' aria-hidden /> : null}
-									{t("history.loadOlder")}
+									{t("list.clearFilters")}
 								</Button>
-							) : null}
-						</ScrollArea>
-					</ContextMenuTrigger>
-					<ContextMenuContent className='min-w-48'>
-						<ContextMenuItem
-							disabled={!menuRow || menuRow.animeId <= 0}
-							onClick={() => {
-								if (menuRow) {
-									openInfo(menuRow);
-								}
-							}}>
-							{t("history.information")}
-						</ContextMenuItem>
-						<ContextMenuItem
-							disabled={!menuRow || remove.isPending}
-							variant='destructive'
-							onClick={() => {
-								if (menuRow) {
-									void remove.mutateAsync({ ids: menuRow.ids });
-								}
-							}}>
-							{t("common.delete")}
-						</ContextMenuItem>
-						<ContextMenuSeparator />
-						<ContextMenuItem
-							disabled={!hasHistory}
-							onClick={() => {
-								setClearKind("history");
-							}}>
-							{t("history.clearHistoryMenu")}
-						</ContextMenuItem>
-						<ContextMenuItem
-							disabled={queuedCount === 0}
-							onClick={() => {
-								setClearKind("queued");
-							}}>
-							{t("history.clearQueueMenu")}
-						</ContextMenuItem>
-					</ContextMenuContent>
-				</ContextMenu>
+							</EmptyContent>
+						</Empty>
+					</div>
+				) : (
+					<ContextMenu>
+						<ContextMenuTrigger className='block h-full min-h-0'>
+							<ScrollArea className='h-full'>
+								{query.isPending ? (
+									<TableRowsSkeleton
+										columnCount={columns.length}
+										headers={table.getFlatHeaders().map((header) => flexRender(header.column.columnDef.header, header.getContext()))}
+									/>
+								) : (
+									<DataTable
+										table={table}
+										compact
+										rowSize={32}
+										groupBy={(row) => row.original.group}
+										groupLabel={(value) => groupLabels.get(String(value)) ?? String(value)}
+										renderRow={(row, cells) => (
+											<TableRow
+												className='cursor-pointer data-stripe:bg-muted/25'
+												onClick={() => {
+													openInfo(row.original);
+												}}
+												onContextMenu={() => {
+													setMenuRow(row.original);
+												}}>
+												{cells}
+											</TableRow>
+										)}
+									/>
+								)}
+								{query.hasNextPage ? (
+									<Button
+										variant='ghost'
+										size='sm'
+										className='m-2 text-muted-foreground'
+										disabled={query.isFetchingNextPage}
+										onClick={() => {
+											void query.fetchNextPage();
+										}}>
+										{query.isFetchingNextPage ? <Spinner size='xs' aria-hidden /> : null}
+										{t("history.loadOlder")}
+									</Button>
+								) : null}
+							</ScrollArea>
+						</ContextMenuTrigger>
+						<ContextMenuContent className='min-w-48'>
+							<ContextMenuItem
+								disabled={!menuRow || menuRow.animeId <= 0}
+								onClick={() => {
+									if (menuRow) {
+										openInfo(menuRow);
+									}
+								}}>
+								{t("history.information")}
+							</ContextMenuItem>
+							<ContextMenuItem
+								disabled={!menuRow || remove.isPending}
+								variant='destructive'
+								onClick={() => {
+									if (menuRow) {
+										void remove.mutateAsync({ ids: menuRow.ids });
+									}
+								}}>
+								{t("common.delete")}
+							</ContextMenuItem>
+							<ContextMenuSeparator />
+							<ContextMenuItem
+								disabled={!hasHistory}
+								onClick={() => {
+									setClearKind("history");
+								}}>
+								{t("history.clearHistoryMenu")}
+							</ContextMenuItem>
+							<ContextMenuItem
+								disabled={queuedCount === 0}
+								onClick={() => {
+									setClearKind("queued");
+								}}>
+								{t("history.clearQueueMenu")}
+							</ContextMenuItem>
+						</ContextMenuContent>
+					</ContextMenu>
+				)}
 			</div>
 			<AlertDialog
 				open={clearKind != null}
@@ -327,6 +405,7 @@ export function HistoryView() {
 					</AlertDialogFooter>
 				</AlertDialogContent>
 			</AlertDialog>
+			{showExamples ? <HistoryEmptyOverlay /> : null}
 		</div>
 	);
 }
