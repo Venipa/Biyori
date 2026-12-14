@@ -848,8 +848,17 @@ declare module "i18next" {
 					advanced: {
 						warningTitle: string;
 						warning: string;
-						interfaceTitle: string;
-						uiTheme: string;
+						linuxTitle: string;
+						displayServer: string;
+						displayServerAuto: string;
+						displayServerX11: string;
+						displayServerWayland: string;
+						displayServerRunning: string;
+						displayServerPending: string;
+						restartTitle: string;
+						restartDescription: string;
+						restartLater: string;
+						restartNow: string;
 						libraryTitle: string;
 						fileSize: string;
 						recognitionTitle: string;

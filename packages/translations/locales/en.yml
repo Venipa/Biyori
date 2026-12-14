@@ -783,8 +783,17 @@ settings:
   advanced:
     warningTitle: Advanced
     warning: Do not change these unless you know what they do.
-    interfaceTitle: Interface
-    uiTheme: UI theme
+    linuxTitle: Linux
+    displayServer: Display server
+    displayServerAuto: Auto
+    displayServerX11: X11
+    displayServerWayland: Wayland
+    displayServerRunning: "Running on {{server}} now. Auto picks Wayland when the session has it. Changes apply after a restart."
+    displayServerPending: "{{server}} applies on the next start. Biyori still runs on {{running}}."
+    restartTitle: Restart Biyori now?
+    restartDescription: "The display server changes to {{server}} on the next start. Playback detection and downloads pause for a few seconds."
+    restartLater: Later
+    restartNow: Restart now
     libraryTitle: Library
     fileSize: File size threshold
     recognitionTitle: Recognition

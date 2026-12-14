@@ -9,11 +9,12 @@ import { isHttpUrl } from "../../lib/http-url";
 import { appMenuSchema } from "../../lib/schemas/app-menu";
 import { onAppMenuAction, setAppMenu } from "../app-menu";
 import { anime } from "../db/schema";
-import { requestQuit } from "../handlers/quit-handler";
+import { requestAppRelaunch, requestQuit } from "../handlers/quit-handler";
 import { setTrayState } from "../handlers/tray-state";
 import { runFileDialog } from "../lib/file";
 import { isPathInsideAny } from "../lib/open-guard";
 import { decryptPublicData, encryptPublicData } from "../lib/store/createYmlStore";
+import { linuxDisplayState } from "../linux-display";
 import { onOpenSettings } from "../open-settings";
 import { onScrollGesture } from "../scroll-gesture";
 import { loadAppSettings } from "../settings";
@@ -66,6 +67,11 @@ function readWindowChrome(win: Electron.BrowserWindow | null): WindowChromeState
 }
 
 export const desktopRouter = t.router({
+	linuxDisplay: t.procedure.query(() => linuxDisplayState()),
+	restartApp: t.procedure.mutation(() => {
+		void requestAppRelaunch();
+		return { ok: true as const };
+	}),
 	openUpdate: t.procedure.mutation(() => {
 		windowManager.open("update");
 		const status = getUpdateState();

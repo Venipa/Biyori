@@ -46,6 +46,9 @@ export function isWebhookUrl(value: string): boolean {
 	}
 }
 
+export const linuxDisplayServerSchema = z.enum(["auto", "x11", "wayland"]);
+export type LinuxDisplayServer = z.infer<typeof linuxDisplayServerSchema>;
+
 export const appSettingsSchema = z.object({
 	defaultService: defaultServiceSchema,
 	titleLanguage: titleLanguageSchema,
@@ -122,7 +125,8 @@ export const appSettingsSchema = z.object({
 	httpPort: z.coerce.number().int().min(1).max(65535),
 	discordApplicationId: z.preprocess((value) => (typeof value === "string" ? value : ""), z.string()),
 	webhookUrl: z.preprocess((value) => (typeof value === "string" ? value.trim() : ""), z.string().refine(isWebhookUrl, "common.enterValidUrl")),
-	uiTheme: z.preprocess((value) => (typeof value === "string" && value.length > 0 ? value : "Default"), z.string().min(1, "common.required")),
+	/** Linux only: Chromium's display server backend, read once at startup */
+	linuxDisplayServer: linuxDisplayServerSchema.catch("auto").default("auto"),
 	uiZoom: z.coerce.number().int().min(75).max(150).default(100),
 	/** installed font family for the UI; "" = system default */
 	uiFont: z.string().max(200).default(""),
@@ -224,7 +228,7 @@ export const appSettingsDefaultValues: AppSettingsInput = {
 	httpPort: 17464,
 	discordApplicationId: "",
 	webhookUrl: "",
-	uiTheme: "Default",
+	linuxDisplayServer: "auto",
 	uiZoom: 100,
 	uiFont: "",
 	uiFontSize: 1,

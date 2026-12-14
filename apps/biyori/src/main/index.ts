@@ -8,6 +8,7 @@ import { handleMediaProtocol, registerMediaScheme } from "./covers/protocol";
 import { attachQuitHandler, isAppQuitting, requestQuit } from "./handlers/quit-handler";
 import { createAppTray } from "./handlers/tray";
 import { attachTrayState, setTrayState } from "./handlers/tray-state";
+import { applyLinuxDisplayServer } from "./linux-display";
 import { installBiyoriProtocol, startProtocolHandling } from "./protocol";
 import { boot, scheduleAfterInit } from "./services";
 import { loadAppSettings } from "./settings";
@@ -21,6 +22,7 @@ import { startUiLocaleSync } from "./ui-locale";
 import { windowManager } from "./windows";
 
 app.commandLine.appendSwitch("disable-features", "CalculateNativeWinOcclusion");
+applyLinuxDisplayServer();
 registerMediaScheme();
 
 const PAINT_TIMEOUT_MS = 15_000;
