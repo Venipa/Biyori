@@ -58,3 +58,27 @@ export function subscribeActivityPanel(listener: () => void): () => void {
 export function useActivityPanelState(): ActivityPanelState {
 	return useSyncExternalStore(subscribeActivityPanel, getActivityPanelState);
 }
+
+// newest activity the user has seen: opening the feed marks notices read (5A); kept per device
+const SEEN_KEY = "biyori.activitySeenAt";
+let seenAt = (typeof localStorage === "undefined" ? null : localStorage.getItem(SEEN_KEY)) ?? "";
+const seenListeners = new Set<() => void>();
+
+export function markActivitySeen(): void {
+	seenAt = new Date().toISOString();
+	localStorage.setItem(SEEN_KEY, seenAt);
+	for (const listener of seenListeners) {
+		listener();
+	}
+}
+
+/** ISO time of the last look at the feed ("" before the first). */
+export function useActivitySeenAt(): string {
+	return useSyncExternalStore(
+		(listener) => {
+			seenListeners.add(listener);
+			return () => seenListeners.delete(listener);
+		},
+		() => seenAt,
+	);
+}

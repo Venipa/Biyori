@@ -136,6 +136,11 @@ export const desktopRouter = t.router({
 		}
 		return { maximized: win.isMaximized() };
 	}),
+	toggleFullScreen: t.procedure.mutation(({ ctx }) => {
+		const win = requireWindow(ctx.getBrowserWindow);
+		win.setFullScreen(!win.isFullScreen());
+		return { fullscreen: !win.isFullScreen() };
+	}),
 	closeWindow: t.procedure.mutation(({ ctx }) => {
 		const win = requireWindow(ctx.getBrowserWindow);
 		if (win.isClosable()) {

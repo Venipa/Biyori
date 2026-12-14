@@ -375,7 +375,13 @@ async function flushNext(db: DatabaseClient): Promise<boolean> {
 			rejections.delete(item.animeId);
 			await db.delete(syncQueue).where(eq(syncQueue.animeId, item.animeId));
 			await db.delete(history).where(and(eq(history.kind, "queued"), eq(history.animeId, item.animeId)));
-			completeActivity({ source: "list-update", title: t("main.list.updateTitle", { title: row.title }), body: t("main.list.rejectedBody"), status: "error" });
+			completeActivity({
+				source: "list-update",
+				title: t("main.list.updateTitle", { title: row.title }),
+				body: t("main.list.rejectedBody"),
+				status: "error",
+				target: { action: "openTitle", animeId: item.animeId },
+			});
 			return false;
 		}
 		if (rejected) {
@@ -390,6 +396,7 @@ async function flushNext(db: DatabaseClient): Promise<boolean> {
 			title: t("main.list.updateTitle", { title: row.title }),
 			body: t("main.list.failedBody"),
 			status: "error",
+			target: { action: "retrySync", animeId: item.animeId },
 		});
 		/* stay queued; retry timer will try again */
 		return false;

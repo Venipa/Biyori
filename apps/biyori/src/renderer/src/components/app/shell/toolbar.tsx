@@ -1,36 +1,33 @@
 import { useTranslation } from "@biyori/translations/react";
 import { useNavigate } from "@tanstack/react-router";
-import { ExternalLinkIcon, InfoIcon, LogOutIcon, RefreshCwIcon, SettingsIcon } from "lucide-react";
-import { useState } from "react";
+import type { inferRouterOutputs } from "@trpc/server";
+import { ArrowLeftRightIcon, CheckIcon, ExternalLinkIcon, LogOutIcon, RefreshCwIcon, SettingsIcon } from "lucide-react";
+import { useEffect, useState } from "react";
 import { profileInitials } from "@/lib/profile-initials";
-import { AccountAvatar, openServiceProfile, serviceLabel } from "@/mainview/components/app/shell/account-avatar";
+import { AccountAvatar, openServiceProfile, ServiceLogo, ServiceSwitchDialog, serviceLabel, useListServices } from "@/mainview/components/app/shell/account-avatar";
+import { activityNeedsUser } from "@/mainview/components/app/shell/activity-center";
 import { ReauthDialog } from "@/mainview/components/app/shell/reauth-dialog";
 import { ServicePrefsDialog } from "@/mainview/components/app/shell/service-prefs-dialog";
 import { Button } from "@/mainview/components/ui/button";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/mainview/components/ui/dropdown-menu";
+import {
+	DropdownMenu,
+	DropdownMenuContent,
+	DropdownMenuGroup,
+	DropdownMenuItem,
+	DropdownMenuSeparator,
+	DropdownMenuSub,
+	DropdownMenuSubContent,
+	DropdownMenuSubTrigger,
+	DropdownMenuTrigger,
+} from "@/mainview/components/ui/dropdown-menu";
 import { Spinner } from "@/mainview/components/ui/spinner";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/mainview/components/ui/tooltip";
-import { toggleActivityPanel, useActivityPanelState } from "@/mainview/lib/activity-panel";
-import { useCheckForUpdates } from "@/mainview/lib/update-status";
+import { toggleActivityPanel, useActivityPanelState, useActivitySeenAt } from "@/mainview/lib/activity-panel";
+import { cn } from "@/mainview/lib/utils";
 import { trpc } from "@/mainview/trpc";
+import type { AppRouter } from "@/shared/app-router";
 
 const titleButtonClass = "h-full rounded-none border-0 px-2 active:translate-y-0 [&_svg]:transition-transform [&_svg]:duration-150 [&_svg]:ease-out active:[&_svg]:scale-90";
-
-const BELL_SOURCES = new Set(["episode-ready", "torrent"]);
-
-function activityBellSignature(snapshot: { items: Array<{ id: string; source: string }> }): string {
-	return snapshot.items
-		.filter((row) => BELL_SOURCES.has(row.source))
-		.map((row) => row.id)
-		.join("\0");
-}
-
-const ACTIVITY_TOKEN = /\0/;
-
-function gainedToken(next: string, prev: string): boolean {
-	const previous = new Set(prev.split(ACTIVITY_TOKEN).filter((token) => token.length > 0));
-	return next.split(ACTIVITY_TOKEN).some((token) => token.length > 0 && !previous.has(token));
-}
 
 function ActivityBell({ swing, unread }: { swing: boolean; unread: boolean }) {
 	if (!unread) {
@@ -58,18 +55,19 @@ function ActivityBell({ swing, unread }: { swing: boolean; unread: boolean }) {
 function ActivityTitleButton() {
 	const { t } = useTranslation();
 	const { open } = useActivityPanelState();
-	const signature = trpc.activity.snapshot.useQuery(undefined, { select: activityBellSignature }).data;
-	const [seen, setSeen] = useState<string | null>(null);
+	const seenAt = useActivitySeenAt();
+	const feed = trpc.activity.snapshot.useQuery(undefined, {
+		select: (snapshot) => ({ needs: snapshot.items.filter(activityNeedsUser).length, newest: snapshot.items[0]?.createdAt ?? "" }),
+	}).data;
+	const needs = feed?.needs ?? 0;
+	const newest = feed?.newest ?? "";
+	// something arrived since the last look at the feed (5A: a dot; the number counts only what waits on the user)
+	const unread = !open && newest !== "" && newest > seenAt;
+	const [swungFor, setSwungFor] = useState(newest);
 	const [swingId, setSwingId] = useState(0);
-	const [unread, setUnread] = useState(false);
-	if (open && unread) {
-		setUnread(false);
-	}
-	if (signature != null && signature !== seen) {
-		const gained = seen != null && gainedToken(signature, seen);
-		setSeen(signature);
-		if (gained && !open) {
-			setUnread(true);
+	if (newest !== swungFor) {
+		setSwungFor(newest);
+		if (unread && swungFor !== "") {
 			setSwingId((value) => value + 1);
 		}
 	}
@@ -82,7 +80,7 @@ function ActivityTitleButton() {
 					<Button
 						variant='ghost'
 						data-activity-toggle
-						aria-label={label}
+						aria-label={needs > 0 ? `${label} (${t("shell.activityNeedsCount", { count: needs })})` : label}
 						aria-expanded={open}
 						className={titleButtonClass}
 						onClick={() => {
@@ -90,10 +88,131 @@ function ActivityTitleButton() {
 						}}
 					/>
 				}>
-				<ActivityBell key={swingId} swing={swingId > 0} unread={unread} />
+				<span className='relative'>
+					<ActivityBell key={swingId} swing={swingId > 0} unread={unread} />
+					{needs > 0 ? (
+						<span className='absolute -top-1.5 -right-2 grid h-3.5 min-w-3.5 place-items-center rounded-full bg-primary px-0.5 text-[0.5625rem] leading-none font-semibold text-primary-foreground ring-2 ring-card'>
+							{needs > 9 ? "9+" : needs}
+						</span>
+					) : null}
+				</span>
 			</TooltipTrigger>
-			<TooltipContent>{open ? t("shell.closeActivity") : t("shell.activity")}</TooltipContent>
+			<TooltipContent>{open ? t("shell.closeActivity") : needs > 0 ? t("shell.activityNeedsCount", { count: needs }) : t("shell.activity")}</TooltipContent>
 		</Tooltip>
+	);
+}
+
+type SyncSnapshot = inferRouterOutputs<AppRouter>["anilist"]["syncStatus"];
+type RingState = { kind: "idle" } | { kind: "starting" } | { kind: "counting"; percent: number } | { kind: "done" } | { kind: "failed" };
+
+const DONE_MS = 1100;
+
+/** Live sync state for the avatar ring; "done" plays once when a running sync ends with a new success. */
+function useSyncRing(): { snapshot: SyncSnapshot | undefined; ring: RingState } {
+	const initial = trpc.anilist.syncStatus.useQuery().data;
+	const [live, setLive] = useState<SyncSnapshot | undefined>();
+	trpc.anilist.onSyncStatus.useSubscription(undefined, { onData: setLive });
+	const snapshot = live ?? initial;
+	const [seenSuccess, setSeenSuccess] = useState<number | null | undefined>(undefined);
+	const [doneKey, setDoneKey] = useState(0);
+	const [doneUntil, setDoneUntil] = useState(0);
+	const success = snapshot?.lastSuccessAt ?? null;
+	if (snapshot && success !== seenSuccess) {
+		setSeenSuccess(success);
+		if (seenSuccess !== undefined && success != null) {
+			setDoneKey((value) => value + 1);
+			setDoneUntil(Date.now() + DONE_MS);
+		}
+	}
+	const [, rerender] = useState(0);
+	useEffect(() => {
+		if (doneKey === 0) {
+			return;
+		}
+		const timer = window.setTimeout(() => rerender((value) => value + 1), DONE_MS);
+		return () => window.clearTimeout(timer);
+	}, [doneKey]);
+	if (snapshot?.phase === "running") {
+		const { processed, total } = snapshot;
+		return { snapshot, ring: total && processed != null ? { kind: "counting", percent: Math.min(100, (processed / total) * 100) } : { kind: "starting" } };
+	}
+	if (snapshot?.phase === "error") {
+		return { snapshot, ring: { kind: "failed" } };
+	}
+	return { snapshot, ring: Date.now() < doneUntil ? { kind: "done" } : { kind: "idle" } };
+}
+
+function syncAgo(at: number | null | undefined, locale: string): string | null {
+	if (at == null) {
+		return null;
+	}
+	const seconds = Math.round((at - Date.now()) / 1000);
+	const format = new Intl.RelativeTimeFormat(locale, { numeric: "auto" });
+	if (seconds > -60) {
+		return format.format(0, "second");
+	}
+	if (seconds > -3600) {
+		return format.format(Math.round(seconds / 60), "minute");
+	}
+	if (seconds > -86400) {
+		return format.format(Math.round(seconds / 3600), "hour");
+	}
+	return format.format(Math.round(seconds / 86400), "day");
+}
+
+/** The active service's sync state as one line ("Last synced 4 minutes ago", "Syncing Kitsu… 312 / 505", "Sync failed: …"). */
+export function useSyncSummary(): { snapshot: SyncSnapshot | undefined; ring: RingState; line: string } {
+	const { t, i18n } = useTranslation();
+	const service = trpc.account.status.useQuery().data?.service ?? "anilist";
+	const { snapshot, ring } = useSyncRing();
+	const ago = syncAgo(snapshot?.lastSuccessAt, i18n.language);
+	const line =
+		ring.kind === "starting"
+			? t("shell.syncingService", { service: serviceLabel(service) })
+			: ring.kind === "counting"
+				? t("shell.syncingCount", { service: serviceLabel(service), processed: snapshot?.processed ?? 0, total: snapshot?.total ?? 0 })
+				: ring.kind === "failed"
+					? t("shell.syncFailed", { message: snapshot?.message || t("shell.failed") })
+					: ago
+						? t("shell.lastSynced", { when: ago })
+						: t("shell.notSyncedYet");
+	return { snapshot, ring, line };
+}
+
+/** Ring around the 24 px avatar: a stretching arc while the count is unknown, a fill with it, green collapse into the dot when done. */
+function SyncRing({ ring }: { ring: RingState }) {
+	if (ring.kind === "idle") {
+		return null;
+	}
+	const counting = ring.kind === "counting";
+	return (
+		<svg
+			viewBox='0 0 32 32'
+			aria-hidden
+			// key: each new state restarts its animation (the done collapse plays once)
+			key={ring.kind}
+			className={cn("pointer-events-none absolute -top-1 -left-1 size-8 overflow-visible", ring.kind === "done" && "sync-ring-collapse")}>
+			{ring.kind === "starting" || counting ? <circle cx='16' cy='16' r='14.5' pathLength={100} fill='none' strokeWidth='2' className='stroke-foreground/15' /> : null}
+			<g className={ring.kind === "starting" ? "sync-ring-spin" : undefined}>
+				<circle
+					cx='16'
+					cy='16'
+					r='14.5'
+					pathLength={100}
+					fill='none'
+					strokeWidth='2'
+					strokeLinecap='round'
+					transform='rotate(-90 16 16)'
+					className={cn(
+						ring.kind === "starting" && "sync-ring-stretch stroke-foreground",
+						counting && "stroke-foreground transition-[stroke-dasharray] duration-300 ease-out",
+						ring.kind === "done" && "stroke-emerald-500",
+						ring.kind === "failed" && "stroke-destructive",
+					)}
+					style={{ strokeDasharray: counting ? `${Math.max(ring.percent, 3)} 100` : ring.kind === "starting" ? undefined : "100 100" }}
+				/>
+			</g>
+		</svg>
 	);
 }
 
@@ -104,11 +223,14 @@ function AccountButton() {
 	const statusQuery = trpc.account.status.useQuery();
 	const disconnect = trpc.account.disconnect.useMutation();
 	const authorize = trpc.anilist.authorize.useMutation();
+	const sync = trpc.anilist.sync.useMutation();
 	const setSettings = trpc.settings.set.useMutation({
 		onSuccess: (settings) => {
 			utils.settings.get.setData(undefined, settings);
 		},
 	});
+	const { rows, choose } = useListServices();
+	const { snapshot, ring, line: syncLine } = useSyncSummary();
 	const service = statusQuery.data?.service ?? "anilist";
 	const connected = Boolean(statusQuery.data?.connected);
 	const username = statusQuery.data?.username?.trim() ?? "";
@@ -116,7 +238,7 @@ function AccountButton() {
 	const initials = profileInitials(username);
 	const label = connected && username ? username : t("shell.account");
 	const signingOut = disconnect.isPending || setSettings.isPending;
-	const { checking, checkForUpdates } = useCheckForUpdates();
+	const running = snapshot?.phase === "running";
 
 	function openProfile(): void {
 		if (!username) {
@@ -139,17 +261,32 @@ function AccountButton() {
 
 	return (
 		<DropdownMenu>
-			<DropdownMenuTrigger render={<Button variant='ghost' aria-label={label} aria-haspopup='menu' className={titleButtonClass} disabled={signingOut} />}>
-				<span className='relative transition-transform duration-150 ease-out group-active/button:scale-90'>
-					<AccountAvatar
-						initials={initials}
-						avatarUrl={avatarUrl}
-						className='size-6 text-[0.6875rem] transition-shadow group-hover/button:ring-foreground/30 group-data-popup-open/button:ring-2 group-data-popup-open/button:ring-primary'
-					/>
-					{connected ? <span className='absolute -right-0.5 -bottom-0.5 size-2 rounded-full bg-emerald-500 ring-2 ring-background' /> : null}
-				</span>
-			</DropdownMenuTrigger>
-			<DropdownMenuContent align='end' className='min-w-60'>
+			<Tooltip>
+				<TooltipTrigger
+					render={<DropdownMenuTrigger render={<Button variant='ghost' aria-label={label} aria-haspopup='menu' className={titleButtonClass} disabled={signingOut} />} />}>
+					<span className='relative transition-transform duration-150 ease-out group-active/button:scale-90'>
+						<AccountAvatar
+							initials={initials}
+							avatarUrl={avatarUrl}
+							className='size-6 text-[0.6875rem] transition-shadow group-hover/button:ring-foreground/30 group-data-popup-open/button:ring-2 group-data-popup-open/button:ring-primary'
+						/>
+						{connected ? <SyncRing ring={ring} /> : null}
+						{connected ? (
+							<span
+								key={ring.kind === "done" ? "pop" : "dot"}
+								className={cn(
+									"absolute -right-0.5 -bottom-0.5 size-2 rounded-full ring-2 ring-background transition-opacity",
+									ring.kind === "failed" ? "bg-destructive" : "bg-emerald-500",
+									(ring.kind === "starting" || ring.kind === "counting") && "opacity-0",
+									ring.kind === "done" && "sync-dot-pop",
+								)}
+							/>
+						) : null}
+					</span>
+				</TooltipTrigger>
+				<TooltipContent>{connected ? syncLine : label}</TooltipContent>
+			</Tooltip>
+			<DropdownMenuContent align='end' className='min-w-72'>
 				<DropdownMenuGroup>
 					<DropdownMenuItem
 						className='gap-3 bg-muted/50 p-2'
@@ -171,28 +308,48 @@ function AccountButton() {
 						<ExternalLinkIcon className='text-muted-foreground' />
 					</DropdownMenuItem>
 				</DropdownMenuGroup>
+				{connected ? (
+					<>
+						<DropdownMenuSeparator />
+						<DropdownMenuGroup>
+							<DropdownMenuItem disabled={running || sync.isPending} onClick={() => void sync.mutateAsync()}>
+								{running || sync.isPending ? <Spinner size='sm' /> : <RefreshCwIcon />}
+								<span className='flex min-w-0 flex-col'>
+									<span>{t("shell.syncNow")}</span>
+									<span className={cn("truncate text-xs text-muted-foreground", ring.kind === "failed" && "text-destructive")}>{syncLine}</span>
+								</span>
+							</DropdownMenuItem>
+						</DropdownMenuGroup>
+					</>
+				) : null}
 				<DropdownMenuSeparator />
 				<DropdownMenuGroup>
+					<DropdownMenuSub>
+						<DropdownMenuSubTrigger>
+							<ArrowLeftRightIcon />
+							{t("shell.switchListService")}
+						</DropdownMenuSubTrigger>
+						<DropdownMenuSubContent className='min-w-64'>
+							{rows.map((row) => (
+								<DropdownMenuItem key={row.service} className='gap-3' onClick={() => choose(row)}>
+									<ServiceLogo service={row.service} />
+									<span className='flex min-w-0 flex-1 flex-col'>
+										<span>{serviceLabel(row.service)}</span>
+										<span className='truncate text-xs text-muted-foreground'>
+											{row.state === "active" ? username || t("shell.activeService") : row.state === "saved" ? t("shell.savedLoginRow") : t("shell.notConnectedRow")}
+										</span>
+									</span>
+									{row.state === "active" ? <CheckIcon className='text-muted-foreground' /> : null}
+								</DropdownMenuItem>
+							))}
+						</DropdownMenuSubContent>
+					</DropdownMenuSub>
 					<DropdownMenuItem
 						onClick={() => {
 							void navigate({ to: "/app/settings/services" });
 						}}>
 						<SettingsIcon />
 						{t("shell.accountSettings")}
-					</DropdownMenuItem>
-				</DropdownMenuGroup>
-				<DropdownMenuSeparator />
-				<DropdownMenuGroup>
-					<DropdownMenuItem disabled={checking} onClick={checkForUpdates}>
-						{checking ? <Spinner size='sm' /> : <RefreshCwIcon />}
-						{t("shell.checkForUpdates")}
-					</DropdownMenuItem>
-					<DropdownMenuItem
-						onClick={() => {
-							void navigate({ to: "/app/about" });
-						}}>
-						<InfoIcon />
-						{t("shell.about")}
 					</DropdownMenuItem>
 				</DropdownMenuGroup>
 				{connected ? (
@@ -218,35 +375,14 @@ function AccountButton() {
 /** keep in sync with --app-toolbar-height in index.css */
 export const APP_TOOLBAR_HEIGHT = 32;
 export function AppToolbar() {
-	const { t } = useTranslation();
-	const syncStatus = trpc.anilist.syncStatus.useQuery();
-	const sync = trpc.anilist.sync.useMutation();
-	const syncRunning = syncStatus.data?.phase === "running";
-
 	return (
 		<TooltipProvider delay={400}>
 			<div className='app-region-no-drag flex h-full shrink-0 items-stretch' style={{ height: `${APP_TOOLBAR_HEIGHT}px` }}>
-				<Tooltip>
-					<TooltipTrigger
-						render={
-							<Button
-								variant='ghost'
-								aria-label={t("shell.synchronize")}
-								className={titleButtonClass}
-								loading={syncRunning || sync.isPending}
-								onClick={() => {
-									void sync.mutateAsync();
-								}}
-							/>
-						}>
-						<RefreshCwIcon />
-					</TooltipTrigger>
-					<TooltipContent>{t("shell.synchronize")}</TooltipContent>
-				</Tooltip>
 				<ActivityTitleButton />
 				<AccountButton />
 				<ReauthDialog />
 				<ServicePrefsDialog />
+				<ServiceSwitchDialog />
 			</div>
 		</TooltipProvider>
 	);

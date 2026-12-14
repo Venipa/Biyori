@@ -53,6 +53,11 @@ describe("activity center", () => {
 		expect(getActivitySnapshot().items).toEqual([]);
 	});
 
+	test("a notice keeps what it points at", () => {
+		pushNotice({ source: "episode-ready", title: "Dandadan", target: { action: "play", animeId: 7, episode: 12 } });
+		expect(getActivitySnapshot().items[0]?.target).toEqual({ action: "play", animeId: 7, episode: 12 });
+	});
+
 	test("drops rows older than 7 days", () => {
 		const stale = {
 			id: "old",
@@ -62,6 +67,7 @@ describe("activity center", () => {
 			body: "",
 			status: "ok" as const,
 			createdAt: new Date(Date.now() - ACTIVITY_MAX_AGE_MS - 1).toISOString(),
+			target: null,
 		};
 		const fresh = {
 			...stale,

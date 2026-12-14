@@ -139,4 +139,6 @@ export const activity = sqliteTable("activity", {
 	body: text("body").notNull().default(""),
 	status: text("status").notNull(),
 	createdAt: text("created_at").notNull(),
+	/** JSON ActivityTarget: what the row points at and its main action; null for plain text rows */
+	target: text("target"),
 });

@@ -15,6 +15,12 @@ export type LiveActivity = {
 	body: string;
 };
 
+/** The row's main action in the activity feed; "pickTitle" and every error row count as waiting on the user. */
+export type ActivityAction = "play" | "openTitle" | "pickTitle" | "retrySync" | "signIn" | "openTorrents" | "librarySettings";
+
+/** What a row points at, so the feed can show its poster and run its action. */
+export type ActivityTarget = { action: ActivityAction; animeId?: number; episode?: number };
+
 export type PersistedActivity = {
 	id: string;
 	kind: ActivityKind;
@@ -23,7 +29,20 @@ export type PersistedActivity = {
 	body: string;
 	status: ActivityStatus;
 	createdAt: string;
+	target: ActivityTarget | null;
 };
+
+function parseTarget(value: string | null): ActivityTarget | null {
+	if (!value) {
+		return null;
+	}
+	try {
+		const parsed = JSON.parse(value) as ActivityTarget;
+		return typeof parsed?.action === "string" ? parsed : null;
+	} catch {
+		return null;
+	}
+}
 
 export type ActivitySnapshot = {
 	live: LiveActivity[];
@@ -71,7 +90,7 @@ function persistRow(row: PersistedActivity): void {
 	try {
 		database
 			.insert(activity)
-			.values(row)
+			.values({ ...row, target: row.target ? JSON.stringify(row.target) : null })
 			.onConflictDoUpdate({ target: activity.id, set: { createdAt: row.createdAt } })
 			.run();
 	} catch (error) {
@@ -93,6 +112,7 @@ async function loadPersisted(): Promise<PersistedActivity[]> {
 			body: row.body,
 			status: row.status as ActivityStatus,
 			createdAt: row.createdAt,
+			target: parseTarget(row.target),
 		})),
 	);
 }
@@ -141,7 +161,7 @@ export function clearActivity(source: string): void {
 }
 
 // routine successes only clear the live row; history keeps errors and notices
-export function completeActivity(input: { source: string; title: string; body?: string; status: ActivityStatus }): void {
+export function completeActivity(input: { source: string; title: string; body?: string; status: ActivityStatus; target?: ActivityTarget }): void {
 	live.delete(input.source);
 	if (input.status === "ok") {
 		emit();
@@ -159,10 +179,11 @@ export function completeActivity(input: { source: string; title: string; body?: 
 		body: input.body ?? "",
 		status: input.status,
 		createdAt: new Date().toISOString(),
+		target: input.target ?? null,
 	});
 }
 
-export function pushNotice(input: { source: string; title: string; body?: string }): void {
+export function pushNotice(input: { source: string; title: string; body?: string; target?: ActivityTarget }): void {
 	persistRow({
 		id: randomUUID(),
 		kind: "notice",
@@ -171,6 +192,7 @@ export function pushNotice(input: { source: string; title: string; body?: string
 		body: input.body ?? "",
 		status: "ok",
 		createdAt: new Date().toISOString(),
+		target: input.target ?? null,
 	});
 }
 

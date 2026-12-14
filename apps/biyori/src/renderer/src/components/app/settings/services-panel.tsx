@@ -1,26 +1,18 @@
 import { t, useTranslation } from "@biyori/translations/react";
 import { ArrowLeftRightIcon, ExternalLinkIcon, PlusIcon } from "lucide-react";
 import { type ReactNode, useState } from "react";
-import AnilistIcon from "@/assets/anilist.svg?react";
-import KitsuIcon from "@/assets/kitsu.svg?react";
-import MyAnimeListIcon from "@/assets/mal.svg?react";
 import { type AnilistScoreFormat, parseScoreFormat } from "@/lib/anilist-score";
 import { profileInitials } from "@/lib/profile-initials";
 import { AnilistTokenForm } from "@/mainview/components/app/onboarding/anilist-token-form";
 import { KitsuSignInForm } from "@/mainview/components/app/settings/kitsu-sign-in-dialog";
 import { ServicePrefsCard } from "@/mainview/components/app/settings/service-prefs-card";
-import { AccountAvatar, type AccountService, openServiceProfile, serviceLabel } from "@/mainview/components/app/shell/account-avatar";
+import { AccountAvatar, type AccountService, openServiceProfile, ServiceLogo, serviceLabel } from "@/mainview/components/app/shell/account-avatar";
 import { Badge } from "@/mainview/components/ui/badge";
 import { Button } from "@/mainview/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/mainview/components/ui/card";
 import { Spinner } from "@/mainview/components/ui/spinner";
 import { cn } from "@/mainview/lib/utils";
 import { trpc } from "@/mainview/trpc";
-
-function ServiceLogo({ service, className }: { service: AccountService; className?: string }) {
-	const Logo = service === "myanimelist" ? MyAnimeListIcon : service === "kitsu" ? KitsuIcon : AnilistIcon;
-	return <Logo className={cn("size-4 shrink-0", className)} aria-hidden />;
-}
 
 const LIST_SERVICES: readonly { id: AccountService; beta: boolean }[] = [
 	{ id: "anilist", beta: false },

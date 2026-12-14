@@ -311,7 +311,7 @@ async function runSync(): Promise<void> {
 				phase: "error",
 				message: taggedStatus(title),
 			});
-			completeActivity({ source: "anilist-sync", title: serviceName(), body: title, status: "error" });
+			completeActivity({ source: "anilist-sync", title: serviceName(), body: title, status: "error", target: { action: "signIn" } });
 			setAppNotice(taggedStatus(title));
 			return;
 		}
@@ -376,6 +376,7 @@ async function runSync(): Promise<void> {
 			title: serviceName(),
 			body: title,
 			status: "error",
+			target: { action: "retrySync" },
 		});
 		setAppNotice(taggedStatus(title));
 	} finally {

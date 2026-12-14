@@ -4,6 +4,7 @@ import { MenuIcon } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { desktopRpc } from "@/desktop-rpc";
 import type { AppMenu, AppMenuNode } from "@/lib/schemas/app-menu";
+import { openServiceProfile, serviceLabel, useListServices } from "@/mainview/components/app/shell/account-avatar";
 import {
 	Menubar,
 	MenubarCheckboxItem,
@@ -27,6 +28,9 @@ import { formatShortcut, SHORTCUTS } from "@/mainview/lib/shortcut";
 import { setThemeMode } from "@/mainview/lib/theme";
 import { useCheckForUpdates } from "@/mainview/lib/update-status";
 import { trpc } from "@/mainview/trpc";
+
+const DOCS_URL = "https://biyori.moe/docs";
+const ISSUES_URL = "https://github.com/Venipa/biyori/issues";
 
 /** A menu node plus what it does; `shortcut` is only a label in the in-app menu. */
 type MenuNode =
@@ -60,6 +64,12 @@ function useAppMenuModel(): MenuModel {
 	const syncRunning = syncStatus.data?.phase === "running";
 	const settings = settingsQuery.data;
 	const { checking, checkForUpdates } = useCheckForUpdates();
+	const account = trpc.account.status.useQuery().data;
+	const listServices = useListServices();
+	const toggleFullScreen = trpc.desktop.toggleFullScreen.useMutation();
+	const zoom = settings?.uiZoom ?? 100;
+	const setZoom = (percent: number) => void setSettings.mutateAsync({ uiZoom: Math.min(150, Math.max(75, percent)) });
+	const openUrl = (url: string) => void desktopRpc.request.openExternal({ url });
 
 	const themeItem = (value: "light" | "dark" | "system", label: string): MenuNode => ({
 		type: "radio",
@@ -73,7 +83,7 @@ function useAppMenuModel(): MenuModel {
 		{
 			label: t("shell.file"),
 			items: [
-				{ type: "item", id: "file.library", label: t("nav.library"), enabled: true, run: () => void navigate({ to: "/app/library" }) },
+				{ type: "item", id: "file.library", label: t("nav.storage"), enabled: true, run: () => void navigate({ to: "/app/library" }) },
 				{
 					type: "submenu",
 					label: t("shell.libraryFolders"),
@@ -133,14 +143,38 @@ function useAppMenuModel(): MenuModel {
 			],
 		},
 		{
-			label: t("shell.services"),
+			label: t("shell.list"),
 			items: [
 				{
 					type: "item",
-					id: "services.sync",
+					id: "list.sync",
 					label: t("shell.synchronizeList"),
-					enabled: !syncRunning && !sync.isPending,
+					enabled: Boolean(account?.connected) && !syncRunning && !sync.isPending,
 					run: () => void sync.mutateAsync(),
+				},
+				{
+					type: "submenu",
+					label: t("shell.switchListService"),
+					items: listServices.rows.map(
+						(row): MenuNode => ({
+							type: "radio",
+							id: `list.service.${row.service}`,
+							label: row.state === "none" ? t("shell.connectService", { service: serviceLabel(row.service) }) : serviceLabel(row.service),
+							checked: row.state === "active",
+							run: () => listServices.choose(row),
+						}),
+					),
+				},
+				{
+					type: "item",
+					id: "list.profile",
+					label: t("shell.openProfileOn", { service: serviceLabel(account?.service ?? "anilist") }),
+					enabled: Boolean(account?.connected && account.username),
+					run: () => {
+						if (account?.username) {
+							openServiceProfile(account.service, account.username, account.id);
+						}
+					},
 				},
 			],
 		},
@@ -148,6 +182,12 @@ function useAppMenuModel(): MenuModel {
 			label: t("shell.view"),
 			items: [
 				{ type: "submenu", label: t("shell.themes"), items: [themeItem("light", t("shell.light")), themeItem("dark", t("shell.dark")), themeItem("system", t("shell.system"))] },
+				{ type: "separator" },
+				{ type: "item", id: "view.zoomIn", label: t("shell.zoomIn"), enabled: Boolean(settings) && zoom < 150, run: () => setZoom(zoom + 10) },
+				{ type: "item", id: "view.zoomOut", label: t("shell.zoomOut"), enabled: Boolean(settings) && zoom > 75, run: () => setZoom(zoom - 10) },
+				{ type: "item", id: "view.zoomReset", label: t("shell.actualSize"), enabled: Boolean(settings) && zoom !== 100, run: () => setZoom(100) },
+				{ type: "separator" },
+				{ type: "item", id: "view.fullScreen", label: t("shell.fullScreen"), shortcut: isMac ? undefined : "F11", enabled: true, run: () => void toggleFullScreen.mutateAsync() },
 			],
 		},
 		{
@@ -176,6 +216,9 @@ function useAppMenuModel(): MenuModel {
 		{
 			label: t("shell.help"),
 			items: [
+				{ type: "item", id: "help.docs", label: t("shell.documentation"), enabled: true, run: () => openUrl(DOCS_URL) },
+				{ type: "item", id: "help.issue", label: t("shell.reportIssue"), enabled: true, run: () => openUrl(ISSUES_URL) },
+				{ type: "separator" },
 				{ type: "item", id: "help.updates", label: t("shell.checkForUpdates"), enabled: !checking, run: checkForUpdates },
 				{ type: "item", id: "help.about", label: t("shell.aboutBiyori"), enabled: true, run: () => void navigate({ to: "/app/about" }) },
 			],

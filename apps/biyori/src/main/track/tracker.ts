@@ -369,11 +369,11 @@ async function runTick(): Promise<void> {
 		if (match && settings.notifyOnRecognized) {
 			const title = t("main.playback.nowPlaying", { title: match.title });
 			setAppNotice(title);
-			pushNotice({ source: "playback", title: match.title, body: t("main.playback.nowPlayingBody") });
+			pushNotice({ source: "playback", title: match.title, body: t("main.playback.nowPlayingBody"), target: { action: "openTitle", animeId: match.id } });
 		} else if (unrecognizedNotice(match, parsed, settings)) {
 			const title = t("main.playback.unrecognized", { title: parsed.title });
 			setAppNotice(title);
-			pushNotice({ source: "playback", title: parsed.title, body: t("main.playback.unrecognizedBody") });
+			pushNotice({ source: "playback", title: parsed.title, body: t("main.playback.unrecognizedBody"), target: { action: "pickTitle" } });
 		}
 	}
 
@@ -482,6 +482,7 @@ export async function confirmPendingUpdate(): Promise<void> {
 			source: "watch-confirm",
 			title: t("main.playback.updateTitle", { title: confirmed.title }),
 			body: t("main.playback.updatedToEpisode", { episode: confirmed.episode }),
+			target: { action: "openTitle", animeId: match.id },
 		});
 	}
 	emit({ ...snapshot, match: nextMatch, pendingConfirm: null, progressRevision });

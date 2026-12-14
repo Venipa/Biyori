@@ -430,6 +430,7 @@ async function ingestFeed(database: DatabaseClient, feedUrl: string, force: bool
 				source: "torrent",
 				title: row.match?.title ?? row.entry.title,
 				body: episodeHigh > 0 ? t("main.torrent.newTorrentEpisode", { episode: episodeHigh }) : t("main.torrent.newTorrentBody"),
+				target: { action: "openTorrents", animeId: row.match?.id },
 			});
 			if (settings.newTorrentAction === "download" && row.entry.link) {
 				try {
@@ -437,7 +438,13 @@ async function ingestFeed(database: DatabaseClient, feedUrl: string, force: bool
 				} catch (error) {
 					// one bad item must not stop the rest of the feed; it stays in the list for a manual download
 					logger.warn("torrent auto-download failed", { title: row.entry.title, error });
-					completeActivity({ source: "torrent", title: row.entry.title, body: error instanceof Error ? error.message : String(error), status: "error" });
+					completeActivity({
+						source: "torrent",
+						title: row.entry.title,
+						body: error instanceof Error ? error.message : String(error),
+						status: "error",
+						target: { action: "openTorrents", animeId: row.match?.id },
+					});
 				}
 			}
 		}

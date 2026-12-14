@@ -1,16 +1,19 @@
 import { useTranslation } from "@biyori/translations/react";
 import { ListTreeIcon } from "lucide-react";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useWatchConfirm } from "@/mainview/components/app/confirm/watch-actions";
 import { PanelBoundary } from "@/mainview/components/app/shared/panel-boundary";
-import { ActivityCenterPanel } from "@/mainview/components/app/shell/activity-center";
+import { ServiceLogo, serviceLabel } from "@/mainview/components/app/shell/account-avatar";
+import { ActivityCenterPanel, type ActivityItems } from "@/mainview/components/app/shell/activity-center";
+import { useSyncSummary } from "@/mainview/components/app/shell/toolbar";
 import { Spinner } from "@/mainview/components/ui/spinner";
-import { setActivityPanelOpen, toggleActivityPanel, useActivityPanelState } from "@/mainview/lib/activity-panel";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/mainview/components/ui/tooltip";
+import { markActivitySeen, setActivityPanelOpen, toggleActivityPanel, useActivityPanelState, useActivitySeenAt } from "@/mainview/lib/activity-panel";
 import { invalidateAnimeQueries } from "@/mainview/lib/invalidate-anime";
 import { trpc } from "@/mainview/trpc";
 
 const EMPTY_LIVE: Array<{ source: string; title: string; body?: string }> = [];
-const EMPTY_ITEMS: Array<{ id: string; source: string; title: string; body?: string; status: "ok" | "error"; createdAt: string }> = [];
+const EMPTY_ITEMS: ActivityItems = [];
 
 function ActivityFeed({
 	open,
@@ -34,12 +37,30 @@ function ActivityFeed({
 	});
 	const live = activityQuery.data?.live ?? EMPTY_LIVE;
 	const items = activityQuery.data?.items ?? EMPTY_ITEMS;
+	// the unread dots compare against the look before this opening; opening and closing both count as a look
+	const seenAt = useActivitySeenAt();
+	const [openedSeenAt, setOpenedSeenAt] = useState(seenAt);
+	const [wasOpen, setWasOpen] = useState(open);
+	if (open !== wasOpen) {
+		setWasOpen(open);
+		if (open) {
+			setOpenedSeenAt(seenAt);
+		}
+	}
+	useEffect(() => {
+		if (open) {
+			markActivitySeen();
+			return () => markActivitySeen();
+		}
+		return undefined;
+	}, [open]);
 	return (
 		<PanelBoundary>
 			<ActivityCenterPanel
 				open={open}
 				live={live}
 				items={items}
+				seenAt={openedSeenAt}
 				pending={pending}
 				showPending={showPending}
 				confirmPending={confirmPending}
@@ -52,6 +73,8 @@ function ActivityFeed({
 }
 
 export function AppStatusBar() {
+	const account = trpc.account.status.useQuery().data;
+	const { line: syncLine } = useSyncSummary();
 	const { t } = useTranslation();
 	const utils = trpc.useUtils();
 	const lastSuccessAt = useRef<number | null>(null);
@@ -115,7 +138,7 @@ export function AppStatusBar() {
 			if (!(target instanceof Element)) {
 				return;
 			}
-			if (target.closest("[data-activity-root], [data-activity-toggle]")) {
+			if (target.closest("[data-activity-root], [data-activity-toggle], [role=menu]")) {
 				return;
 			}
 			setActivityPanelOpen(false);
@@ -146,9 +169,20 @@ export function AppStatusBar() {
 				}}
 			/>
 			<div className='flex h-6 shrink-0 items-stretch border-t bg-muted/40 text-[0.6875rem] leading-none'>
-				<div className='flex w-7 shrink-0 cursor-default items-center justify-center border-r'>
-					{running ? <Spinner size='xs' color='foreground' aria-hidden /> : <ListTreeIcon className='size-3.5 text-muted-foreground' />}
-				</div>
+				<Tooltip>
+					<TooltipTrigger render={<div className='flex w-7 shrink-0 cursor-default items-center justify-center border-r' />}>
+						{running ? (
+							<Spinner size='xs' color='foreground' aria-hidden />
+						) : account?.connected ? (
+							<ServiceLogo service={account.service} className='size-3.5' />
+						) : (
+							<ListTreeIcon className='size-3.5 text-muted-foreground' />
+						)}
+					</TooltipTrigger>
+					<TooltipContent side='top' align='start'>
+						{account?.connected ? `${serviceLabel(account.service)} · ${syncLine}` : t("shell.notSignedIn")}
+					</TooltipContent>
+				</Tooltip>
 				<button
 					type='button'
 					data-activity-toggle

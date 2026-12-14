@@ -108,7 +108,6 @@ shell:
   goBackHint: Back ({{keys}})
   goForward: Forward
   goForwardHint: Forward ({{keys}})
-  about: About
   aboutBiyori: About Biyori
   account: Account
   accountSettings: Account settings
@@ -150,13 +149,11 @@ shell:
   scanAvailableEpisodes: Scan available episodes
   scanLibraryFolders: Scan library folders
   searchAnilist: Search AniList
-  services: Services
   settings: Settings
   sevenDayHistory: 7-day history
   starting: Starting
   startup: Startup
   statusInProgress: In progress
-  synchronize: Synchronize
   synchronizeList: Synchronize list
   system: System
   themes: Themes
@@ -167,6 +164,43 @@ shell:
   updateToEpisode: Update to episode {{episode}}
   yesterday: Yesterday
   view: View
+  list: List
+  switchListService: Switch list service
+  switchToService: "Switch to {{service}}?"
+  connectService: "Connect {{service}}…"
+  openProfileOn: "Open profile on {{service}}"
+  zoomIn: Zoom in
+  zoomOut: Zoom out
+  actualSize: Actual size
+  fullScreen: Full screen
+  documentation: Documentation
+  reportIssue: Report an issue
+  syncNow: Sync now
+  lastSynced: "Last synced {{when}}"
+  notSyncedYet: Not synced yet
+  syncingService: "Syncing {{service}}…"
+  syncingCount: "Syncing {{service}}… {{processed}} / {{total}}"
+  syncFailed: "Sync failed: {{message}}"
+  activeService: Active
+  savedLoginRow: "Saved login · switching restarts Biyori"
+  notConnectedRow: "Not connected · Connect…"
+  activityPlay: Play
+  activityPlayEpisode: "Play episode {{episode}}"
+  activityOpenTitle: Open title
+  activityPickTitle: "Pick title…"
+  activityRetry: Retry
+  activitySignIn: Sign in
+  activityOpenTorrents: Open torrents
+  activityLibrarySettings: Library settings
+  activityCopyDetails: Copy details
+  activityMore: More actions
+  activityNew: New
+  activityTab_all: All
+  activityTab_needs: Needs you
+  activityTab_errors: Errors
+  activityAllClear: Nothing waiting on you.
+  activityNeedsCount_one: 1 needs you
+  activityNeedsCount_other: "{{count}} need you"
 nav:
   backToApp: Back to Biyori
   completed: Completed

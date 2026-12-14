@@ -415,3 +415,73 @@
 	transform-origin: 12px 17px;
 	animation: bell-clapper 0.45s ease-out;
 }
+
+/* account avatar sync ring (toolbar.tsx): stretching arc while the count is unknown, green collapse into the status dot when done */
+@keyframes sync-ring-rotate {
+	to {
+		transform: rotate(360deg);
+	}
+}
+@keyframes sync-ring-stretch {
+	0% {
+		stroke-dasharray: 2 100;
+		stroke-dashoffset: 0;
+	}
+	50% {
+		stroke-dasharray: 60 100;
+		stroke-dashoffset: -15;
+	}
+	100% {
+		stroke-dasharray: 2 100;
+		stroke-dashoffset: -98;
+	}
+}
+@keyframes sync-ring-collapse {
+	0%,
+	35% {
+		transform: scale(1);
+		opacity: 1;
+	}
+	100% {
+		transform: scale(0);
+		opacity: 0.4;
+	}
+}
+@keyframes sync-dot-pop {
+	0%,
+	100% {
+		transform: scale(1);
+	}
+	50% {
+		transform: scale(1.6);
+	}
+}
+.sync-ring-spin {
+	transform-origin: 16px 16px;
+	animation: sync-ring-rotate 1.4s linear infinite;
+}
+.sync-ring-stretch {
+	animation: sync-ring-stretch 1.4s ease-in-out infinite;
+}
+/* the status dot sits at the avatar's bottom right: 26 px into the 32 px ring box */
+.sync-ring-collapse {
+	transform-origin: 26px 26px;
+	animation: sync-ring-collapse 0.7s ease-in forwards;
+}
+.sync-dot-pop {
+	animation: sync-dot-pop 0.4s ease-out 0.7s;
+}
+@media (prefers-reduced-motion: reduce) {
+	.sync-ring-spin,
+	.sync-ring-stretch {
+		animation: none;
+		stroke-dasharray: 33 100;
+	}
+	.sync-ring-collapse {
+		animation: none;
+		opacity: 0;
+	}
+	.sync-dot-pop {
+		animation: none;
+	}
+}

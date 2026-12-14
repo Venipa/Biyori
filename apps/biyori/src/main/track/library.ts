@@ -544,6 +544,7 @@ function announceContinueEpisodes(database: DatabaseClient, hits: ScanHit[]): vo
 			source: "episode-ready",
 			title: titles.get(hit.animeId) ?? t("main.library.newEpisode"),
 			body: t("main.library.episode", { episode: hit.episode }),
+			target: { action: "play", animeId: hit.animeId, episode: hit.episode },
 		});
 	}
 }
@@ -596,7 +597,7 @@ async function runScan(database: DatabaseClient, roots: string[], kind: "full" |
 		if (kind !== "watch") {
 			const title = t("main.library.scanFailed");
 			setAppNotice(title, { toast: false, busy: false });
-			completeActivity({ source: "library-scan", title: t("main.library.scanTitle"), body: t("main.library.failed"), status: "error" });
+			completeActivity({ source: "library-scan", title: t("main.library.scanTitle"), body: t("main.library.failed"), status: "error", target: { action: "librarySettings" } });
 		}
 		throw error;
 	}
@@ -692,6 +693,7 @@ export async function playNext(database: DatabaseClient, animeId: number, episod
 			source: "play-next",
 			title: rows[0]?.title ?? t("main.library.playNext"),
 			body: title,
+			target: { action: "openTitle", animeId, episode },
 		});
 	}
 	return { ...played, episode };
