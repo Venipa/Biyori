@@ -14,6 +14,9 @@ export type StatisticsEntry = {
 	airingStatus: string;
 	genres: string[];
 	libraryEpisodeCount: number;
+	/** set for real list rows so charts can show the poster */
+	id?: number;
+	coverUrl?: string;
 };
 
 export type StatBucket = {
@@ -21,6 +24,9 @@ export type StatBucket = {
 	count: number;
 	ratio: number;
 	total?: number;
+	/** the title behind a per-title bucket (rewatches) */
+	id?: number;
+	coverUrl?: string;
 };
 
 export type StatisticsSummary = {
@@ -124,7 +130,7 @@ export function summarizeList(entries: StatisticsEntry[]): StatisticsSummary {
 	const statusCounts = new Map<string, number>();
 	const typeCounts = new Map<string, number>();
 	const genreCounts = new Map<string, number>();
-	const rewatches: Array<{ label: string; count: number }> = [];
+	const rewatches: Array<{ label: string; count: number; id?: number; coverUrl?: string }> = [];
 	let libraryHave = 0;
 	let libraryAired = 0;
 	const coverageHave = new Map<string, number>();
@@ -157,7 +163,7 @@ export function summarizeList(entries: StatisticsEntry[]): StatisticsSummary {
 			genreCounts.set(name, (genreCounts.get(name) ?? 0) + 1);
 		}
 		if (entry.timesRewatched > 0) {
-			rewatches.push({ label: entry.title, count: entry.timesRewatched });
+			rewatches.push({ label: entry.title, count: entry.timesRewatched, id: entry.id, coverUrl: entry.coverUrl });
 		}
 		const aired = airedEpisodeCount(entry);
 		libraryHave += entry.libraryEpisodeCount;
@@ -209,6 +215,8 @@ export function summarizeList(entries: StatisticsEntry[]): StatisticsSummary {
 			label: item.label,
 			count: item.count,
 			ratio: item.count / largestRewatch,
+			id: item.id,
+			coverUrl: item.coverUrl,
 		})),
 		libraryCoverage: {
 			have: libraryHave,
@@ -226,16 +234,30 @@ export const ACTIVITY_WEEKS = 26;
 export type WatchActivity = {
 	/** oldest first; `start` is the ISO date the 7-day window begins */
 	weeks: Array<{ start: string; count: number; ratio: number }>;
+	/** one entry per local calendar day, oldest first, ending today; covers the same span as `weeks` */
+	days: Array<{ date: string; count: number; titles: DayTitle[] }>;
 	lastSevenDays: { episodes: number; minutes: number };
 };
 
+/** What was watched on one day; id is null when the title can't be opened (another service's DB). */
+export type DayTitle = { id: number | null; title: string; coverUrl: string; episodes: number };
+
+/** Local calendar day as YYYY-MM-DD (the heatmap is read in the viewer's time zone). */
+function localDay(time: number): string {
+	const date = new Date(time);
+	return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+}
+
 /** Rolling 7-day windows ending now, so the last column is always "this week". */
 export function summarizeActivity(
-	rows: ReadonlyArray<{ lastModified: string; episode: number; durationMinutes: number }>,
+	rows: ReadonlyArray<{ lastModified: string; episode: number; durationMinutes: number; animeId?: number | null; title?: string; coverUrl?: string }>,
 	now = Date.now(),
 	weeks = ACTIVITY_WEEKS,
 ): WatchActivity {
 	const counts = Array.from({ length: weeks }, () => 0);
+	const dayKeys = Array.from({ length: weeks * 7 }, (_, index) => localDay(now - (weeks * 7 - 1 - index) * DAY_MS));
+	const byDay = new Map(dayKeys.map((key) => [key, 0]));
+	const titlesByDay = new Map<string, Map<string, DayTitle>>();
 	let recentMinutes = 0;
 	for (const row of rows) {
 		const time = parseHistoryStamp(row.lastModified);
@@ -247,6 +269,19 @@ export function summarizeActivity(
 			continue;
 		}
 		counts[weeks - 1 - weeksAgo] += 1;
+		const day = localDay(time);
+		const dayCount = byDay.get(day);
+		if (dayCount !== undefined) {
+			byDay.set(day, dayCount + 1);
+			if (row.title) {
+				const titles = titlesByDay.get(day) ?? new Map<string, DayTitle>();
+				const key = row.animeId == null ? `t:${row.title}` : `i:${row.animeId}`;
+				const entry = titles.get(key) ?? { id: row.animeId ?? null, title: row.title, coverUrl: row.coverUrl ?? "", episodes: 0 };
+				entry.episodes += 1;
+				titles.set(key, entry);
+				titlesByDay.set(day, titles);
+			}
+		}
 		if (weeksAgo === 0) {
 			recentMinutes += row.durationMinutes;
 		}
@@ -257,6 +292,11 @@ export function summarizeActivity(
 			start: new Date(now - (weeks - index) * WEEK_MS).toISOString().slice(0, 10),
 			count,
 			ratio: count / largest,
+		})),
+		days: dayKeys.map((date) => ({
+			date,
+			count: byDay.get(date) ?? 0,
+			titles: [...(titlesByDay.get(date)?.values() ?? [])].toSorted((left, right) => right.episodes - left.episodes || left.title.localeCompare(right.title)),
 		})),
 		lastSevenDays: { episodes: counts[weeks - 1] ?? 0, minutes: recentMinutes },
 	};
@@ -269,4 +309,29 @@ export function topRatedTitles(rows: ReadonlyArray<Omit<TopRatedTitle, "score"> 
 		.filter((row): row is TopRatedTitle => row.score != null && row.score > 0)
 		.toSorted((left, right) => right.score - left.score || left.title.localeCompare(right.title))
 		.slice(0, limit);
+}
+
+/**
+ * One row per anime across services: services share no id, so rows sharing any folded title are the same anime.
+ * The first row of a group stays unless a later one is `better`.
+ */
+export function mergeByTitle<T>(rows: readonly T[], keys: (row: T) => string[], better: (candidate: T, current: T) => boolean): T[] {
+	const groupOf = new Map<string, number>();
+	const kept: T[] = [];
+	for (const row of rows) {
+		const rowKeys = keys(row).filter(Boolean);
+		const hit = rowKeys.map((key) => groupOf.get(key)).find((index) => index !== undefined);
+		if (hit === undefined) {
+			kept.push(row);
+		} else if (better(row, kept[hit] as T)) {
+			kept[hit] = row;
+		}
+		const index = hit ?? kept.length - 1;
+		for (const key of rowKeys) {
+			if (!groupOf.has(key)) {
+				groupOf.set(key, index);
+			}
+		}
+	}
+	return kept;
 }

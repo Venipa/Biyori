@@ -3,6 +3,7 @@ import { logger } from "@biyori/logger";
 import { t } from "@biyori/translations/i18n";
 import { and, asc, count, eq } from "drizzle-orm";
 import { z } from "zod";
+import { formatHistoryStamp } from "../../lib/history-stamp";
 import { parseHistoryChanges } from "../../lib/schemas/history-changes";
 import { type ListStatus, listStatusSchema } from "../../shared/list";
 import { clearActivity, completeActivity, upsertActivity } from "../activity";
@@ -47,7 +48,7 @@ function notifyHistoryFlush(): void {
 }
 
 function nowStamp(): string {
-	return new Date().toISOString().replace("T", " ").slice(0, 16);
+	return formatHistoryStamp(Date.now());
 }
 
 function parsePayload(raw: string): QueuePayload {

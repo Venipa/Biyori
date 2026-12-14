@@ -5,7 +5,7 @@ import { and, count, desc, eq, gt, gte, inArray, lt, or, sql } from "drizzle-orm
 import { z } from "zod";
 import { parseStoredTitles, type StoredAnimeTitles, titlesFromFallback } from "../../lib/anime-titles";
 import { folderPathExists, normalizeFolderPath } from "../../lib/folder-path";
-import { parseHistoryStamp } from "../../lib/history-stamp";
+import { formatHistoryStamp, parseHistoryStamp } from "../../lib/history-stamp";
 import { HISTORY_CHANGE_TYPES, type HistoryChangeType } from "../../lib/history-timeline";
 import { parseJsonArray } from "../../lib/parse-json-array";
 import { settingsFormPatchSchema } from "../../lib/schemas/app-settings";
@@ -487,7 +487,7 @@ export const appRouter = trpc.router({
 				.where(and(eq(history.kind, "history"), eq(history.advanced, 1), gt(history.animeId, 0), ownHistory()))
 				.groupBy(history.animeId)
 				.orderBy(desc(playedAt));
-			const weekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString().replace("T", " ").slice(0, 16);
+			const weekAgo = formatHistoryStamp(Date.now() - 7 * 24 * 60 * 60 * 1000);
 			const [week] = await ctx.db
 				.select({ value: count() })
 				.from(history)
@@ -632,11 +632,12 @@ export const appRouter = trpc.router({
 		summary: trpc.procedure.input(z.object({ scope: z.enum(["all", "anilist", "myanimelist", "kitsu"]).optional() }).optional()).query(async ({ ctx, input }) => {
 			const active = activeService();
 			const scope = input?.scope ?? active;
-			const services: AccountService[] = scope === "all" ? ["anilist", "myanimelist", "kitsu"] : [scope];
+			// active first: merges keep its rows, whose ids the info page can open
+			const services: AccountService[] = scope === "all" ? [active, ...(["anilist", "myanimelist", "kitsu"] as const).filter((service) => service !== active)] : [scope];
 			const sources = services.flatMap((service) => {
 				const db = service === active ? ctx.db : openServiceDatabaseReadonly(service);
 				// other service DBs may predate the account column, so only the open one is filtered
-				return db ? [{ db, path: serviceDatabasePath(service), account: service === active ? historyAccount() : undefined }] : [];
+				return db ? [{ db, path: serviceDatabasePath(service), account: service === active ? historyAccount() : undefined, active: service === active }] : [];
 			});
 			return loadStatistics(sources);
 		}),

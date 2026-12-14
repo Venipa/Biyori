@@ -1076,57 +1076,56 @@ library:
 statistics:
   allAccounts: All accounts
   account: Account
-  yourList: Your list
-  app: App
-  tileAnime: Anime
   tileEpisodes: Episodes
-  tileWatched: Time watched
-  tileMeanScore: Mean score
-  remaining: "{{value}} remaining"
-  deviation: "± {{value}} deviation"
   shortDuration: "{{days}}d {{hours}}h"
-  total: Total
   ofAired: "{{have}} of {{aired}} aired episodes on disk"
-  tileThisWeek: Last 7 days
-  episodes_one: "{{count}} episode"
-  episodes_other: "{{count}} episodes"
-  completion: "{{completed}}% completed · {{dropped}}% dropped"
-  watchActivity: Watch activity
-  activityWeek: "Week of {{date}}: {{count}}"
-  weeksAgo: "{{count}} weeks ago"
-  now: Now
   topRated: Top rated
   showAll: "Show all ({{count}})"
   showLess: Show less
-  animeCount: "Anime:"
-  episodeCount: "Episodes:"
-  timeSpent: "Watched:"
-  timeRemaining: "Remaining:"
-  meanScore: "Mean:"
-  scoreDeviation: "Deviation:"
-  scoreDistribution: Score distribution
   scoreBucket: "Score {{score}}: {{count}}"
-  localDatabase: Local database
-  imageFiles: "Images:"
-  torrentFiles: "Torrents:"
-  fileSize: "{{count}} ({{size}})"
-  biyori: Biyori
   connections: "Connections:"
   connectionsFailed: "{{count}} ({{failed}} failed)"
-  uptime: "Uptime:"
   duration: "{{days}} days {{hours}} hours {{minutes}} minutes"
   uptimeValue: "{{days}} days {{hours}} hours {{minutes}} minutes {{seconds}} seconds"
-  listStatus: List status
   format: Format
   topGenres: Top genres
   libraryCoverage: Library coverage
-  episodeFiles: "Episodes:"
-  airedEpisodes: "Aired:"
-  coverage: "Coverage:"
   rewatches: Rewatches
   barValue: "{{label}}: {{value}}"
   pieSlice: "{{label}} {{count}}"
   noListStatuses: No list statuses
+  kicker: "Your list, all time"
+  days_one: "{{count}} day"
+  days_other: "{{count}} days"
+  hours_one: "{{count}} hour"
+  hours_other: "{{count}} hours"
+  hero: "{{value}} of anime"
+  lede: "across **{{titles}} titles** and **{{episodes}} episodes**."
+  ledeRemaining: "Your list still holds **{{value}}**."
+  howYouScore: How you score
+  scoreSub: "Mean {{mean}} · ± {{deviation}} · {{count}} scored"
+  meanMark: "mean {{value}}"
+  whatYouWatch: What you watch
+  openHint: "Click a title to open it"
+  whenYouWatch: When you watch
+  whenSub: "Last {{weeks}} weeks · {{count}} episodes in the last 7 days"
+  showChart: Show chart
+  showTable: Show table
+  day: Day
+  dayValue: "{{date}}: {{count}} episodes"
+  episodesCount_one: "{{count}} episode"
+  episodesCount_other: "{{count}} episodes"
+  episodesShort: "{{count}} ep"
+  heatmapLabel: "{{count}} episodes watched in this period"
+  less: Less
+  more: More
+  onThisPc: Biyori on this PC
+  footerFiles: episode files
+  footerImages: cached images
+  footerTorrents: torrents
+  footerTitles: local titles
+  footerDatabase: "Database {{size}}"
+  footerUptime: "Up {{value}}"
 seasons:
   winter: Winter
   spring: Spring
