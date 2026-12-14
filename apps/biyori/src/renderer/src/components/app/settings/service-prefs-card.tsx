@@ -3,6 +3,17 @@ import { RotateCcwIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { type PrefDiff, prefDiffs, prefsPatch } from "@/lib/service-prefs";
 import { type AccountService, serviceLabel } from "@/mainview/components/app/shell/account-avatar";
+import {
+	AlertDialog,
+	AlertDialogAction,
+	AlertDialogCancel,
+	AlertDialogContent,
+	AlertDialogDescription,
+	AlertDialogFooter,
+	AlertDialogHeader,
+	AlertDialogTitle,
+	AlertDialogTrigger,
+} from "@/mainview/components/ui/alert-dialog";
 import { Badge } from "@/mainview/components/ui/badge";
 import { Button } from "@/mainview/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/mainview/components/ui/card";
@@ -20,6 +31,50 @@ export function usePrefValueLabel() {
 		}
 		return value === "English" ? t("settings.application.english") : value === "Native" ? t("settings.application.native") : t("settings.application.romaji");
 	};
+}
+
+/** AniList: History starts at last week unless the user asks for everything; the full import can start any time. */
+function HistoryImportRow({ label, row }: { label: string; row: (key: string, name: string, value: string, hint: string, action?: ReactNode) => ReactNode }) {
+	const { t } = useTranslation();
+	const utils = trpc.useUtils();
+	const status = trpc.history.importStatus.useQuery().data;
+	const importFull = trpc.history.importFull.useMutation({
+		onSuccess: () => {
+			void utils.history.invalidate();
+		},
+	});
+	const busy = status?.phase === "running" || status?.phase === "waiting";
+	// confirmed first: AniList's protection mode can stretch the import to a long time
+	const action = status?.fullHistory ? null : (
+		<AlertDialog>
+			<AlertDialogTrigger render={<Button type='button' variant='outline' size='sm' loading={importFull.isPending} disabled={busy} />}>
+				{t("settings.services.historyImportFull")}
+			</AlertDialogTrigger>
+			<AlertDialogContent>
+				<AlertDialogHeader>
+					<AlertDialogTitle>{t("settings.services.historyImportConfirmTitle", { service: label })}</AlertDialogTitle>
+					<AlertDialogDescription render={<div />} className='flex flex-col gap-2'>
+						<p>{t("settings.services.historyImportConfirmRead", { service: label })}</p>
+						<p>{t("settings.services.historyImportConfirmSlow", { service: label })}</p>
+						<p>{t("settings.services.historyImportConfirmBackground")}</p>
+					</AlertDialogDescription>
+				</AlertDialogHeader>
+				<AlertDialogFooter>
+					<AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
+					<AlertDialogAction variant='destructive' onClick={() => importFull.mutate()}>
+						{t("settings.services.historyImportConfirm")}
+					</AlertDialogAction>
+				</AlertDialogFooter>
+			</AlertDialogContent>
+		</AlertDialog>
+	);
+	return row(
+		"history",
+		t("settings.services.historyRow"),
+		status?.fullHistory ? t("settings.services.historyFull") : t("settings.services.historyRecent"),
+		t("settings.services.historyRowHint"),
+		action,
+	);
 }
 
 /** Service settings next to Biyori's, with a per-row take-over and a reset-all. Score format is read-only: Biyori always scores the service's way. */
@@ -103,6 +158,7 @@ export function ServicePrefsCard({ service, scoreLabel }: { service: AccountServ
 				{shares && settings ? prefRow("titleLanguage", t("settings.application.titleLanguage"), prefs?.titleLanguage, settings.titleLanguage) : null}
 				{shares && settings ? prefRow("showAdult", t("settings.services.prefsAdult"), prefs?.showAdult, settings.showAdult) : null}
 				{row("scoreFormat", t("settings.services.scoreFormat"), scoreService, t("settings.services.prefsScoreFollows", { service: label }))}
+				{service === "anilist" ? <HistoryImportRow label={label} row={row} /> : null}
 			</CardContent>
 		</Card>
 	);

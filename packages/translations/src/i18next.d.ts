@@ -397,6 +397,14 @@ declare module "i18next" {
 						failedWithStats: string;
 						requestFailed: string;
 					};
+					historyImport: {
+						title: string;
+						running: string;
+						waiting: string;
+						done_one: string;
+						done_other: string;
+						failed: string;
+					};
 					http: {
 						portFailed: string;
 					};
@@ -543,6 +551,22 @@ declare module "i18next" {
 						prefsDialogNow: string;
 						prefsApplySelected: string;
 						prefsKeep: string;
+						prefsContinue: string;
+						prefsHistoryTitle: string;
+						prefsHistoryDescription: string;
+						prefsHistoryFull: string;
+						prefsHistoryHintStart: string;
+						prefsHistoryHintSlow: string;
+						historyRowHint: string;
+						historyRow: string;
+						historyFull: string;
+						historyRecent: string;
+						historyImportFull: string;
+						historyImportConfirmTitle: string;
+						historyImportConfirmRead: string;
+						historyImportConfirmSlow: string;
+						historyImportConfirmBackground: string;
+						historyImportConfirm: string;
 						activeService: string;
 						otherTitle: string;
 						otherDescription: string;
@@ -1030,6 +1054,14 @@ declare module "i18next" {
 				};
 				history: {
 					episode: string;
+					importTitle: string;
+					importBodySlow: string;
+					importBodyBackground: string;
+					importProgress_one: string;
+					importProgress_other: string;
+					importWaiting: string;
+					activityDisabledTitle: string;
+					activityDisabledBody: string;
 					today: string;
 					yesterday: string;
 					episodeShort: string;

@@ -374,6 +374,13 @@ main:
     finished_other: "{{count}} titles, took {{seconds}} seconds ({{size}})"
     failedWithStats: "{{message}}, took {{seconds}} seconds ({{size}})"
     requestFailed: Request failed
+  historyImport:
+    title: AniList history
+    running: "Importing past episodes ({{count}} so far)"
+    waiting: Waiting for AniList's rate limit
+    done_one: "Imported {{count}} past episode"
+    done_other: "Imported {{count}} past episodes"
+    failed: "History import failed: {{message}}"
   http:
     portFailed: "Now-playing server could not start on port {{port}}: {{reason}}"
   torrent:
@@ -497,6 +504,22 @@ settings:
     prefsDialogNow: (now {{value}})
     prefsApplySelected: Apply selected
     prefsKeep: Keep Biyori's
+    prefsContinue: Continue
+    prefsHistoryTitle: "Your {{service}} watch history"
+    prefsHistoryDescription: "Biyori copies the episodes you watched on {{service}} into History."
+    prefsHistoryFull: "Import my full {{service}} watch history"
+    prefsHistoryHintStart: Otherwise History starts with last week.
+    prefsHistoryHintSlow: "The full import can take a while: {{service}} limits requests."
+    historyRowHint: History starts with last week. You can import the rest any time.
+    historyRow: Watch history
+    historyFull: Full history
+    historyRecent: From last week
+    historyImportFull: Import full history
+    historyImportConfirmTitle: "Import your full {{service}} history?"
+    historyImportConfirmRead: "Biyori reads every episode you ever logged on {{service}} and adds it to History."
+    historyImportConfirmSlow: "When {{service}} is in protection mode it answers only a few requests per minute, so this can take a long time."
+    historyImportConfirmBackground: It runs in the background and continues after a restart.
+    historyImportConfirm: Start import
     activeService: "{{service}} · active list service"
     otherTitle: Other services
     otherDescription: Switching restarts Biyori. A saved login switches without signing in again.
@@ -958,6 +981,14 @@ list:
   typeOna: ONA
 history:
   episode: "Episode: {{episode}}"
+  importTitle: Importing your AniList history
+  importBodySlow: AniList only answers a few requests per minute, so the first import can take several minutes.
+  importBodyBackground: It runs in the background, waits when the limit is reached and continues after a restart.
+  importProgress_one: "{{count}} past episode so far"
+  importProgress_other: "{{count}} past episodes so far"
+  importWaiting: Waiting for AniList's rate limit…
+  activityDisabledTitle: Some AniList activity is turned off
+  activityDisabledBody: Your AniList settings don't record activity for some list statuses, so those episodes can't be imported.
   today: Today
   yesterday: Yesterday
   episodeShort: "Ep {{episode}}"

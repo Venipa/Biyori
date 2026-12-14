@@ -2,13 +2,14 @@ import { t, useTranslation } from "@biyori/translations/react";
 import { getRouteApi, useNavigate } from "@tanstack/react-router";
 import { type ColumnDef, flexRender, getCoreRowModel, getSortedRowModel, type SortingState } from "@tanstack/react-table";
 import { HistoryIcon } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { exampleHistoryRows } from "@/lib/history-examples";
 import { groupHistory, HISTORY_CHANGE_TYPES, type HistoryChangeType, type HistoryGroupRow, parseHistoryTypes } from "@/lib/history-timeline";
 import { AnimeCover } from "@/mainview/components/app/anime/cover";
 import { listStatusLabel } from "@/mainview/components/app/anime/list-action";
 import { DataTable, resizableTableOptions } from "@/mainview/components/app/shared/data-table";
 import { serviceLabel, useActiveService } from "@/mainview/components/app/shell/account-avatar";
+import { Alert, AlertDescription, AlertTitle } from "@/mainview/components/ui/alert";
 import {
 	AlertDialog,
 	AlertDialogAction,
@@ -33,6 +34,49 @@ import { usePersistedColumnSizing } from "@/mainview/lib/table-column-sizing";
 import { trpc } from "@/mainview/trpc";
 
 const route = getRouteApi("/app/history");
+
+/** AniList history import: a hint while it runs (rate limit), and when AniList records no activity for some statuses. */
+function HistoryImportBanner() {
+	const { t } = useTranslation();
+	const utils = trpc.useUtils();
+	const status = trpc.history.importStatus.useQuery(undefined, {
+		refetchInterval: (query) => (query.state.data?.phase === "running" || query.state.data?.phase === "waiting" ? 2_000 : 30_000),
+	}).data;
+	const busy = status?.phase === "running" || status?.phase === "waiting";
+	const wasBusy = useRef(false);
+	useEffect(() => {
+		// new rows land in bulk; show them once the run is over
+		if (wasBusy.current && !busy) {
+			void utils.history.invalidate();
+		}
+		wasBusy.current = busy;
+	}, [busy, utils]);
+	if (!status || (!busy && !status.activityDisabled)) {
+		return null;
+	}
+	return (
+		<div className='flex shrink-0 flex-col gap-2 border-b bg-card px-3 py-2'>
+			{busy ? (
+				<Alert>
+					<Spinner size='sm' />
+					<AlertTitle>{t("history.importTitle")}</AlertTitle>
+					<AlertDescription>
+						<p>{t("history.importBodySlow")}</p>
+						<p>{t("history.importBodyBackground")}</p>
+						<p className='tabular-nums'>{status.phase === "waiting" ? t("history.importWaiting") : t("history.importProgress", { count: status.imported })}</p>
+					</AlertDescription>
+				</Alert>
+			) : null}
+			{status.activityDisabled ? (
+				<Alert>
+					<HistoryIcon />
+					<AlertTitle>{t("history.activityDisabledTitle")}</AlertTitle>
+					<AlertDescription>{t("history.activityDisabledBody")}</AlertDescription>
+				</Alert>
+			) : null}
+		</div>
+	);
+}
 
 type HistoryKind = "history" | "queued";
 type HistoryTableRow = HistoryGroupRow & { group: string };
@@ -204,12 +248,7 @@ export function HistoryView() {
 	const [menuRow, setMenuRow] = useState<HistoryGroupRow | null>(null);
 	const [clearKind, setClearKind] = useState<HistoryKind | null>(null);
 
-	function refresh(): void {
-		void utils.history.page.invalidate();
-		void utils.history.recentPlays.invalidate();
-		void utils.history.latest.invalidate();
-		void utils.history.queuedCount.invalidate();
-	}
+	const refresh = () => void utils.history.invalidate();
 
 	const remove = trpc.history.remove.useMutation({ onSuccess: refresh });
 	const clear = trpc.history.clear.useMutation({ onSuccess: refresh });
@@ -255,6 +294,7 @@ export function HistoryView() {
 
 	return (
 		<div className='relative flex h-full min-h-0 flex-col'>
+			<HistoryImportBanner />
 			<div role='group' aria-label={t("history.filterLabel")} inert={showExamples} className='flex shrink-0 flex-wrap items-center gap-1 border-b bg-card px-3 py-1.5'>
 				{HISTORY_CHANGE_TYPES.map((type) => (
 					<Toggle

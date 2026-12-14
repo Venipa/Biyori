@@ -27,26 +27,38 @@ export function ServicePrefsDialog() {
 			utils.settings.get.setData(undefined, next);
 		},
 	});
+	const importFull = trpc.history.importFull.useMutation({
+		onSuccess: () => {
+			void utils.history.invalidate();
+		},
+	});
+	const [fullHistory, setFullHistory] = useState(false);
 	const diffs = data && settings ? prefDiffs(data.prefs, settings) : [];
 	const pending = Boolean(data?.prefs && !data.offered && settings);
+	// AniList always asks: its past watch activity can fill History
+	const asksHistory = data?.service === "anilist";
 	const marked = useRef(false);
-	// nothing differs: nothing to ask, so the account counts as asked
+	// nothing differs and nothing else to ask: the account counts as asked
 	useEffect(() => {
-		if (pending && diffs.length === 0 && !marked.current) {
+		if (pending && diffs.length === 0 && !asksHistory && !marked.current) {
 			marked.current = true;
 			markOffered.mutate();
 		}
-	}, [pending, diffs.length, markOffered]);
+	}, [pending, diffs.length, asksHistory, markOffered]);
 
-	if (!data || !pending || diffs.length === 0) {
+	if (!data || !pending || (diffs.length === 0 && !asksHistory)) {
 		return null;
 	}
 	const label = serviceLabel(data.service);
 
-	async function finish(apply: boolean): Promise<void> {
+	/** closed: settings and history stay as they are; a button: the history choice counts either way */
+	async function finish(apply: boolean, closed = false): Promise<void> {
 		const chosen = diffs.filter((diff) => picked.includes(diff.key));
 		if (apply && chosen.length > 0) {
 			await setSettings.mutateAsync(prefsPatch(chosen));
+		}
+		if (fullHistory && !closed) {
+			importFull.mutate();
 		}
 		markOffered.mutate();
 	}
@@ -56,13 +68,15 @@ export function ServicePrefsDialog() {
 			open
 			onOpenChange={(open) => {
 				if (!open) {
-					void finish(false);
+					void finish(false, true);
 				}
 			}}>
 			<DialogContent className='sm:max-w-md'>
 				<DialogHeader>
-					<DialogTitle>{t("settings.services.prefsDialogTitle", { service: label })}</DialogTitle>
-					<DialogDescription>{t("settings.services.prefsDialogDescription", { service: label })}</DialogDescription>
+					<DialogTitle>{diffs.length > 0 ? t("settings.services.prefsDialogTitle", { service: label }) : t("settings.services.prefsHistoryTitle", { service: label })}</DialogTitle>
+					<DialogDescription>
+						{diffs.length > 0 ? t("settings.services.prefsDialogDescription", { service: label }) : t("settings.services.prefsHistoryDescription", { service: label })}
+					</DialogDescription>
 				</DialogHeader>
 				<div className='flex flex-col gap-3 text-sm'>
 					{diffs.map((diff) => (
@@ -78,14 +92,32 @@ export function ServicePrefsDialog() {
 							</span>
 						</label>
 					))}
+					{asksHistory ? (
+						<label htmlFor={`${id}-history`} className='flex items-start gap-2 border-t pt-3'>
+							<Checkbox id={`${id}-history`} className='mt-0.5' checked={fullHistory} onCheckedChange={(checked) => setFullHistory(checked === true)} />
+							<span className='flex flex-col gap-0.5'>
+								<span>{t("settings.services.prefsHistoryFull", { service: label })}</span>
+								<span className='text-xs text-muted-foreground'>{t("settings.services.prefsHistoryHintStart")}</span>
+								<span className='text-xs text-muted-foreground'>{t("settings.services.prefsHistoryHintSlow", { service: label })}</span>
+							</span>
+						</label>
+					) : null}
 				</div>
 				<DialogFooter>
-					<Button type='button' variant='outline' disabled={setSettings.isPending} onClick={() => void finish(false)}>
-						{t("settings.services.prefsKeep")}
-					</Button>
-					<Button type='button' disabled={picked.length === 0} loading={setSettings.isPending} onClick={() => void finish(true)}>
-						{t("settings.services.prefsApplySelected")}
-					</Button>
+					{diffs.length > 0 ? (
+						<>
+							<Button type='button' variant='outline' disabled={setSettings.isPending} onClick={() => void finish(false)}>
+								{t("settings.services.prefsKeep")}
+							</Button>
+							<Button type='button' disabled={picked.length === 0} loading={setSettings.isPending} onClick={() => void finish(true)}>
+								{t("settings.services.prefsApplySelected")}
+							</Button>
+						</>
+					) : (
+						<Button type='button' onClick={() => void finish(false)}>
+							{t("settings.services.prefsContinue")}
+						</Button>
+					)}
 				</DialogFooter>
 			</DialogContent>
 		</Dialog>

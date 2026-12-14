@@ -15,6 +15,8 @@ import { parseHistoryChanges } from "../../lib/schemas/history-changes";
 import { parseRelatedMedia, type RelatedMedia } from "../../lib/schemas/related-media";
 import { listStatusSchema } from "../../shared/list";
 import { completeActivity, dismissActivity, getActivitySnapshot, subscribeActivity } from "../activity";
+import { clearImportCursor } from "../anilist/activity-import";
+import { getHistoryImportStatus, importFullHistory } from "../anilist/activity-sync";
 import { displayTitleFromRow } from "../anilist/map";
 import { clearCacheKinds, loadCacheSummary } from "../cache";
 import type { SelectDatabase } from "../db";
@@ -616,7 +618,16 @@ export const appRouter = trpc.router({
 			});
 			return { ok: true as const };
 		}),
+		importStatus: trpc.procedure.query(({ ctx }) => getHistoryImportStatus(ctx.db)),
+		importFull: trpc.procedure.mutation(({ ctx }) => {
+			importFullHistory(ctx.db);
+			return { ok: true as const };
+		}),
 		clear: trpc.procedure.input(z.object({ kind: z.enum(["history", "queued"]) })).mutation(({ ctx, input }) => {
+			if (input.kind === "history") {
+				// imported rows go with the rest; the next sync imports them again instead of skipping them for good
+				clearImportCursor(ctx.db, historyAccount());
+			}
 			ctx.db.transaction((tx) => {
 				if (input.kind === "queued") {
 					tx.delete(syncQueue).run();

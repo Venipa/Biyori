@@ -31,7 +31,14 @@ function rejectsToken(message: string, status: number): boolean {
 	return status === 401 || status === 403 || message === "Invalid token";
 }
 
-export async function anilistGraphql<T>(options: { query: string; variables?: Record<string, unknown>; token?: string; signal?: AbortSignal }): Promise<T> {
+export async function anilistGraphql<T>(options: {
+	query: string;
+	variables?: Record<string, unknown>;
+	token?: string;
+	signal?: AbortSignal;
+	/** requests left in the window and when it resets (unix seconds), for callers that pace themselves */
+	onRateLimit?: (remaining: number, resetAt: number | null) => void;
+}): Promise<T> {
 	const headers: Record<string, string> = {
 		Accept: "application/json",
 		"Content-Type": "application/json",
@@ -58,6 +65,12 @@ export async function anilistGraphql<T>(options: { query: string; variables?: Re
 			body: requestBody,
 			signal,
 		});
+
+		const remaining = Number(response.headers.get("X-RateLimit-Remaining"));
+		if (options.onRateLimit && Number.isFinite(remaining) && response.headers.has("X-RateLimit-Remaining")) {
+			const reset = Number(response.headers.get("X-RateLimit-Reset"));
+			options.onRateLimit(remaining, Number.isFinite(reset) && reset > 0 ? reset : null);
+		}
 
 		if (response.status === 429 && !retriedRateLimit) {
 			retriedRateLimit = true;

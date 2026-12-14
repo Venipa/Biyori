@@ -4,6 +4,7 @@ import { eq } from "drizzle-orm";
 import { ANIME_STALE_MS, isAnimeStale } from "../lib/anime-stale";
 import { listDeltaSince } from "../lib/list-sync-delta";
 import { clearActivity, completeActivity, upsertActivity } from "./activity";
+import { abortHistoryImport, startHistoryImport } from "./anilist/activity-sync";
 import type { DatabaseClient } from "./db";
 import { appSetting } from "./db/schema";
 import { formatElapsedSeconds } from "./format-duration";
@@ -169,6 +170,7 @@ export function initAniListSync(database: DatabaseClient): void {
 
 export function abortAniListSync(): void {
 	rerunAfter = false;
+	abortHistoryImport();
 	abortController?.abort();
 	abortController = null;
 	emit({
@@ -207,6 +209,8 @@ export async function startAniListSyncIfAuthed(): Promise<void> {
 			total: stamp.count,
 			listRevision: snapshot.listRevision,
 		});
+		// the list is fresh, but History may still be behind AniList
+		startHistoryImport(db);
 		return;
 	}
 	requestAniListSync();
@@ -357,6 +361,8 @@ async function runSync(): Promise<void> {
 			body: done,
 			status: "ok",
 		});
+		// past watches from AniList activity; runs on its own and yields to list updates
+		startHistoryImport(db);
 	} catch (error) {
 		if (signal.aborted) {
 			return;
