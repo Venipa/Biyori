@@ -3,10 +3,12 @@ import { useNavigate } from "@tanstack/react-router";
 import { ChevronLeftIcon, FolderIcon, FolderPlusIcon, Trash2Icon } from "lucide-react";
 import { useId, useRef, useState } from "react";
 import AnilistIcon from "@/assets/anilist.svg?react";
+import KitsuIcon from "@/assets/kitsu.svg?react";
 import MyAnimeListIcon from "@/assets/mal.svg?react";
 import { folderDisplayName } from "@/lib/folder-path";
 import { titleLanguageSchema } from "@/lib/schemas/app-settings";
 import { AnilistTokenForm } from "@/mainview/components/app/onboarding/anilist-token-form";
+import { KitsuSignInDialog } from "@/mainview/components/app/settings/kitsu-sign-in-dialog";
 import { SettingsToggleGroup } from "@/mainview/components/app/settings/settings-toggle-group";
 import { serviceLabel } from "@/mainview/components/app/shell/account-avatar";
 import Logo from "@/mainview/components/app/shell/logo";
@@ -202,6 +204,7 @@ function OnboardingConnectStep() {
 	const { t } = useTranslation();
 	const utils = trpc.useUtils();
 	const [waitingForMal, setWaitingForMal] = useState(false);
+	const [kitsuOpen, setKitsuOpen] = useState(false);
 	// MAL login finishes in the browser via deep link; poll until it lands
 	const statusQuery = trpc.account.status.useQuery(undefined, { refetchInterval: waitingForMal ? 2000 : false });
 	const authorize = trpc.anilist.authorize.useMutation();
@@ -242,7 +245,13 @@ function OnboardingConnectStep() {
 						onClick={() => {
 							void disconnect.mutateAsync();
 						}}>
-						{service === "myanimelist" ? <MyAnimeListIcon data-icon='inline-start' /> : <AnilistIcon data-icon='inline-start' />}
+						{service === "myanimelist" ? (
+							<MyAnimeListIcon data-icon='inline-start' />
+						) : service === "kitsu" ? (
+							<KitsuIcon data-icon='inline-start' />
+						) : (
+							<AnilistIcon data-icon='inline-start' />
+						)}
 						{t("onboarding.disconnect")} {serviceLabel(service)}
 					</Button>
 				) : (
@@ -275,18 +284,22 @@ function OnboardingConnectStep() {
 						</Button>
 					</>
 				)}
-				<Button type='button' variant='outline' size='lg' className='w-full justify-start' disabled>
-					{t("anime.kitsu")}
-					<Badge variant='secondary' size='sm' className='ml-auto'>
-						{t("onboarding.soon")}
-					</Badge>
-				</Button>
+				{connected ? null : (
+					<Button type='button' variant='outline' size='lg' className='w-full justify-start' onClick={() => setKitsuOpen(true)}>
+						<KitsuIcon data-icon='inline-start' />
+						{t("onboarding.continueService", { service: serviceLabel("kitsu") })}
+						<Badge variant='outline' size='sm' className='ml-auto'>
+							{t("onboarding.beta")}
+						</Badge>
+					</Button>
+				)}
 			</div>
 			{waitingForMal && !connected ? (
 				<p className='max-w-xs text-center text-sm text-muted-foreground'>{t("settings.services.waitingForLogin", { service: serviceLabel("myanimelist") })}</p>
 			) : null}
 			{errorMessage ? <p className='max-w-xs text-center text-sm text-destructive'>{errorMessage}</p> : null}
 			{connected ? null : <OnboardingPasteToken />}
+			<KitsuSignInDialog open={kitsuOpen} onOpenChange={setKitsuOpen} title={t("settings.services.kitsuSignInTitle")} confirmLabel={t("settings.services.kitsuSignIn")} />
 		</div>
 	);
 }

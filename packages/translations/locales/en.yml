@@ -1276,7 +1276,6 @@ onboarding:
   signIn: Sign in to sync your anime list
   continueAnilist: Continue with AniList
   continueService: Continue with {{service}}
-  soon: Soon
   beta: Beta
   pasteToken: Paste a token instead
   accessToken: Access token

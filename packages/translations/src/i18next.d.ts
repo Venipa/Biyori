@@ -1358,7 +1358,6 @@ declare module "i18next" {
 					signIn: string;
 					continueAnilist: string;
 					continueService: string;
-					soon: string;
 					beta: string;
 					pasteToken: string;
 					accessToken: string;
