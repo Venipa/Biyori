@@ -42,6 +42,8 @@ const MIN_LOOKBACK_S = 15 * 60;
 const RECENT_S = 7 * DAY_S;
 // a corrupt range like "1 - 99999" must not write a row per number
 const MAX_RANGE = 2000;
+// AniList refuses page * perPage > 5000 (perPage 50): deeper walks restart at page 1 below the oldest item seen
+export const MAX_PAGE = 100;
 
 export function importCursorKey(account: string): string {
 	return `anilistActivityImport.${account}`;
@@ -157,8 +159,15 @@ export async function importAniListActivity(deps: ImportDeps): Promise<{ importe
 	const runStartedAt = Math.floor(Date.now() / 1000);
 	// without a choice the import starts at last week; the full history is opt-in (requestFullHistory)
 	let cursor = readImportCursor(db, account) ?? { newestCreatedAt: runStartedAt - RECENT_S, resumeBefore: null, fullDone: true, scope: "recent" as const };
-	const walk = async (filter: { createdAtGreater?: number; createdAtLesser?: number }, onPage: (page: ActivityPage) => void) => {
+	const walk = async (start: { createdAtGreater?: number; createdAtLesser?: number }, onPage: (page: ActivityPage) => void) => {
+		let filter = start;
+		let oldest = Number.POSITIVE_INFINITY;
 		for (let page = 1; ; page += 1) {
+			if (page > MAX_PAGE) {
+				// +1: createdAt_lesser is strict; the overlap is harmless (row ids)
+				filter = { ...filter, createdAtLesser: oldest + 1 };
+				page = 1;
+			}
 			await deps.waitTurn();
 			// the wait can last minutes; a stop during it must not fetch
 			if (deps.signal?.aborted) {
@@ -170,6 +179,9 @@ export async function importAniListActivity(deps: ImportDeps): Promise<{ importe
 				return false;
 			}
 			store(result.items);
+			for (const item of result.items) {
+				oldest = Math.min(oldest, item.createdAt);
+			}
 			onPage(result);
 			if (!result.hasNextPage || result.rawCount === 0) {
 				return true;

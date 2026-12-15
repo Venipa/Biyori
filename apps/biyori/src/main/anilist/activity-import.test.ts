@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { migratedTestDb } from "../db/test-db";
-import { type ActivityItem, type ActivityPage, importAniListActivity, parseProgress, readImportCursor, requestFullHistory } from "./activity-import";
+import { type ActivityItem, type ActivityPage, importAniListActivity, MAX_PAGE, parseProgress, readImportCursor, requestFullHistory } from "./activity-import";
 
 const ACCOUNT = "anilist:1";
 const item = (id: number, createdAt: number, progress: string, status = "watched episode", mediaId = 10): ActivityItem => ({
@@ -36,6 +36,21 @@ const run = (db: ReturnType<typeof migratedTestDb>["db"], fetchPage: ReturnType<
 };
 
 describe("anilist activity import", () => {
+	test("walks past AniList's page depth limit by restarting below the oldest item", async () => {
+		const { db } = migratedTestDb();
+		const count = MAX_PAGE * 2 + 15;
+		const all = Array.from({ length: count }, (_, index) => item(index + 1, 1_000_000 + index * 60, "1", "watched episode", index + 1));
+		const api = fakeApi(all);
+		const deep = async (args: Parameters<typeof api.fetchPage>[0]) => {
+			if (args.page > MAX_PAGE) {
+				throw new Error("Page depth exceeds maximum allowed for API requests (5000 entries)");
+			}
+			return api.fetchPage(args);
+		};
+		expect((await run(db, deep)).imported).toBe(count);
+		expect(readImportCursor(db, ACCOUNT)?.fullDone).toBe(true);
+	});
+
 	test("without the full-history choice only the last week is imported", async () => {
 		const { db } = migratedTestDb();
 		const now = Math.floor(Date.now() / 1000);
