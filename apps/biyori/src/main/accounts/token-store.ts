@@ -2,7 +2,7 @@ import { type AccountRef, type AccountService, accountKey, credentialsStore } fr
 import { markReauthRequired } from "./reauth";
 
 type Tokens = { accessToken: string; refreshToken: string; expiresAt: number };
-export type ServiceAuth = Tokens & { userId: number; username: string; avatarUrl: string };
+export type ServiceAuth = Tokens & { userId: number; username: string; avatarUrl: string; bannerUrl?: string };
 
 const REFRESH_MARGIN_MS = 5 * 60 * 1000;
 
@@ -34,6 +34,7 @@ export function createTokenStore(options: {
 			userId: active.id,
 			username: token.username ?? "",
 			avatarUrl: token.avatarUrl ?? "",
+			bannerUrl: token.bannerUrl ?? "",
 		};
 	}
 
@@ -48,6 +49,7 @@ export function createTokenStore(options: {
 				refreshToken: auth.refreshToken,
 				username: auth.username,
 				avatarUrl: auth.avatarUrl,
+				bannerUrl: auth.bannerUrl ?? "",
 				scoreFormat: options.scoreFormat,
 			},
 		});

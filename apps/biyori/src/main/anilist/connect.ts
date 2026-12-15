@@ -61,6 +61,7 @@ export async function connectAnilistAccessToken(token: string) {
 		userId: viewer.id,
 		username: viewer.name,
 		avatarUrl: viewer.avatarUrl ?? undefined,
+		bannerUrl: viewer.bannerUrl ?? undefined,
 		scoreFormat: viewer.scoreFormat,
 	});
 	saveServicePrefs({ service: "anilist", id: viewer.id }, viewer.prefs);

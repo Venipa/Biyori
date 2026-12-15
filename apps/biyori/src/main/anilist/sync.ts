@@ -62,6 +62,7 @@ export async function fetchViewer(
 	id: number;
 	name: string;
 	avatarUrl: string | null;
+	bannerUrl: string | null;
 	scoreFormat: ReturnType<typeof parseScoreFormat>;
 	prefs: ServicePrefs;
 }> {
@@ -76,6 +77,7 @@ export async function fetchViewer(
 		id: viewer.id,
 		name: viewer.name,
 		avatarUrl,
+		bannerUrl: viewer.bannerImage?.trim() || null,
 		scoreFormat: parseScoreFormat(viewer.mediaListOptions?.scoreFormat),
 		prefs: {
 			titleLanguage: titleLanguageFromService(viewer.options?.titleLanguage),

@@ -20,7 +20,7 @@ export async function connectKitsu(username: string, password: string): Promise<
 		}
 		const user = toKitsuUser(self);
 		const previous = credentialsStore.get("activeAccount");
-		const ref = writeKitsuAuth({ ...tokens, userId: user.id, username: user.name, avatarUrl: user.avatarUrl });
+		const ref = writeKitsuAuth({ ...tokens, userId: user.id, username: user.name, avatarUrl: user.avatarUrl, bannerUrl: user.bannerUrl });
 		saveServicePrefs(ref, user.prefs);
 		emitAuthEvent({ phase: "success", service: "kitsu", username: user.name });
 		const state = activateAccount(ref, previous);

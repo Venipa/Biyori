@@ -14,7 +14,7 @@ import type { BookResult, EntryPatch } from "../providers/types";
 /** Every anime attribute the unified anime row and discover cards use. */
 export const KITSU_ANIME_FIELDS =
 	"canonicalTitle,titles,abbreviatedTitles,description,synopsis,averageRating,userCount,popularityRank,ratingRank,startDate,endDate,nextRelease,ageRating,subtype,status,posterImage,coverImage,episodeCount,episodeLength,nsfw,youtubeVideoId";
-export const KITSU_SELF_PATH = "/users?filter[self]=true&fields[users]=name,avatar,titleLanguagePreference,sfwFilter,sfwFilterPreference,ratingSystem";
+export const KITSU_SELF_PATH = "/users?filter[self]=true&fields[users]=name,avatar,coverImage,titleLanguagePreference,sfwFilter,sfwFilterPreference,ratingSystem";
 export const KITSU_ENTRY_FIELDS = "status,progress,reconsuming,reconsumeCount,notes,private,ratingTwenty,startedAt,finishedAt,progressedAt,updatedAt,anime";
 
 const refSchema = z.object({ type: z.string(), id: z.string() });
@@ -107,13 +107,14 @@ export type KitsuEntryAttributes = z.infer<typeof entryAttributesSchema>;
 const userAttributesSchema = z.object({
 	name: z.string().nullish(),
 	avatar: imageSchema,
+	coverImage: imageSchema,
 	titleLanguagePreference: z.string().nullish(),
 	sfwFilter: z.boolean().nullish(),
 	sfwFilterPreference: z.string().nullish(),
 	ratingSystem: z.string().nullish(),
 });
 
-export type KitsuUser = { id: number; name: string; avatarUrl: string; prefs: ServicePrefs };
+export type KitsuUser = { id: number; name: string; avatarUrl: string; bannerUrl: string; prefs: ServicePrefs };
 
 export function toKitsuUser(resource: KitsuResource): KitsuUser {
 	const attributes = userAttributesSchema.parse(resource.attributes ?? {});
@@ -123,7 +124,9 @@ export function toKitsuUser(resource: KitsuResource): KitsuUser {
 	return {
 		id: Number(resource.id),
 		name: attributes.name ?? "",
-		avatarUrl: avatar?.medium ?? avatar?.small ?? avatar?.original ?? "",
+		// large is 200 px, medium 100: the recap draws it big
+		avatarUrl: avatar?.large ?? avatar?.medium ?? avatar?.small ?? avatar?.original ?? "",
+		bannerUrl: attributes.coverImage?.large ?? attributes.coverImage?.original ?? "",
 		prefs: { titleLanguage: titleLanguageFromService(attributes.titleLanguagePreference), showAdult, ratingSystem: attributes.ratingSystem ?? null },
 	};
 }

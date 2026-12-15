@@ -9,6 +9,7 @@ export const anilistAuthSchema = z.object({
 	userId: z.number(),
 	username: z.string(),
 	avatarUrl: z.string().optional(),
+	bannerUrl: z.string().optional(),
 });
 
 export type AnilistAuth = z.infer<typeof anilistAuthSchema> & {
@@ -48,6 +49,7 @@ export function readAnilistAuth(): AnilistAuth | null {
 		userId,
 		username: token.username ?? "",
 		avatarUrl: token.avatarUrl || undefined,
+		bannerUrl: token.bannerUrl || undefined,
 		scoreFormat: parseScoreFormat(token.scoreFormat ?? DEFAULT_SCORE_FORMAT),
 	};
 }
@@ -60,6 +62,7 @@ export function writeAnilistAuth(auth: AnilistAuth): void {
 			expiresAt: auth.expiresAt,
 			username: auth.username,
 			avatarUrl: auth.avatarUrl?.trim() ?? "",
+			bannerUrl: auth.bannerUrl?.trim() ?? "",
 			scoreFormat: auth.scoreFormat,
 		},
 	});

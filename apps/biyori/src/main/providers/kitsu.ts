@@ -174,7 +174,7 @@ export const kitsuProvider: ListProvider = {
 			throw new KitsuApiError("Kitsu did not return the signed-in user", 401);
 		}
 		const user = toKitsuUser(self);
-		writeKitsuAuth({ ...(readKitsuAuth() ?? auth), username: user.name, avatarUrl: user.avatarUrl });
+		writeKitsuAuth({ ...(readKitsuAuth() ?? auth), username: user.name, avatarUrl: user.avatarUrl, bannerUrl: user.bannerUrl });
 		saveServicePrefs({ service: "kitsu", id: user.id }, user.prefs);
 	},
 	async importList(db, options) {

@@ -6,6 +6,7 @@ query {
     avatar {
       large
     }
+    bannerImage
     createdAt
     options {
       titleLanguage

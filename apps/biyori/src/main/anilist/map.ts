@@ -169,6 +169,7 @@ export const viewerSchema = z.object({
 		})
 		.nullable()
 		.optional(),
+	bannerImage: z.string().nullable().optional(),
 	options: z
 		.object({
 			titleLanguage: z.string().nullable().optional(),

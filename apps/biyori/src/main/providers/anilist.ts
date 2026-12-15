@@ -38,7 +38,7 @@ export const anilistProvider: ListProvider = {
 	async refreshProfile(signal) {
 		const auth = requireAuth();
 		const viewer = await fetchViewer(auth.accessToken, signal);
-		writeAnilistAuth({ ...auth, username: viewer.name, avatarUrl: viewer.avatarUrl ?? undefined, scoreFormat: viewer.scoreFormat });
+		writeAnilistAuth({ ...auth, username: viewer.name, avatarUrl: viewer.avatarUrl ?? undefined, bannerUrl: viewer.bannerUrl ?? undefined, scoreFormat: viewer.scoreFormat });
 		saveServicePrefs({ service: "anilist", id: viewer.id }, viewer.prefs);
 	},
 	importList(db, options) {

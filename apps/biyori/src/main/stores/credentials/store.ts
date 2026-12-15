@@ -10,6 +10,8 @@ export type AccountToken = {
 	refreshToken?: string;
 	username?: string;
 	avatarUrl?: string;
+	/** profile banner; MyAnimeList has none */
+	bannerUrl?: string;
 	scoreFormat?: string;
 };
 
