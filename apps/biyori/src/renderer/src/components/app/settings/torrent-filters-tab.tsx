@@ -289,6 +289,7 @@ export function TorrentFiltersTab() {
 						<AlertDialogAction
 							onClick={() => {
 								replaceFilters(defaultTorrentFilters());
+								setResetOpen(false);
 							}}>
 							{t("settings.torrents.filters.yes")}
 						</AlertDialogAction>
@@ -302,7 +303,7 @@ export function TorrentFiltersTab() {
 						<AlertDialogDescription>{t("settings.torrents.filters.importDescription")}</AlertDialogDescription>
 					</AlertDialogHeader>
 					<AlertDialogFooter>
-						<AlertDialogAction>{t("common.ok")}</AlertDialogAction>
+						<AlertDialogAction onClick={() => setImportError(false)}>{t("common.ok")}</AlertDialogAction>
 					</AlertDialogFooter>
 				</AlertDialogContent>
 			</AlertDialog>
