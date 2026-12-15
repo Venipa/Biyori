@@ -515,6 +515,8 @@ settings:
     historyFull: Full history
     historyRecent: From last week
     historyImportFull: Import full history
+    historyImportAgain: Import again
+    historyRowHintFull: Your whole AniList watch history is imported. Import again to fill gaps; episodes you already have are skipped.
     historyImportConfirmTitle: "Import your full {{service}} history?"
     historyImportConfirmRead: "Biyori reads every episode you ever logged on {{service}} and adds it to History."
     historyImportConfirmSlow: "When {{service}} is in protection mode it answers only a few requests per minute, so this can take a long time."
@@ -1104,7 +1106,20 @@ library:
     fromTip: First episode this rule covers.
     toTip: Last episode it covers. Blank = to the end.
     offsetTip: Added to the episode number, e.g. −12 makes episode 13 count as 1.
+historyImport:
+  title: Importing watch history
+  backTo: "Back to {{date}}"
+  episodes_one: "{{count}} episode"
+  episodes_other: "{{count}} episodes"
+  background: runs in the background
+  waiting: "AniList rate limit, resuming in {{seconds}} s"
+  failedTitle: History import stopped
+  retry: Retry
+  chip: History import
+  chipPercent: "History {{percent}}%"
+  chipFailed: History import failed
 recap:
+  importNote: The month card updates when the import finishes.
   rendering: "Rendering {{current}}/{{total}}"
   introKicker: "Your year in anime"
   introBody_one: "{{count}} title finished. Here is your year."

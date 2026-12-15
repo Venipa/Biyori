@@ -19,6 +19,12 @@ export type HistoryImportStatus = {
 	activityDisabled: boolean;
 	/** the user chose the whole history, not only from last week on */
 	fullHistory: boolean;
+	/** oldest activity the full walk reached (unix s); null outside a full walk */
+	reachedAt: number | null;
+	/** when the AniList account was made (unix s): the full walk ends there, so it is 100% */
+	accountSince: number | null;
+	/** why the last run stopped */
+	error: string | null;
 };
 
 const SOURCE = "anilist-history";
@@ -28,7 +34,7 @@ const QUEUE_POLL_MS = 5_000;
 const QUEUE_WAIT_MAX_MS = 60_000;
 const RATE_LIMIT_WAIT_MS = 60_000;
 
-let status: HistoryImportStatus = { phase: "idle", imported: 0, waitUntil: null, activityDisabled: false, fullHistory: false };
+let status: HistoryImportStatus = { phase: "idle", imported: 0, waitUntil: null, activityDisabled: false, fullHistory: false, reachedAt: null, accountSince: null, error: null };
 let controller: AbortController | null = null;
 let remaining = Number.POSITIVE_INFINITY;
 let resetAt: number | null = null;
@@ -61,7 +67,7 @@ function setStatus(next: Partial<HistoryImportStatus>): void {
 	}
 }
 
-const VIEWER_QUERY = `query { Viewer { options { activityMergeTime disabledListActivity { type disabled } } } }`;
+const VIEWER_QUERY = `query { Viewer { createdAt options { activityMergeTime disabledListActivity { type disabled } } } }`;
 const PAGE_QUERY = `query ($userId: Int, $page: Int, $greater: Int, $lesser: Int) {
 	Page(page: $page, perPage: 50) {
 		pageInfo { hasNextPage }
@@ -155,15 +161,15 @@ export function startHistoryImport(db: DatabaseClient): void {
 	};
 
 	void (async () => {
-		setStatus({ phase: "running", imported: 0, waitUntil: null });
+		setStatus({ phase: "running", imported: 0, waitUntil: null, reachedAt: null, error: null });
 		try {
 			await waitTurn();
-			const viewer = await request<{ Viewer: { options: { activityMergeTime: number | null; disabledListActivity: Array<{ type: string; disabled: boolean } | null> | null } } }>(
-				VIEWER_QUERY,
-			);
+			const viewer = await request<{
+				Viewer: { createdAt: number | null; options: { activityMergeTime: number | null; disabledListActivity: Array<{ type: string; disabled: boolean } | null> | null } };
+			}>(VIEWER_QUERY);
 			const options = viewer.Viewer.options;
 			const activityDisabled = (options.disabledListActivity ?? []).some((row) => row?.disabled && (row.type === "CURRENT" || row.type === "REPEATING"));
-			setStatus({ activityDisabled });
+			setStatus({ activityDisabled, accountSince: viewer.Viewer.createdAt ?? null });
 			const result = await importAniListActivity({
 				db,
 				account,
@@ -172,8 +178,9 @@ export function startHistoryImport(db: DatabaseClient): void {
 				waitTurn,
 				signal,
 				onProgress: (imported) => setStatus({ imported }),
+				onReached: (at) => setStatus({ reachedAt: at }),
 			});
-			setStatus({ phase: "idle", waitUntil: null });
+			setStatus({ phase: "idle", waitUntil: null, reachedAt: null });
 			completeActivity({ source: SOURCE, title: t("main.historyImport.title"), body: t("main.historyImport.done", { count: result.imported }), status: "ok" });
 		} catch (error) {
 			if (signal.aborted) {
@@ -186,7 +193,7 @@ export function startHistoryImport(db: DatabaseClient): void {
 			}
 			const message = error instanceof Error ? error.message : String(error);
 			logger.warn("anilist history import failed", message);
-			setStatus({ phase: "error", waitUntil: null });
+			setStatus({ phase: "error", waitUntil: null, error: message });
 			completeActivity({ source: SOURCE, title: t("main.historyImport.title"), body: t("main.historyImport.failed", { message }), status: "error" });
 		} finally {
 			if (controller === run) {

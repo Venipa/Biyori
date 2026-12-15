@@ -16,7 +16,7 @@ import { parseRelatedMedia, type RelatedMedia } from "../../lib/schemas/related-
 import { listStatusSchema } from "../../shared/list";
 import { completeActivity, dismissActivity, getActivitySnapshot, subscribeActivity } from "../activity";
 import { clearImportCursor } from "../anilist/activity-import";
-import { getHistoryImportStatus, importFullHistory } from "../anilist/activity-sync";
+import { getHistoryImportStatus, importFullHistory, startHistoryImport } from "../anilist/activity-sync";
 import { displayTitleFromRow } from "../anilist/map";
 import { clearCacheKinds, loadCacheSummary } from "../cache";
 import type { SelectDatabase } from "../db";
@@ -622,6 +622,11 @@ export const appRouter = trpc.router({
 		importStatus: trpc.procedure.query(({ ctx }) => getHistoryImportStatus(ctx.db)),
 		importFull: trpc.procedure.mutation(({ ctx }) => {
 			importFullHistory(ctx.db);
+			return { ok: true as const };
+		}),
+		// continues from the saved cursor; a no-op while one runs
+		importRetry: trpc.procedure.mutation(({ ctx }) => {
+			startHistoryImport(ctx.db);
 			return { ok: true as const };
 		}),
 		clear: trpc.procedure.input(z.object({ kind: z.enum(["history", "queued"]) })).mutation(({ ctx, input }) => {

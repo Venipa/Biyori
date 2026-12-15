@@ -2,6 +2,7 @@ import { useTranslation } from "@biyori/translations/react";
 import { ListTreeIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useWatchConfirm } from "@/mainview/components/app/confirm/watch-actions";
+import { HistoryImportChip } from "@/mainview/components/app/shared/history-import-progress";
 import { PanelBoundary } from "@/mainview/components/app/shared/panel-boundary";
 import { ServiceLogo, serviceLabel } from "@/mainview/components/app/shell/account-avatar";
 import { ActivityCenterPanel, type ActivityItems } from "@/mainview/components/app/shell/activity-center";
@@ -196,6 +197,7 @@ export function AppStatusBar() {
 						{message}
 					</p>
 				</button>
+				<HistoryImportChip />
 			</div>
 		</div>
 	);

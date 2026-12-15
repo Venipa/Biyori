@@ -1,7 +1,8 @@
 import { useTranslation } from "@biyori/translations/react";
 import { RotateCcwIcon } from "lucide-react";
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import { type PrefDiff, prefDiffs, prefsPatch } from "@/lib/service-prefs";
+import { HistoryImportProgress } from "@/mainview/components/app/shared/history-import-progress";
 import { type AccountService, serviceLabel } from "@/mainview/components/app/shell/account-avatar";
 import {
 	AlertDialog,
@@ -33,7 +34,7 @@ export function usePrefValueLabel() {
 	};
 }
 
-/** Starts the full AniList history import after a confirm: AniList's protection mode can stretch it to a long time. Hidden once chosen. */
+/** Starts the full AniList history import after a confirm: AniList's protection mode can stretch it to a long time. Once chosen it reads "Import again": the walk restarts from today and skips episodes it already has. */
 export function ImportFullHistoryButton({ label }: { label: string }): ReactNode {
 	const { t } = useTranslation();
 	const utils = trpc.useUtils();
@@ -43,14 +44,14 @@ export function ImportFullHistoryButton({ label }: { label: string }): ReactNode
 			void utils.history.invalidate();
 		},
 	});
-	if (status?.fullHistory) {
-		return null;
-	}
+	const again = status?.fullHistory === true;
+	// AlertDialogAction is a plain button: the dialog closes itself only through Cancel
+	const [open, setOpen] = useState(false);
 	const busy = status?.phase === "running" || status?.phase === "waiting";
 	return (
-		<AlertDialog>
+		<AlertDialog open={open} onOpenChange={setOpen}>
 			<AlertDialogTrigger render={<Button type='button' variant='outline' size='sm' loading={importFull.isPending} disabled={busy} />}>
-				{t("settings.services.historyImportFull")}
+				{again ? t("settings.services.historyImportAgain") : t("settings.services.historyImportFull")}
 			</AlertDialogTrigger>
 			<AlertDialogContent>
 				<AlertDialogHeader>
@@ -63,7 +64,12 @@ export function ImportFullHistoryButton({ label }: { label: string }): ReactNode
 				</AlertDialogHeader>
 				<AlertDialogFooter>
 					<AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
-					<AlertDialogAction variant='destructive' onClick={() => importFull.mutate()}>
+					<AlertDialogAction
+						variant='destructive'
+						onClick={() => {
+							setOpen(false);
+							importFull.mutate();
+						}}>
 						{t("settings.services.historyImportConfirm")}
 					</AlertDialogAction>
 				</AlertDialogFooter>
@@ -76,12 +82,17 @@ export function ImportFullHistoryButton({ label }: { label: string }): ReactNode
 function HistoryImportRow({ label, row }: { label: string; row: (key: string, name: string, value: string, hint: string, action?: ReactNode) => ReactNode }) {
 	const { t } = useTranslation();
 	const status = trpc.history.importStatus.useQuery().data;
-	return row(
-		"history",
-		t("settings.services.historyRow"),
-		status?.fullHistory ? t("settings.services.historyFull") : t("settings.services.historyRecent"),
-		t("settings.services.historyRowHint"),
-		<ImportFullHistoryButton label={label} />,
+	return (
+		<>
+			{row(
+				"history",
+				t("settings.services.historyRow"),
+				status?.fullHistory ? t("settings.services.historyFull") : t("settings.services.historyRecent"),
+				status?.fullHistory ? t("settings.services.historyRowHintFull") : t("settings.services.historyRowHint"),
+				<ImportFullHistoryButton label={label} />,
+			)}
+			<HistoryImportProgress className='mb-2.5' />
+		</>
 	);
 }
 

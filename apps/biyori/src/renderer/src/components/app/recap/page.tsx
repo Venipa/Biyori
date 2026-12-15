@@ -5,6 +5,7 @@ import { type ReactElement, useRef } from "react";
 import { RecapCard } from "@/mainview/components/app/recap/recap-card";
 import { RecapStory } from "@/mainview/components/app/recap/recap-story";
 import { ImportFullHistoryButton } from "@/mainview/components/app/settings/service-prefs-card";
+import { HistoryImportProgress, importBusy, useHistoryImportStatus } from "@/mainview/components/app/shared/history-import-progress";
 import { type AccountService, serviceLabel } from "@/mainview/components/app/shell/account-avatar";
 import { Alert, AlertDescription, AlertTitle } from "@/mainview/components/ui/alert";
 import { Button } from "@/mainview/components/ui/button";
@@ -30,6 +31,13 @@ export function RecapPage({ year, play }: { year?: number; play: boolean }): Rea
 	const setPlay = (next: boolean) => void navigate({ to: "/app/recap", search: { year, play: next || undefined }, replace: true });
 	const hours = recap ? Math.round(recap.minutes / 60) : 0;
 	const playRef = useRef<HTMLButtonElement>(null);
+	const importStatus = useHistoryImportStatus();
+	// the import walks back from today: it only changes this year's months until it gets past 1 January
+	const importAffects =
+		recap !== null &&
+		service === "anilist" &&
+		(importBusy(importStatus) || importStatus?.phase === "error") &&
+		(importStatus?.reachedAt == null || importStatus.reachedAt > new Date(recap.year, 0, 1).getTime() / 1000);
 
 	return (
 		<div className='flex h-full min-h-0 flex-col'>
@@ -122,7 +130,8 @@ export function RecapPage({ year, play }: { year?: number; play: boolean }): Rea
 									</div>
 								</div>
 							</section>
-							{showHint ? (
+							{importAffects ? <HistoryImportProgress note={t("recap.importNote")} /> : null}
+							{showHint && !importAffects ? (
 								<Alert>
 									<AlertTitle>
 										{data?.historyStart ? t("recap.historyFrom", { date: new Date(data.historyStart).toLocaleDateString(i18n.language) }) : t("recap.historyEmpty")}

@@ -562,6 +562,8 @@ declare module "i18next" {
 						historyFull: string;
 						historyRecent: string;
 						historyImportFull: string;
+						historyImportAgain: string;
+						historyRowHintFull: string;
 						historyImportConfirmTitle: string;
 						historyImportConfirmRead: string;
 						historyImportConfirmSlow: string;
@@ -1181,7 +1183,21 @@ declare module "i18next" {
 						offsetTip: string;
 					};
 				};
+				historyImport: {
+					title: string;
+					backTo: string;
+					episodes_one: string;
+					episodes_other: string;
+					background: string;
+					waiting: string;
+					failedTitle: string;
+					retry: string;
+					chip: string;
+					chipPercent: string;
+					chipFailed: string;
+				};
 				recap: {
+					importNote: string;
 					rendering: string;
 					introKicker: string;
 					introBody_one: string;

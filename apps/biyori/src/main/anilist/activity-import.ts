@@ -34,6 +34,8 @@ export type ImportDeps = {
 	/** waits for the rate limit and an empty sync queue before each request */
 	waitTurn(): Promise<void>;
 	onProgress?(imported: number): void;
+	/** the full walk reached this activity time (unix seconds) */
+	onReached?(at: number): void;
 	signal?: AbortSignal;
 };
 
@@ -192,6 +194,9 @@ export async function importAniListActivity(deps: ImportDeps): Promise<{ importe
 	if (!cursor.fullDone) {
 		// newest first; the cursor moves after every page so a restart resumes instead of starting over
 		const filter = cursor.resumeBefore ? { createdAtLesser: cursor.resumeBefore } : {};
+		if (cursor.resumeBefore) {
+			deps.onReached?.(cursor.resumeBefore);
+		}
 		let state: ImportCursor = cursor;
 		const finished = await walk(filter, (page) => {
 			const times = page.items.map((item) => item.createdAt);
@@ -201,6 +206,7 @@ export async function importAniListActivity(deps: ImportDeps): Promise<{ importe
 			// +1: createdAt_lesser is strict, and items sharing the oldest second may sit on the next page
 			state = { ...state, newestCreatedAt: Math.max(state.newestCreatedAt, ...times), resumeBefore: Math.min(...times) + 1 };
 			writeImportCursor(db, account, state);
+			deps.onReached?.(Math.min(...times));
 		});
 		if (!finished) {
 			return { imported };
