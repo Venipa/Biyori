@@ -905,12 +905,12 @@ function JumpBar({
 		<nav ref={navRef} aria-label={t("anime.sections")} className='sticky top-0 z-10 flex flex-col border-y border-border/60 bg-background px-6 py-1.5'>
 			{stuck ? (
 				<div className='flex items-start pt-0.5 pb-1'>
-					{/* the dot (6 px + 4 px gap) fills the buttons' 10 px start padding, so the title lines up with their labels */}
+					{/* the dot (6 px + 6 px gap) fills the sm buttons' 12 px start padding, so the title lines up with their labels */}
 					<span
 						role='img'
 						aria-label={status ? t(STATUS_DOT[status].labelKey) : t("anime.notInList")}
 						title={status ? t(STATUS_DOT[status].labelKey) : t("anime.notInList")}
-						className={cn("mt-1.5 mr-1 size-1.5 shrink-0 rounded-full", status ? STATUS_DOT[status].dot : "ring-1 ring-muted-foreground ring-inset")}
+						className={cn("mt-1.5 mr-1.5 size-1.5 shrink-0 rounded-full", status ? STATUS_DOT[status].dot : "ring-1 ring-muted-foreground ring-inset")}
 					/>
 					<p title={title} className='line-clamp-2 text-sm leading-tight font-semibold break-words'>
 						{title}
