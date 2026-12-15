@@ -144,15 +144,6 @@ html > body[data-scroll-locked] {
 #nd-page h1 {
 	letter-spacing: -0.03em;
 }
-#nd-page h1::before {
-	content: "";
-	display: block;
-	width: 2.5rem;
-	height: 4px;
-	margin-bottom: 1rem;
-	border-radius: 99px;
-	background: var(--color-shu);
-}
 .prose a:not([data-card]) {
 	text-decoration-color: rgb(234 58 47 / 0.5);
 }

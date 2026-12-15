@@ -40,3 +40,18 @@ export function findChapter(chapters: Chapter[], url: string): Chapter | undefin
 	const path = normalizePath(url);
 	return chapters.find((chapter) => chapter.items.some((item) => normalizePath(item.url) === path));
 }
+
+/** Sidebar tree: every `---Name---` separator and the pages after it become one folder, so the chapter can fold. */
+export function foldChapters(root: PageTree.Root): PageTree.Root {
+	const children: PageTree.Node[] = [];
+	let chapter: PageTree.Folder | undefined;
+	for (const node of root.children) {
+		if (node.type === "separator") {
+			chapter = { type: "folder", name: node.name, children: [] };
+			children.push(chapter);
+		} else {
+			(chapter?.children ?? children).push(node);
+		}
+	}
+	return { ...root, children };
+}

@@ -4,7 +4,8 @@ import { usePathname } from "fumadocs-core/framework";
 import Link from "fumadocs-core/link";
 import { buttonVariants } from "fumadocs-ui/components/ui/button";
 import { FullSearchTrigger, SearchTrigger } from "fumadocs-ui/layouts/shared/slots/search-trigger";
-import { ChevronRightIcon, MenuIcon } from "lucide-react";
+import { ThemeSwitch } from "fumadocs-ui/layouts/shared/slots/theme-switch";
+import { MenuIcon } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { useChapters } from "@/components/chapters";
@@ -12,7 +13,6 @@ import { DiscordIcon, GitHubIcon } from "@/components/icons";
 import { NavCurtain } from "@/components/nav-curtain";
 import { HeroDownloadButton } from "@/components/release-download-panel";
 import { Seal } from "@/components/seal";
-import { findChapter } from "@/lib/chapters";
 import { cn } from "@/lib/cn";
 import type { LatestRelease } from "@/lib/downloads";
 import { changelogRoute, docsRoute, HERO_DOWNLOAD_ID } from "@/lib/shared";
@@ -39,15 +39,13 @@ function NavLink({ href, active, spring, children }: { href: string; active: boo
 	);
 }
 
-/** One floating pill for landing and docs: seal, links, red dot on the active link, spring motion on transforms only. */
+/** One nav, two looks: a floating pill on the landing pages, a flat full-width bar with search and theme on docs. */
 export function SiteNav({ release, downloadUrl, repositoryUrl, stars, discordUrl }: SiteNavProps) {
 	const reduce = useReducedMotion();
 	const spring = reduce ? { duration: 0 } : { type: "spring" as const, stiffness: 380, damping: 32 };
 	const pathname = usePathname();
 	const chapters = useChapters();
 	const isDocs = isOn(pathname, docsRoute);
-	const chapter = isDocs ? findChapter(chapters, pathname) : undefined;
-	const page = chapter?.items.find((item) => item.url.replace(/\/+$/, "") === pathname.replace(/\/+$/, ""));
 	const version = release?.tag_name ?? null;
 	const [scrolled, setScrolled] = useState(false);
 	// No hero button on the page (changelog, docs) means the CTA is always shown.
@@ -75,9 +73,6 @@ export function SiteNav({ release, downloadUrl, repositoryUrl, stars, discordUrl
 		};
 	}, [pathname]);
 
-	// The curtain is the drawer below this width; docs has more in the bar, so it keeps the menu longer.
-	const menuOnly = isDocs ? "lg:hidden" : "md:hidden";
-	const barOnly = isDocs ? "max-lg:hidden" : "max-md:hidden";
 	const curtainLinks = [
 		{ label: "Docs", href: docsRoute },
 		{ label: "Changelog", href: changelogRoute },
@@ -86,70 +81,37 @@ export function SiteNav({ release, downloadUrl, repositoryUrl, stars, discordUrl
 	];
 
 	return (
-		<header className='pointer-events-none sticky top-0 z-40 h-16 px-3 pt-3 print:hidden'>
-			<nav aria-label='Main' className='pointer-events-auto relative isolate mx-auto grid h-11 max-w-6xl grid-cols-[1fr_auto_1fr] items-center gap-2 px-2'>
-				<motion.span
-					aria-hidden
-					initial={false}
-					animate={{ opacity: scrolled || isDocs ? 1 : 0, scaleX: scrolled || isDocs ? 1 : 1.03 }}
-					transition={spring}
-					className='absolute inset-0 -z-10 rounded-full border border-fd-border bg-fd-background/75 shadow-[0_8px_30px_-12px_rgb(0_0_0/0.45)] backdrop-blur-xl'
-				/>
+		<header className={cn("pointer-events-none sticky top-0 z-40 print:hidden", isDocs ? "h-14 border-b border-fd-border bg-fd-background/85 backdrop-blur-xl" : "h-16 px-3 pt-3")}>
+			<nav
+				aria-label='Main'
+				className={cn(
+					"pointer-events-auto relative isolate mx-auto flex items-center justify-between gap-2",
+					isDocs ? "h-full max-w-[90rem] px-4 md:px-6" : "h-11 max-w-6xl px-2",
+				)}>
+				{isDocs ? null : (
+					<motion.span
+						aria-hidden
+						initial={false}
+						animate={{ opacity: scrolled ? 1 : 0, scaleX: scrolled ? 1 : 1.03 }}
+						transition={spring}
+						className='absolute inset-0 -z-10 rounded-full border border-fd-border bg-fd-background/75 shadow-[0_8px_30px_-12px_rgb(0_0_0/0.45)] backdrop-blur-xl'
+					/>
+				)}
 
 				<div className='flex min-w-0 items-center gap-1'>
 					<Seal className='shrink-0' />
-					{isDocs ? (
-						<nav aria-label='Breadcrumb' className='ms-2 hidden min-w-0 items-center gap-1 text-sm text-fd-muted-foreground xl:flex'>
-							<Link href={docsRoute} className='rounded-full px-1.5 py-1 transition-colors hover:text-fd-foreground'>
-								Docs
-							</Link>
-							{chapter ? (
-								<>
-									<ChevronRightIcon aria-hidden className='size-3.5 shrink-0' />
-									<span className='shrink-0 whitespace-nowrap'>
-										{chapter.kanji ? (
-											<span aria-hidden className='me-1 font-[family-name:var(--font-mincho)] text-shu'>
-												{chapter.kanji}
-											</span>
-										) : null}
-										{chapter.name}
-									</span>
-								</>
-							) : null}
-							{page ? (
-								<>
-									<ChevronRightIcon aria-hidden className='size-3.5 shrink-0' />
-									<span aria-current='page' className='truncate font-medium text-fd-foreground'>
-										{page.name}
-									</span>
-								</>
-							) : null}
-						</nav>
-					) : (
-						<div className={cn("ms-1 flex items-center", barOnly)}>
-							<NavLink href={docsRoute} active={false} spring={spring}>
-								Docs
-							</NavLink>
-							<NavLink href={changelogRoute} active={isOn(pathname, changelogRoute)} spring={spring}>
-								Changelog
-							</NavLink>
-						</div>
-					)}
+					<div className='ms-1 flex items-center max-md:hidden'>
+						<NavLink href={docsRoute} active={isDocs} spring={spring}>
+							Docs
+						</NavLink>
+						<NavLink href={changelogRoute} active={isOn(pathname, changelogRoute)} spring={spring}>
+							Changelog
+						</NavLink>
+					</div>
 				</div>
 
-				<div className='flex justify-center'>{isDocs ? <FullSearchTrigger hideIfDisabled className='w-64 max-md:hidden [&]:rounded-full' /> : null}</div>
-
 				<div className='flex items-center justify-end gap-1'>
-					{isDocs ? (
-						<div className={cn("flex items-center", barOnly)}>
-							<NavLink href={docsRoute} active spring={spring}>
-								Docs
-							</NavLink>
-							<NavLink href={changelogRoute} active={false} spring={spring}>
-								Changelog
-							</NavLink>
-						</div>
-					) : null}
+					{isDocs ? <FullSearchTrigger hideIfDisabled className='me-1 w-48 bg-fd-card max-md:hidden lg:w-64 [&]:rounded-full' /> : null}
 					<SearchTrigger hideIfDisabled className={cn("rounded-full text-fd-muted-foreground hover:text-fd-foreground", isDocs && "md:hidden")} />
 					{version ? (
 						<Link
@@ -177,12 +139,14 @@ export function SiteNav({ release, downloadUrl, repositoryUrl, stars, discordUrl
 							<DiscordIcon className='size-4' />
 						</a>
 					) : null}
-					{!isDocs ? (
+					{isDocs ? (
+						<ThemeSwitch className='ms-1 p-0.5' />
+					) : (
 						<motion.div
 							initial={false}
 							animate={{ opacity: heroVisible ? 0 : 1, x: heroVisible ? 12 : 0 }}
 							transition={spring}
-							className={cn("overflow-hidden", barOnly)}
+							className='overflow-hidden max-md:hidden'
 							aria-hidden={heroVisible || undefined}
 							inert={heroVisible}>
 							<HeroDownloadButton
@@ -192,7 +156,7 @@ export function SiteNav({ release, downloadUrl, repositoryUrl, stars, discordUrl
 								className={cn(buttonVariants({ variant: "primary" }), "ms-1 gap-1.5 rounded-full px-3 py-1.5 text-sm whitespace-nowrap")}
 							/>
 						</motion.div>
-					) : null}
+					)}
 					<button
 						ref={menuButton}
 						type='button'
@@ -201,7 +165,7 @@ export function SiteNav({ release, downloadUrl, repositoryUrl, stars, discordUrl
 						aria-controls='site-curtain'
 						aria-haspopup='dialog'
 						onClick={() => setMenu(true)}
-						className={cn("grid size-9 place-items-center rounded-full text-fd-foreground transition-colors hover:bg-fd-accent", menuOnly)}>
+						className='grid size-9 place-items-center rounded-full text-fd-foreground transition-colors hover:bg-fd-accent md:hidden'>
 						<MenuIcon className='size-5' />
 					</button>
 				</div>
@@ -209,7 +173,7 @@ export function SiteNav({ release, downloadUrl, repositoryUrl, stars, discordUrl
 			<NavCurtain
 				open={menu}
 				onClose={closeMenu}
-				closeAt={isDocs ? 1024 : 768}
+				closeAt={768}
 				returnFocus={menuButton}
 				links={curtainLinks}
 				pathname={pathname}

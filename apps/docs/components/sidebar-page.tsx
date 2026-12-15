@@ -17,7 +17,7 @@ export function SidebarPage({ item }: { item: PageTree.Item }) {
 			active={active}
 			// TanStack marks /docs/ current on every docs page (prefix match, and it owns aria-current); make it exact.
 			{...({ activeOptions: { exact: true } } as object)}
-			className='relative flex items-center rounded-lg py-2 ps-7 pe-2 text-fd-muted-foreground transition-colors hover:bg-fd-accent/50 hover:text-fd-foreground focus-visible:outline-offset-[-2px] data-[active=true]:text-fd-foreground'>
+			className='relative flex items-center rounded-lg py-[5px] ps-7 pe-2 text-fd-muted-foreground transition-colors hover:bg-fd-accent/50 hover:text-fd-foreground focus-visible:outline-offset-[-2px] data-[active=true]:text-fd-foreground'>
 			{active ? (
 				<motion.span
 					layoutId='sidebar-dot'

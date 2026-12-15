@@ -1,6 +1,7 @@
 import { createFileRoute, notFound } from "@tanstack/react-router";
 import { DocsBody, DocsDescription, DocsPage, DocsTitle, MarkdownCopyButton, ViewOptionsPopover } from "fumadocs-ui/layouts/docs/page";
 import { use } from "react";
+import { Breadcrumb } from "@/components/breadcrumb";
 import { JsonLd } from "@/components/json-ld";
 import { ReadingThread } from "@/components/landing/reading-thread";
 import { getMDXComponents } from "@/components/mdx";
@@ -46,9 +47,10 @@ function Page() {
 	const markdownUrl = assetPath(getPageMarkdownUrl(page).url);
 
 	return (
-		<DocsPage toc={toc} full={page.data.full} footer={{ enabled: false }}>
+		<DocsPage toc={toc} full={page.data.full} breadcrumb={{ enabled: false }} footer={{ enabled: false }}>
 			<JsonLd data={docPageJsonLd(page)} />
 			<ReadingThread />
+			<Breadcrumb page={page.data.title} />
 			<DocsTitle>{page.data.title}</DocsTitle>
 			<DocsDescription className='mb-0'>{page.data.description}</DocsDescription>
 			<div className='flex flex-row items-center gap-2 border-b pb-6'>
