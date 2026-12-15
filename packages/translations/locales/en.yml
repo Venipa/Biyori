@@ -1104,6 +1104,64 @@ library:
     fromTip: First episode this rule covers.
     toTip: Last episode it covers. Blank = to the end.
     offsetTip: Added to the episode number, e.g. −12 makes episode 13 count as 1.
+recap:
+  rendering: "Rendering {{current}}/{{total}}"
+  introKicker: "Your year in anime"
+  introBody_one: "{{count}} title finished. Here is your year."
+  introBody_other: "{{count}} titles finished. Here is your year."
+  play: "Play {{year}} recap"
+  exportAs: Export as
+  formatStory: Story 9:16
+  formatPost: Post 4:5
+  close: Close
+  previous: Previous card
+  next: Next card
+  paused: Paused
+  hint: "Click the right side or press → for the next card. Hold to pause."
+  launcherBody_one: "{{count}} card, about {{seconds}} seconds. Copy or save any card as an image."
+  launcherBody_other: "{{count}} cards, about {{seconds}} seconds. Copy or save any card as an image."
+  loadFailed: Could not load the recap
+  open: Year recap
+  pageTitle: "{{year}} recap"
+  yearInReview: "{{year}} · year in review"
+  titlesFinished_one: title finished
+  titlesFinished_other: titles finished
+  episodes: episodes
+  watched: watched
+  meanScore: mean score
+  busiestMonthShort: busiest month
+  hoursShort_one: "{{count}} h"
+  hoursShort_other: "{{count}} h"
+  hoursUnit_one: hour
+  hoursUnit_other: hours
+  topGenre: top genre
+  topStudio: top studio
+  timeSpent: Time spent
+  timeBody: "That is {{days}} days of anime across {{episodes}} episodes."
+  longest: Longest title
+  topGenres: Top genres
+  share: "{{count}} of your {{total}} finished titles"
+  topRated: Highest rated
+  busiestMonth: Your busiest month
+  monthFinished_one: "{{count}} finished"
+  monthFinished_other: "{{count}} finished"
+  monthLogged_one: "{{count}} episode logged"
+  monthLogged_other: "{{count}} episodes logged"
+  studios: Studios you watched most
+  saveImage: Save image
+  copy: Copy
+  copyImage: Copy image
+  copied: Copied
+  saved: Saved
+  saveAll: Save all…
+  savedAll_one: "Saved {{count}} image"
+  savedAll_other: "Saved {{count}} images"
+  exportFailed: Could not make the image
+  historyFrom: "History starts {{date}}."
+  historyEmpty: History is empty.
+  historyHint: "The month card uses your list's finish dates. Import your full {{service}} history to see the episodes you watched each month."
+  emptyTitle: No recap yet
+  emptyBody: Finish a title on your list and its year shows up here.
 statistics:
   allAccounts: All accounts
   account: Account

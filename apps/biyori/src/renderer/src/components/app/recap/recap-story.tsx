@@ -1,0 +1,312 @@
+import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
+import { useTranslation } from "@biyori/translations/react";
+import { CheckIcon, ChevronLeftIcon, ChevronRightIcon, CopyIcon, DownloadIcon, ImagesIcon, PauseIcon, XIcon } from "lucide-react";
+import { type ReactElement, type RefObject, useEffect, useRef, useState } from "react";
+import { mediaImageUrl } from "@/lib/media-url";
+import { RecapCard, type RecapData, type RecapFormat, type RecapKind } from "@/mainview/components/app/recap/recap-card";
+import { PanelBoundary } from "@/mainview/components/app/shared/panel-boundary";
+import type { AccountService } from "@/mainview/components/app/shell/account-avatar";
+import { Button } from "@/mainview/components/ui/button";
+import { cn } from "@/mainview/lib/utils";
+import { trpc } from "@/mainview/trpc";
+
+const CARD_MS = 7000;
+// a press shorter than this is a tap (next / back); longer is a hold (pause)
+const TAP_MS = 250;
+// fits the height left by the bars, and the width left by the arrows at narrow windows
+const CARD_HEIGHT = "min(calc(100vh - var(--app-toolbar-height) - 10rem), 880px, calc((100vw - 8rem) * 16 / 9))";
+// one focus style for every overlay control: white/60 stays above 3:1 on the dark blurred backdrop
+const RING = "focus-visible:border-transparent focus-visible:ring-3 focus-visible:ring-white/60";
+
+function useFlash(): [string | null, (key: string) => void] {
+	const [flash, setFlash] = useState<string | null>(null);
+	useEffect(() => {
+		if (!flash) {
+			return;
+		}
+		const timer = window.setTimeout(() => setFlash(null), 2000);
+		return () => window.clearTimeout(timer);
+	}, [flash]);
+	return [flash, setFlash];
+}
+
+/** Copy / Save under the card, Save all on the summary (pick 6A). */
+function StoryActions({ recap, kind, format, last }: { recap: RecapData; kind: RecapKind; format: RecapFormat; last: boolean }): ReactElement {
+	const { t } = useTranslation();
+	const [flash, setFlash] = useFlash();
+	const [error, setError] = useState<string | null>(null);
+	const fail = (failure: { message: string }) => setError(failure.message);
+	const clear = () => setError(null);
+	const copy = trpc.recap.copy.useMutation({ onMutate: clear, onSuccess: () => setFlash("copy"), onError: fail });
+	const save = trpc.recap.save.useMutation({ onMutate: clear, onSuccess: (result) => (result.saved > 0 ? setFlash("save") : undefined), onError: fail });
+	const pickFolder = trpc.recap.pickFolder.useMutation();
+	const saveToFolder = trpc.recap.saveToFolder.useMutation();
+	// cards rendered so far while Save all runs; null when idle
+	const [rendered, setRendered] = useState<number | null>(null);
+	const saveAll = async () => {
+		clear();
+		try {
+			if (!(await pickFolder.mutateAsync()).ok) {
+				return;
+			}
+			setRendered(0);
+			for (const [index, card] of recap.cards.entries()) {
+				await saveToFolder.mutateAsync({ year: recap.year, kind: card, format });
+				setRendered(index + 1);
+			}
+			setFlash("all");
+		} catch (failure) {
+			fail(failure instanceof Error ? failure : { message: String(failure) });
+		} finally {
+			setRendered(null);
+		}
+	};
+	const input = { year: recap.year, kind, format };
+	const pill = cn("bg-white/12 text-white hover:bg-white/20", RING);
+	return (
+		<div className='flex flex-col items-center gap-2'>
+			<div className='flex flex-wrap justify-center gap-2'>
+				<Button size='sm' variant='secondary' shape='pill' className={pill} loading={copy.isPending} onClick={() => copy.mutate(input)}>
+					{flash === "copy" ? <CheckIcon data-icon='inline-start' /> : <CopyIcon data-icon='inline-start' />}
+					{flash === "copy" ? t("recap.copied") : t("recap.copy")}
+				</Button>
+				<Button size='sm' variant='secondary' shape='pill' className={pill} loading={save.isPending} onClick={() => save.mutate(input)}>
+					{flash === "save" ? <CheckIcon data-icon='inline-start' /> : <DownloadIcon data-icon='inline-start' />}
+					{flash === "save" ? t("recap.saved") : t("recap.saveImage")}
+				</Button>
+				{last ? (
+					<Button
+						size='sm'
+						shape='pill'
+						className={cn("relative overflow-hidden", RING)}
+						loading={pickFolder.isPending}
+						disabled={rendered !== null}
+						onClick={() => void saveAll()}>
+						{flash === "all" ? <CheckIcon data-icon='inline-start' /> : <ImagesIcon data-icon='inline-start' />}
+						<span className='tabular-nums'>
+							{rendered !== null ? t("recap.rendering", { current: rendered, total: recap.cards.length }) : flash === "all" ? t("recap.saved") : t("recap.saveAll")}
+						</span>
+						{rendered !== null ? (
+							<span
+								aria-hidden
+								className='absolute inset-x-0 bottom-0 h-0.5 origin-left bg-current transition-transform duration-300'
+								style={{ transform: `scaleX(${rendered / recap.cards.length})` }}
+							/>
+						) : null}
+					</Button>
+				) : null}
+			</div>
+			{error ? (
+				<p role='alert' className='max-w-80 text-center text-xs text-destructive'>
+					{t("recap.exportFailed")}: {error}
+				</p>
+			) : null}
+		</div>
+	);
+}
+
+/** Instagram-style recap over the window (picks 1B, 3B, 5C): 7 s per card, tap the halves to skip, hold to pause. */
+export function RecapStory({
+	recap,
+	service,
+	username,
+	open,
+	onOpenChange,
+	returnFocus,
+}: {
+	recap: RecapData;
+	service: AccountService;
+	username: string;
+	open: boolean;
+	onOpenChange: (open: boolean) => void;
+	/** gets focus back on close, without a focus ring even after Esc (owner request) */
+	returnFocus?: RefObject<HTMLElement | null>;
+}): ReactElement {
+	const { t } = useTranslation();
+	const kinds = recap.cards;
+	const [index, setIndex] = useState(0);
+	const [held, setHeld] = useState(false);
+	const [hoverActions, setHoverActions] = useState(false);
+	const [format, setFormat] = useState<RecapFormat>("story");
+	const pressedAt = useRef(0);
+	const popupRef = useRef<HTMLDivElement>(null);
+	const kind = kinds[Math.min(index, kinds.length - 1)] ?? "summary";
+	const last = index >= kinds.length - 1;
+	const paused = held || hoverActions;
+	const go = (delta: number) => setIndex((current) => Math.max(0, Math.min(kinds.length - 1, current + delta)));
+	const backdrop = recap.backdrops[kind];
+
+	useEffect(() => {
+		if (open) {
+			setIndex(0);
+		}
+	}, [open]);
+
+	useEffect(() => {
+		if (!open) {
+			return;
+		}
+		const onKey = (event: KeyboardEvent) => {
+			// Space on a focused button presses that button
+			if (event.key === " " && event.target instanceof HTMLButtonElement) {
+				return;
+			}
+			if (event.key === "ArrowRight" || event.key === " ") {
+				event.preventDefault();
+				go(1);
+			} else if (event.key === "ArrowLeft") {
+				event.preventDefault();
+				go(-1);
+			}
+		};
+		// capture: the Base UI popup stops keydown from bubbling past it, so real keys never reached a bubble listener
+		window.addEventListener("keydown", onKey, true);
+		return () => window.removeEventListener("keydown", onKey, true);
+	});
+
+	const peek = (offset: number) => {
+		const other = kinds[index + offset];
+		const size = { height: `calc(${CARD_HEIGHT} * 0.66)` };
+		if (!other) {
+			return <div aria-hidden className='hidden aspect-9/16 shrink-0 lg:block' style={size} />;
+		}
+		return (
+			<button
+				type='button'
+				// the arrow beside it is the tab stop; this is a pointer shortcut
+				tabIndex={-1}
+				aria-label={offset < 0 ? t("recap.previous") : t("recap.next")}
+				className='hidden aspect-9/16 shrink-0 rounded-xl opacity-40 saturate-50 transition-[opacity,scale,filter] duration-200 ease-out outline-none hover:scale-[1.02] hover:opacity-75 hover:saturate-100 focus-visible:opacity-75 focus-visible:ring-3 focus-visible:ring-white/60 lg:block'
+				style={size}
+				onClick={() => go(offset)}>
+				<RecapCard recap={recap} kind={other} service={service} username={username} />
+			</button>
+		);
+	};
+
+	const arrow = cn("rounded-full bg-white/10 text-white hover:bg-white/20 hover:text-white disabled:opacity-25", RING);
+
+	return (
+		<DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
+			<DialogPrimitive.Portal>
+				<DialogPrimitive.Popup
+					ref={popupRef}
+					// start on the stage so Space / arrows drive the story instead of the first header control
+					initialFocus={popupRef}
+					// focusVisible: false keeps the Play button ringless after Esc; returning false stops Base UI refocusing with a ring
+					finalFocus={() => {
+						// focusVisible is in Chromium but not yet in TypeScript's DOM lib
+						returnFocus?.current?.focus({ preventScroll: true, focusVisible: false } as FocusOptions);
+						return false;
+					}}
+					className='fixed inset-x-0 top-(--app-toolbar-height) bottom-0 z-50 flex flex-col overflow-hidden bg-black text-white outline-none'>
+					{backdrop?.coverUrl ? (
+						<img
+							key={kind}
+							src={mediaImageUrl("cover", backdrop.id, backdrop.coverUrl)}
+							alt=''
+							aria-hidden
+							className='recap-fade pointer-events-none absolute inset-0 -z-10 size-full scale-110 object-cover opacity-35 blur-3xl'
+						/>
+					) : null}
+					<div className='flex h-12 shrink-0 items-center gap-3 px-3 sm:px-4'>
+						<DialogPrimitive.Title className='flex min-w-0 items-baseline gap-2 text-sm font-medium text-white/85'>
+							<span className='truncate'>{t("recap.pageTitle", { year: recap.year })}</span>
+							<span className='text-[0.875rem] text-white/75 tabular-nums'>
+								{Math.min(index, kinds.length - 1) + 1} / {kinds.length}
+							</span>
+						</DialogPrimitive.Title>
+						<div role='group' aria-label={t("recap.exportAs")} className='ml-auto flex items-center gap-2'>
+							<span className='text-[0.875rem] text-white/75'>{t("recap.exportAs")}</span>
+							<div className='flex rounded-lg bg-white/10 p-0.5'>
+								{(["story", "post"] as const).map((option) => (
+									<Button
+										key={option}
+										size='sm'
+										variant='ghost'
+										aria-pressed={format === option}
+										className={cn(
+											"text-white/75 hover:bg-white/10 hover:text-white",
+											RING,
+											format === option && "bg-white text-black hover:bg-white hover:text-black dark:hover:bg-white",
+										)}
+										onClick={() => setFormat(option)}>
+										{option === "story" ? t("recap.formatStory") : t("recap.formatPost")}
+									</Button>
+								))}
+							</div>
+						</div>
+						<DialogPrimitive.Close
+							render={<Button size='icon-sm' variant='ghost' className={cn("text-white/80 hover:bg-white/10 hover:text-white", RING)} aria-label={t("recap.close")} />}>
+							<XIcon />
+						</DialogPrimitive.Close>
+					</div>
+					<PanelBoundary>
+						<div className='flex min-h-0 flex-1 items-center justify-center gap-3 px-2 sm:px-4 lg:gap-6'>
+							{peek(-1)}
+							<Button size='icon-lg' variant='ghost' className={arrow} aria-label={t("recap.previous")} disabled={index === 0} onClick={() => go(-1)}>
+								<ChevronLeftIcon />
+							</Button>
+							<div className='flex flex-col items-center gap-3'>
+								<div className='relative aspect-9/16 rounded-2xl shadow-[0_24px_64px_-16px_rgb(0_0_0/0.8)]' style={{ height: CARD_HEIGHT }}>
+									<div key={kind} className='recap-in size-full'>
+										<RecapCard recap={recap} kind={kind} service={service} username={username} />
+									</div>
+									<div className='absolute inset-x-[4%] top-[1.4%] flex gap-1' aria-hidden>
+										{kinds.map((item, position) => (
+											<span key={item} className='h-[3px] flex-1 overflow-hidden rounded-full bg-white/25'>
+												{position < index || (position === index && last) ? (
+													<span className='block h-full bg-white' />
+												) : position === index ? (
+													<span
+														key={index}
+														className='recap-progress block h-full bg-white'
+														style={{ animationDuration: `${CARD_MS}ms`, animationPlayState: paused ? "paused" : "running" }}
+														onAnimationEnd={() => go(1)}
+													/>
+												) : null}
+											</span>
+										))}
+									</div>
+									{/* left third: back, the rest: next; holding anywhere pauses */}
+									<div
+										className='absolute inset-0 cursor-pointer select-none'
+										onPointerDown={(event) => {
+											pressedAt.current = event.timeStamp;
+											setHeld(true);
+										}}
+										onPointerLeave={() => setHeld(false)}
+										onPointerUp={(event) => {
+											setHeld(false);
+											if (event.timeStamp - pressedAt.current < TAP_MS) {
+												const box = event.currentTarget.getBoundingClientRect();
+												go(event.clientX - box.left < box.width / 3 ? -1 : 1);
+											}
+										}}
+									/>
+								</div>
+								<div onPointerEnter={() => setHoverActions(true)} onPointerLeave={() => setHoverActions(false)}>
+									<StoryActions recap={recap} kind={kind} format={format} last={last} />
+								</div>
+							</div>
+							<Button size='icon-lg' variant='ghost' className={arrow} aria-label={t("recap.next")} disabled={last} onClick={() => go(1)}>
+								<ChevronRightIcon />
+							</Button>
+							{peek(1)}
+						</div>
+					</PanelBoundary>
+					<p aria-live='polite' className='flex h-10 shrink-0 items-center justify-center gap-1.5 px-4 pb-2 text-center text-[0.875rem] text-white/70'>
+						{paused ? (
+							<>
+								<PauseIcon className='size-3' aria-hidden />
+								{t("recap.paused")}
+							</>
+						) : index === 0 ? (
+							t("recap.hint")
+						) : null}
+					</p>
+				</DialogPrimitive.Popup>
+			</DialogPrimitive.Portal>
+		</DialogPrimitive.Root>
+	);
+}

@@ -40,7 +40,7 @@ type WindowEntry = {
 	win: BrowserWindow;
 };
 
-function loadAppUrl(win: BrowserWindow, to?: string): void {
+export function loadAppUrl(win: BrowserWindow, to?: string): void {
 	const hash = to ? (to.startsWith("/") ? to : `/${to}`) : "";
 	const rendererUrl = process.env.ELECTRON_RENDERER_URL;
 	if (is.dev && rendererUrl) {

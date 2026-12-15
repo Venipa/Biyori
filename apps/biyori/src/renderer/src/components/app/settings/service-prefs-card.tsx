@@ -33,8 +33,8 @@ export function usePrefValueLabel() {
 	};
 }
 
-/** AniList: History starts at last week unless the user asks for everything; the full import can start any time. */
-function HistoryImportRow({ label, row }: { label: string; row: (key: string, name: string, value: string, hint: string, action?: ReactNode) => ReactNode }) {
+/** Starts the full AniList history import after a confirm: AniList's protection mode can stretch it to a long time. Hidden once chosen. */
+export function ImportFullHistoryButton({ label }: { label: string }): ReactNode {
 	const { t } = useTranslation();
 	const utils = trpc.useUtils();
 	const status = trpc.history.importStatus.useQuery().data;
@@ -43,9 +43,11 @@ function HistoryImportRow({ label, row }: { label: string; row: (key: string, na
 			void utils.history.invalidate();
 		},
 	});
+	if (status?.fullHistory) {
+		return null;
+	}
 	const busy = status?.phase === "running" || status?.phase === "waiting";
-	// confirmed first: AniList's protection mode can stretch the import to a long time
-	const action = status?.fullHistory ? null : (
+	return (
 		<AlertDialog>
 			<AlertDialogTrigger render={<Button type='button' variant='outline' size='sm' loading={importFull.isPending} disabled={busy} />}>
 				{t("settings.services.historyImportFull")}
@@ -68,12 +70,18 @@ function HistoryImportRow({ label, row }: { label: string; row: (key: string, na
 			</AlertDialogContent>
 		</AlertDialog>
 	);
+}
+
+/** AniList: History starts at last week unless the user asks for everything; the full import can start any time. */
+function HistoryImportRow({ label, row }: { label: string; row: (key: string, name: string, value: string, hint: string, action?: ReactNode) => ReactNode }) {
+	const { t } = useTranslation();
+	const status = trpc.history.importStatus.useQuery().data;
 	return row(
 		"history",
 		t("settings.services.historyRow"),
 		status?.fullHistory ? t("settings.services.historyFull") : t("settings.services.historyRecent"),
 		t("settings.services.historyRowHint"),
-		action,
+		<ImportFullHistoryButton label={label} />,
 	);
 }
 

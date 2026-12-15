@@ -507,3 +507,42 @@
 		animation: none;
 	}
 }
+
+/* year recap story: segment fill, card crossfade + zoom, backdrop crossfade */
+@keyframes recap-progress {
+	from {
+		width: 0%;
+	}
+	to {
+		width: 100%;
+	}
+}
+@keyframes recap-in {
+	from {
+		opacity: 0;
+		transform: scale(0.96);
+	}
+}
+@keyframes recap-fade {
+	from {
+		opacity: 0;
+	}
+}
+.recap-progress {
+	width: 0%;
+	animation-name: recap-progress;
+	animation-timing-function: linear;
+	animation-fill-mode: forwards;
+}
+.recap-in {
+	animation: recap-in 300ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+.recap-fade {
+	animation: recap-fade 500ms ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+	.recap-in,
+	.recap-fade {
+		animation: none;
+	}
+}

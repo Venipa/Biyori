@@ -1,5 +1,7 @@
 import { t, useTranslation } from "@biyori/translations/react";
+import { Link } from "@tanstack/react-router";
 import type { inferRouterOutputs } from "@trpc/server";
+import { SparklesIcon } from "lucide-react";
 import { type CSSProperties, type ReactElement, type ReactNode, useState } from "react";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { formatBytes } from "@/lib/format-bytes";
@@ -462,6 +464,10 @@ export function StatisticsView(): ReactElement {
 		<div className='flex h-full min-h-0 flex-col'>
 			<div className='flex h-10 shrink-0 items-center border-b bg-card px-4'>
 				<span className='text-xs font-medium tracking-wide text-muted-foreground uppercase'>{t("statistics.kicker")}</span>
+				<Button size='xs' variant='ghost' className='ml-auto' render={<Link to='/app/recap' search={{ play: true }} />}>
+					<SparklesIcon data-icon='inline-start' />
+					{t("recap.open")}
+				</Button>
 				{accounts.length > 1 ? (
 					<Select
 						value={activeScope}
@@ -474,7 +480,7 @@ export function StatisticsView(): ReactElement {
 								setScope(next);
 							}
 						}}>
-						<SelectTrigger size='sm' className='ml-auto w-56' aria-label={t("statistics.account")}>
+						<SelectTrigger size='sm' className='ml-2 w-56' aria-label={t("statistics.account")}>
 							<SelectValue />
 						</SelectTrigger>
 						<SelectContent align='end'>

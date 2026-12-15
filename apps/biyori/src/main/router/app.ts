@@ -79,6 +79,7 @@ import { accountRouter } from "./account";
 import { catalogRouter } from "./catalog";
 import { coversRouter } from "./covers";
 import { desktopRouter } from "./desktop";
+import { recapRouter } from "./recap";
 import { updaterRouter } from "./updater";
 
 type AnimeDetail = Omit<Anime, "durationMinutes" | "genres" | "tags" | "producers" | "titles" | "related"> & {
@@ -902,6 +903,7 @@ export const appRouter = trpc.router({
 	covers: coversRouter,
 	updater: updaterRouter,
 	desktop: desktopRouter,
+	recap: recapRouter,
 });
 
 export type AppRouter = typeof appRouter;
