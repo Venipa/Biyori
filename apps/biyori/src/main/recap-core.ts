@@ -1,9 +1,16 @@
 /** Year recap: list entries finished in a year, plus watch history for the month card when it covers the year. */
 
+import { extname } from "node:path";
+import { z } from "zod";
+import type { FanInsights } from "./fan-insights";
+
 /** story order: intro first, the summary as the payoff */
-export const RECAP_KINDS = ["intro", "time", "genres", "topRated", "months", "studios", "summary"] as const;
+export const RECAP_KINDS = ["intro", "bookends", "time", "genres", "topRated", "months", "studios", "taste", "rhythm", "discovery", "themes", "fanTitle", "summary"] as const;
 // backdrop picking order: the summary gets the best poster, the intro what is left
-const BACKDROP_ORDER = ["summary", "time", "genres", "topRated", "months", "studios", "intro"] as const;
+const BACKDROP_ORDER = ["summary", "time", "genres", "topRated", "months", "studios", "taste", "rhythm", "discovery", "themes", "bookends", "fanTitle", "intro"] as const;
+/** export size by width: 1080p = 1080 px (PNG), 4k = 2160 px (saved as WebP) */
+export const RECAP_QUALITIES = ["1080p", "4k"] as const;
+export type RecapQuality = (typeof RECAP_QUALITIES)[number];
 export const RECAP_FORMATS = ["story", "post"] as const;
 export type RecapFormat = (typeof RECAP_FORMATS)[number];
 export type RecapKind = (typeof RECAP_KINDS)[number];
@@ -12,6 +19,7 @@ export type RecapEntry = {
 	id: number;
 	title: string;
 	coverUrl: string;
+	bannerUrl?: string;
 	genres: string[];
 	studios: string[];
 	episodes: number;
@@ -27,6 +35,8 @@ export type RecapEntry = {
 export type RecapTitle = { id: number; title: string; coverUrl: string };
 export type RecapCount = { label: string; count: number };
 
+export type RecapTotals = { titles: number; episodes: number; minutes: number; meanScore: number | null };
+
 export type Recap = {
 	year: number;
 	titles: number;
@@ -38,6 +48,8 @@ export type Recap = {
 	topRated: Array<RecapTitle & { score: number }>;
 	longest: (RecapTitle & { minutes: number }) | null;
 	posters: RecapTitle[];
+	/** the best rated title that has a banner: stands in on the intro for a user without one */
+	banner: { id: number; url: string } | null;
 	/** 12 counts: episodes logged per month when history covers the year, else titles finished */
 	months: number[];
 	monthsFrom: "history" | "list";
@@ -45,6 +57,14 @@ export type Recap = {
 	cards: RecapKind[];
 	/** blurred poster behind each card: the card's own subject, never the same title twice */
 	backdrops: Partial<Record<RecapKind, RecapTitle>>;
+	/** the year before, for "9 more than 2025"; null when nothing was finished then */
+	previous: RecapTotals | null;
+	/** first and latest finish that has artwork to show (no adult titles); null with fewer than two */
+	bookends: { first: RecapTitle & { date: string }; last: RecapTitle & { date: string } } | null;
+	/** what the fan title is built on: the top tag, or the top genre on services without tags */
+	theme: { name: string; count: number; from: "tag" | "genre" } | null;
+	/** fan insights for the year (no habits: those are all-time) */
+	fan: FanInsights | null;
 };
 
 const TOP = 5;
@@ -60,9 +80,48 @@ function topCounts(values: Iterable<string>): RecapCount[] {
 		.slice(0, TOP);
 }
 
-/** Years with at least one finished title, newest first. */
-export function recapYears(entries: ReadonlyArray<Pick<RecapEntry, "dateCompleted">>): number[] {
-	const years = new Set(entries.map((entry) => Number(entry.dateCompleted.slice(0, 4))).filter((year) => year > 1900));
+const minutesOf = (entry: RecapEntry) => entry.episodes * entry.durationMinutes;
+
+function totals(entries: readonly RecapEntry[]): RecapTotals {
+	const scores = entries.flatMap((entry) => (entry.score !== null && entry.score > 0 ? [entry.score] : []));
+	return {
+		titles: entries.length,
+		episodes: entries.reduce((sum, entry) => sum + entry.episodes, 0),
+		minutes: entries.reduce((sum, entry) => sum + minutesOf(entry), 0),
+		meanScore: scores.length > 0 ? Math.round((scores.reduce((sum, score) => sum + score, 0) / scores.length) * 10) / 10 : null,
+	};
+}
+
+/** Finish dates can be just "2026" or "2026-03": AniList allows partial ones. */
+const finishedIn = (entry: RecapEntry, year: number) => entry.dateCompleted.slice(0, 4) === String(year);
+
+/** A year's recap opens on 22 December, local midnight; before that it can't be played or exported. */
+export function recapUnlocksAt(year: number): number {
+	return new Date(year, 11, 22).getTime();
+}
+
+/** One card to export; a year that is still locked is refused. */
+export const recapCardInput = z
+	.object({ year: z.number().int(), kind: z.enum(RECAP_KINDS), format: z.enum(RECAP_FORMATS), quality: z.enum(RECAP_QUALITIES) })
+	.refine((card) => Date.now() >= recapUnlocksAt(card.year), "This recap is still locked");
+export type RecapCardInput = z.infer<typeof recapCardInput>;
+
+/** 4K is WebP: as PNG a card is about 4 MB. A name typed as .png or .webp in the save dialog wins. */
+export function recapFileType({ quality }: RecapCardInput, path = ""): "png" | "webp" {
+	const typed = extname(path).toLowerCase();
+	if (typed === ".png" || typed === ".webp") {
+		return typed === ".png" ? "png" : "webp";
+	}
+	return quality === "4k" ? "webp" : "png";
+}
+
+export function recapFileName(card: RecapCardInput): string {
+	return `biyori-recap-${card.year}-${card.kind}-${card.format}${card.quality === "4k" ? "-4k" : ""}.${recapFileType(card)}`;
+}
+
+/** Years with at least one finished title, newest first. The running year shows up (locked) from 1 July, later years never. */
+export function recapYears(entries: ReadonlyArray<Pick<RecapEntry, "dateCompleted">>, now: number = Date.now()): number[] {
+	const years = new Set(entries.map((entry) => Number(entry.dateCompleted.slice(0, 4))).filter((year) => year > 1900 && now >= new Date(year, 6, 1).getTime()));
 	return [...years].toSorted((left, right) => right - left);
 }
 
@@ -74,12 +133,12 @@ export function buildRecap(
 	entries: readonly RecapEntry[],
 	year: number,
 	history: { coversYear: boolean; watchedAt: readonly number[] } = { coversYear: false, watchedAt: [] },
+	fan: FanInsights | null = null,
 ): Recap | null {
-	const finished = entries.filter((entry) => entry.dateCompleted.startsWith(`${year}-`));
+	const finished = entries.filter((entry) => finishedIn(entry, year));
 	if (finished.length === 0) {
 		return null;
 	}
-	const minutesOf = (entry: RecapEntry) => entry.episodes * entry.durationMinutes;
 	const scored = finished.filter((entry): entry is RecapEntry & { score: number } => entry.score !== null && entry.score > 0);
 	const byFinish = finished.toSorted((left, right) => right.dateCompleted.localeCompare(left.dateCompleted));
 	const longestEntry = finished.reduce((best, entry) => (minutesOf(entry) > minutesOf(best) ? entry : best));
@@ -95,18 +154,28 @@ export function buildRecap(
 		}
 	} else {
 		for (const entry of finished) {
-			months[Number(entry.dateCompleted.slice(5, 7)) - 1] += 1;
+			const month = Number(entry.dateCompleted.slice(5, 7));
+			if (month > 0) {
+				months[month - 1] += 1;
+			}
 		}
 	}
 
 	const title = ({ id, title: name, coverUrl, isAdult }: RecapEntry): RecapTitle => ({ id, title: name, coverUrl: isAdult ? "" : coverUrl });
+	const before = entries.filter((entry) => finishedIn(entry, year - 1));
+	const dated = finished.filter((entry) => !entry.isAdult && entry.dateCompleted.length === 10).toSorted((left, right) => left.dateCompleted.localeCompare(right.dateCompleted));
+	const first = dated[0];
+	const last = dated.at(-1);
+	const topTag = fan?.themes?.tags[0];
+	// Kitsu saves genres for few titles: a top genre on under 10% of the year says nothing about it
+	const allGenres = topCounts(finished.flatMap((entry) => entry.genres));
+	const genres = (allGenres[0]?.count ?? 0) * 10 >= finished.length ? allGenres : [];
+	const theme: Recap["theme"] = topTag ? { ...topTag, from: "tag" } : genres[0] ? { name: genres[0].label, count: genres[0].count, from: "genre" } : null;
+	const bannerEntry = finished.filter((entry) => !entry.isAdult && entry.bannerUrl).toSorted(byRating)[0];
 	const recap: Recap = {
 		year,
-		titles: finished.length,
-		episodes: finished.reduce((sum, entry) => sum + entry.episodes, 0),
-		minutes: finished.reduce((sum, entry) => sum + minutesOf(entry), 0),
-		meanScore: scored.length > 0 ? Math.round((scored.reduce((sum, entry) => sum + entry.score, 0) / scored.length) * 10) / 10 : null,
-		genres: topCounts(finished.flatMap((entry) => entry.genres)),
+		...totals(finished),
+		genres,
 		studios: topCounts(finished.flatMap((entry) => entry.studios)),
 		topRated: scored
 			.toSorted((left, right) => right.score - left.score || left.title.localeCompare(right.title))
@@ -117,10 +186,16 @@ export function buildRecap(
 			.filter((entry) => !entry.isAdult)
 			.slice(0, TOP)
 			.map(title),
+		banner: bannerEntry?.bannerUrl ? { id: bannerEntry.id, url: bannerEntry.bannerUrl } : null,
 		months,
 		monthsFrom: fromHistory ? "history" : "list",
 		cards: [],
 		backdrops: {},
+		previous: before.length > 0 ? totals(before) : null,
+		bookends: first && last && first !== last ? { first: { ...title(first), date: first.dateCompleted }, last: { ...title(last), date: last.dateCompleted } } : null,
+		// a title needs a few shows behind it
+		theme: theme && theme.count >= 3 && theme.count * 10 >= finished.length ? theme : null,
+		fan,
 	};
 	recap.cards = RECAP_KINDS.filter((kind) => {
 		switch (kind) {
@@ -134,6 +209,15 @@ export function buildRecap(
 				return months.some((count) => count > 0);
 			case "time":
 				return recap.minutes > 0;
+			case "bookends":
+				return recap.bookends !== null;
+			case "fanTitle":
+				return recap.theme !== null;
+			case "taste":
+			case "rhythm":
+			case "discovery":
+			case "themes":
+				return recap.fan?.[kind] != null;
 			default:
 				return true;
 		}
@@ -161,6 +245,13 @@ function pickBackdrops(finished: readonly RecapEntry[], recap: Recap, longest: R
 		topRated: rated,
 		months: rated.filter((entry) => Number(entry.dateCompleted.slice(5, 7)) === busiest),
 		studios: rated.filter((entry) => studio !== undefined && entry.studios.includes(studio)),
+		// the hot take you loved most, then whatever is left
+		taste: rated.filter((entry) => recap.fan?.taste?.love.some((take) => take.id === entry.id)),
+		rhythm: [],
+		discovery: [],
+		themes: [],
+		fanTitle: [],
+		bookends: rated.filter((entry) => entry.id === recap.bookends?.last.id),
 	};
 	const used = new Set<number>();
 	const backdrops: Recap["backdrops"] = {};

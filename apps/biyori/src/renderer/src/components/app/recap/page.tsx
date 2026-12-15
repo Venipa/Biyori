@@ -1,7 +1,7 @@
 import { useTranslation } from "@biyori/translations/react";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { ChevronLeftIcon, PlayIcon } from "lucide-react";
-import { type ReactElement, useRef } from "react";
+import { ChevronLeftIcon, LockIcon, PlayIcon } from "lucide-react";
+import { type ReactElement, useEffect, useRef, useState } from "react";
 import { RecapCard } from "@/mainview/components/app/recap/recap-card";
 import { RecapStory } from "@/mainview/components/app/recap/recap-story";
 import { ImportFullHistoryButton } from "@/mainview/components/app/settings/service-prefs-card";
@@ -16,16 +16,51 @@ import { trpc } from "@/mainview/trpc";
 
 const CARD_SECONDS = 7;
 
+/** Days to seconds until `until` (unix ms); reloads the recap once it is over. */
+function Countdown({ until }: { until: number }): ReactElement {
+	const { t } = useTranslation();
+	const utils = trpc.useUtils();
+	const [now, setNow] = useState(() => Date.now());
+	const over = now >= until;
+	useEffect(() => {
+		if (over) {
+			void utils.recap.get.invalidate();
+			return;
+		}
+		const timer = setInterval(() => setNow(Date.now()), 1000);
+		return () => clearInterval(timer);
+	}, [over, utils]);
+	const seconds = Math.max(0, Math.ceil((until - now) / 1000));
+	const days = Math.floor(seconds / 86_400);
+	const hours = Math.floor((seconds % 86_400) / 3600);
+	return (
+		<dl role='timer' aria-label={t("recap.countdown")} className='flex gap-2'>
+			{[
+				[days, t("recap.countDays", { count: days })],
+				[hours, t("recap.countHours", { count: hours })],
+				[Math.floor((seconds % 3600) / 60), t("recap.countMinutes")],
+				[seconds % 60, t("recap.countSeconds")],
+			].map(([value, label], index) => (
+				// biome-ignore lint/suspicious/noArrayIndexKey: four fixed units whose labels change with the count
+				<div key={index} className='flex min-w-16 flex-col-reverse items-center rounded-lg border bg-card px-3 py-2'>
+					<dt className='text-xs text-muted-foreground'>{label}</dt>
+					<dd className='text-2xl font-semibold tabular-nums'>{String(value).padStart(2, "0")}</dd>
+				</div>
+			))}
+		</dl>
+	);
+}
+
 /** Launcher for the story: years, the History gap hint and Play; play=true in the URL opens the story right away. */
 export function RecapPage({ year, play }: { year?: number; play: boolean }): ReactElement {
 	const { t, i18n } = useTranslation();
 	const navigate = useNavigate();
 	const query = trpc.recap.get.useQuery(year === undefined ? undefined : { year });
-	const accounts = trpc.account.list.useQuery().data ?? [];
 	const data = query.data;
 	const recap = data?.recap ?? null;
+	const lockedUntil = data?.lockedUntil ?? null;
 	const service = (data?.service ?? "anilist") as AccountService;
-	const username = accounts.find((account) => account.active)?.username ?? "";
+	const profile = data?.profile ?? { username: "", avatarUrl: "", bannerUrl: "" };
 	// History reaches the month card only when it covers the whole year; AniList can import the rest
 	const showHint = recap !== null && service === "anilist" && recap.monthsFrom === "list";
 	const setPlay = (next: boolean) => void navigate({ to: "/app/recap", search: { year, play: next || undefined }, replace: true });
@@ -54,6 +89,7 @@ export function RecapPage({ year, play }: { year?: number; play: boolean }): Rea
 							variant={option === recap?.year ? "secondary" : "ghost"}
 							aria-pressed={option === recap?.year}
 							onClick={() => void navigate({ to: "/app/recap", search: { year: option } })}>
+							{option === data?.lockedYear ? <LockIcon data-icon='inline-start' aria-label={t("recap.lockedYear", { year: option })} /> : null}
 							{option}
 						</Button>
 					))}
@@ -90,23 +126,36 @@ export function RecapPage({ year, play }: { year?: number; play: boolean }): Rea
 					) : recap ? (
 						<>
 							<section className='flex flex-col items-center gap-8 sm:flex-row sm:gap-10'>
-								<button
-									type='button'
-									aria-label={t("recap.play", { year: recap.year })}
-									className='group relative w-40 shrink-0 sm:w-52 rounded-[0.52rem] shadow-[0_16px_40px_-12px_rgb(0_0_0/0.7)] transition-transform duration-200 ease-out outline-none hover:-translate-y-1 focus-visible:ring-3 focus-visible:ring-ring/60'
-									onClick={() => setPlay(true)}>
-									<RecapCard recap={recap} kind='intro' service={service} username={username} />
-									<span className='absolute inset-0 grid place-items-center rounded-[inherit] bg-black/0 transition-colors duration-200 group-hover:bg-black/25'>
-										<span className='grid size-12 scale-90 place-items-center rounded-full bg-white text-black opacity-0 shadow-lg transition-[opacity,scale] duration-200 ease-out group-hover:scale-100 group-hover:opacity-100 group-focus-visible:scale-100 group-focus-visible:opacity-100'>
-											<PlayIcon className='size-5 translate-x-px fill-current' aria-hidden />
+								{lockedUntil !== null ? (
+									<div aria-hidden className='relative w-40 shrink-0 rounded-[0.52rem] shadow-[0_16px_40px_-12px_rgb(0_0_0/0.7)] select-none sm:w-52'>
+										<RecapCard recap={recap} kind='intro' service={service} profile={profile} locked />
+										<span className='absolute inset-0 grid place-items-center'>
+											<span className='grid size-12 place-items-center rounded-full bg-black/60 text-white'>
+												<LockIcon className='size-5' />
+											</span>
 										</span>
-									</span>
-								</button>
+									</div>
+								) : (
+									<button
+										type='button'
+										aria-label={t("recap.play", { year: recap.year })}
+										className='group relative w-40 shrink-0 sm:w-52 rounded-[0.52rem] shadow-[0_16px_40px_-12px_rgb(0_0_0/0.7)] transition-transform duration-200 ease-out outline-none hover:-translate-y-1 focus-visible:ring-3 focus-visible:ring-ring/60'
+										onClick={() => setPlay(true)}>
+										<RecapCard recap={recap} kind='intro' service={service} profile={profile} />
+										<span className='absolute inset-0 grid place-items-center rounded-[inherit] bg-black/0 transition-colors duration-200 group-hover:bg-black/25'>
+											<span className='grid size-12 scale-90 place-items-center rounded-full bg-white text-black opacity-0 shadow-lg transition-[opacity,scale] duration-200 ease-out group-hover:scale-100 group-hover:opacity-100 group-focus-visible:scale-100 group-focus-visible:opacity-100'>
+												<PlayIcon className='size-5 translate-x-px fill-current' aria-hidden />
+											</span>
+										</span>
+									</button>
+								)}
 								<div className='flex w-full min-w-0 flex-1 flex-col gap-6'>
 									<div className='flex flex-col gap-1.5'>
 										<h1 className='text-3xl font-bold tracking-tight tabular-nums'>{t("recap.pageTitle", { year: recap.year })}</h1>
 										<p className='text-sm text-pretty text-muted-foreground'>
-											{t("recap.launcherBody", { count: recap.cards.length, seconds: recap.cards.length * CARD_SECONDS })}
+											{lockedUntil !== null
+												? t("recap.lockedBody", { year: recap.year, date: new Date(lockedUntil).toLocaleDateString(i18n.language, { day: "numeric", month: "long" }) })
+												: t("recap.launcherBody", { count: recap.cards.length, seconds: recap.cards.length * CARD_SECONDS })}
 										</p>
 									</div>
 									<dl className='grid grid-cols-2 gap-2 lg:grid-cols-4'>
@@ -118,15 +167,30 @@ export function RecapPage({ year, play }: { year?: number; play: boolean }): Rea
 										].map(([value, label]) => (
 											<div key={label} className='flex flex-col-reverse gap-0.5 rounded-lg border bg-card px-3 py-2.5'>
 												<dt className='truncate text-xs text-muted-foreground'>{label}</dt>
-												<dd className='text-xl font-semibold tabular-nums'>{value}</dd>
+												<dd className='text-xl font-semibold tabular-nums'>
+													{lockedUntil !== null ? (
+														<>
+															<span className='sr-only'>{t("recap.lockedStat")}</span>
+															<span aria-hidden className='inline-block blur-[7px] select-none'>
+																{value}
+															</span>
+														</>
+													) : (
+														value
+													)}
+												</dd>
 											</div>
 										))}
 									</dl>
 									<div>
-										<Button ref={playRef} size='lg' shape='pill' onClick={() => setPlay(true)}>
-											<PlayIcon data-icon='inline-start' />
-											{t("recap.play", { year: recap.year })}
-										</Button>
+										{lockedUntil !== null ? (
+											<Countdown key={lockedUntil} until={lockedUntil} />
+										) : (
+											<Button ref={playRef} size='lg' shape='pill' onClick={() => setPlay(true)}>
+												<PlayIcon data-icon='inline-start' />
+												{t("recap.play", { year: recap.year })}
+											</Button>
+										)}
 									</div>
 								</div>
 							</section>
@@ -142,7 +206,7 @@ export function RecapPage({ year, play }: { year?: number; play: boolean }): Rea
 									</AlertDescription>
 								</Alert>
 							) : null}
-							<RecapStory recap={recap} service={service} username={username} open={play} onOpenChange={setPlay} returnFocus={playRef} />
+							{lockedUntil === null ? <RecapStory recap={recap} service={service} profile={profile} open={play} onOpenChange={setPlay} returnFocus={playRef} /> : null}
 						</>
 					) : (
 						<Empty>

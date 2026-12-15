@@ -3,7 +3,7 @@ import { useTranslation } from "@biyori/translations/react";
 import { CheckIcon, ChevronLeftIcon, ChevronRightIcon, CopyIcon, DownloadIcon, ImagesIcon, PauseIcon, XIcon } from "lucide-react";
 import { type ReactElement, type RefObject, useEffect, useRef, useState } from "react";
 import { mediaImageUrl } from "@/lib/media-url";
-import { RecapCard, type RecapData, type RecapFormat, type RecapKind } from "@/mainview/components/app/recap/recap-card";
+import { RecapCard, type RecapData, type RecapFormat, type RecapKind, type RecapProfile, type RecapQuality } from "@/mainview/components/app/recap/recap-card";
 import { PanelBoundary } from "@/mainview/components/app/shared/panel-boundary";
 import type { AccountService } from "@/mainview/components/app/shell/account-avatar";
 import { Button } from "@/mainview/components/ui/button";
@@ -30,8 +30,37 @@ function useFlash(): [string | null, (key: string) => void] {
 	return [flash, setFlash];
 }
 
+/** Export format and quality: one of two, in the story header. */
+function Choice<Value extends string>({
+	label,
+	value,
+	options,
+	onChange,
+}: {
+	label: string;
+	value: Value;
+	options: ReadonlyArray<readonly [Value, string]>;
+	onChange: (value: Value) => void;
+}): ReactElement {
+	return (
+		<div role='group' aria-label={label} className='flex rounded-lg bg-white/10 p-0.5'>
+			{options.map(([option, text]) => (
+				<Button
+					key={option}
+					size='sm'
+					variant='ghost'
+					aria-pressed={value === option}
+					className={cn("text-white/75 hover:bg-white/10 hover:text-white", RING, value === option && "bg-white text-black hover:bg-white hover:text-black dark:hover:bg-white")}
+					onClick={() => onChange(option)}>
+					{text}
+				</Button>
+			))}
+		</div>
+	);
+}
+
 /** Copy / Save under the card, Save all on the summary (pick 6A). */
-function StoryActions({ recap, kind, format, last }: { recap: RecapData; kind: RecapKind; format: RecapFormat; last: boolean }): ReactElement {
+function StoryActions({ recap, kind, format, quality, last }: { recap: RecapData; kind: RecapKind; format: RecapFormat; quality: RecapQuality; last: boolean }): ReactElement {
 	const { t } = useTranslation();
 	const [flash, setFlash] = useFlash();
 	const [error, setError] = useState<string | null>(null);
@@ -43,6 +72,13 @@ function StoryActions({ recap, kind, format, last }: { recap: RecapData; kind: R
 	const saveToFolder = trpc.recap.saveToFolder.useMutation();
 	// cards rendered so far while Save all runs; null when idle
 	const [rendered, setRendered] = useState<number | null>(null);
+	const closed = useRef(false);
+	useEffect(() => {
+		closed.current = false;
+		return () => {
+			closed.current = true;
+		};
+	}, []);
 	const saveAll = async () => {
 		clear();
 		try {
@@ -51,7 +87,11 @@ function StoryActions({ recap, kind, format, last }: { recap: RecapData; kind: R
 			}
 			setRendered(0);
 			for (const [index, card] of recap.cards.entries()) {
-				await saveToFolder.mutateAsync({ year: recap.year, kind: card, format });
+				// closing the story stops Save all
+				if (closed.current) {
+					return;
+				}
+				await saveToFolder.mutateAsync({ year: recap.year, kind: card, format, quality });
 				setRendered(index + 1);
 			}
 			setFlash("all");
@@ -61,7 +101,7 @@ function StoryActions({ recap, kind, format, last }: { recap: RecapData; kind: R
 			setRendered(null);
 		}
 	};
-	const input = { year: recap.year, kind, format };
+	const input = { year: recap.year, kind, format, quality };
 	const pill = cn("bg-white/12 text-white hover:bg-white/20", RING);
 	return (
 		<div className='flex flex-col items-center gap-2'>
@@ -109,14 +149,14 @@ function StoryActions({ recap, kind, format, last }: { recap: RecapData; kind: R
 export function RecapStory({
 	recap,
 	service,
-	username,
+	profile,
 	open,
 	onOpenChange,
 	returnFocus,
 }: {
 	recap: RecapData;
 	service: AccountService;
-	username: string;
+	profile: RecapProfile;
 	open: boolean;
 	onOpenChange: (open: boolean) => void;
 	/** gets focus back on close, without a focus ring even after Esc (owner request) */
@@ -128,6 +168,7 @@ export function RecapStory({
 	const [held, setHeld] = useState(false);
 	const [hoverActions, setHoverActions] = useState(false);
 	const [format, setFormat] = useState<RecapFormat>("story");
+	const [quality, setQuality] = useState<RecapQuality>("1080p");
 	const pressedAt = useRef(0);
 	const popupRef = useRef<HTMLDivElement>(null);
 	const kind = kinds[Math.min(index, kinds.length - 1)] ?? "summary";
@@ -179,7 +220,7 @@ export function RecapStory({
 				className='hidden aspect-9/16 shrink-0 rounded-xl opacity-40 saturate-50 transition-[opacity,scale,filter] duration-200 ease-out outline-none hover:scale-[1.02] hover:opacity-75 hover:saturate-100 focus-visible:opacity-75 focus-visible:ring-3 focus-visible:ring-white/60 lg:block'
 				style={size}
 				onClick={() => go(offset)}>
-				<RecapCard recap={recap} kind={other} service={service} username={username} />
+				<RecapCard recap={recap} kind={other} service={service} profile={profile} />
 			</button>
 		);
 	};
@@ -216,25 +257,26 @@ export function RecapStory({
 								{Math.min(index, kinds.length - 1) + 1} / {kinds.length}
 							</span>
 						</DialogPrimitive.Title>
-						<div role='group' aria-label={t("recap.exportAs")} className='ml-auto flex items-center gap-2'>
+						<div className='ml-auto flex items-center gap-2'>
 							<span className='text-[0.875rem] text-white/75'>{t("recap.exportAs")}</span>
-							<div className='flex rounded-lg bg-white/10 p-0.5'>
-								{(["story", "post"] as const).map((option) => (
-									<Button
-										key={option}
-										size='sm'
-										variant='ghost'
-										aria-pressed={format === option}
-										className={cn(
-											"text-white/75 hover:bg-white/10 hover:text-white",
-											RING,
-											format === option && "bg-white text-black hover:bg-white hover:text-black dark:hover:bg-white",
-										)}
-										onClick={() => setFormat(option)}>
-										{option === "story" ? t("recap.formatStory") : t("recap.formatPost")}
-									</Button>
-								))}
-							</div>
+							<Choice
+								label={t("recap.exportAs")}
+								value={format}
+								options={[
+									["story", t("recap.formatStory")],
+									["post", t("recap.formatPost")],
+								]}
+								onChange={setFormat}
+							/>
+							<Choice
+								label={t("recap.quality")}
+								value={quality}
+								options={[
+									["1080p", "1080p"],
+									["4k", "4K"],
+								]}
+								onChange={setQuality}
+							/>
 						</div>
 						<DialogPrimitive.Close
 							render={<Button size='icon-sm' variant='ghost' className={cn("text-white/80 hover:bg-white/10 hover:text-white", RING)} aria-label={t("recap.close")} />}>
@@ -250,7 +292,7 @@ export function RecapStory({
 							<div className='flex flex-col items-center gap-3'>
 								<div className='relative aspect-9/16 rounded-2xl shadow-[0_24px_64px_-16px_rgb(0_0_0/0.8)]' style={{ height: CARD_HEIGHT }}>
 									<div key={kind} className='recap-in size-full'>
-										<RecapCard recap={recap} kind={kind} service={service} username={username} />
+										<RecapCard recap={recap} kind={kind} service={service} profile={profile} />
 									</div>
 									<div className='absolute inset-x-[4%] top-[1.4%] flex gap-1' aria-hidden>
 										{kinds.map((item, position) => (
@@ -286,7 +328,7 @@ export function RecapStory({
 									/>
 								</div>
 								<div onPointerEnter={() => setHoverActions(true)} onPointerLeave={() => setHoverActions(false)}>
-									<StoryActions recap={recap} kind={kind} format={format} last={last} />
+									<StoryActions recap={recap} kind={kind} format={format} quality={quality} last={last} />
 								</div>
 							</div>
 							<Button size='icon-lg' variant='ghost' className={arrow} aria-label={t("recap.next")} disabled={last} onClick={() => go(1)}>

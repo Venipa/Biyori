@@ -1,7 +1,9 @@
 import { useTranslation } from "@biyori/translations/react";
-import type { inferRouterOutputs } from "@trpc/server";
-import type { CSSProperties, ReactElement, ReactNode } from "react";
+import type { inferRouterInputs, inferRouterOutputs } from "@trpc/server";
+import { type CSSProperties, type ReactElement, type ReactNode, useRef, useState } from "react";
+import LogoMark from "@/assets/logo.svg?react";
 import { mediaImageUrl } from "@/lib/media-url";
+import { profileInitials } from "@/lib/profile-initials";
 import { type AccountService, ServiceLogo, serviceLabel } from "@/mainview/components/app/shell/account-avatar";
 import { genreLabel } from "@/mainview/lib/anime-list-filter";
 import { cn } from "@/mainview/lib/utils";
@@ -9,7 +11,10 @@ import type { AppRouter } from "@/shared/app-router";
 
 export type RecapData = NonNullable<inferRouterOutputs<AppRouter>["recap"]["get"]["recap"]>;
 export type RecapKind = RecapData["cards"][number];
-export type RecapFormat = "story" | "post";
+export type RecapProfile = inferRouterOutputs<AppRouter>["recap"]["get"]["profile"];
+type RecapExport = inferRouterInputs<AppRouter>["recap"]["save"];
+export type RecapFormat = RecapExport["format"];
+export type RecapQuality = RecapExport["quality"];
 
 /** Service brand (pick 4A): its colours and mark on every card. */
 const BRAND: Record<AccountService, { background: string; tint: string; accent: string }> = {
@@ -29,6 +34,54 @@ const BRAND: Record<AccountService, { background: string; tint: string; accent: 
 		accent: "#f75239",
 	},
 };
+
+/** No fade-in: the export captures it as soon as it has loaded. A GIF stays on its first frame. Initials stay when there is none or it fails. */
+function ProfileAvatar({ profile, className }: { profile: RecapProfile; className: string }): ReactElement {
+	const [failed, setFailed] = useState(false);
+	const still = useRef<HTMLCanvasElement>(null);
+	return (
+		<span className={cn("relative grid shrink-0 place-items-center overflow-hidden rounded-full bg-[#24364a] font-semibold text-white", className)}>
+			{profileInitials(profile.username)}
+			{profile.avatarUrl && !failed ? (
+				<>
+					{/* only loads the picture (the export waits for every img); the canvas shows it, and drawImage always takes a GIF's first frame */}
+					<img
+						src={profile.avatarUrl}
+						alt=''
+						className='invisible absolute inset-0 size-full'
+						onLoad={({ currentTarget: image }) => {
+							const canvas = still.current;
+							if (canvas) {
+								canvas.width = image.naturalWidth;
+								canvas.height = image.naturalHeight;
+								canvas.getContext("2d")?.drawImage(image, 0, 0);
+							}
+						}}
+						onError={() => setFailed(true)}
+					/>
+					<canvas ref={still} className='absolute inset-0 size-full object-cover' />
+				</>
+			) : null}
+		</span>
+	);
+}
+
+/** The user's banner, else the best rated title's; neither loads (Kitsu's signed links expire): the poster backdrop shows. */
+function IntroBanner({ recap, profile, tall }: { recap: RecapData; profile: RecapProfile; tall: boolean }): ReactElement | null {
+	const sources = [profile.bannerUrl, recap.banner ? mediaImageUrl("banner", recap.banner.id, recap.banner.url) : ""].filter(Boolean);
+	const [failed, setFailed] = useState(0);
+	const src = sources[failed];
+	if (!src) {
+		return null;
+	}
+	return (
+		<div aria-hidden className={cn("absolute inset-x-0 top-0 -z-10 mask-[linear-gradient(#000_35%,transparent)]", tall ? "h-[44cqw]" : "h-[30cqw]")}>
+			<img key={src} src={src} alt='' className='size-full object-cover' onError={() => setFailed((count) => count + 1)} />
+			{/* keeps the logo and the year readable on a bright banner */}
+			<div className='absolute inset-0 bg-linear-to-b from-black/75 to-transparent to-60%' />
+		</div>
+	);
+}
 
 function monthName(language: string, month: number, style: "long" | "short" | "narrow" = "long"): string {
 	return new Date(2000, month, 1).toLocaleString(language, { month: style });
@@ -56,7 +109,7 @@ function PosterFan({ posters, tall }: { posters: RecapData["posters"]; tall: boo
 						key={title.id}
 						id={title.id}
 						coverUrl={title.coverUrl}
-						className={cn("absolute top-1/2 left-1/2 shadow-[0_2cqw_6cqw_rgb(0_0_0/0.55)] ring-1 ring-white/15", tall ? "w-[30cqw]" : "w-[21cqw]")}
+						className={cn("absolute top-1/2 left-1/2 shadow-[0_2cqw_6cqw_rgb(0_0_0/0.55)] ring-1 ring-white/15", tall ? "w-[30cqw]" : "w-[15cqw]")}
 						style={{
 							transform: `translate(calc(-50% + ${offset * (tall ? 13 : 11)}cqw), calc(-50% + ${Math.abs(offset) * 2.5}cqw)) rotate(${offset * 5}deg)`,
 							zIndex: Math.round(10 - Math.abs(offset) * 2),
@@ -99,14 +152,132 @@ function Bars({
 
 function Big({ value, unit, className }: { value: ReactNode; unit?: string; className?: string }): ReactElement {
 	return (
-		<p className={cn("text-[13cqw] font-bold tracking-tight tabular-nums wrap-break-word", className, "leading-[0.95]")}>
+		<p className={cn("text-[length:calc(13*var(--u,1cqw))] font-bold tracking-tight tabular-nums wrap-break-word", className, "leading-[0.95]")}>
 			{value}
-			{unit ? <span className='ml-[2cqw] inline-block text-[4cqw] font-medium tracking-normal text-white/70'>{unit}</span> : null}
+			{unit ? <span className='ml-[calc(2*var(--u,1cqw))] inline-block text-[length:calc(4*var(--u,1cqw))] font-medium tracking-normal text-white/70'>{unit}</span> : null}
 		</p>
 	);
 }
 
-function Body({ recap, kind, accent, tall }: { recap: RecapData; kind: RecapKind; accent: string; tall: boolean }): ReactElement {
+/** "9 more than 2025"; green only when it went up, never red */
+function Versus({ diff, more, fewer, same }: { diff: number; more: string; fewer: string; same: string }): ReactElement {
+	return (
+		<p className={cn("text-[4.2cqw] font-semibold tabular-nums", diff > 0 ? "text-emerald-400" : "text-white/65")}>
+			{diff > 0 ? <span aria-hidden>▲ </span> : null}
+			{diff > 0 ? more : diff < 0 ? fewer : same}
+		</p>
+	);
+}
+
+/** First and latest finish of the year, two tilted posters with the text in the free corners. */
+function Bookends({ recap, accent, tall }: { recap: RecapData; accent: string; tall: boolean }): ReactElement | null {
+	const { t, i18n } = useTranslation();
+	if (!recap.bookends) {
+		return null;
+	}
+	const { first, last } = recap.bookends;
+	const day = (date: string) => new Date(`${date}T00:00`).toLocaleDateString(i18n.language, { day: "numeric", month: "short" });
+	const running = recap.year === new Date().getFullYear();
+	const poster = cn("absolute rounded-[1.8cqw] shadow-[0_2cqw_6cqw_rgb(0_0_0/0.6)] ring-1 ring-white/15", tall ? "w-[46cqw]" : "w-[34cqw]");
+	const label = cn("absolute flex flex-col gap-[0.8cqw]", tall ? "w-[36cqw]" : "w-[46cqw]");
+	const name = cn("line-clamp-4 leading-tight", tall ? "text-[5cqw]" : "text-[4.4cqw]");
+	return (
+		<>
+			<p className='text-[3.2cqw] font-semibold tracking-[0.12em] uppercase' style={{ color: accent }}>
+				{running ? t("recap.bookendsNow") : t("recap.bookends")}
+			</p>
+			<div className='relative min-h-0 flex-1'>
+				<Cover id={first.id} coverUrl={first.coverUrl} className={cn(poster, "top-[2cqw] left-[1.5cqw] -rotate-3")} />
+				<Cover id={last.id} coverUrl={last.coverUrl} className={cn(poster, "right-[1.5cqw] bottom-[2cqw] rotate-3")} />
+				<p className={cn(label, "right-0", tall ? "top-[10cqw]" : "top-[3cqw]")}>
+					<span className='text-[3.2cqw] font-semibold' style={{ color: accent }}>
+						{t("recap.firstOn", { date: day(first.date) })}
+					</span>
+					<b className={name}>{first.title}</b>
+				</p>
+				<p className={cn(label, "left-0 text-right", tall ? "bottom-[10cqw]" : "bottom-[3cqw]")}>
+					<span className='text-[3.2cqw] font-semibold' style={{ color: accent }}>
+						{t(running ? "recap.latestOn" : "recap.lastOn", { date: day(last.date) })}
+					</span>
+					<b className={name}>{last.title}</b>
+				</p>
+			</div>
+		</>
+	);
+}
+
+/** Tags and genres that become a role in the fan title; anything else is "<theme> Fan". */
+const ROLES = {
+	Magic: "fan.roles.magic",
+	Isekai: "fan.roles.isekai",
+	Reincarnation: "fan.roles.reincarnation",
+	Swordplay: "fan.roles.swordplay",
+	Demons: "fan.roles.demons",
+	Medieval: "fan.roles.medieval",
+	School: "fan.roles.school",
+	"Super Power": "fan.roles.superPower",
+	"Urban Fantasy": "fan.roles.urbanFantasy",
+	Action: "fan.roles.action",
+	Adventure: "fan.roles.adventure",
+	Comedy: "fan.roles.comedy",
+	Drama: "fan.roles.drama",
+	Fantasy: "fan.roles.fantasy",
+	Horror: "fan.roles.horror",
+	Mystery: "fan.roles.mystery",
+	Romance: "fan.roles.romance",
+	"Sci-Fi": "fan.roles.scifi",
+	"Slice of Life": "fan.roles.sliceOfLife",
+	Sports: "fan.roles.sports",
+	Supernatural: "fan.roles.supernatural",
+	Thriller: "fan.roles.thriller",
+	Psychological: "fan.roles.psychological",
+	Music: "fan.roles.music",
+	Mecha: "fan.roles.mecha",
+} as const;
+
+function timeWordKey(hour: number) {
+	const key = rhythmLabelKey(hour);
+	return key === "fan.nightOwl" ? "fan.timeMidnight" : key === "fan.earlyBird" ? "fan.timeMorning" : key === "fan.daytime" ? "fan.timeDaytime" : "fan.timeEvening";
+}
+
+/** "The Evening Mage": when they watch + their top tag as a role, with the facts it comes from. */
+function FanTitle({ recap, accent, tall }: { recap: RecapData; accent: string; tall: boolean }): ReactElement | null {
+	const { t, i18n } = useTranslation();
+	const { theme, fan } = recap;
+	if (!theme) {
+		return null;
+	}
+	const themeName = theme.from === "genre" ? genreLabel(theme.name) : theme.name;
+	const role = theme.name in ROLES ? t(ROLES[theme.name as keyof typeof ROLES]) : t("fan.roleFallback", { theme: themeName });
+	const time = fan?.rhythm ? t(timeWordKey(fan.rhythm.peakHour)) : null;
+	const why = [
+		fan?.rhythm && time ? [time, t("fan.whyTime", { hour: new Date(2024, 0, 1, fan.rhythm.peakHour).toLocaleTimeString(i18n.language, { hour: "numeric" }) })] : null,
+		[themeName, t(theme.from === "tag" ? "fan.whyTag" : "fan.whyGenre", { count: theme.count, total: recap.titles })],
+		fan?.discovery && fan.discovery.dated > 0
+			? [fan.discovery.simulcastShare >= 50 ? t("fan.seasonal") : t("fan.archive"), t("fan.whySimulcast", { share: fan.discovery.simulcastShare })]
+			: null,
+	].filter((row) => row !== null);
+	return (
+		<>
+			<div className='my-auto flex flex-col gap-[3cqw]'>
+				<p className='text-[3.2cqw] font-semibold tracking-[0.12em] uppercase' style={{ color: accent }}>
+					{t("fan.titleKicker", { year: recap.year })}
+				</p>
+				<Big value={time ? t("fan.titleFull", { time, role }) : t("fan.titleShort", { role })} className={cn("text-balance", tall ? "text-[15cqw]" : "text-[11cqw]")} />
+			</div>
+			<dl className={cn("flex flex-col", tall ? "gap-[2cqw]" : "gap-[1.6cqw]")}>
+				{why.map(([label, fact]) => (
+					<div key={label} className={cn("flex flex-col gap-[0.4cqw] rounded-[2cqw] bg-white/8 px-[3cqw] ring-1 ring-white/8", tall ? "py-[2.6cqw]" : "py-[1.6cqw]")}>
+						<dt className='text-[4.6cqw] font-bold'>{label}</dt>
+						<dd className='text-[3.2cqw] text-white/70'>{fact}</dd>
+					</div>
+				))}
+			</dl>
+		</>
+	);
+}
+
+function Body({ recap, kind, accent, tall, locked }: { recap: RecapData; kind: RecapKind; accent: string; tall: boolean; locked: boolean }): ReactElement {
 	const { t, i18n } = useTranslation();
 	const hours = Math.round(recap.minutes / 60);
 	const busiest = recap.months.indexOf(Math.max(...recap.months));
@@ -119,15 +290,32 @@ function Body({ recap, kind, accent, tall }: { recap: RecapData; kind: RecapKind
 	// a word hero (genre, studio, month) is smaller than a number hero so long names still fit
 	const wordHero = tall ? "text-[12cqw]" : "text-[10cqw]";
 	const numberHero = tall ? "text-[22cqw]" : "text-[16cqw]";
+	const previous = recap.previous;
+	const lastYear = recap.year - 1;
+	const hoursDiff = previous ? hours - Math.round(previous.minutes / 60) : 0;
+	const signed = (value: number) => (value === 0 ? "" : `${value > 0 ? "+" : "−"}${Math.abs(value).toLocaleString()}`);
 	switch (kind) {
+		case "bookends":
+			return <Bookends recap={recap} accent={accent} tall={tall} />;
+		case "fanTitle":
+			return <FanTitle recap={recap} accent={accent} tall={tall} />;
+		case "taste":
+		case "rhythm":
+		case "discovery":
+		case "themes":
+			return <>{recap.fan ? <FanInsightBody kind={kind} fan={recap.fan} accent={accent} tall={tall} /> : null}</>;
 		case "intro":
 			return (
 				<>
-					{recap.posters.length > 0 ? <PosterFan posters={recap.posters} tall={tall} /> : null}
+					{recap.posters.length > 0 ? (
+						<div className={cn("flex min-h-0 flex-1 flex-col", locked && "blur-[3cqw]")}>
+							<PosterFan posters={recap.posters} tall={tall} />
+						</div>
+					) : null}
 					<div className={cn("flex flex-col gap-[2.6cqw]", recap.posters.length > 0 ? "mt-auto" : "my-auto")}>
 						{kicker(t("recap.introKicker"))}
 						<p className='text-[24cqw] leading-[0.9] font-bold tracking-tight tabular-nums'>{recap.year}</p>
-						<p className='text-[4.6cqw] font-medium text-white/80'>{t("recap.introBody", { count: recap.titles })}</p>
+						<p className={cn("text-[4.6cqw] font-medium text-white/80", locked && "blur-[2cqw]")}>{t("recap.introBody", { count: recap.titles })}</p>
 					</div>
 				</>
 			);
@@ -138,16 +326,28 @@ function Body({ recap, kind, accent, tall }: { recap: RecapData; kind: RecapKind
 					<div className='my-auto flex flex-col gap-[3cqw]'>
 						{kicker(t("recap.yearInReview", { year: recap.year }))}
 						<Big value={recap.titles} unit={t("recap.titlesFinished", { count: recap.titles })} className={numberHero} />
+						{previous ? (
+							<Versus
+								diff={recap.titles - previous.titles}
+								more={t("recap.moreTitles", { count: recap.titles - previous.titles, year: lastYear })}
+								fewer={t("recap.fewerTitles", { count: previous.titles - recap.titles, year: lastYear })}
+								same={t("recap.sameAs", { year: lastYear })}
+							/>
+						) : null}
 					</div>
 					<dl className={cn("grid grid-cols-2", tall ? "gap-[2.2cqw]" : "gap-[1.6cqw]")}>
 						{[
-							[recap.episodes.toLocaleString(), t("recap.episodes")],
-							[t("recap.hoursShort", { count: hours }), t("recap.watched")],
-							[recap.meanScore === null ? "–" : String(recap.meanScore), t("recap.meanScore")],
-							[monthName(i18n.language, busiest, "short"), t("recap.busiestMonthShort")],
+							[recap.episodes.toLocaleString(), t("recap.episodes"), previous ? signed(recap.episodes - previous.episodes) : ""],
+							[t("recap.hoursShort", { count: hours }), t("recap.watched"), hoursDiff === 0 ? "" : `${signed(hoursDiff)} h`],
+							[
+								recap.meanScore === null ? "–" : String(recap.meanScore),
+								t("recap.meanScore"),
+								recap.meanScore !== null && previous?.meanScore != null ? signed(Math.round((recap.meanScore - previous.meanScore) * 10) / 10) : "",
+							],
+							[recap.months[busiest] ? monthName(i18n.language, busiest, "short") : "–", t("recap.busiestMonthShort")],
 							[recap.genres[0] ? genreLabel(recap.genres[0].label) : "–", t("recap.topGenre")],
 							[recap.studios[0]?.label ?? "–", t("recap.topStudio")],
-						].map(([value, label]) => (
+						].map(([value, label, change]) => (
 							<div
 								key={label}
 								className={cn(
@@ -155,7 +355,10 @@ function Body({ recap, kind, accent, tall }: { recap: RecapData; kind: RecapKind
 									tall ? "gap-[0.8cqw] px-[3cqw] py-[2.8cqw]" : "gap-[0.4cqw] px-[2.6cqw] py-[1.6cqw]",
 								)}>
 								<dt className='truncate text-[2.9cqw] text-white/65'>{label}</dt>
-								<dd className={cn("truncate font-bold tabular-nums", tall ? "text-[6.4cqw]" : "text-[5cqw]")}>{value}</dd>
+								<dd className={cn("truncate font-bold tabular-nums", tall ? "text-[6.4cqw]" : "text-[5cqw]")}>
+									{value}
+									{change ? <span className={cn("ml-[1.6cqw] text-[3.2cqw] font-semibold", change.startsWith("+") ? "text-emerald-400" : "text-white/60")}>{change}</span> : null}
+								</dd>
 							</div>
 						))}
 					</dl>
@@ -175,6 +378,14 @@ function Body({ recap, kind, accent, tall }: { recap: RecapData; kind: RecapKind
 					<div className='my-auto flex flex-col gap-[3cqw]'>
 						{kicker(t("recap.timeSpent"))}
 						<Big value={hours.toLocaleString()} unit={t("recap.hoursUnit", { count: hours })} className={numberHero} />
+						{previous ? (
+							<Versus
+								diff={hoursDiff}
+								more={t("recap.moreHours", { count: hoursDiff, year: lastYear })}
+								fewer={t("recap.fewerHours", { count: -hoursDiff, year: lastYear })}
+								same={t("recap.sameAs", { year: lastYear })}
+							/>
+						) : null}
 						<p className='text-balance text-white/75'>{t("recap.timeBody", { days: (recap.minutes / 1440).toFixed(1), episodes: recap.episodes.toLocaleString() })}</p>
 					</div>
 					{recap.longest ? (
@@ -272,25 +483,29 @@ function Body({ recap, kind, accent, tall }: { recap: RecapData; kind: RecapKind
 	}
 }
 
-/** One recap card, sized by its container width (story 9:16 or post 4:5); the export draws it at 540 px and 2x. */
+/** One recap card, sized by its container width (story 9:16 or post 4:5); the export draws it at 540 px and 2x or 4x. */
 export function RecapCard({
 	recap,
 	kind,
 	service,
-	username,
+	profile,
 	format = "story",
 	rounded = true,
+	locked = false,
 	className,
 }: {
 	recap: RecapData;
 	kind: RecapKind;
 	service: AccountService;
-	username: string;
+	profile: RecapProfile;
 	format?: RecapFormat;
 	rounded?: boolean;
+	/** before 22 December: the intro with posters and numbers blurred */
+	locked?: boolean;
 	className?: string;
 }): ReactElement {
 	const brand = BRAND[service];
+	const tall = format === "story";
 	return (
 		<div className={cn("@container w-full", className)}>
 			<div
@@ -312,15 +527,326 @@ export function RecapCard({
 						<div className='absolute inset-0 -z-10' style={{ background: brand.tint }} />
 					</>
 				) : null}
-				<div className='flex items-center justify-between text-[3.4cqw] font-semibold tracking-wide text-white/75'>
-					<ServiceLogo service={service} className='size-[6cqw]' />
-					<span className='tabular-nums'>{recap.year}</span>
+				{kind === "intro" ? <IntroBanner recap={recap} profile={profile} tall={tall} /> : null}
+				<div className='flex items-center justify-between gap-[3cqw] text-[3.4cqw] font-semibold tracking-wide text-white/75'>
+					{/* the intro shows the profile bigger, on the banner */}
+					{kind === "intro" || !profile.username ? (
+						<ServiceLogo service={service} className='size-[6cqw]' />
+					) : (
+						<span className='flex min-w-0 items-center gap-[2cqw] text-[3.8cqw] tracking-normal text-white'>
+							<ProfileAvatar profile={profile} className='size-[9cqw] text-[3.4cqw] ring-1 ring-white/25' />
+							<span className='truncate'>@{profile.username}</span>
+						</span>
+					)}
+					<span className={cn("tabular-nums", kind === "intro" && "text-white")}>{recap.year}</span>
 				</div>
-				<div className={cn("flex min-h-0 flex-1 flex-col", format === "story" ? "gap-[4cqw]" : "gap-[2.6cqw]")}>
-					<Body recap={recap} kind={kind} accent={brand.accent} tall={format === "story"} />
+				{kind === "intro" && profile.username ? (
+					<div // the padding is the ring width, so the ring and not the photo sits on the card's left edge
+						className={cn("flex items-center gap-[3cqw] pl-[0.8cqw]", tall ? "mt-[13cqw]" : "mt-[4cqw]")}>
+						<ProfileAvatar profile={profile} className={cn("ring-[0.8cqw] ring-black/50", tall ? "size-[18cqw] text-[6.4cqw]" : "size-[14cqw] text-[5cqw]")} />
+						<span className='min-w-0 truncate text-[5.4cqw] leading-tight font-semibold text-shadow-[0_0.3cqw_1.6cqw_rgb(0_0_0/0.7)]'>{profile.username}</span>
+					</div>
+				) : null}
+				<div className={cn("flex min-h-0 flex-1 flex-col", tall ? "gap-[4cqw]" : "gap-[2.6cqw]")}>
+					<Body recap={recap} kind={kind} accent={brand.accent} tall={tall} locked={locked} />
 				</div>
-				<p className='mt-[3cqw] truncate text-[3cqw] text-white/60'>{username ? `@${username} · ${serviceLabel(service)}` : serviceLabel(service)}</p>
+				<p className='mt-[3cqw] flex items-center gap-[1.6cqw] text-[3cqw] text-white/60'>
+					<ServiceLogo service={service} className='size-[4cqw]' />
+					{serviceLabel(service)}
+					<LogoMark aria-hidden className='ml-auto size-[6cqw] shrink-0 opacity-40' />
+				</p>
 			</div>
 		</div>
 	);
+}
+
+export type FanData = NonNullable<RecapData["fan"]>;
+export type FanKind = "taste" | "rhythm" | "discovery" | "habits" | "themes";
+export const FAN_KINDS: readonly FanKind[] = ["taste", "rhythm", "discovery", "habits", "themes"];
+
+/** A fan insight on Statistics (preview 3A): an app panel, not the recap frame. */
+export function FanInsightCard({
+	kind,
+	fan,
+	service,
+	onOpen,
+}: {
+	kind: FanKind;
+	fan: FanData;
+	service: AccountService;
+	onOpen: (title: { id: number; title: string }) => void;
+}): ReactElement | null {
+	if (fan[kind] == null) {
+		return null;
+	}
+	return (
+		<div className='w-full min-w-0 rounded-xl border bg-card text-card-foreground [--u:0.25rem]'>
+			<div className='flex h-full flex-col gap-[calc(3*var(--u,1cqw))] p-[calc(5*var(--u,1cqw))] text-left text-[length:calc(3.8*var(--u,1cqw))]'>
+				<FanInsightBody kind={kind} fan={fan} accent={BRAND[service].accent} tall={false} panel onOpen={onOpen} />
+			</div>
+		</div>
+	);
+}
+
+/** "night owl" and friends, by the hour most episodes start */
+function rhythmLabelKey(hour: number) {
+	if (hour >= 22 || hour < 5) {
+		return "fan.nightOwl" as const;
+	}
+	if (hour < 11) {
+		return "fan.earlyBird" as const;
+	}
+	return hour < 18 ? ("fan.daytime" as const) : ("fan.evening" as const);
+}
+
+/** One fan insight, shared by the recap and Statistics. Sizes are in --u: 1cqw on a recap card (scales with it), fixed on Statistics. */
+export function FanInsightBody({
+	kind,
+	fan,
+	accent,
+	tall,
+	panel = false,
+	onOpen,
+}: {
+	kind: FanKind;
+	fan: FanData;
+	accent: string;
+	tall: boolean;
+	/** Statistics: the app's own card colours, compact, no centred hero */
+	panel?: boolean;
+	/** makes titles open their info page; the recap leaves it out */
+	onOpen?: (title: { id: number; title: string }) => void;
+}): ReactElement | null {
+	const { t, i18n } = useTranslation();
+	const ink = panel
+		? {
+				strong: "text-foreground",
+				muted: "text-muted-foreground",
+				faint: "text-muted-foreground",
+				rule: "border-border",
+				track: "bg-muted",
+				bar: "bg-muted-foreground/45",
+				tile: "bg-muted/60 ring-border",
+				chip: "var(--muted)",
+			}
+		: {
+				strong: "text-white",
+				muted: "text-white/75",
+				faint: "text-white/55",
+				rule: "border-white/10",
+				track: "bg-white/10",
+				bar: "bg-white/30",
+				tile: "bg-white/8 ring-white/8",
+				chip: "rgb(255 255 255 / 0.08)",
+			};
+	const center = panel ? "flex flex-col gap-[calc(2*var(--u,1cqw))]" : "my-auto flex flex-col gap-[calc(3*var(--u,1cqw))]";
+	const kicker = (text: string) => (
+		<p className='text-[length:calc(3.2*var(--u,1cqw))] font-semibold tracking-[0.12em] uppercase' style={{ color: accent }}>
+			{text}
+		</p>
+	);
+	const hero = panel ? "text-[length:calc(10*var(--u,1cqw))]" : tall ? "text-[length:calc(22*var(--u,1cqw))]" : "text-[length:calc(16*var(--u,1cqw))]";
+	const wordHero = panel ? "text-[length:calc(9*var(--u,1cqw))]" : tall ? "text-[length:calc(12*var(--u,1cqw))]" : "text-[length:calc(10*var(--u,1cqw))]";
+	const line = cn("text-pretty", ink.muted);
+	switch (kind) {
+		case "taste": {
+			const taste = fan.taste;
+			if (!taste) {
+				return null;
+			}
+			const rows = [...taste.love.slice(0, 2).map((take) => ({ ...take, up: true })), ...taste.hate.slice(0, 2).map((take) => ({ ...take, up: false }))];
+			return (
+				<>
+					<div className={center}>
+						{kicker(t("fan.taste"))}
+						<Big value={`${taste.mean > 0 ? "+" : taste.mean < 0 ? "−" : "±"}${Math.abs(taste.mean)}`} unit={t("fan.points")} className={hero} />
+						<p className={line}>{t(taste.mean >= 0 ? "fan.tasteAbove" : "fan.tasteBelow", { count: taste.rated })}</p>
+					</div>
+					<ul className='flex flex-col'>
+						{rows.map((take) => {
+							const row = "flex items-baseline gap-[calc(2*var(--u,1cqw))] py-[calc(1.8*var(--u,1cqw))]";
+							const content = (
+								<>
+									<span aria-hidden className={take.up ? "text-emerald-400" : "text-red-400"}>
+										{take.up ? "▲" : "▼"}
+									</span>
+									<span className='min-w-0 flex-1 truncate'>{take.title}</span>
+									<span className={cn("shrink-0 tabular-nums", ink.muted)}>{t("fan.youVsCrowd", { you: take.you, crowd: take.crowd })}</span>
+								</>
+							);
+							return (
+								<li key={`${take.up}-${take.id}`} className={cn("border-t", ink.rule)}>
+									{onOpen && take.canOpen ? (
+										<button
+											type='button'
+											title={take.title}
+											className={cn(
+												row,
+												"-mx-[calc(2*var(--u,1cqw))] w-[calc(100%+4*var(--u,1cqw))] rounded-md px-[calc(2*var(--u,1cqw))] text-left outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring active:bg-muted/70",
+											)}
+											onClick={() => onOpen(take)}>
+											{content}
+										</button>
+									) : (
+										<div className={row}>{content}</div>
+									)}
+								</li>
+							);
+						})}
+					</ul>
+				</>
+			);
+		}
+		case "rhythm": {
+			const rhythm = fan.rhythm;
+			if (!rhythm) {
+				return null;
+			}
+			const peak = Math.max(1, ...rhythm.hours);
+			const weekday = new Date(2024, 0, 7 + rhythm.peakWeekday).toLocaleDateString(i18n.language, { weekday: "long" });
+			const hour = new Date(2024, 0, 1, rhythm.peakHour).toLocaleTimeString(i18n.language, { hour: "numeric" });
+			return (
+				<>
+					<div className={center}>
+						{kicker(t("fan.rhythm"))}
+						<Big value={t(rhythmLabelKey(rhythm.peakHour))} className={cn(wordHero, "text-balance")} />
+						<p className={line}>{t("fan.rhythmBody", { hour, weekday })}</p>
+					</div>
+					<div className='flex flex-col gap-[calc(1.2*var(--u,1cqw))]'>
+						<div aria-hidden className={cn("flex items-end", panel ? "h-[calc(14*var(--u,1cqw))]" : tall ? "h-[calc(26*var(--u,1cqw))]" : "h-[calc(18*var(--u,1cqw))]")}>
+							{rhythm.hours.map((count, index) => (
+								<span
+									// biome-ignore lint/suspicious/noArrayIndexKey: the 24 hours of the day
+									key={index}
+									// the gap is a border: whole pixels, so every gap is equally wide (a cqw gap rounded differently per bar)
+									className='min-w-0 flex-1 rounded-t-[calc(1*var(--u,1cqw))] border-x border-transparent bg-clip-padding'
+									style={{
+										height: `${Math.max(3, (count / peak) * 100)}%`,
+										// not `background`: the shorthand resets the clip
+										backgroundColor: index === rhythm.peakHour ? accent : panel ? "color-mix(in oklab, var(--muted-foreground) 45%, transparent)" : "rgb(255 255 255 / 0.3)",
+									}}
+								/>
+							))}
+						</div>
+						<div aria-hidden className={cn("flex justify-between text-[length:calc(2.8*var(--u,1cqw))] tabular-nums", ink.faint)}>
+							{[0, 6, 12, 18, 23].map((mark) => (
+								<span key={mark}>{mark}</span>
+							))}
+						</div>
+					</div>
+					<dl className='grid grid-cols-2 gap-[calc(2*var(--u,1cqw))]'>
+						{[
+							[t("fan.days", { count: rhythm.streakDays }), t("fan.streak")],
+							[t("fan.episodes", { count: rhythm.biggestDay.episodes }), t("fan.biggestDay")],
+						].map(([value, label]) => (
+							<div
+								key={label}
+								className={cn(
+									"flex flex-col-reverse gap-[calc(0.4*var(--u,1cqw))] rounded-[calc(2*var(--u,1cqw))] px-[calc(2.6*var(--u,1cqw))] py-[calc(1.8*var(--u,1cqw))] ring-1",
+									ink.tile,
+								)}>
+								<dt className={cn("truncate text-[length:calc(2.9*var(--u,1cqw))]", ink.muted)}>{label}</dt>
+								<dd className='truncate text-[length:calc(5*var(--u,1cqw))] font-bold tabular-nums'>{value}</dd>
+							</div>
+						))}
+					</dl>
+				</>
+			);
+		}
+		case "discovery": {
+			const discovery = fan.discovery;
+			if (!discovery) {
+				return null;
+			}
+			const largest = Math.max(1, ...discovery.eras.map((era) => era.count));
+			return (
+				<>
+					<div className={center}>
+						{kicker(t("fan.discovery"))}
+						<Big value={`${discovery.simulcastShare}%`} className={hero} />
+						<p className={line}>{t("fan.simulcastBody", { count: discovery.simulcast, total: discovery.dated })}</p>
+					</div>
+					{discovery.eras.length > 1 ? (
+						<div aria-hidden className={cn("flex items-end", panel ? "h-[calc(16*var(--u,1cqw))]" : tall ? "h-[calc(30*var(--u,1cqw))]" : "h-[calc(20*var(--u,1cqw))]")}>
+							{discovery.eras.map((era) => (
+								<div key={era.from} className='flex h-full flex-1 flex-col items-center justify-end gap-[calc(0.8*var(--u,1cqw))]'>
+									<span
+										className={cn("w-full rounded-t-[calc(1.2*var(--u,1cqw))] border-x-2 border-transparent bg-clip-padding", ink.bar)}
+										style={{ height: `${Math.max(3, (era.count / largest) * 100)}%` }}
+									/>
+									<span className={cn("text-[length:calc(2.8*var(--u,1cqw))] tabular-nums", ink.faint)}>{`'${String(era.from).slice(2)}`}</span>
+								</div>
+							))}
+						</div>
+					) : null}
+					{discovery.obscure ? (
+						<p className={ink.muted}>
+							{t("fan.obscure")} <b className={ink.strong}>{discovery.obscure.title}</b> · {t("fan.members", { count: discovery.obscure.popularity })}
+						</p>
+					) : null}
+				</>
+			);
+		}
+		case "habits": {
+			const habits = fan.habits;
+			if (!habits) {
+				return null;
+			}
+			const days = Math.round(habits.backlogHours / 24);
+			const largest = Math.max(1, ...habits.dropped.map((drop) => drop.rate));
+			return (
+				<>
+					<div className={center}>
+						{kicker(t("fan.habits"))}
+						<Big value={days.toLocaleString()} unit={t("fan.backlogUnit", { count: days })} className={hero} />
+						<p className={line}>{t("fan.backlogBody", { count: habits.backlogTitles })}</p>
+						{habits.rewatched[0] ? (
+							<p className={ink.muted}>
+								{t("fan.comfort")} <b className={ink.strong}>{habits.rewatched[0].title}</b> ×{habits.rewatched[0].times}
+							</p>
+						) : null}
+					</div>
+					{habits.dropped.length > 0 ? (
+						<div className='flex flex-col gap-[calc(1.6*var(--u,1cqw))]'>
+							<p className={cn("text-[length:calc(2.9*var(--u,1cqw))] font-semibold tracking-[0.1em] uppercase", ink.muted)}>{t("fan.mostDropped")}</p>
+							{habits.dropped.map((drop) => (
+								<div key={drop.genre} className='flex items-center gap-[calc(2*var(--u,1cqw))]'>
+									<span className='w-[calc(26*var(--u,1cqw))] truncate'>{genreLabel(drop.genre)}</span>
+									<span className={cn("h-[calc(1.6*var(--u,1cqw))] flex-1 overflow-hidden rounded-full", ink.track)}>
+										<span className={cn("block h-full rounded-full", ink.bar)} style={{ width: `${(drop.rate / largest) * 100}%` }} />
+									</span>
+									<b className='w-[calc(9*var(--u,1cqw))] text-right tabular-nums'>{drop.rate}%</b>
+								</div>
+							))}
+						</div>
+					) : null}
+				</>
+			);
+		}
+		case "themes": {
+			const themes = fan.themes;
+			if (!themes) {
+				return null;
+			}
+			return (
+				<>
+					<div className={center}>
+						{kicker(t("fan.themes"))}
+						<Big value={themes.tags[0]?.name} className={cn(wordHero, "text-balance")} />
+						<p className={line}>{t("fan.themesBody")}</p>
+					</div>
+					<ul className='flex flex-wrap gap-[calc(1.6*var(--u,1cqw))]'>
+						{themes.tags.map((tag, index) => (
+							<li
+								key={tag.name}
+								className={cn("rounded-full px-[calc(2.6*var(--u,1cqw))] py-[calc(1*var(--u,1cqw))] ring-1", panel ? "ring-border" : "ring-white/15")}
+								style={index === 0 ? { background: accent, color: "#fff" } : { background: ink.chip }}>
+								{tag.name} <span className={cn("tabular-nums", index === 0 ? "text-white/75" : ink.faint)}>{tag.count}</span>
+							</li>
+						))}
+					</ul>
+				</>
+			);
+		}
+	}
 }

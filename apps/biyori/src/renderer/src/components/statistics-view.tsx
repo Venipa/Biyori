@@ -7,6 +7,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { formatBytes } from "@/lib/format-bytes";
 import { AnimeCover } from "@/mainview/components/app/anime/cover";
 import { listStatusLabel } from "@/mainview/components/app/anime/list-action";
+import { FAN_KINDS, FanInsightCard } from "@/mainview/components/app/recap/recap-card";
 import { ChevronScroller } from "@/mainview/components/app/shared/chevron-scroller";
 import { PanelBoundary } from "@/mainview/components/app/shared/panel-boundary";
 import { type AccountService, serviceLabel } from "@/mainview/components/app/shell/account-avatar";
@@ -286,7 +287,8 @@ function DayPopover({ day, label, className, style }: { day: StatisticsDay; labe
 			<PopoverTrigger
 				title={label}
 				aria-label={label}
-				className={`${className} outline-none hover:outline-2 hover:outline-foreground/70 focus-visible:outline-2 focus-visible:outline-ring data-popup-open:outline-2 data-popup-open:outline-foreground`}
+				// a transparent solid outline the states recolour; outline-none/-hidden set the style to none, so nothing drew
+				className={`${className} outline-2 -outline-offset-1 outline-transparent outline-solid transition-[outline-color,scale] duration-100 hover:outline-foreground/60 focus-visible:outline-ring active:scale-90 data-popup-open:outline-foreground`}
 				style={style}
 			/>
 			<PopoverContent side='right' align='center' sideOffset={8} className='w-64 p-0'>
@@ -294,7 +296,7 @@ function DayPopover({ day, label, className, style }: { day: StatisticsDay; labe
 					<span className='text-sm font-medium'>{new Date(`${day.date}T00:00`).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" })}</span>
 					<span className='text-xs text-muted-foreground tabular-nums'>{t("statistics.episodesCount", { count: day.count })}</span>
 				</div>
-				<ScrollArea gutter={false} className='h-auto max-h-64'>
+				<ScrollArea gutter={false} className='h-auto max-h-64' viewportClassName='h-auto max-h-64'>
 					<ul className='flex flex-col p-1'>
 						{day.titles.map((item) => {
 							const body = (
@@ -368,13 +370,14 @@ function CalendarHeatmap({ days, asTable }: { days: StatisticsDay[]; asTable: bo
 				<div className='flex flex-col gap-2'>
 					{/* the grid fits its column (cells shrink), so no scroller; p-1 keeps the hover outline inside */}
 					<div
-						className='grid grid-flow-col grid-rows-7 gap-[3px] p-1'
+						className='grid grid-flow-col grid-rows-7 p-1'
 						style={{ gridTemplateColumns: `repeat(${Math.ceil((offset + days.length) / 7)}, minmax(0, 1fr))` }}
-						role='img'
+						role='group'
 						aria-label={t("statistics.heatmapLabel", { count: days.reduce((sum, day) => sum + day.count, 0) })}>
 						{days.map((day, index) => {
-							const style = { background: HEAT_VARS[heatLevel(day.count, largest)], gridRowStart: index === 0 ? offset + 1 : undefined };
-							const cell = "aspect-square w-full max-w-4 rounded-[3px]";
+							const style = { backgroundColor: HEAT_VARS[heatLevel(day.count, largest)], gridRowStart: index === 0 ? offset + 1 : undefined };
+							// the tile owns its whole cell (the old 3px gap is padding now) so hover starts at the cell edge; the colour stays clipped to the inner square
+							const cell = "aspect-square w-full max-w-[calc(1rem+3px)] rounded-[4.5px] bg-clip-content p-[1.5px]";
 							return day.count > 0 ? (
 								<DayPopover key={day.date} day={day} label={label(day)} className={cell} style={style} />
 							) : (
@@ -448,11 +451,14 @@ function StatisticsSkeleton(): ReactElement {
 
 export function StatisticsView(): ReactElement {
 	const { t } = useTranslation();
+	const animeInfo = useAnimeInfoNav();
 	const accountsQuery = trpc.account.list.useQuery();
 	const accounts = accountsQuery.data ?? [];
 	// null = follow the active account
 	const [scope, setScope] = useState<"all" | AccountService | null>(null);
 	const activeScope = scope ?? accounts.find((account) => account.active)?.service ?? "anilist";
+	// "all accounts" wears the active service's brand
+	const brandService = activeScope === "all" ? (accounts.find((account) => account.active)?.service ?? "anilist") : activeScope;
 	const query = trpc.statistics.summary.useQuery({ scope: activeScope });
 	const data = query.data;
 	const [heatTable, setHeatTable] = useState(false);
@@ -533,6 +539,15 @@ export function StatisticsView(): ReactElement {
 									</div>
 								</Chapter>
 							</div>
+							{FAN_KINDS.some((kind) => data.fan[kind] != null) ? (
+								<Chapter title={t("fan.title")} sub={t("fan.allTime")}>
+									<div className='grid gap-4 sm:grid-cols-2 xl:grid-cols-3'>
+										{FAN_KINDS.map((kind) => (
+											<FanInsightCard key={kind} kind={kind} fan={data.fan} service={brandService} onOpen={({ id, title }) => animeInfo.open({ id, infoTab: "main", title })} />
+										))}
+									</div>
+								</Chapter>
+							) : null}
 							<Chapter title={t("statistics.topRated")} sub={t("statistics.openHint")}>
 								<PosterRow items={data.topRated.map((item: StatisticsTopRated) => ({ ...item, badge: `★ ${item.score}` }))} />
 							</Chapter>

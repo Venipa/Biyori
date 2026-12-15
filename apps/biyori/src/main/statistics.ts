@@ -1,13 +1,14 @@
 import { stat } from "node:fs/promises";
 import { and, eq, exists, gt, gte, ne, or, sql } from "drizzle-orm";
 import { parseStoredTitles } from "../lib/anime-titles";
-import { formatHistoryStamp } from "../lib/history-stamp";
+import { formatHistoryStamp, parseHistoryStamp } from "../lib/history-stamp";
 import { parseJsonArray } from "../lib/parse-json-array";
 import { compactText } from "../lib/title-search";
 import { displayTitleFromRow } from "./anilist/map";
 import { totalNamedFiles, totalTorrentFiles } from "./cache";
 import type { DatabaseClient } from "./db";
 import { anime, episodeFile, history, listEntry, mediaCache } from "./db/schema";
+import { buildFanInsights, type FanInsights } from "./fan-insights";
 import { appUptimeSeconds, connectionCounts } from "./http-stats";
 import { appCacheDir, appFeedDir } from "./lib/app-paths";
 import { loadAppSettings } from "./settings";
@@ -15,6 +16,7 @@ import { ACTIVITY_WEEKS, mergeByTitle, type StatisticsSummary, summarizeActivity
 
 export type StatisticsResult = StatisticsSummary & {
 	activity: WatchActivity;
+	fan: FanInsights;
 	topRated: TopRatedTitle[];
 	localAnimeCount: number;
 	imageCount: number;
@@ -48,7 +50,7 @@ async function sqliteFootprintBytes(dbPath: string): Promise<number> {
 export type StatisticsSource = { db: DatabaseClient; path: string; account?: string; active?: boolean };
 
 async function loadSourceRows(database: DatabaseClient, activitySince: string, account: string | undefined) {
-	const [rows, localRows, images, fileRows, diskFiles, historyRows] = await Promise.all([
+	const [rows, localRows, images, fileRows, diskFiles, historyRows, watchRows] = await Promise.all([
 		database
 			.select({
 				title: anime.title,
@@ -65,6 +67,12 @@ async function loadSourceRows(database: DatabaseClient, activitySince: string, a
 				id: anime.id,
 				titles: anime.titles,
 				coverUrl: anime.coverUrl,
+				averageScore: anime.averageScore,
+				popularity: anime.popularity,
+				tags: anime.tags,
+				startDate: anime.startDate,
+				endDate: anime.endDate,
+				dateCompleted: listEntry.dateCompleted,
 			})
 			.from(listEntry)
 			.innerJoin(anime, eq(listEntry.animeId, anime.id)),
@@ -100,13 +108,27 @@ async function loadSourceRows(database: DatabaseClient, activitySince: string, a
 			.where(
 				and(
 					eq(history.kind, "history"),
+					// score, note and date edits are history rows too
+					eq(history.advanced, 1),
 					gt(history.episode, 0),
 					gte(history.lastModified, activitySince),
 					account === undefined ? undefined : or(eq(history.account, account), eq(history.account, "")),
 				),
 			),
+		// every watch, not only the calendar's weeks: the fan insights' rhythm reads all of it
+		database
+			.select({ lastModified: history.lastModified, episode: history.episode })
+			.from(history)
+			.where(
+				and(
+					eq(history.kind, "history"),
+					eq(history.advanced, 1),
+					gt(history.episode, 0),
+					account === undefined ? undefined : or(eq(history.account, account), eq(history.account, "")),
+				),
+			),
 	]);
-	return { rows, localRows, images, fileRows, diskFiles, historyRows };
+	return { rows, localRows, images, fileRows, diskFiles, historyRows, watchRows };
 }
 
 /** Stats over one or more service DBs ("all accounts" sums them). */
@@ -151,7 +173,7 @@ export async function loadStatistics(sources: StatisticsSource[]): Promise<Stati
 			: titleKeys(row)
 					.map((key) => activeByKey.get(key))
 					.find(Boolean);
-		return twin ? { ...row, id: twin.id, coverUrl: twin.coverUrl } : row;
+		return twin ? { ...row, id: twin.id, coverUrl: twin.coverUrl, active: true } : row;
 	});
 	const { titleLanguage } = loadAppSettings();
 	const allHistory = perSource.flatMap((source, index) =>
@@ -166,6 +188,28 @@ export async function loadStatistics(sources: StatisticsSource[]): Promise<Stati
 	);
 	// the tracker logs one watch into every connected service's DB
 	const historyRows = merge ? [...new Map(allHistory.toReversed().map((row) => [`${row.lastModified}|${row.episode}`, row])).values()] : allHistory;
+	const watches = perSource.flatMap((source) => source.watchRows);
+	const fan = buildFanInsights(
+		rows.map((row) => ({
+			id: row.id,
+			canOpen: row.active,
+			title: displayTitleFromRow(row.title, row.titles, titleLanguage),
+			status: row.status,
+			score: row.score,
+			averageScore: row.averageScore,
+			popularity: row.popularity,
+			genres: parseJsonArray(row.genres),
+			tags: parseJsonArray(row.tags),
+			startDate: row.startDate,
+			endDate: row.endDate,
+			dateCompleted: row.dateCompleted,
+			timesRewatched: row.timesRewatched,
+			episodes: row.episodes,
+			durationMinutes: row.durationMinutes,
+		})),
+		// the tracker logs one watch into every connected service's DB
+		(merge ? [...new Map(watches.map((row) => [`${row.lastModified}|${row.episode}`, row])).values()] : watches).map((row) => parseHistoryStamp(row.lastModified)),
+	);
 	const localRows = perSource.flatMap((source) => source.localRows);
 	const localAnimeCount = merge ? mergeByTitle(localRows, titleKeys, () => false).length : localRows.length;
 	// cache files are shared between services; count each once
@@ -202,6 +246,7 @@ export async function loadStatistics(sources: StatisticsSource[]): Promise<Stati
 	return {
 		...summarizeList(entries),
 		activity: summarizeActivity(historyRows),
+		fan,
 		topRated: topRatedTitles(rows.map((row) => ({ id: row.id, title: displayTitleFromRow(row.title, row.titles, titleLanguage), score: row.score, coverUrl: row.coverUrl }))),
 		localAnimeCount,
 		imageCount: imageFiles.count,

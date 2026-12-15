@@ -1,13 +1,16 @@
 import { join } from "node:path";
-import { BrowserWindow, type NativeImage } from "electron";
-import type { RecapFormat, RecapKind } from "./recap-core";
+import { BrowserWindow } from "electron";
+import type { RecapCardInput, RecapFormat, RecapKind, RecapQuality } from "./recap-core";
 import { attachTrpcWindow } from "./trpc-handler";
 import { loadAppUrl } from "./windows/manager";
 
-// 540 CSS px wide at 2x: story 1080 x 1920, post 1080 x 1350, whatever the screen's scaling
+// 540 CSS px wide, scaled up whatever the screen's scaling: story 1080 x 1920 or 2160 x 3840, post 1080 x 1350 or 2160 x 2700
 const CARD_WIDTH = 540;
+const CARD_SCALE: Record<RecapQuality, number> = { "1080p": 2, "4k": 4 };
 const CARD_HEIGHT: Record<RecapFormat, number> = { story: 960, post: 675 };
 const RENDER_TIMEOUT_MS = 20_000;
+// looks the same as the PNG at about a ninth of the size (4K cards: 0.5 MB, not 4 MB)
+const WEBP_QUALITY = 90;
 
 function loadCard(win: BrowserWindow, year: number, kind: RecapKind, format: RecapFormat): Promise<void> {
 	const ready = `recap-ready:${year}:${kind}:${format}`;
@@ -32,8 +35,8 @@ function loadCard(win: BrowserWindow, year: number, kind: RecapKind, format: Rec
 	});
 }
 
-/** Draws recap cards in a hidden window, one after the other. */
-export async function renderRecapCards(year: number, kinds: readonly RecapKind[], format: RecapFormat): Promise<NativeImage[]> {
+/** Draws one recap card in a hidden window and returns the image file's bytes. */
+export async function renderRecapCard({ year, kind, format, quality }: RecapCardInput, type: "png" | "webp"): Promise<Buffer> {
 	const win = new BrowserWindow({
 		show: false,
 		width: CARD_WIDTH,
@@ -44,17 +47,19 @@ export async function renderRecapCards(year: number, kinds: readonly RecapKind[]
 			preload: join(__dirname, "../preload/index.js"),
 			sandbox: false,
 			contextIsolation: true,
-			offscreen: { deviceScaleFactor: 2 },
+			offscreen: { deviceScaleFactor: CARD_SCALE[quality] },
 		},
 	});
 	attachTrpcWindow(win);
 	try {
-		const images: NativeImage[] = [];
-		for (const kind of kinds) {
-			await loadCard(win, year, kind, format);
-			images.push(await win.webContents.capturePage());
+		await loadCard(win, year, kind, format);
+		if (type === "png") {
+			return (await win.webContents.capturePage()).toPNG();
 		}
-		return images;
+		// NativeImage can't write WebP, Chromium's own screenshot command can
+		win.webContents.debugger.attach();
+		const { data } = await win.webContents.debugger.sendCommand("Page.captureScreenshot", { format: "webp", quality: WEBP_QUALITY });
+		return Buffer.from(data, "base64");
 	} finally {
 		win.destroy();
 	}

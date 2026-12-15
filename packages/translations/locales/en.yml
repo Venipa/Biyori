@@ -1106,6 +1106,83 @@ library:
     fromTip: First episode this rule covers.
     toTip: Last episode it covers. Blank = to the end.
     offsetTip: Added to the episode number, e.g. −12 makes episode 13 count as 1.
+fan:
+  title: You as a fan
+  allTime: All time
+  taste: Taste vs the crowd
+  points: points
+  tasteAbove_one: "You score above the community average on your {{count}} rated title."
+  tasteAbove_other: "You score above the community average across {{count}} rated titles."
+  tasteBelow_one: "You score below the community average on your {{count}} rated title."
+  tasteBelow_other: "You score below the community average across {{count}} rated titles."
+  youVsCrowd: "you {{you}} · crowd {{crowd}}"
+  rhythm: Watch rhythm
+  nightOwl: Night owl
+  earlyBird: Early bird
+  daytime: Daytime watcher
+  evening: Evening watcher
+  rhythmBody: "Most episodes start around {{hour}}, and {{weekday}} is your day."
+  streak: longest streak
+  biggestDay: biggest day
+  days_one: "{{count}} day"
+  days_other: "{{count}} days"
+  episodes_one: "{{count}} ep"
+  episodes_other: "{{count}} eps"
+  discovery: Discovery
+  simulcastBody_one: "{{count}} of {{total}} finished show was caught within 6 weeks of its finale."
+  simulcastBody_other: "{{count}} of {{total}} finished shows were caught within 6 weeks of their finale."
+  obscure: "Most obscure finish:"
+  members_one: "{{count}} member"
+  members_other: "{{count}} members"
+  habits: Habits
+  backlogUnit_one: day of backlog
+  backlogUnit_other: days of backlog
+  backlogBody_one: "{{count}} title on Plan to watch, watched back to back."
+  backlogBody_other: "{{count}} titles on Plan to watch, watched back to back."
+  comfort: "Comfort rewatch:"
+  mostDropped: Most dropped genre
+  themes: Your themes
+  themesBody: The tags that show up most in what you finished.
+  titleKicker: "Your {{year}} fan title"
+  titleFull: "The {{time}} {{role}}"
+  titleShort: "The {{role}}"
+  roleFallback: "{{theme}} Fan"
+  timeMidnight: Midnight
+  timeMorning: Morning
+  timeDaytime: Daytime
+  timeEvening: Evening
+  whyTime: "Most episodes start around {{hour}}"
+  whyTag: "Your top tag, on {{count}} of {{total}} titles"
+  whyGenre: "Your top genre, on {{count}} of {{total}} titles"
+  seasonal: Seasonal
+  archive: Back catalogue
+  whySimulcast: "{{share}}% caught within 6 weeks of the finale"
+  roles:
+    magic: Mage
+    isekai: Traveler
+    reincarnation: Reborn Soul
+    swordplay: Swordmaster
+    demons: Demon Hunter
+    medieval: Knight
+    school: Classmate
+    superPower: Hero
+    urbanFantasy: City Wanderer
+    action: Fighter
+    adventure: Explorer
+    comedy: Joker
+    drama: Storyteller
+    fantasy: Dreamer
+    horror: Ghost Hunter
+    mystery: Detective
+    romance: Romantic
+    scifi: Space Cadet
+    sliceOfLife: Daydreamer
+    sports: Athlete
+    supernatural: Spirit Seer
+    thriller: Thrill Seeker
+    psychological: Mind Reader
+    music: Virtuoso
+    mecha: Pilot
 historyImport:
   title: Importing watch history
   backTo: "Back to {{date}}"
@@ -1119,6 +1196,26 @@ historyImport:
   chipPercent: "History {{percent}}%"
   chipFailed: History import failed
 recap:
+  lockedBody: "Your {{year}} recap opens on {{date}}. Everything you finish until then still counts."
+  lockedStat: Hidden until the recap opens
+  lockedYear: "{{year}}, still locked"
+  countdown: Time until the recap opens
+  countDays_one: day
+  countDays_other: days
+  countHours_one: hour
+  countHours_other: hours
+  countMinutes: min
+  countSeconds: sec
+  bookends: How it started, how it ended
+  bookendsNow: "How it started, how it's going"
+  firstOn: "{{date}} · first"
+  lastOn: "{{date}} · last"
+  latestOn: "{{date}} · latest"
+  moreHours: "{{count}} h more than {{year}}"
+  fewerHours: "{{count}} h less than {{year}}"
+  moreTitles: "{{count}} more than {{year}}"
+  fewerTitles: "{{count}} fewer than {{year}}"
+  sameAs: "Same as {{year}}"
   importNote: The month card updates when the import finishes.
   rendering: "Rendering {{current}}/{{total}}"
   introKicker: "Your year in anime"
@@ -1126,6 +1223,7 @@ recap:
   introBody_other: "{{count}} titles finished. Here is your year."
   play: "Play {{year}} recap"
   exportAs: Export as
+  quality: Image quality
   formatStory: Story 9:16
   formatPost: Post 4:5
   close: Close
