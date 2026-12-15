@@ -11,7 +11,20 @@ Rows are grouped by day (**Today**, **Yesterday**, then the date). Columns: **Ti
 
 Use the toggles at the top to **Filter by change**: **Episodes**, **Status**, **Score**, **Notes**, **Rewatch**, **Dates**.
 
-With nothing recorded you see "No history. Watched episodes show up here."
+With nothing recorded you see "Your history starts with your next episode."
+
+## Import your AniList history
+
+AniList keeps a log of the episodes you watched. Biyori can copy it into History, which also fills the calendar in [Statistics](/docs/statistics) and the [Year recap](/docs/recap).
+
+History starts with last week. To get everything, tick **Import my full AniList watch history** when Biyori asks about your AniList settings, or press **Import full history** under **Settings -> Services** at any time. Biyori asks before it starts.
+
+- AniList answers only a few requests per minute, so a long history can take a while. The import runs in the background, waits when the limit is reached and continues after a restart.
+- A card in History and a chip in the status bar show how far it is. If it stops, press **Retry**.
+- **Import again** fills gaps; episodes you already have are skipped.
+- Episodes are missing when your AniList settings don't record activity for some list statuses. Biyori tells you when that is the case.
+
+This is for AniList only.
 
 ## Waiting to sync
 

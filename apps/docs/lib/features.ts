@@ -45,6 +45,8 @@ export const featureChapters: FeatureChapter[] = [
 			{ name: "Sign-in prompt", line: "When the service rejects login", since: "v0.13.1" },
 			{ name: "Service settings", line: "Take over adult content and score format", since: "v0.16.0" },
 			{ name: "Delta sync everywhere", line: "AniList and MyAnimeList too, hourly while open", since: "v0.16.0" },
+			{ name: "AniList history import", line: "Every episode you logged, in the background", since: "v0.17.0" },
+			{ name: "Account menu", line: "Sync, switch service, last sync", since: "v0.17.0" },
 		],
 	},
 	{
@@ -62,6 +64,7 @@ export const featureChapters: FeatureChapter[] = [
 			{ name: "Fitted list", line: "Columns fit their content, a square per episode", since: "v0.16.0" },
 			{ name: "Posters fill the row", line: "s/m/l/xl, a column added once one fits", since: "v0.16.0" },
 			{ name: "Manga and novels", line: "Pages from your list service", since: "v0.16.0" },
+			{ name: "Statistics page", line: "Watch calendar, taste, habits and themes", since: "v0.17.0" },
 		],
 	},
 	{
@@ -86,6 +89,7 @@ export const featureChapters: FeatureChapter[] = [
 			{ name: "Discord presence", line: "Now playing on your profile" },
 			{ name: "Webhooks", line: "JSON when playback starts or stops, and when a list update is saved" },
 			{ name: "Now-playing endpoint", line: "127.0.0.1 only" },
+			{ name: "Year recap", line: "Story cards to copy or save, 1080p or 4K", since: "v0.17.0" },
 		],
 	},
 ];

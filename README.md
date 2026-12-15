@@ -15,6 +15,7 @@ Docs: [venipa.github.io/Biyori](https://venipa.github.io/Biyori) (or `bun run do
 - Now playing detection and optional HTTP endpoint
 - Torrent RSS feeds
 - Discord Rich Presence
+- Statistics, watch history (with AniList import) and a year recap you can save as images
 - Activity center and sharing helpers
 
 ## Inspiration
