@@ -23,20 +23,32 @@ const buttonVariants = cva(
 					"rounded-none border-0 bg-transparent text-muted-foreground shadow-none active:translate-y-0 hover:bg-muted hover:text-foreground data-inactive:text-muted-foreground/50 data-[control=close]:hover:bg-destructive data-[control=close]:hover:text-destructive-foreground",
 			},
 			size: {
-				default: "h-8 gap-1.5 px-2.5 has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2",
+				default: "h-8 gap-1.5 px-3.5 has-data-[icon=inline-end]:pr-3 has-data-[icon=inline-start]:pl-3",
 				window: "h-full w-10 rounded-none px-0 [&_svg:not([class*='size-'])]:size-3.5 [&_svg]:transition-transform [&_svg]:duration-150 [&_svg]:ease-out active:[&_svg]:scale-90",
-				xs: "h-6 gap-1 rounded-[min(var(--radius-md),10px)] px-2 text-xs in-data-[slot=button-group]:rounded-lg has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&_svg:not([class*='size-'])]:size-3",
-				sm: "h-7 gap-1 rounded-[min(var(--radius-md),12px)] px-2.5 text-[0.8rem] in-data-[slot=button-group]:rounded-lg has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&_svg:not([class*='size-'])]:size-3.5",
-				lg: "h-9 gap-1.5 px-2.5 has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2",
+				xs: "h-6 gap-1 rounded-[min(var(--radius-md),10px)] px-2.5 text-xs in-data-[slot=button-group]:rounded-lg has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2 [&_svg:not([class*='size-'])]:size-3",
+				sm: "h-7 gap-1 rounded-[min(var(--radius-md),12px)] px-3 text-[0.8rem] in-data-[slot=button-group]:rounded-lg has-data-[icon=inline-end]:pr-2.5 has-data-[icon=inline-start]:pl-2.5 [&_svg:not([class*='size-'])]:size-3.5",
+				lg: "h-9 gap-1.5 px-4 has-data-[icon=inline-end]:pr-3.5 has-data-[icon=inline-start]:pl-3.5",
 				icon: "size-8",
 				"icon-xs": "size-6 rounded-[min(var(--radius-md),10px)] in-data-[slot=button-group]:rounded-lg [&_svg:not([class*='size-'])]:size-3",
 				"icon-sm": "size-7 rounded-[min(var(--radius-md),12px)] in-data-[slot=button-group]:rounded-lg",
 				"icon-lg": "size-9",
 			},
+			/** pill: fully round, with a little more room at the sides so the text doesn't crowd the curve */
+			shape: {
+				default: "",
+				pill: "rounded-full",
+			},
 		},
+		compoundVariants: [
+			{ shape: "pill", size: "xs", className: "px-3 has-data-[icon=inline-end]:pr-2.5 has-data-[icon=inline-start]:pl-2.5" },
+			{ shape: "pill", size: "sm", className: "px-3.5 has-data-[icon=inline-end]:pr-3 has-data-[icon=inline-start]:pl-3" },
+			{ shape: "pill", size: "default", className: "px-4 has-data-[icon=inline-end]:pr-3.5 has-data-[icon=inline-start]:pl-3.5" },
+			{ shape: "pill", size: "lg", className: "px-5 has-data-[icon=inline-end]:pr-4 has-data-[icon=inline-start]:pl-4" },
+		],
 		defaultVariants: {
 			variant: "default",
 			size: "default",
+			shape: "default",
 		},
 	},
 );
@@ -59,7 +71,7 @@ const spinnerSizeClass = {
 } as const;
 
 const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(function Button(
-	{ className, variant = "default", size = "default", loading = false, disabled, children, ...props },
+	{ className, variant = "default", size = "default", shape, loading = false, disabled, children, ...props },
 	ref,
 ) {
 	return (
@@ -68,7 +80,7 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(function Button(
 			data-slot='button'
 			aria-busy={loading || undefined}
 			disabled={disabled || loading}
-			className={cn(buttonVariants({ variant, size, className }))}
+			className={cn(buttonVariants({ variant, size, shape, className }))}
 			{...props}>
 			{loading ? <Spinner data-icon='inline-start' aria-hidden className={spinnerSizeClass[size ?? "default"]} /> : null}
 			{children}
