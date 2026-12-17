@@ -1,78 +1,110 @@
-# Biyori
-
-<p align="left">
-  <img src="apps/biyori/build/icon.png" alt="Biyori app icon" width="128" height="128" />
+<p align="center">
+  <a href="https://biyori.moe"><img src=".github/readme/banner.webp" alt="Biyori. Watch it. Biyori logs it." width="100%" /></a>
 </p>
 
-Desktop anime tracker for AniList lists, local library scanning, playback matching, torrent RSS, Discord presence, and a local now-playing HTTP endpoint.
+<p align="center">
+  <a href="https://github.com/Venipa/Biyori/releases/latest"><img src="https://img.shields.io/github/v/release/Venipa/Biyori?style=flat-square&label=release&labelColor=0e0c0c&color=ea3a2f" alt="Latest release" /></a>
+  <img src="https://img.shields.io/badge/Windows%20%C2%B7%20macOS%20%C2%B7%20Linux-0e0c0c?style=flat-square" alt="Windows, macOS, Linux" />
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-0e0c0c?style=flat-square&labelColor=0e0c0c" alt="License: Apache-2.0" /></a>
+</p>
 
-Docs: [venipa.github.io/Biyori](https://venipa.github.io/Biyori) (or `bun run docs:dev` locally).
+<p align="center">
+  <a href="https://github.com/Venipa/Biyori/releases/latest"><b>Download</b></a> ·
+  <a href="https://biyori.moe/docs/">Docs</a> ·
+  <a href="https://biyori.moe/changelog/">Changelog</a>
+</p>
 
-## Features
+Biyori is a desktop anime tracker. It notices what you are watching and updates your AniList, MyAnimeList or Kitsu list, so you don't have to.
 
-- AniList sync (lists, progress, OAuth)
-- Library scan with filename parse and title matching (Hana native core)
-- Now playing detection and optional HTTP endpoint
-- Torrent RSS feeds
-- Discord Rich Presence
-- Statistics, watch history (with AniList import) and a year recap you can save as images
-- Activity center and sharing helpers
+![Biyori list as a poster wall](.github/readme/list.webp)
 
-## Inspiration
+## What it does
 
-- [Taiga](https://taiga.moe/) ([source](https://github.com/erengy/taiga)): Windows anime list manager. I took inspiration from its app layout. Thank you for existing; I have been using it for decades.
+| | | |
+| :---: | --- | --- |
+| **一** | **[Recognition](https://biyori.moe/docs/now-playing/)** | Reads your media player or streaming site and logs the episode |
+| **二** | **[Accounts](https://biyori.moe/docs/anilist/)** | AniList, MyAnimeList (beta) and Kitsu (beta), with a separate history for each |
+| **三** | **[Library](https://biyori.moe/docs/library/)** | Scans your folders, matches them to your list and plays the next episode |
+| **四** | **[Torrents](https://biyori.moe/docs/torrents/)** | Follows RSS feeds, filters releases and hands them to your torrent client |
+| **五** | **[Sharing](https://biyori.moe/docs/sharing/)** | Discord presence, webhooks and a local now-playing endpoint |
 
-## Requirements
+### [Statistics](https://biyori.moe/docs/statistics/)
 
-- [Bun](https://bun.sh/) 1.4+
-- Node.js 24.x (Electron toolchain)
-- Rust (Hana native addon; required for Windows dev/pack)
+Time watched, scores, genres, a watch calendar, and how your taste compares with the community.
 
-## Project setup
+![Biyori statistics page](.github/readme/statistics.webp)
 
-Monorepo (bun workspaces). Main app: `apps/biyori`.
+### [Year recap](https://biyori.moe/docs/recap/)
+
+Your year as story cards. Copy or save any card as an image, up to 4K.
+
+![Biyori year recap story](.github/readme/recap.webp)
+
+### Seasons
+
+See what is airing, what comes next and what is already on your list.
+
+![Biyori seasons page](.github/readme/seasons.webp)
+
+## Install
+
+Get the latest build from [Releases](https://github.com/Venipa/Biyori/releases/latest). Biyori updates itself from there.
+
+| Platform | File |
+| --- | --- |
+| Windows (x64) | `Biyori-<version>-setup.exe` |
+| macOS (Apple silicon) | `Biyori-<version>-mac-arm64.dmg` |
+| Linux (x64) | `Biyori-<version>-linux-x64.AppImage` |
+
+The [install guide](https://biyori.moe/docs/install/) covers the first launch.
+
+## Build from source
+
+You need [Bun](https://bun.sh/) 1.4.4+, Node.js 24.22.1+ and [Rust](https://rustup.rs/).
 
 ```bash
 bun install
 bun run dev
 ```
 
-## Workspace layout
+Signing in to AniList or MyAnimeList needs your own client ids, see the [build guide](https://biyori.moe/docs/build/).
 
-| Path | Package |
+<details>
+<summary><b>Scripts</b></summary>
+
+| Command | What it does |
 | --- | --- |
-| `apps/biyori` | Electron app |
-| `apps/docs` | Fumadocs site |
-| `packages/hana` | Native worker/core |
-| `packages/recognition` | Title matching |
-| `packages/electron-trpc` | tRPC IPC bridge |
-| `packages/logger` | Shared logging |
-| `packages/parser` | Video extensions and player markers (shared with hana) |
-
-## Scripts
-
-| Command | Description |
-| --- | --- |
-| `bun run dev` | Dev Electron app (builds Hana debug first) |
-| `bun run dev:fast` | Same, without the startup library scan and matching (`--skip-scan`) |
-| `bun run build` | Typecheck + electron-vite production build |
-| `bun run release:compile` | Compile app without packaging |
-| `bun run release:pack:win` | Windows NSIS installer |
-| `bun run typecheck` | Typecheck app packages |
+| `bun run dev` | Start the app in development (builds the Rust core first) |
+| `bun run dev:fast` | Same, without the library scan at startup |
+| `bun run build` | Typecheck and production build |
+| `bun run typecheck` | Typecheck the app and packages |
+| `bun run lint` | Biome check |
+| `bun test` | Run the tests |
 | `bun run docs:dev` | Docs site on http://localhost:3000 |
-| `bun run docs:build:pages` | Static docs for GitHub Pages |
+| `bun run --cwd apps/biyori build:win` | Windows installer (`build:mac` and `build:linux` for the others) |
 
-App-only scripts live under `apps/biyori` (`build:win`, `db:generate`, etc.). See [build docs](apps/docs/content/docs/build.mdx).
+</details>
 
-## Packaging
+<details>
+<summary><b>Workspace</b></summary>
 
-```bash
-bun run release:compile
-bun run --cwd apps/biyori release:pack:win
-```
+| Path | What it is |
+| --- | --- |
+| `apps/biyori` | Electron app (React, tRPC, SQLite) |
+| `apps/docs` | Website and docs |
+| `packages/hana` | Rust core: file names, matching, player detection |
+| `packages/recognition` | Title matching |
+| `packages/parser` | Video extensions and player markers, shared with hana |
+| `packages/translations` | UI text |
+| `packages/electron-trpc` | tRPC over Electron IPC |
+| `packages/logger` | Logging |
 
-CI (`.github/workflows/release.yml`) compiles once, then packs Windows with electron-builder.
+</details>
+
+## Thanks
+
+[Taiga](https://taiga.moe/) ([source](https://github.com/erengy/taiga)) inspired the app layout. Thank you for existing; I have been using it for decades.
 
 ## License
 
-Apache-2.0. See `LICENSE` in the repository root.
+[Apache-2.0](LICENSE)
