@@ -60,19 +60,24 @@ export const listEntry = sqliteTable("list_entry", {
 	private: integer("private").notNull().default(0),
 });
 
-export const history = sqliteTable("history", {
-	id: text("id").primaryKey(),
-	animeId: integer("anime_id").notNull().default(0),
-	title: text("title").notNull(),
-	episode: integer("episode").notNull(),
-	lastModified: text("last_modified").notNull(),
-	kind: text("kind").notNull(),
-	advanced: integer("advanced").notNull().default(0),
-	/** JSON `HistoryChanges`: what this update changed; "{}" for rows written before it existed */
-	changes: text("changes").notNull().default("{}"),
-	/** `<service>:<id>` that recorded it (one DB per service, not per account); "" = before accounts were tracked, claimed at startup */
-	account: text("account").notNull().default(""),
-});
+export const history = sqliteTable(
+	"history",
+	{
+		id: text("id").primaryKey(),
+		animeId: integer("anime_id").notNull().default(0),
+		title: text("title").notNull(),
+		episode: integer("episode").notNull(),
+		lastModified: text("last_modified").notNull(),
+		kind: text("kind").notNull(),
+		advanced: integer("advanced").notNull().default(0),
+		/** JSON `HistoryChanges`: what this update changed; "{}" for rows written before it existed */
+		changes: text("changes").notNull().default("{}"),
+		/** `<service>:<id>` that recorded it (one DB per service, not per account); "" = before accounts were tracked, claimed at startup */
+		account: text("account").notNull().default(""),
+	},
+	// the import's repeat and finale passes look rows up by show and episode
+	(table) => [index("history_anime_episode_idx").on(table.animeId, table.episode)],
+);
 
 export const appSetting = sqliteTable("app_setting", {
 	key: text("key").primaryKey(),

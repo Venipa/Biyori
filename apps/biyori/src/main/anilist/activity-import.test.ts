@@ -1,14 +1,16 @@
 import { describe, expect, test } from "bun:test";
+import { groupHistory } from "../../lib/history-timeline";
+import { parseHistoryChanges } from "../../lib/schemas/history-changes";
 import { migratedTestDb } from "../db/test-db";
 import { type ActivityItem, type ActivityPage, importAniListActivity, MAX_PAGE, parseProgress, readImportCursor, requestFullHistory } from "./activity-import";
 
 const ACCOUNT = "anilist:1";
-const item = (id: number, createdAt: number, progress: string, status = "watched episode", mediaId = 10): ActivityItem => ({
+const item = (id: number, createdAt: number, progress: string, status = "watched episode", mediaId = 10, episodes: number | null = null): ActivityItem => ({
 	id,
 	status,
 	progress,
 	createdAt,
-	media: { id: mediaId, title: "Bleach" },
+	media: { id: mediaId, title: "Bleach", episodes },
 });
 
 /** Fake AniList: newest first, 2 per page, honours createdAt_greater / createdAt_lesser like the API. */
@@ -123,6 +125,128 @@ describe("anilist activity import", () => {
 		);
 		const api = fakeApi([item(1, 1_000_000, "1 - 3")]);
 		expect((await run(db, api.fetchPage)).imported).toBe(2);
+	});
+
+	test("a completed activity logs the finale (or a movie) as the last episode", async () => {
+		const { sqlite, db } = migratedTestDb();
+		const api = fakeApi([item(1, 1_000_000, "", "completed", 10, 12), item(2, 1_000_100, "", "completed", 20, 1), item(3, 1_000_200, "", "completed", 30, null)]);
+		expect((await run(db, api.fetchPage)).imported).toBe(2);
+		const rows = sqlite.query("select anime_id as anime, episode, advanced, changes from history order by anime_id").all();
+		// advanced 0: a backdated Completed must not count as a watch in stats or the recap
+		expect(rows).toEqual([
+			{ anime: 10, episode: 12, advanced: 0, changes: '{"episode":12,"status":"Completed"}' },
+			{ anime: 20, episode: 1, advanced: 0, changes: '{"episode":1,"status":"Completed"}' },
+		]);
+	});
+
+	test("a second completed for the same finale within a day is not doubled", async () => {
+		const { db } = migratedTestDb();
+		const api = fakeApi([item(1, 1_000_000, "11", "watched episode", 10, 12), item(2, 1_000_000 + 3600, "", "completed", 10, 12)]);
+		expect((await run(db, api.fetchPage)).imported).toBe(2);
+		const again = fakeApi([item(3, 1_000_000 + 7200, "", "completed", 10, 12)]);
+		expect((await run(db, again.fetchPage)).imported).toBe(0);
+	});
+
+	test("a completed soon after the episode before counts, and fills the episodes a jump skipped", async () => {
+		const { sqlite, db } = migratedTestDb();
+		const day = 86_400;
+		const api = fakeApi([
+			// weekly finale: ep 11, a week later completed (12)
+			item(1, 1_000_000, "11", "watched episode", 10, 12),
+			item(2, 1_000_000 + 7 * day, "", "completed", 10, 12),
+			// jump: ep 4, then progress straight to completed (12)
+			item(3, 1_000_000, "4", "watched episode", 20, 12),
+			item(4, 1_000_000 + 5 * day, "", "completed", 20, 12),
+			// backfill / late catch-up: the episode before is over the window ago
+			item(5, 1_000_000, "11", "watched episode", 30, 12),
+			item(6, 1_000_000 + 30 * day, "", "completed", 30, 12),
+		]);
+		await run(db, api.fetchPage);
+		const counted = (anime: number) =>
+			(sqlite.query("select episode from history where anime_id = ? and advanced = 1 order by episode").all(anime) as Array<{ episode: number }>).map((row) => row.episode);
+		expect(counted(10)).toEqual([11, 12]);
+		expect(counted(20)).toEqual([4, 5, 6, 7, 8, 9, 10, 11, 12]);
+		expect(counted(30)).toEqual([11]);
+		// a second run changes nothing
+		await run(db, api.fetchPage);
+		expect(counted(20)).toHaveLength(9);
+	});
+
+	test("a completed whose finale the tracker logged days before is not counted twice", async () => {
+		const { sqlite, db } = migratedTestDb();
+		sqlite.run(
+			"insert into history (id, anime_id, title, episode, last_modified, kind, advanced, account) values ('local', 10, 'Bleach', 12, '1970-01-09 00:00', 'history', 1, ?)",
+			[ACCOUNT],
+		);
+		const api = fakeApi([item(1, 1_000_000, "", "completed", 10, 12)]);
+		await run(db, api.fetchPage);
+		expect(sqlite.query("select count(*) as n from history where advanced = 1").get()).toEqual({ n: 1 });
+	});
+
+	test("rewatches are listed as rewatches and never counted, a finished rewatch included", async () => {
+		const { sqlite, db } = migratedTestDb();
+		const api = fakeApi([item(1, 1_000_000, "1 - 2", "rewatched episode"), item(2, 1_000_100, "12", "rewatched")]);
+		expect((await run(db, api.fetchPage)).imported).toBe(3);
+		const rows = sqlite.query("select episode, advanced, changes from history order by episode").all();
+		expect(rows).toEqual([
+			{ episode: 1, advanced: 0, changes: '{"episode":1,"rewatch":true}' },
+			{ episode: 2, advanced: 0, changes: '{"episode":2,"rewatch":true}' },
+			{ episode: 12, advanced: 0, changes: '{"episode":12,"status":"Completed","rewatch":true}' },
+		]);
+	});
+
+	test("imported rewatch and finale rows read as episodes in the History view: one range row each", async () => {
+		const { sqlite, db } = migratedTestDb();
+		const api = fakeApi([item(1, 1_000_000, "1 - 3", "rewatched episode", 10), item(2, 1_000_000, "", "completed", 20, 12)]);
+		await run(db, api.fetchPage);
+		const entries = (
+			sqlite.query("select id, anime_id, title, episode, last_modified, changes from history order by last_modified desc, id desc").all() as Array<Record<string, never>>
+		).map((row) => ({
+			id: row.id,
+			animeId: row.anime_id,
+			title: row.title,
+			episode: row.episode,
+			lastModified: row.last_modified,
+			changes: parseHistoryChanges(row.changes),
+			coverUrl: "",
+		}));
+		const rows = groupHistory(entries).flatMap((day) => day.rows);
+		expect(rows.map((row) => ({ anime: row.animeId, episodes: row.episodes, rewatch: row.changes.rewatch, status: row.changes.status }))).toEqual([
+			{ anime: 20, episodes: { from: 12, to: 12, count: 1 }, rewatch: undefined, status: "Completed" },
+			{ anime: 10, episodes: { from: 1, to: 3, count: 3 }, rewatch: true, status: undefined },
+		]);
+	});
+
+	test("a rewatch range ending on the last episode is a finished rewatch, and never counted as a finale", async () => {
+		const { sqlite, db } = migratedTestDb();
+		const api = fakeApi([item(1, 1_000_000, "10", "watched episode", 10, 12), item(2, 1_000_000 + 86_400, "11 - 12", "rewatched episode", 10, 12)]);
+		await run(db, api.fetchPage);
+		expect(sqlite.query("select episode, advanced, changes from history where id like 'anilist-activity:2:%' order by episode").all()).toEqual([
+			{ episode: 11, advanced: 0, changes: '{"episode":11,"rewatch":true}' },
+			{ episode: 12, advanced: 0, changes: '{"episode":12,"status":"Completed","rewatch":true}' },
+		]);
+	});
+
+	test("an imported repeat of a counted episode is listed but not counted again, in any walk order", async () => {
+		const { sqlite, db } = migratedTestDb();
+		const day = 86_400;
+		// AniList logged ep 10 twice (a progress fix); the full pass sees the newer one first
+		const api = fakeApi([item(1, 1_000_000, "10"), item(2, 1_000_000 + 4 * day, "10"), item(3, 1_000_000 + 5 * day, "11")]);
+		expect((await run(db, api.fetchPage)).imported).toBe(3);
+		expect(sqlite.query("select id from history where advanced = 1 order by id").all()).toEqual([{ id: "anilist-activity:1:10" }, { id: "anilist-activity:3:11" }]);
+	});
+
+	test("a re-import turns old rewatch rows, once counted as watches, into rewatches", async () => {
+		const { sqlite, db } = migratedTestDb();
+		sqlite.run(
+			"insert into history (id, anime_id, title, episode, last_modified, kind, advanced, changes, account) values ('anilist-activity:1:5', 10, 'Bleach', 5, '1970-01-12 13:46', 'history', 1, '{}', ?)",
+			[ACCOUNT],
+		);
+		const api = fakeApi([item(1, 1_000_000, "5", "rewatched episode")]);
+		expect((await run(db, api.fetchPage)).imported).toBe(1);
+		expect(sqlite.query("select advanced, changes from history").all()).toEqual([{ advanced: 0, changes: '{"episode":5,"rewatch":true}' }]);
+		requestFullHistory(db, ACCOUNT);
+		expect((await run(db, api.fetchPage)).imported).toBe(0);
 	});
 
 	test("an interrupted full pass resumes below where it stopped", async () => {

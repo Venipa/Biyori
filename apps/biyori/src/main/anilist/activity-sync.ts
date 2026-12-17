@@ -72,7 +72,7 @@ const PAGE_QUERY = `query ($userId: Int, $page: Int, $greater: Int, $lesser: Int
 	Page(page: $page, perPage: 50) {
 		pageInfo { hasNextPage }
 		activities(userId: $userId, type: ANIME_LIST, sort: ID_DESC, createdAt_greater: $greater, createdAt_lesser: $lesser) {
-			... on ListActivity { id status progress createdAt media { id title { romaji english native } } }
+			... on ListActivity { id status progress createdAt media { id episodes title { romaji english native } } }
 		}
 	}
 }`;
@@ -85,7 +85,7 @@ type PageResponse = {
 			status?: string | null;
 			progress?: string | null;
 			createdAt?: number;
-			media?: { id: number; title: { romaji: string | null; english: string | null; native: string | null } } | null;
+			media?: { id: number; episodes?: number | null; title: { romaji: string | null; english: string | null; native: string | null } } | null;
 		} | null>;
 	};
 };
@@ -152,7 +152,9 @@ export function startHistoryImport(db: DatabaseClient): void {
 								status: row.status ?? "",
 								progress: row.progress ?? null,
 								createdAt: row.createdAt,
-								media: row.media ? { id: row.media.id, title: row.media.title.romaji ?? row.media.title.english ?? row.media.title.native ?? "" } : null,
+								media: row.media
+									? { id: row.media.id, episodes: row.media.episodes ?? null, title: row.media.title.romaji ?? row.media.title.english ?? row.media.title.native ?? "" }
+									: null,
 							},
 						]
 					: [],

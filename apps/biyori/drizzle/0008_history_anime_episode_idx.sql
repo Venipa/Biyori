@@ -1,0 +1,1 @@
+CREATE INDEX `history_anime_episode_idx` ON `history` (`anime_id`,`episode`);

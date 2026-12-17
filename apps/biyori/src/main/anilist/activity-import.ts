@@ -1,4 +1,4 @@
-import { and, eq, or } from "drizzle-orm";
+import { and, eq, gte, like, lte, max, ne, or, sql } from "drizzle-orm";
 import { formatHistoryStamp, parseHistoryStamp } from "../../lib/history-stamp";
 import type { DatabaseClient } from "../db";
 import { appSetting, history } from "../db/schema";
@@ -19,7 +19,7 @@ export type ActivityItem = {
 	status: string;
 	progress: string | null;
 	createdAt: number;
-	media: { id: number; title: string } | null;
+	media: { id: number; title: string; episodes: number | null } | null;
 };
 
 /** rawCount: rows AniList returned before unreadable ones were dropped; only an empty raw page ends the walk */
@@ -42,6 +42,12 @@ export type ImportDeps = {
 const DAY_S = 24 * 60 * 60;
 const MIN_LOOKBACK_S = 15 * 60;
 const RECENT_S = 7 * DAY_S;
+// a "completed" this soon after the episode before it is a finale really watched (weekly shows, a skipped week)
+const FINALE_WINDOW_S = 21 * DAY_S;
+// the History view reads an entry as an episode (and merges ranges) only when changes carries it, like the tracker's rows
+const completedChanges = (episode: number) => JSON.stringify({ episode, status: "Completed" });
+// a rewatch reaching the last episode ("rewatched", or a range ending on it) is a finished rewatch
+const rewatchChanges = (episode: number, finished: boolean) => JSON.stringify(finished ? { episode, status: "Completed", rewatch: true } : { episode, rewatch: true });
 // a corrupt range like "1 - 99999" must not write a row per number
 const MAX_RANGE = 2000;
 // AniList refuses page * perPage > 5000 (perPage 50): deeper walks restart at page 1 below the oldest item seen
@@ -102,10 +108,91 @@ export function parseProgress(progress: string | null): number[] {
 }
 
 /**
- * Copies AniList "watched episode" activity into local history as kind "history" rows.
+ * Copies AniList watch activity (episodes, completions, rewatches) into local history as kind "history" rows.
  * Never touches the sync queue: these rows describe what AniList already has.
  */
 export async function importAniListActivity(deps: ImportDeps): Promise<{ imported: number }> {
+	try {
+		return await walkActivity(deps);
+	} finally {
+		// also after a stop: rows saved so far may complete a finale or repeat an episode
+		countWatchedFinales(deps.db, deps.account);
+		uncountRepeats(deps.db, deps.account);
+	}
+}
+
+/**
+ * An imported "completed" counts as watched when an earlier episode was logged in the window before it;
+ * the episodes a jump to the end skipped (4 -> completed 12) are logged with it. Runs after every import,
+ * since the full pass reads newest first and the episode before only arrives later.
+ */
+export function countWatchedFinales(db: DatabaseClient, account: string): void {
+	const own = or(eq(history.account, account), eq(history.account, ""));
+	const finales = db
+		.select()
+		.from(history)
+		.where(
+			and(
+				like(history.id, "anilist-activity:%"),
+				eq(history.kind, "history"),
+				eq(history.advanced, 0),
+				sql`json_extract(${history.changes}, '$.status') = 'Completed' and json_extract(${history.changes}, '$.rewatch') is null`,
+				own,
+			),
+		)
+		.all();
+	for (const row of finales) {
+		const at = parseHistoryStamp(row.lastModified);
+		if (!Number.isFinite(at)) {
+			continue;
+		}
+		const last = db
+			.select({ episode: max(history.episode) })
+			.from(history)
+			.where(
+				and(
+					eq(history.animeId, row.animeId),
+					eq(history.kind, "history"),
+					eq(history.advanced, 1),
+					own,
+					gte(history.lastModified, formatHistoryStamp(at - FINALE_WINDOW_S * 1000)),
+					lte(history.lastModified, row.lastModified),
+				),
+			)
+			.get()?.episode;
+		// nothing watched just before (a backfill, a late catch-up), or the finale is already logged
+		if (last == null || last >= row.episode || row.episode - last > MAX_RANGE) {
+			continue;
+		}
+		const base = row.id.slice(0, row.id.lastIndexOf(":"));
+		const skipped = Array.from({ length: row.episode - last - 1 }, (_, index) => last + 1 + index);
+		db.transaction((tx) => {
+			tx.update(history).set({ advanced: 1 }).where(eq(history.id, row.id)).run();
+			if (skipped.length > 0) {
+				tx.insert(history)
+					.values(skipped.map((episode) => ({ ...row, id: `${base}:${episode}`, episode, advanced: 1, changes: "{}" })))
+					.onConflictDoNothing()
+					.run();
+			}
+		});
+	}
+}
+
+/**
+ * An imported episode this account already counted earlier is a repeat (a progress fix, a rewatch logged as a plain watch):
+ * still listed, not counted again. A pass, not a check while saving: the full pass reads newest first.
+ */
+export function uncountRepeats(db: DatabaseClient, account: string): void {
+	db.run(sql`UPDATE history SET advanced = 0
+		WHERE kind = 'history' AND advanced = 1 AND id LIKE 'anilist-activity:%' AND account IN (${account}, '')
+		AND EXISTS (
+			SELECT 1 FROM history AS prev
+			WHERE prev.anime_id = history.anime_id AND prev.episode = history.episode AND prev.kind = 'history' AND prev.advanced = 1
+				AND prev.account IN (history.account, '') AND prev.last_modified < history.last_modified
+		)`);
+}
+
+async function walkActivity(deps: ImportDeps): Promise<{ imported: number }> {
 	const { db, account } = deps;
 	// what this account already logged, so the tracker's own rows are not doubled (±1 day)
 	const known = new Map<string, number[]>();
@@ -128,25 +215,40 @@ export async function importAniListActivity(deps: ImportDeps): Promise<{ importe
 	let imported = 0;
 	const store = (items: ActivityItem[]) => {
 		const rows: (typeof history.$inferInsert)[] = [];
+		// rows imported before rewatches were told apart were counted as watches: a re-import corrects them
+		const relabel: Array<{ id: string; changes: string }> = [];
 		for (const item of items) {
-			if (!item.media || !item.status.includes("episode")) {
+			if (!item.media) {
 				continue;
 			}
-			for (const episode of parseProgress(item.progress)) {
+			// the finale comes as a progress-less "completed" (movies only ever do); an unknown episode count is skipped, never guessed
+			const completed = item.status === "completed";
+			// "rewatched episode", and "rewatched" (a finished rewatch, with its last episode); like the tracker, rewatches don't count as watches
+			const rewatch = item.status.startsWith("rewatched");
+			const episodes =
+				item.status.includes("episode") || item.status === "rewatched" ? parseProgress(item.progress) : completed && item.media.episodes ? [item.media.episodes] : [];
+			for (const episode of episodes) {
+				const id = `anilist-activity:${item.id}:${episode}`;
+				const changes = completed ? completedChanges(episode) : rewatch ? rewatchChanges(episode, item.status === "rewatched" || episode === item.media.episodes) : "{}";
 				const near = known.get(`${item.media.id}|${episode}`)?.some((at) => Math.abs(at - item.createdAt) <= DAY_S);
 				if (near) {
+					if (rewatch) {
+						// only this activity's own row is touched, never a tracker row it matched
+						relabel.push({ id, changes });
+					}
 					continue;
 				}
 				remember(item.media.id, episode, item.createdAt);
 				rows.push({
-					id: `anilist-activity:${item.id}:${episode}`,
+					id,
 					animeId: item.media.id,
 					title: item.media.title,
 					episode,
 					lastModified: formatHistoryStamp(item.createdAt * 1000),
 					kind: "history",
-					advanced: 1,
-					changes: "{}",
+					// a "completed" counts only once countWatchedFinales finds the episode before it: AniList can't tell a finale from an old show added as Completed
+					advanced: completed || rewatch ? 0 : 1,
+					changes,
 					account,
 				});
 			}
@@ -154,6 +256,20 @@ export async function importAniListActivity(deps: ImportDeps): Promise<{ importe
 		if (rows.length > 0) {
 			const result = db.insert(history).values(rows).onConflictDoNothing().run() as { changes?: number };
 			imported += result.changes ?? rows.length;
+		}
+		if (relabel.length > 0) {
+			db.transaction((tx) => {
+				for (const { id, changes } of relabel) {
+					const result = tx
+						.update(history)
+						.set({ advanced: 0, changes })
+						.where(and(eq(history.id, id), or(ne(history.advanced, 0), ne(history.changes, changes))))
+						.run() as { changes?: number };
+					imported += result.changes ?? 0;
+				}
+			});
+		}
+		if (rows.length > 0 || relabel.length > 0) {
 			deps.onProgress?.(imported);
 		}
 	};
