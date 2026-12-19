@@ -7,6 +7,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { type ComponentType, type ReactNode, useState } from "react";
 import { AnimeCover } from "@/mainview/components/app/anime/cover";
 import { WatchConfirmActions } from "@/mainview/components/app/confirm/watch-actions";
+import { useActiveService } from "@/mainview/components/app/shell/account-avatar";
 import { Button } from "@/mainview/components/ui/button";
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from "@/mainview/components/ui/context-menu";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/mainview/components/ui/dropdown-menu";
@@ -15,6 +16,7 @@ import { Spinner } from "@/mainview/components/ui/spinner";
 import { setActivityPanelOpen } from "@/mainview/lib/activity-panel";
 import { useAnimeInfoNav } from "@/mainview/lib/anime-info-nav";
 import { formatLocalDateTime, formatTimeAgo } from "@/mainview/lib/format-date";
+import { invalidateAnimeQueries } from "@/mainview/lib/invalidate-anime";
 import { cn } from "@/mainview/lib/utils";
 import { trpc } from "@/mainview/trpc";
 import type { AppRouter } from "@/shared/app-router";
@@ -22,7 +24,7 @@ import type { AppRouter } from "@/shared/app-router";
 export type ActivityItems = inferRouterOutputs<AppRouter>["activity"]["snapshot"]["items"];
 type HistoryRow = ActivityItems[number];
 type ActivityTarget = NonNullable<HistoryRow["target"]>;
-type Tab = "all" | "needs" | "errors";
+type Tab = "all" | "needs" | "titles" | "errors";
 
 const SOURCE_ICONS: Record<string, ComponentType<{ className?: string }>> = {
 	"library-scan": FolderSearchIcon,
@@ -45,6 +47,34 @@ const panelMotion = {
 /** Waiting on the user: every failure and an unrecognised file; they stay pinned until handled or dismissed. */
 export function activityNeedsUser(row: Pick<HistoryRow, "status" | "target">): boolean {
 	return row.status === "error" || row.target?.action === "pickTitle";
+}
+
+/** A title AniList just added that relates to the list: it never lights the bell. */
+export function isNewTitle(row: Pick<HistoryRow, "source">): boolean {
+	return row.source === "anilist-new-title";
+}
+
+function PlanToWatch({ animeId }: { animeId: number }) {
+	const { t } = useTranslation();
+	const utils = trpc.useUtils();
+	const listed = trpc.anime.listed.useQuery(undefined, { select: (rows) => rows.some((row) => row.id === animeId) }).data;
+	const add = trpc.anilist.addFromSearch.useMutation();
+	if (listed || add.isSuccess) {
+		return <span className='text-[0.6875rem] text-muted-foreground'>{t("shell.activityOnYourList")}</span>;
+	}
+	return (
+		<Button
+			variant='link'
+			size='xs'
+			className='h-5 px-1.5 text-[0.6875rem]'
+			disabled={listed === undefined}
+			loading={add.isPending}
+			onClick={() => {
+				void add.mutateAsync({ mediaId: animeId, status: "Plan to watch" }).then(() => invalidateAnimeQueries(utils, "added", animeId));
+			}}>
+			{t("nav.planToWatch")}
+		</Button>
+	);
 }
 
 function RowArt({ source, animeId, error, unknown }: { source: string; animeId?: number; error?: boolean; unknown?: boolean }) {
@@ -214,9 +244,12 @@ function ActivityRow({ row, unread, actions, onDismiss }: { row: HistoryRow; unr
 					</div>
 					{subtitle ? <p className='truncate text-[0.6875rem] text-muted-foreground'>{subtitle}</p> : null}
 					{target ? (
-						<Button variant='link' size='xs' className='-ml-1.5 h-5 self-start px-1.5 text-[0.6875rem]' disabled={actions.busy} onClick={() => actions.run(row, target)}>
-							<ActionLabel target={target} />
-						</Button>
+						<div className='-ml-1.5 flex items-center gap-1.5'>
+							<Button variant='link' size='xs' className='h-5 px-1.5 text-[0.6875rem]' disabled={actions.busy} onClick={() => actions.run(row, target)}>
+								<ActionLabel target={target} />
+							</Button>
+							{isNewTitle(row) && animeId != null ? <PlanToWatch animeId={animeId} /> : null}
+						</div>
 					) : null}
 				</div>
 			</ContextMenuTrigger>
@@ -274,18 +307,22 @@ export function ActivityCenterPanel({
 }) {
 	const { t } = useTranslation();
 	const [tab, setTab] = useState<Tab>("all");
+	const tabs: Tab[] = useActiveService() === "anilist" ? ["all", "needs", "titles", "errors"] : ["all", "needs", "errors"];
 	const actions = useActivityActions(onDismiss);
 	const needs = items.filter(activityNeedsUser);
 	const needsCount = needs.length + (showPending && pending ? 1 : 0);
 	const rest = items.filter((row) => !activityNeedsUser(row));
-	const shownNeeds = tab === "errors" ? needs.filter((row) => row.status === "error") : needs;
-	const shownRest = tab === "all" ? rest : [];
+	const shownNeeds = tab === "errors" ? needs.filter((row) => row.status === "error") : tab === "titles" ? [] : needs;
+	const shownRest = tab === "all" ? rest : tab === "titles" ? rest.filter(isNewTitle) : [];
+	const shownPending = showPending && (tab === "all" || tab === "needs") ? pending : null;
 	const groups = Map.groupBy(shownRest, (row) => dayGroup(row.createdAt));
 	const showLive = tab === "all";
-	const empty = shownNeeds.length === 0 && shownRest.length === 0 && (!showLive || live.length === 0) && !(showPending && pending && tab !== "errors");
+	const empty = shownNeeds.length === 0 && shownRest.length === 0 && (!showLive || live.length === 0) && !shownPending;
 	const subtitle =
 		needsCount > 0 ? t("shell.activityNeedsCount", { count: needsCount }) : live.length > 0 ? t("shell.inProgress", { count: live.length }) : t("shell.sevenDayHistory");
-	const row = (item: HistoryRow) => <ActivityRow key={item.id} row={item} unread={seenAt !== "" && item.createdAt > seenAt} actions={actions} onDismiss={onDismiss} />;
+	const row = (item: HistoryRow) => (
+		<ActivityRow key={item.id} row={item} unread={seenAt !== "" && (item.target?.arrivedAt ?? item.createdAt) > seenAt} actions={actions} onDismiss={onDismiss} />
+	);
 
 	return (
 		<div className='pointer-events-none fixed top-(--app-toolbar-height) right-0 z-50 overflow-hidden'>
@@ -313,7 +350,7 @@ export function ActivityCenterPanel({
 							) : null}
 						</div>
 						<div className='flex shrink-0 gap-1 border-b px-2 py-1.5' role='tablist'>
-							{(["all", "needs", "errors"] as const).map((value) => (
+							{tabs.map((value) => (
 								<button
 									key={value}
 									type='button'
@@ -328,15 +365,17 @@ export function ActivityCenterPanel({
 						</div>
 						<ScrollArea className='min-h-0 overflow-hidden' viewportClassName='max-h-[28rem] overflow-y-auto'>
 							{empty ? (
-								<p className='px-3 py-3 text-xs text-muted-foreground'>{tab === "all" ? t("shell.nothingYet") : t("shell.activityAllClear")}</p>
+								<p className='px-3 py-3 text-xs text-muted-foreground'>
+									{t(tab === "all" ? "shell.nothingYet" : tab === "titles" ? "shell.activityNoNewTitles" : "shell.activityAllClear")}
+								</p>
 							) : (
 								<div className='flex flex-col pb-1'>
-									{(showPending && pending && tab !== "errors") || shownNeeds.length > 0 ? <SectionLabel tone='needs'>{t("shell.activityTab_needs")}</SectionLabel> : null}
-									{showPending && pending && tab !== "errors" ? (
+									{shownPending || shownNeeds.length > 0 ? <SectionLabel tone='needs'>{t("shell.activityTab_needs")}</SectionLabel> : null}
+									{shownPending ? (
 										<LiveRow
 											source='watch-confirm'
-											title={t("shell.updateNamed", { name: pending.title })}
-											body={t("shell.updateToEpisode", { episode: pending.episode })}
+											title={t("shell.updateNamed", { name: shownPending.title })}
+											body={t("shell.updateToEpisode", { episode: shownPending.episode })}
 											trailing={<WatchConfirmActions size='xs' disabled={confirmPending} onSkip={onSkip} onUpdate={onUpdate} />}
 										/>
 									) : null}

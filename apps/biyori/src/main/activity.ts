@@ -19,7 +19,13 @@ export type LiveActivity = {
 export type ActivityAction = "play" | "openTitle" | "pickTitle" | "retrySync" | "signIn" | "openTorrents" | "librarySettings";
 
 /** What a row points at, so the feed can show its poster and run its action. */
-export type ActivityTarget = { action: ActivityAction; animeId?: number; episode?: number };
+export type ActivityTarget = {
+	action: ActivityAction;
+	animeId?: number;
+	episode?: number;
+	/** when the row reached Biyori, for rows dated by the service: unread compares against this */
+	arrivedAt?: string;
+};
 
 export type PersistedActivity = {
 	id: string;
@@ -80,7 +86,8 @@ function emit(): void {
 }
 
 function persistRow(row: PersistedActivity): void {
-	items = filterFreshActivities([row, ...items.filter((item) => item.id !== row.id)]);
+	// newest first also for rows dated in the past by the service
+	items = filterFreshActivities([row, ...items.filter((item) => item.id !== row.id)]).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 	emit();
 	const database = db;
 	if (!database) {
@@ -183,15 +190,15 @@ export function completeActivity(input: { source: string; title: string; body?: 
 	});
 }
 
-export function pushNotice(input: { source: string; title: string; body?: string; target?: ActivityTarget }): void {
+export function pushNotice(input: { id?: string; source: string; title: string; body?: string; createdAt?: string; target?: ActivityTarget }): void {
 	persistRow({
-		id: randomUUID(),
+		id: input.id ?? randomUUID(),
 		kind: "notice",
 		source: input.source,
 		title: input.title,
 		body: input.body ?? "",
 		status: "ok",
-		createdAt: new Date().toISOString(),
+		createdAt: input.createdAt ?? new Date().toISOString(),
 		target: input.target ?? null,
 	});
 }

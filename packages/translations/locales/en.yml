@@ -197,8 +197,11 @@ shell:
   activityNew: New
   activityTab_all: All
   activityTab_needs: Needs you
+  activityTab_titles: New titles
   activityTab_errors: Errors
   activityAllClear: Nothing waiting on you.
+  activityNoNewTitles: No new titles related to your list this week.
+  activityOnYourList: On your list
   activityNeedsCount_one: 1 needs you
   activityNeedsCount_other: "{{count}} need you"
 nav:
@@ -381,6 +384,8 @@ main:
     done_one: "Imported {{count}} past episode"
     done_other: "Imported {{count}} past episodes"
     failed: "History import failed: {{message}}"
+  newTitle:
+    added: Recently added to AniList
   http:
     portFailed: "Now-playing server could not start on port {{port}}: {{reason}}"
   torrent:

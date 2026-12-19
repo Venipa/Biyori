@@ -5,7 +5,7 @@ import { ArrowLeftRightIcon, CheckIcon, ExternalLinkIcon, LogOutIcon, RefreshCwI
 import { useEffect, useState } from "react";
 import { profileInitials } from "@/lib/profile-initials";
 import { AccountAvatar, openServiceProfile, ServiceLogo, ServiceSwitchDialog, serviceLabel, useListServices } from "@/mainview/components/app/shell/account-avatar";
-import { activityNeedsUser } from "@/mainview/components/app/shell/activity-center";
+import { activityNeedsUser, isNewTitle } from "@/mainview/components/app/shell/activity-center";
 import { ReauthDialog } from "@/mainview/components/app/shell/reauth-dialog";
 import { ServicePrefsDialog } from "@/mainview/components/app/shell/service-prefs-dialog";
 import { Button } from "@/mainview/components/ui/button";
@@ -57,7 +57,7 @@ function ActivityTitleButton() {
 	const { open } = useActivityPanelState();
 	const seenAt = useActivitySeenAt();
 	const feed = trpc.activity.snapshot.useQuery(undefined, {
-		select: (snapshot) => ({ needs: snapshot.items.filter(activityNeedsUser).length, newest: snapshot.items[0]?.createdAt ?? "" }),
+		select: (snapshot) => ({ needs: snapshot.items.filter(activityNeedsUser).length, newest: snapshot.items.find((row) => !isNewTitle(row))?.createdAt ?? "" }),
 	}).data;
 	const needs = feed?.needs ?? 0;
 	const newest = feed?.newest ?? "";

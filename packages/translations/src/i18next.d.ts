@@ -205,8 +205,11 @@ declare module "i18next" {
 					activityNew: string;
 					activityTab_all: string;
 					activityTab_needs: string;
+					activityTab_titles: string;
 					activityTab_errors: string;
 					activityAllClear: string;
+					activityNoNewTitles: string;
+					activityOnYourList: string;
 					activityNeedsCount_one: string;
 					activityNeedsCount_other: string;
 				};
@@ -404,6 +407,9 @@ declare module "i18next" {
 						done_one: string;
 						done_other: string;
 						failed: string;
+					};
+					newTitle: {
+						added: string;
 					};
 					http: {
 						portFailed: string;

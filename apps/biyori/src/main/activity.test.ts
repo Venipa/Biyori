@@ -53,6 +53,14 @@ describe("activity center", () => {
 		expect(getActivitySnapshot().items).toEqual([]);
 	});
 
+	test("a notice dated in the past sorts below newer rows, and the same id stays one row", () => {
+		pushNotice({ source: "torrent", title: "now" });
+		const createdAt = new Date(Date.now() - 60_000).toISOString();
+		pushNotice({ id: "x", source: "anilist-new-title", title: "older", createdAt });
+		pushNotice({ id: "x", source: "anilist-new-title", title: "older", createdAt });
+		expect(getActivitySnapshot().items.map((row) => row.title)).toEqual(["now", "older"]);
+	});
+
 	test("a notice keeps what it points at", () => {
 		pushNotice({ source: "episode-ready", title: "Dandadan", target: { action: "play", animeId: 7, episode: 12 } });
 		expect(getActivitySnapshot().items[0]?.target).toEqual({ action: "play", animeId: 7, episode: 12 });

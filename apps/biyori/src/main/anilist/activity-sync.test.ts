@@ -16,6 +16,14 @@ mock.module("../lib/app-paths", () => ({ activeService: () => "anilist" }));
 mock.module("../track/history-account", () => ({ historyAccount: () => "anilist:1" }));
 let queued = 0;
 mock.module("../track/queue", () => ({ countQueued: async () => queued }));
+let newTitlesFail = false;
+mock.module("./new-titles", () => ({
+	importNewTitles: async () => {
+		if (newTitlesFail) {
+			throw new Error("down");
+		}
+	},
+}));
 mock.module("./store", () => ({ readAnilistAuth: () => ({ accessToken: "t", userId: 1 }) }));
 
 class FakeApiError extends Error {
@@ -69,6 +77,15 @@ describe("anilist history import runner", () => {
 		disabled = [];
 		pageCalls = 0;
 		rateLimitedOnce = false;
+		newTitlesFail = false;
+	});
+
+	test("a failing new-titles request does not stop the import", async () => {
+		newTitlesFail = true;
+		const { sqlite, db, finished } = runOnce();
+		await finished;
+		expect(getHistoryImportStatus(db).phase).toBe("idle");
+		expect(sqlite.query("select count(*) as n from history").get()).toEqual({ n: 1 });
 	});
 
 	test("a rate-limited page waits a minute and is fetched again", async () => {
@@ -86,8 +103,8 @@ describe("anilist history import runner", () => {
 		queued = 1;
 		const { sqlite, finished } = runOnce();
 		await finished;
-		// 60 s cap in 5 s polls before each of the 2 requests (viewer, page)
-		expect(sleeps.filter((ms) => ms === 5_000).length).toBe(24);
+		// 60 s cap in 5 s polls before each of the 3 requests (viewer, new titles, page)
+		expect(sleeps.filter((ms) => ms === 5_000).length).toBe(36);
 		expect(sqlite.query("select count(*) as n from history").get()).toEqual({ n: 1 });
 	});
 

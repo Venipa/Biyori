@@ -8,6 +8,7 @@ import { historyAccount } from "../track/history-account";
 import { countQueued } from "../track/queue";
 import { type ActivityPage, importAniListActivity, readImportCursor, requestFullHistory } from "./activity-import";
 import { AnilistApiError, anilistGraphql } from "./client";
+import { importNewTitles } from "./new-titles";
 import { readAnilistAuth } from "./store";
 
 export type HistoryImportStatus = {
@@ -172,6 +173,16 @@ export function startHistoryImport(db: DatabaseClient): void {
 			const options = viewer.Viewer.options;
 			const activityDisabled = (options.disabledListActivity ?? []).some((row) => row?.disabled && (row.type === "CURRENT" || row.type === "REPEATING"));
 			setStatus({ activityDisabled, accountSince: viewer.Viewer.createdAt ?? null });
+			await waitTurn();
+			try {
+				await importNewTitles(db, account, request);
+			} catch (error) {
+				if (signal.aborted) {
+					throw error;
+				}
+				// the history import goes on without them; the next sync asks again
+				logger.warn("anilist new titles failed", error);
+			}
 			const result = await importAniListActivity({
 				db,
 				account,
