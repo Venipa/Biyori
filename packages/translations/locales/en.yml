@@ -655,7 +655,7 @@ settings:
     connectionNotFound: Not found
     connectionIdle: Connected · nothing playing
     connectionFile: "Connected · {{file}}"
-    connectionPlaying: "Connected · {{file}} · {{percent}}%"
+    connectionPlaying: "Connected · {{percent}}% · {{file}}"
     connectionAddress: Socket or pipe
     connectionAuto: Auto
     connectionAutoHint: "Auto tries {{list}}."

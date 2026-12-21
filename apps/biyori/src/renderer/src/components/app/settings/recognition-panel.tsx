@@ -152,15 +152,17 @@ export function RecognitionGeneralPanel() {
 							<RadioGroup aria-labelledby={ruleId} value={field.state.value ?? "time"} onValueChange={(value) => field.handleChange(value === "percent" ? "percent" : "time")}>
 								<Field orientation='horizontal'>
 									<RadioGroupItem id={percentRuleId} value='percent' />
-									<FieldLabel htmlFor={percentRuleId} className='font-normal'>
-										{t("settings.recognition.updateByPercent")}
-									</FieldLabel>
-									<form.Field name='updatePercent'>
-										{(percentField) => (
-											<Input aria-label={t("settings.recognition.percentLabel")} type='number' min={1} max={100} className='w-20' {...numberInputProps(percentField)} />
-										)}
-									</form.Field>
-									<span className='text-sm text-muted-foreground'>{t("settings.recognition.percentDone")}</span>
+									<div className='flex items-center gap-2'>
+										<FieldLabel htmlFor={percentRuleId} className='font-normal'>
+											{t("settings.recognition.updateByPercent")}
+										</FieldLabel>
+										<form.Field name='updatePercent'>
+											{(percentField) => (
+												<Input aria-label={t("settings.recognition.percentLabel")} type='number' min={1} max={100} className='w-20' {...numberInputProps(percentField)} />
+											)}
+										</form.Field>
+										<span className='text-sm text-muted-foreground'>{t("settings.recognition.percentDone")}</span>
+									</div>
 								</Field>
 								<Field orientation='horizontal'>
 									<RadioGroupItem id={timeRuleId} value='time' />
@@ -668,7 +670,7 @@ function PlayerConnectionsFields() {
 					<Field key={connection.id}>
 						<div className='flex min-w-0 items-center gap-2 text-sm'>
 							<span aria-hidden className={cn("size-2 shrink-0 rounded-full", connection.address ? "bg-success" : "bg-muted-foreground")} />
-							<span className='font-medium'>{name}</span>
+							<span className='shrink-0 font-medium'>{name}</span>
 							<span className='min-w-0 truncate text-muted-foreground'>{state}</span>
 						</div>
 						<FieldLabel htmlFor={inputId}>{t("settings.recognition.connectionAddress")}</FieldLabel>
