@@ -13,9 +13,11 @@ Idle players are ignored: an open player with no file loaded does not show up as
 
 Turn each source on under **Settings -> Recognition -> Sources**.
 
-- **Media players.** **Enable media player detection**, then select the players you use. On Linux players are read over MPRIS (VLC, mpv with mpv-mpris, SMPlayer and others), so playlist items are recognized too.
-- **Streaming media.** **Enable streaming media detection**. Supported browsers are Google Chrome, Mozilla Firefox, and Opera; it works best with the browser in English. On Windows Biyori also reads the address bar, and it cleans up tab titles.
-- **Your sites and your players** (experimental). Add a streaming site with **Add site**: a **Name** that Biyori looks for in the tab title and an optional **Address** (Windows). Add a player with **Add player**: a **Name** and its **Program file** (for example `iina.exe`). The episode comes from the window title, so that title must show the file name. Detection may miss or misfire.
+Both lists work the same way: tick the entries you use on the left, filter them by name, and click one to see its details on the right.
+
+- **Media players.** **Enable media player detection**, then select the players you use. Players are grouped into **Connected** (they report the playback position, see [Player connections](#player-connections)) and **Window title** (Biyori reads the title). On Linux players are read over MPRIS (VLC, mpv with mpv-mpris, SMPlayer and others), so playlist items are recognized too.
+- **Streaming media.** **Enable streaming media detection**. Supported browsers are Google Chrome, Microsoft Edge, Brave, Mozilla Firefox, Zen, Opera and Helium; it works best with the browser in English. A site's details show what Biyori looks for in the tab title and, on Windows, in the address. Sites have no connection, so the list updates after the delay.
+- **Your sites and your players** (experimental). **Add site** or **Add player** opens a form in the details pane. A site needs a **Name** that Biyori looks for in the tab title and an optional **Address** (Windows). A player needs a **Name** and its **Program file** (for example `iina.exe`, or **Choose…** to pick it). The episode comes from the window title, so that title must show the file name. Detection may miss or misfire.
 
 ## Rules
 
@@ -24,7 +26,7 @@ Under **Settings -> Recognition -> General**:
 | Setting | Effect |
 | --- | --- |
 | **Enable media recognition** | Master switch. |
-| **Ignore files outside of library folders** | Only update for files under a library folder. |
+| **Ignore files outside of library folders** | A file outside your library folders counts as nothing playing. Folders reached through a link (junction, symlink, `subst` drive) count as inside. Players that only show a window title, and setups with no library folders, are not filtered. |
 | **Ignore if episode number is greater than next episode** | Skip files that jump ahead of your progress. |
 | **Update when** | **The episode is N% done**: a connected player (see below) updates the list at that point of the episode. **Only after the delay**: the time rule for every player. Default: delay. |
 | **Delay (seconds)** | Wait this long before writing progress. With the percent rule, this applies to players that are not connected. Paused time of a connected player does not count. |
@@ -50,3 +52,4 @@ A connected player tells Biyori where playback is, so the list can update at a p
   - macOS and Linux: `input-ipc-server=/tmp/mpvsocket`
 - **Socket or pipe** stays empty (Auto) for the usual names. Enter your own path if your config uses another one.
 - The percent is the playback position: seeking to the end counts. Progress is only used when the player reports the same file Biyori recognized.
+- Position and pause update live, in **Now playing** and in the playback bar under **Home** in the sidebar.
