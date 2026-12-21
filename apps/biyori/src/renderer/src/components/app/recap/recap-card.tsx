@@ -1,9 +1,10 @@
 import { useTranslation } from "@biyori/translations/react";
 import type { inferRouterInputs, inferRouterOutputs } from "@trpc/server";
-import { type CSSProperties, type ReactElement, type ReactNode, useRef, useState } from "react";
+import { type CSSProperties, Fragment, type ReactElement, type ReactNode, useRef, useState } from "react";
 import LogoMark from "@/assets/logo.svg?react";
 import { mediaImageUrl } from "@/lib/media-url";
 import { profileInitials } from "@/lib/profile-initials";
+import { type BoardPanel, boardLayout, splitRows } from "@/mainview/components/app/recap/board-layout";
 import { type AccountService, ServiceLogo, serviceLabel } from "@/mainview/components/app/shell/account-avatar";
 import { genreLabel } from "@/mainview/lib/anime-list-filter";
 import { cn } from "@/mainview/lib/utils";
@@ -17,21 +18,24 @@ export type RecapFormat = RecapExport["format"];
 export type RecapQuality = RecapExport["quality"];
 
 /** Service brand (pick 4A): its colours and mark on every card. */
-const BRAND: Record<AccountService, { background: string; tint: string; accent: string }> = {
+const BRAND: Record<AccountService, { background: string; tint: string; accent: string; ink: string }> = {
 	anilist: {
 		background: "linear-gradient(165deg, #0b1622 0%, #152232 55%, #0b1622 100%)",
 		tint: "linear-gradient(180deg, rgb(11 22 34 / 0.55) 0%, rgb(21 34 50 / 0.72) 45%, rgb(11 22 34 / 0.94) 100%)",
 		accent: "#02a9ff",
+		ink: "11 22 34",
 	},
 	myanimelist: {
 		background: "linear-gradient(165deg, #0d1526 0%, #1c2d55 55%, #0d1526 100%)",
 		tint: "linear-gradient(180deg, rgb(13 21 38 / 0.55) 0%, rgb(28 45 85 / 0.72) 45%, rgb(13 21 38 / 0.94) 100%)",
 		accent: "#7f9ce6",
+		ink: "13 21 38",
 	},
 	kitsu: {
 		background: "linear-gradient(165deg, #1b1320 0%, #3a2438 55%, #1b1320 100%)",
 		tint: "linear-gradient(180deg, rgb(27 19 32 / 0.55) 0%, rgb(58 36 56 / 0.72) 45%, rgb(27 19 32 / 0.94) 100%)",
 		accent: "#f75239",
+		ink: "27 19 32",
 	},
 };
 
@@ -66,17 +70,26 @@ function ProfileAvatar({ profile, className }: { profile: RecapProfile; classNam
 	);
 }
 
-/** The user's banner, else the best rated title's; neither loads (Kitsu's signed links expire): the poster backdrop shows. */
-function IntroBanner({ recap, profile, tall }: { recap: RecapData; profile: RecapProfile; tall: boolean }): ReactElement | null {
-	const sources = [profile.bannerUrl, recap.banner ? mediaImageUrl("banner", recap.banner.id, recap.banner.url) : ""].filter(Boolean);
+/** The first picture that loads; none does: null. */
+function useFirstImage(candidates: ReadonlyArray<string | undefined>): { src: string; onError: () => void } | null {
+	const sources = candidates.filter(Boolean);
 	const [failed, setFailed] = useState(0);
 	const src = sources[failed];
-	if (!src) {
+	return src ? { src, onError: () => setFailed((count) => count + 1) } : null;
+}
+
+/** The user's banner, else the best rated title's (Kitsu's signed links expire). */
+const bannerSources = (recap: RecapData, profile: RecapProfile) => [profile.bannerUrl, recap.banner ? mediaImageUrl("banner", recap.banner.id, recap.banner.url) : undefined];
+
+/** Without a banner the poster backdrop shows. */
+function IntroBanner({ recap, profile, tall }: { recap: RecapData; profile: RecapProfile; tall: boolean }): ReactElement | null {
+	const banner = useFirstImage(bannerSources(recap, profile));
+	if (!banner) {
 		return null;
 	}
 	return (
 		<div aria-hidden className={cn("absolute inset-x-0 top-0 -z-10 mask-[linear-gradient(#000_35%,transparent)]", tall ? "h-[44cqw]" : "h-[30cqw]")}>
-			<img key={src} src={src} alt='' className='size-full object-cover' onError={() => setFailed((count) => count + 1)} />
+			<img key={banner.src} src={banner.src} alt='' className='size-full object-cover' onError={banner.onError} />
 			{/* keeps the logo and the year readable on a bright banner */}
 			<div className='absolute inset-0 bg-linear-to-b from-black/75 to-transparent to-60%' />
 		</div>
@@ -86,6 +99,13 @@ function IntroBanner({ recap, profile, tall }: { recap: RecapData; profile: Reca
 function monthName(language: string, month: number, style: "long" | "short" | "narrow" = "long"): string {
 	return new Date(2000, month, 1).toLocaleString(language, { month: style });
 }
+
+function weekdayName(language: string, weekday: number): string {
+	return new Date(2024, 0, 7 + weekday).toLocaleDateString(language, { weekday: "long" });
+}
+
+/** "+61" or "−17"; no change is an empty string */
+const signed = (value: number) => (value === 0 ? "" : `${value > 0 ? "+" : "−"}${Math.abs(value).toLocaleString()}`);
 
 function Cover({ id, coverUrl, className, style }: { id: number; coverUrl: string; className?: string; style?: CSSProperties }): ReactElement {
 	// no cover url = adult title: a blank tile, never its artwork
@@ -240,18 +260,31 @@ function timeWordKey(hour: number) {
 	return key === "fan.nightOwl" ? "fan.timeMidnight" : key === "fan.earlyBird" ? "fan.timeMorning" : key === "fan.daytime" ? "fan.timeDaytime" : "fan.timeEvening";
 }
 
-/** "The Evening Mage": when they watch + their top tag as a role, with the facts it comes from. */
-function FanTitle({ recap, accent, tall }: { recap: RecapData; accent: string; tall: boolean }): ReactElement | null {
-	const { t, i18n } = useTranslation();
-	const { theme, fan } = recap;
+/** "The Evening Mage": when they watch + their top tag as a role. */
+function useFanTitle({ theme, fan }: RecapData): { title: string; time: string | null; themeName: string } | null {
+	const { t } = useTranslation();
 	if (!theme) {
 		return null;
 	}
 	const themeName = theme.from === "genre" ? genreLabel(theme.name) : theme.name;
 	const role = theme.name in ROLES ? t(ROLES[theme.name as keyof typeof ROLES]) : t("fan.roleFallback", { theme: themeName });
 	const time = fan?.rhythm ? t(timeWordKey(fan.rhythm.peakHour)) : null;
+	return { title: time ? t("fan.titleFull", { time, role }) : t("fan.titleShort", { role }), time, themeName };
+}
+
+const hourLabel = (language: string, hour: number) => new Date(2024, 0, 1, hour).toLocaleTimeString(language, { hour: "numeric" });
+
+/** The fan title with the facts it comes from. */
+function FanTitle({ recap, accent, tall }: { recap: RecapData; accent: string; tall: boolean }): ReactElement | null {
+	const { t, i18n } = useTranslation();
+	const { theme, fan } = recap;
+	const fanTitle = useFanTitle(recap);
+	if (!theme || !fanTitle) {
+		return null;
+	}
+	const { title, time, themeName } = fanTitle;
 	const why = [
-		fan?.rhythm && time ? [time, t("fan.whyTime", { hour: new Date(2024, 0, 1, fan.rhythm.peakHour).toLocaleTimeString(i18n.language, { hour: "numeric" }) })] : null,
+		fan?.rhythm && time ? [time, t("fan.whyTime", { hour: hourLabel(i18n.language, fan.rhythm.peakHour) })] : null,
 		[themeName, t(theme.from === "tag" ? "fan.whyTag" : "fan.whyGenre", { count: theme.count, total: recap.titles })],
 		fan?.discovery && fan.discovery.dated > 0
 			? [fan.discovery.simulcastShare >= 50 ? t("fan.seasonal") : t("fan.archive"), t("fan.whySimulcast", { share: fan.discovery.simulcastShare })]
@@ -263,7 +296,7 @@ function FanTitle({ recap, accent, tall }: { recap: RecapData; accent: string; t
 				<p className='text-[3.2cqw] font-semibold tracking-[0.12em] uppercase' style={{ color: accent }}>
 					{t("fan.titleKicker", { year: recap.year })}
 				</p>
-				<Big value={time ? t("fan.titleFull", { time, role }) : t("fan.titleShort", { role })} className={cn("text-balance", tall ? "text-[15cqw]" : "text-[11cqw]")} />
+				<Big value={title} className={cn("text-balance", tall ? "text-[15cqw]" : "text-[11cqw]")} />
 			</div>
 			<dl className={cn("flex flex-col", tall ? "gap-[2cqw]" : "gap-[1.6cqw]")}>
 				{why.map(([label, fact]) => (
@@ -277,7 +310,7 @@ function FanTitle({ recap, accent, tall }: { recap: RecapData; accent: string; t
 	);
 }
 
-function Body({ recap, kind, accent, tall, locked }: { recap: RecapData; kind: RecapKind; accent: string; tall: boolean; locked: boolean }): ReactElement {
+function Body({ recap, kind, accent, tall, locked }: { recap: RecapData; kind: Exclude<RecapKind, "summary">; accent: string; tall: boolean; locked: boolean }): ReactElement {
 	const { t, i18n } = useTranslation();
 	const hours = Math.round(recap.minutes / 60);
 	const busiest = recap.months.indexOf(Math.max(...recap.months));
@@ -293,7 +326,6 @@ function Body({ recap, kind, accent, tall, locked }: { recap: RecapData; kind: R
 	const previous = recap.previous;
 	const lastYear = recap.year - 1;
 	const hoursDiff = previous ? hours - Math.round(previous.minutes / 60) : 0;
-	const signed = (value: number) => (value === 0 ? "" : `${value > 0 ? "+" : "−"}${Math.abs(value).toLocaleString()}`);
 	switch (kind) {
 		case "bookends":
 			return <Bookends recap={recap} accent={accent} tall={tall} />;
@@ -317,59 +349,6 @@ function Body({ recap, kind, accent, tall, locked }: { recap: RecapData; kind: R
 						<p className='text-[24cqw] leading-[0.9] font-bold tracking-tight tabular-nums'>{recap.year}</p>
 						<p className={cn("text-[4.6cqw] font-medium text-white/80", locked && "blur-[2cqw]")}>{t("recap.introBody", { count: recap.titles })}</p>
 					</div>
-				</>
-			);
-		case "summary":
-			return (
-				<>
-					{/* the hero takes the slack, so tiles and posters sit on the footer instead of leaving a hole above them */}
-					<div className='my-auto flex flex-col gap-[3cqw]'>
-						{kicker(t("recap.yearInReview", { year: recap.year }))}
-						<Big value={recap.titles} unit={t("recap.titlesFinished", { count: recap.titles })} className={numberHero} />
-						{previous ? (
-							<Versus
-								diff={recap.titles - previous.titles}
-								more={t("recap.moreTitles", { count: recap.titles - previous.titles, year: lastYear })}
-								fewer={t("recap.fewerTitles", { count: previous.titles - recap.titles, year: lastYear })}
-								same={t("recap.sameAs", { year: lastYear })}
-							/>
-						) : null}
-					</div>
-					<dl className={cn("grid grid-cols-2", tall ? "gap-[2.2cqw]" : "gap-[1.6cqw]")}>
-						{[
-							[recap.episodes.toLocaleString(), t("recap.episodes"), previous ? signed(recap.episodes - previous.episodes) : ""],
-							[t("recap.hoursShort", { count: hours }), t("recap.watched"), hoursDiff === 0 ? "" : `${signed(hoursDiff)} h`],
-							[
-								recap.meanScore === null ? "–" : String(recap.meanScore),
-								t("recap.meanScore"),
-								recap.meanScore !== null && previous?.meanScore != null ? signed(Math.round((recap.meanScore - previous.meanScore) * 10) / 10) : "",
-							],
-							[recap.months[busiest] ? monthName(i18n.language, busiest, "short") : "–", t("recap.busiestMonthShort")],
-							[recap.genres[0] ? genreLabel(recap.genres[0].label) : "–", t("recap.topGenre")],
-							[recap.studios[0]?.label ?? "–", t("recap.topStudio")],
-						].map(([value, label, change]) => (
-							<div
-								key={label}
-								className={cn(
-									"flex min-w-0 flex-col-reverse rounded-[2cqw] bg-white/8 ring-1 ring-white/8",
-									tall ? "gap-[0.8cqw] px-[3cqw] py-[2.8cqw]" : "gap-[0.4cqw] px-[2.6cqw] py-[1.6cqw]",
-								)}>
-								<dt className='truncate text-[2.9cqw] text-white/65'>{label}</dt>
-								<dd className={cn("truncate font-bold tabular-nums", tall ? "text-[6.4cqw]" : "text-[5cqw]")}>
-									{value}
-									{change ? <span className={cn("ml-[1.6cqw] text-[3.2cqw] font-semibold", change.startsWith("+") ? "text-emerald-400" : "text-white/60")}>{change}</span> : null}
-								</dd>
-							</div>
-						))}
-					</dl>
-					{/* only the story has room for the poster row; the 4:5 post ends on the tiles */}
-					{tall ? (
-						<div aria-hidden className='flex gap-[1.6cqw]'>
-							{recap.posters.map((title) => (
-								<Cover key={title.id} id={title.id} coverUrl={title.coverUrl} className='w-[16.4cqw] ring-1 ring-white/10' />
-							))}
-						</div>
-					) : null}
 				</>
 			);
 		case "time":
@@ -483,7 +462,367 @@ function Body({ recap, kind, accent, tall, locked }: { recap: RecapData; kind: R
 	}
 }
 
-/** One recap card, sized by its container width (story 9:16 or post 4:5); the export draws it at 540 px and 2x or 4x. */
+/** The card's subject, blurred, under the service tint. */
+function Backdrop({ recap, kind, tint }: { recap: RecapData; kind: RecapKind; tint: string }): ReactElement | null {
+	const title = recap.backdrops[kind];
+	if (!title) {
+		return null;
+	}
+	return (
+		<>
+			<img
+				src={mediaImageUrl("cover", title.id, title.coverUrl || undefined)}
+				alt=''
+				aria-hidden
+				className='absolute inset-0 -z-20 size-full scale-125 object-cover blur-[3cqw] brightness-[0.55] saturate-[1.15]'
+			/>
+			{/* darker at the bottom where the footer and long text sit */}
+			<div className='absolute inset-0 -z-10' style={{ background: tint }} />
+		</>
+	);
+}
+
+/** 1 px of the 1920 px wide board, whatever size it is drawn at */
+const px = (value: number) => `${(value / 19.2).toFixed(4)}cqw`;
+const BOARD_FONT = '"Barlow Condensed", var(--app-font, system-ui), sans-serif';
+
+/** Big condensed text on one line: at most `size` px, smaller when it would not fit in `width` px. */
+function Headline({ text, size, width }: { text: string; size: number; width: number }): ReactElement {
+	return (
+		<p
+			className='truncate leading-[0.92] font-bold'
+			// 0.42: the font's average letter width; the padding keeps truncate from cutting descenders
+			style={{ fontFamily: BOARD_FONT, fontSize: px(Math.min(size, width / (text.length * 0.42))), paddingBottom: "0.12em" }}>
+			{text}
+		</p>
+	);
+}
+
+/** Small bars beside a headline; `top` is drawn in the accent colour. */
+function BoardBars({ values, labels, top, accent }: { values: readonly number[]; labels: ReadonlyArray<string | number>; top?: number; accent: string }): ReactElement {
+	const peak = Math.max(1, ...values);
+	return (
+		<div aria-hidden className='min-w-0 flex-1'>
+			<div className='flex items-end' style={{ height: px(84), gap: px(5) }}>
+				{values.map((value, index) => (
+					<span
+						// biome-ignore lint/suspicious/noArrayIndexKey: months, hours or years, never reordered
+						key={index}
+						className='min-w-0 flex-1'
+						style={{ height: `${Math.max(3, (value / peak) * 100)}%`, borderRadius: `${px(4)} ${px(4)} 0 0`, background: index === top ? accent : "rgb(255 255 255 / 0.72)" }}
+					/>
+				))}
+			</div>
+			<div
+				className={cn("flex text-white/80 tabular-nums", labels.length === values.length ? "text-center *:min-w-0 *:flex-1" : "justify-between")}
+				style={{ fontSize: px(16), marginTop: px(3), gap: labels.length === values.length ? px(5) : undefined }}>
+				{labels.map((label, index) => (
+					// biome-ignore lint/suspicious/noArrayIndexKey: J appears three times
+					<span key={index}>{label}</span>
+				))}
+			</div>
+		</div>
+	);
+}
+
+/** One slanted panel: art, a scrim in the service colour, text at the bottom. */
+function BoardPanelView({
+	panel,
+	sources,
+	focus = "50% 50%",
+	children,
+}: {
+	panel: BoardPanel;
+	sources: ReadonlyArray<string | undefined>;
+	focus?: string;
+	children: ReactNode;
+}): ReactElement {
+	const art = useFirstImage(sources);
+	return (
+		<div
+			// the mask flattens art and scrim before the cut; clipped one by one, the art shines through along the edge
+			className='absolute overflow-hidden bg-white/9 mask-[linear-gradient(#000,#000)]'
+			style={{ left: px(panel.left), top: px(panel.top), width: px(panel.width), height: px(panel.height), clipPath: panel.clipPath }}>
+			{art ? <img key={art.src} src={art.src} alt='' className='absolute inset-0 size-full object-cover' style={{ objectPosition: focus }} onError={art.onError} /> : null}
+			<div className='absolute inset-0 bg-[linear-gradient(0deg,rgb(var(--ink)/0.95),rgb(var(--ink)/0.72)_46%,rgb(var(--ink)/0.12)_92%)]' />
+			<div className='absolute' style={{ left: px(panel.text.left), right: px(panel.text.right), bottom: px(panel.text.bottom) }}>
+				{children}
+			</div>
+		</div>
+	);
+}
+
+/** "Fantasy 29, Adventure 27": the runners-up under a headline. */
+function RunnersUp({ items }: { items: ReadonlyArray<{ label: string; count: number }> }): ReactElement | null {
+	return items.length > 0 ? (
+		<BoardNote>
+			{items.map((item, index) => (
+				<Fragment key={item.label}>
+					{index > 0 ? ", " : null}
+					<span className='whitespace-nowrap'>
+						{item.label} <b>{item.count}</b>
+					</span>
+				</Fragment>
+			))}
+		</BoardNote>
+	) : null;
+}
+
+function BoardNote({ children }: { children: ReactNode }): ReactElement {
+	return (
+		<p className='line-clamp-3 text-white/80 [&_b]:font-semibold [&_b]:text-white' style={{ fontSize: px(18.5), marginTop: px(8) }}>
+			{children}
+		</p>
+	);
+}
+
+const BOARD_FACTS = ["months", "topRated", "rhythm", "genres", "studios", "themes", "taste", "discovery"] as const satisfies readonly RecapKind[];
+
+/** Panel widths within a row, relative to each other. */
+const BOARD_WEIGHTS: Record<(typeof BOARD_FACTS)[number], number> = { months: 1, topRated: 1.2, rhythm: 1, genres: 1, studios: 1, themes: 1, taste: 1.5, discovery: 1.1 };
+
+/** Both titles of the "From … to …" line stay readable when they are long. */
+const shortTitle = (title: string) => (title.length > 40 ? `${title.slice(0, 39).trimEnd()}…` : title);
+
+/** One fact on the board: a headline, what it means, and the numbers behind it. */
+function BoardFact({ recap, kind, width, accent }: { recap: RecapData; kind: (typeof BOARD_FACTS)[number]; width: number; accent: string }): ReactElement | null {
+	const { t, i18n } = useTranslation();
+	const { fan } = recap;
+	const label = "text-white/80";
+	switch (kind) {
+		case "months": {
+			const busiest = recap.months.indexOf(Math.max(...recap.months));
+			const count = recap.months[busiest];
+			return (
+				<div className='flex items-end' style={{ gap: px(30) }}>
+					<div className='shrink-0'>
+						<Headline text={monthName(i18n.language, busiest)} size={84} width={width / 2} />
+						<p className={label}>{t("recap.boardMonth")}</p>
+						<p className={label}>{recap.monthsFrom === "history" ? t("recap.boardEpisodes", { count }) : t("recap.monthFinished", { count })}</p>
+					</div>
+					<BoardBars values={recap.months} labels={recap.months.map((_, month) => monthName(i18n.language, month, "narrow"))} top={busiest} accent={accent} />
+				</div>
+			);
+		}
+		case "topRated":
+			return (
+				<>
+					<p className='font-semibold' style={{ marginBottom: px(6) }}>
+						{t("recap.topRated")}
+					</p>
+					<ol>
+						{recap.topRated.map((title) => (
+							<li key={title.id} className='flex justify-between' style={{ gap: px(16), lineHeight: px(34) }}>
+								<span className='truncate'>{title.title}</span>
+								<b className='tabular-nums'>{title.score}</b>
+							</li>
+						))}
+					</ol>
+				</>
+			);
+		case "rhythm": {
+			if (!fan?.rhythm) {
+				return null;
+			}
+			const { hours, peakHour, peakWeekday, streakDays, biggestDay } = fan.rhythm;
+			return (
+				<>
+					<div className='flex items-end' style={{ gap: px(30) }}>
+						<div className='shrink-0'>
+							<Headline text={hourLabel(i18n.language, peakHour)} size={84} width={width / 2} />
+							<p className={label}>{t("recap.boardWeekday", { weekday: weekdayName(i18n.language, peakWeekday) })}</p>
+						</div>
+						<BoardBars values={hours} labels={[0, 6, 12, 18, 23]} top={peakHour} accent={accent} />
+					</div>
+					<BoardNote>{t("recap.boardStreak", { days: streakDays, count: biggestDay.episodes })}</BoardNote>
+				</>
+			);
+		}
+		case "taste": {
+			if (!fan?.taste) {
+				return null;
+			}
+			const { mean, rated, love, hate } = fan.taste;
+			const takes = [...love.slice(0, 1).map((take) => ({ ...take, up: true })), ...hate.slice(0, 1).map((take) => ({ ...take, up: false }))];
+			return (
+				<>
+					<Headline text={signed(mean) || "±0"} size={74} width={width} />
+					<p className={label}>{t(mean >= 0 ? "recap.boardTasteAbove" : "recap.boardTasteBelow", { count: rated })}</p>
+					{takes.map((take) => (
+						<div key={`${take.up}-${take.id}`} className='flex text-white/80' style={{ gap: px(8), fontSize: px(18.5), marginTop: px(6) }}>
+							<span aria-hidden className={take.up ? "text-emerald-400" : "text-red-400"}>
+								{take.up ? "▲" : "▼"}
+							</span>
+							<span className='min-w-0 flex-1 truncate font-semibold text-white'>{take.title}</span>
+							<span className='shrink-0 tabular-nums'>{t("fan.youVsCrowd", { you: take.you, crowd: take.crowd })}</span>
+						</div>
+					))}
+				</>
+			);
+		}
+		case "genres":
+		case "studios":
+		case "themes": {
+			const items =
+				kind === "genres"
+					? recap.genres.map((genre) => ({ ...genre, label: genreLabel(genre.label) }))
+					: kind === "studios"
+						? recap.studios
+						: (fan?.themes?.tags ?? []).map((tag) => ({ label: tag.name, count: tag.count }));
+			const [top, ...others] = items;
+			if (!top) {
+				return null;
+			}
+			return (
+				<>
+					<Headline text={top.label} size={74} width={width} />
+					<p className={label}>
+						{kind === "genres"
+							? t("recap.boardGenre", { hits: top.count, count: recap.titles })
+							: t(kind === "studios" ? "recap.boardStudio" : "recap.boardTheme", { count: top.count })}
+					</p>
+					<RunnersUp items={others.slice(0, width < 300 ? 3 : 5)} />
+				</>
+			);
+		}
+		case "discovery": {
+			if (!fan?.discovery) {
+				return null;
+			}
+			const { simulcastShare, eras, obscure } = fan.discovery;
+			const allEras = eras.map((era) => `'${String(era.from).slice(2)}`);
+			// 36 px per label beside a 203 px headline; no room: only the first and last year
+			const eraLabels = allEras.length * 36 > width - 203 ? [allEras[0], allEras[allEras.length - 1]] : allEras;
+			return (
+				<>
+					<div className='flex items-end' style={{ gap: px(28) }}>
+						<div className='shrink-0'>
+							<Headline text={`${simulcastShare}%`} size={74} width={width / 2} />
+							<p className={label}>{t("recap.boardSeason")}</p>
+						</div>
+						{eras.length > 1 ? <BoardBars values={eras.map((era) => era.count)} labels={eraLabels} accent={accent} /> : null}
+					</div>
+					{obscure ? (
+						<BoardNote>
+							{t("fan.obscure")} <b>{obscure.title}</b>, {t("fan.members", { count: obscure.popularity })}
+						</BoardNote>
+					) : null}
+				</>
+			);
+		}
+	}
+}
+
+/** The last card: the whole year as a manga page, 16:9, one fact per slanted panel. */
+function RecapBoard({
+	recap,
+	service,
+	profile,
+	rounded,
+	className,
+}: {
+	recap: RecapData;
+	service: AccountService;
+	profile: RecapProfile;
+	rounded: boolean;
+	className?: string;
+}): ReactElement {
+	const { t, i18n } = useTranslation();
+	const fanTitle = useFanTitle(recap);
+	const brand = BRAND[service];
+	const { previous, bookends, longest } = recap;
+	const hours = Math.round(recap.minutes / 60);
+	const hoursDiff = previous ? hours - Math.round(previous.minutes / 60) : 0;
+	const rows = splitRows(BOARD_FACTS.filter((kind) => recap.cards.includes(kind)));
+	const [[hero, time], ...facts] = boardLayout([recap.minutes > 0 ? [1195, 725] : [1], ...rows.map((row) => row.map((kind) => BOARD_WEIGHTS[kind]))]);
+	const cover = (kind: RecapKind) => {
+		const title = recap.backdrops[kind];
+		return title?.coverUrl ? mediaImageUrl("cover", title.id, title.coverUrl) : undefined;
+	};
+	const art = (kind: RecapKind) => {
+		const title = recap.backdrops[kind];
+		// a genre's best title often has a plain banner; its poster never is
+		return [title?.bannerUrl && kind !== "genres" ? mediaImageUrl("banner", title.id, title.bannerUrl) : undefined, cover(kind)];
+	};
+	const day = (date: string) => new Date(`${date}T00:00`).toLocaleDateString(i18n.language, { day: "numeric", month: "short" });
+	const totals: Array<[string, string]> = [
+		[t("recap.boardTitles", { count: recap.titles }), previous ? signed(recap.titles - previous.titles) : ""],
+		[t("recap.boardEpisodes", { count: recap.episodes }), previous ? signed(recap.episodes - previous.episodes) : ""],
+	];
+	if (recap.meanScore !== null) {
+		totals.push([t("recap.boardScore", { score: recap.meanScore }), previous?.meanScore != null ? signed(Math.round((recap.meanScore - previous.meanScore) * 10) / 10) : ""]);
+	}
+	return (
+		<div className={cn("@container w-full", rounded && [BOARD_RADIUS, "mask-[linear-gradient(#000,#000)]"], className)}>
+			<div
+				className='relative aspect-video w-full overflow-hidden text-left leading-[1.35] font-medium text-white tabular-nums'
+				style={{ "--ink": brand.ink, background: `rgb(${brand.ink})`, fontSize: px(21) } as CSSProperties}>
+				{/* the top of a tall banner holds the faces */}
+				<BoardPanelView panel={hero} sources={[...bannerSources(recap, profile), cover("summary")]} focus='50% 16%'>
+					<div className='flex items-center font-semibold' style={{ gap: px(14), marginBottom: px(12) }}>
+						{profile.username ? (
+							<>
+								<ProfileAvatar profile={profile} className='size-[2.7cqw] text-[1cqw]' />
+								<span className='truncate'>@{profile.username}</span>
+							</>
+						) : null}
+						<span className='shrink-0 font-medium text-white/80'>{t("recap.boardYear", { year: recap.year })}</span>
+					</div>
+					<Headline text={fanTitle?.title ?? t("recap.introKicker")} size={146} width={hero.text.width} />
+					<p className='flex font-semibold' style={{ gap: px(26), fontSize: px(23), marginTop: px(8) }}>
+						{totals.map(([value, change]) => (
+							<span key={value}>
+								{value} {change ? <span className={change.startsWith("+") ? "text-emerald-400" : "text-white/80"}>{change}</span> : null}
+							</span>
+						))}
+					</p>
+					{bookends ? (
+						<p className='truncate text-white/80' style={{ fontSize: px(18.5), marginTop: px(8) }}>
+							{t("recap.boardSpan", {
+								first: shortTitle(bookends.first.title),
+								from: day(bookends.first.date),
+								last: shortTitle(bookends.last.title),
+								to: day(bookends.last.date),
+							})}
+						</p>
+					) : null}
+				</BoardPanelView>
+				{time ? (
+					<BoardPanelView panel={time} sources={art("time")}>
+						<Headline text={t("recap.hoursShort", { count: hours })} size={140} width={time.text.width} />
+						<p className='text-white/80'>
+							{t("recap.boardDays", { days: (recap.minutes / 1440).toFixed(1) })}
+							{hoursDiff === 0 ? null : `, ${t(hoursDiff > 0 ? "recap.moreHours" : "recap.fewerHours", { count: Math.abs(hoursDiff), year: recap.year - 1 })}`}
+						</p>
+						{longest ? (
+							<BoardNote>
+								{t("recap.longest")}: <b>{longest.title}</b>, {t("recap.hoursShort", { count: Math.round(longest.minutes / 60) })}
+							</BoardNote>
+						) : null}
+					</BoardPanelView>
+				) : null}
+				{rows.map((row, index) =>
+					row.map((kind, position) => (
+						<BoardPanelView key={kind} panel={facts[index][position]} sources={art(kind)}>
+							<BoardFact recap={recap} kind={kind} width={facts[index][position].text.width} accent={brand.accent} />
+						</BoardPanelView>
+					)),
+				)}
+				<div className='absolute flex items-center' style={{ top: px(26), right: px(28), gap: px(10) }}>
+					<ServiceLogo service={service} className='size-[1.15cqw]' />
+					<LogoMark aria-hidden className='size-[1.65cqw] opacity-80' />
+				</div>
+			</div>
+		</div>
+	);
+}
+
+/** A story card's corners: 4% of its width, for the card and anything that follows its outline (shadow, focus ring). */
+export const CARD_RADIUS = "rounded-[4%/2.25%]";
+/** The same for the 16:9 board. */
+export const BOARD_RADIUS = "rounded-[1.125%/2%]";
+
+/** One recap card, sized by its container width: story 9:16 or post 4:5, the summary always the 16:9 board. */
 export function RecapCard({
 	recap,
 	kind,
@@ -504,29 +843,21 @@ export function RecapCard({
 	locked?: boolean;
 	className?: string;
 }): ReactElement {
+	if (kind === "summary") {
+		return <RecapBoard recap={recap} service={service} profile={profile} rounded={rounded} className={className} />;
+	}
 	const brand = BRAND[service];
 	const tall = format === "story";
 	return (
-		<div className={cn("@container w-full", className)}>
+		// one mask over the whole card: clipping each layer on its own lets the banner and backdrop bleed at the corners
+		<div className={cn("@container w-full", rounded && [CARD_RADIUS, "mask-[linear-gradient(#000,#000)]"], className)}>
 			<div
 				className={cn(
 					"relative isolate flex w-full flex-col gap-[3cqw] overflow-hidden p-[5.5cqw] text-left text-[3.6cqw] text-white",
 					format === "story" ? "aspect-9/16" : "aspect-4/5",
-					rounded && "rounded-[4cqw]",
 				)}
 				style={{ background: brand.background } as CSSProperties}>
-				{recap.backdrops[kind] ? (
-					<>
-						<img
-							src={mediaImageUrl("cover", recap.backdrops[kind].id, recap.backdrops[kind].coverUrl || undefined)}
-							alt=''
-							aria-hidden
-							className='absolute inset-0 -z-20 size-full scale-125 object-cover blur-[3cqw] brightness-[0.55] saturate-[1.15]'
-						/>
-						{/* service tint, darker at the bottom where the footer and long text sit */}
-						<div className='absolute inset-0 -z-10' style={{ background: brand.tint }} />
-					</>
-				) : null}
+				<Backdrop recap={recap} kind={kind} tint={brand.tint} />
 				{kind === "intro" ? <IntroBanner recap={recap} profile={profile} tall={tall} /> : null}
 				<div className='flex items-center justify-between gap-[3cqw] text-[3.4cqw] font-semibold tracking-wide text-white/75'>
 					{/* the intro shows the profile bigger, on the banner */}
@@ -703,8 +1034,8 @@ export function FanInsightBody({
 				return null;
 			}
 			const peak = Math.max(1, ...rhythm.hours);
-			const weekday = new Date(2024, 0, 7 + rhythm.peakWeekday).toLocaleDateString(i18n.language, { weekday: "long" });
-			const hour = new Date(2024, 0, 1, rhythm.peakHour).toLocaleTimeString(i18n.language, { hour: "numeric" });
+			const weekday = weekdayName(i18n.language, rhythm.peakWeekday);
+			const hour = hourLabel(i18n.language, rhythm.peakHour);
 			return (
 				<>
 					<div className={center}>

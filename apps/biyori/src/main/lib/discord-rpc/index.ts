@@ -19,6 +19,9 @@ function stringLimit(str: string, limit: number, minimum: number) {
 
 /** Discord rejects activity text over 128 characters. */
 function limitActivityText(activity: DiscordActivity) {
+	if (activity.name) {
+		activity.name = stringLimit(activity.name, 128, 2);
+	}
 	if (activity.details) {
 		activity.details = stringLimit(activity.details, 128, 2);
 	}

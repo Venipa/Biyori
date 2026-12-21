@@ -2,7 +2,7 @@ import { useTranslation } from "@biyori/translations/react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { ChevronLeftIcon, LockIcon, PlayIcon } from "lucide-react";
 import { type ReactElement, useEffect, useRef, useState } from "react";
-import { RecapCard } from "@/mainview/components/app/recap/recap-card";
+import { CARD_RADIUS, RecapCard } from "@/mainview/components/app/recap/recap-card";
 import { RecapStory } from "@/mainview/components/app/recap/recap-story";
 import { ImportFullHistoryButton } from "@/mainview/components/app/settings/service-prefs-card";
 import { HistoryImportProgress, importBusy, useHistoryImportStatus } from "@/mainview/components/app/shared/history-import-progress";
@@ -12,6 +12,7 @@ import { Button } from "@/mainview/components/ui/button";
 import { Empty, EmptyContent, EmptyDescription, EmptyTitle } from "@/mainview/components/ui/empty";
 import { ScrollArea } from "@/mainview/components/ui/scroll-area";
 import { Skeleton } from "@/mainview/components/ui/skeleton";
+import { cn } from "@/mainview/lib/utils";
 import { trpc } from "@/mainview/trpc";
 
 const CARD_SECONDS = 7;
@@ -99,7 +100,7 @@ export function RecapPage({ year, play }: { year?: number; play: boolean }): Rea
 				<div className='mx-auto flex min-h-full w-full max-w-4xl flex-col justify-center gap-8'>
 					{query.isPending ? (
 						<section className='flex flex-col items-center gap-8 sm:flex-row sm:gap-10' aria-busy='true' aria-label={t("recap.open")}>
-							<Skeleton className='aspect-9/16 w-40 shrink-0 rounded-[0.52rem] sm:w-52' />
+							<Skeleton className={cn("aspect-9/16 w-40 shrink-0 sm:w-52", CARD_RADIUS)} />
 							<div className='flex w-full flex-1 flex-col gap-6'>
 								<div className='flex flex-col gap-2'>
 									<Skeleton className='h-8 w-48' />
@@ -127,7 +128,7 @@ export function RecapPage({ year, play }: { year?: number; play: boolean }): Rea
 						<>
 							<section className='flex flex-col items-center gap-8 sm:flex-row sm:gap-10'>
 								{lockedUntil !== null ? (
-									<div aria-hidden className='relative w-40 shrink-0 rounded-[0.52rem] shadow-[0_16px_40px_-12px_rgb(0_0_0/0.7)] select-none sm:w-52'>
+									<div aria-hidden className={cn("relative w-40 shrink-0 shadow-[0_16px_40px_-12px_rgb(0_0_0/0.7)] select-none sm:w-52", CARD_RADIUS)}>
 										<RecapCard recap={recap} kind='intro' service={service} profile={profile} locked />
 										<span className='absolute inset-0 grid place-items-center'>
 											<span className='grid size-12 place-items-center rounded-full bg-black/60 text-white'>
@@ -139,7 +140,10 @@ export function RecapPage({ year, play }: { year?: number; play: boolean }): Rea
 									<button
 										type='button'
 										aria-label={t("recap.play", { year: recap.year })}
-										className='group relative w-40 shrink-0 sm:w-52 rounded-[0.52rem] shadow-[0_16px_40px_-12px_rgb(0_0_0/0.7)] transition-transform duration-200 ease-out outline-none hover:-translate-y-1 focus-visible:ring-3 focus-visible:ring-ring/60'
+										className={cn(
+											"group relative w-40 shrink-0 shadow-[0_16px_40px_-12px_rgb(0_0_0/0.7)] transition-transform duration-200 ease-out outline-none hover:-translate-y-1 focus-visible:ring-3 focus-visible:ring-ring/60 sm:w-52",
+											CARD_RADIUS,
+										)}
 										onClick={() => setPlay(true)}>
 										<RecapCard recap={recap} kind='intro' service={service} profile={profile} />
 										<span className='absolute inset-0 grid place-items-center rounded-[inherit] bg-black/0 transition-colors duration-200 group-hover:bg-black/25'>

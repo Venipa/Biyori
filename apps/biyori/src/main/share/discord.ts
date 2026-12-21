@@ -1,5 +1,5 @@
 import { t } from "@biyori/translations/i18n";
-import { discordStatus, presenceParts } from "../../lib/discord-presence";
+import { discordStatus, presenceParts, steadyTimes } from "../../lib/discord-presence";
 import type { AppSettings, DefaultService } from "../../lib/schemas/app-settings";
 import DiscordClient from "../lib/discord-rpc";
 import { type DiscordActivity, DiscordActivityStatusDisplayType, DiscordActivityType } from "../lib/discord-rpc/discord-rpc";
@@ -32,6 +32,7 @@ let retryTimer: ReturnType<typeof setTimeout> | null = null;
 let connectPromise: Promise<boolean> | null = null;
 let lastClientId = "";
 let lastAttempt = 0;
+let lastTimes: ReturnType<typeof steadyTimes> = {};
 
 function clientIdFrom(settings: AppSettings): string {
 	return settings.discordApplicationId.trim() || DISCORD_CLIENT_ID || "";
@@ -142,9 +143,11 @@ export function syncDiscordPresence(snapshot: NowPlayingSnapshot | null, setting
 							startedAt: snapshot.startedAt,
 							userName: snapshot.user.name ?? null,
 							isPrivate: snapshot.match.private,
+							playback: snapshot.playback,
 						},
 						settings,
 						{ episode: (episode) => t("nowPlaying.episodeNumber", { episode }), watching: t("list.watching") },
+						Date.now(),
 					)
 				: null;
 		if (!snapshot?.match || !parts) {
@@ -153,7 +156,6 @@ export function syncDiscordPresence(snapshot: NowPlayingSnapshot | null, setting
 		}
 		const largeImage = snapshot.match.coverUrl.startsWith("https://") ? snapshot.match.coverUrl : proxiedCoverImage(snapshot.match.coverUrl);
 		const assets: DiscordActivity["assets"] = {
-			large_text: snapshot.match.title,
 			small_image: providerSmallImage(snapshot.user.provider),
 		};
 		if (parts.smallText) {
@@ -162,15 +164,23 @@ export function syncDiscordPresence(snapshot: NowPlayingSnapshot | null, setting
 		if (largeImage) {
 			assets.large_image = largeImage;
 		}
+		lastTimes = steadyTimes(lastTimes, { start: parts.start, end: parts.end });
+		const pageUrl = parts.button ? serviceAnimeUrl(snapshot.match.id) : undefined;
+		if (pageUrl && assets.large_image) {
+			assets.large_url = pageUrl;
+		}
 		client.setActivity({
 			type: DiscordActivityType.Watching,
-			status_display_type: DiscordActivityStatusDisplayType.Details,
+			name: parts.name,
+			status_display_type: DiscordActivityStatusDisplayType.Name,
 			details: parts.details,
+			// Discord hides the button on your own profile; the title and cover link to the same page
+			details_url: pageUrl,
 			state: parts.state,
-			timestamps: parts.start ? { start: parts.start } : undefined,
+			timestamps: lastTimes.start ? lastTimes : undefined,
 			assets,
 			instance: false,
-			buttons: parts.button ? [{ label: serviceName(), url: serviceAnimeUrl(snapshot.match.id) }] : undefined,
+			buttons: pageUrl ? [{ label: serviceName(), url: pageUrl }] : undefined,
 		});
 	});
 }

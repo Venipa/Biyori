@@ -23,7 +23,7 @@ const kindSchema = z.enum({
 } satisfies { [Kind in RecapKind]: Kind });
 const formatSchema = z.enum({ story: "story", post: "post" } satisfies { [Format in RecapFormat]: Format });
 
-/** Bare page for the hidden export window: one card at 540 px, then the title tells main it can capture. */
+/** Bare page for the hidden export window: one card at its export size, then the title tells main it can capture. */
 export const Route = createFileRoute("/recap-card")({
 	staticData: { chrome: "none" },
 	validateSearch: z.object({ year: z.number().int(), kind: kindSchema, format: formatSchema }),
@@ -42,12 +42,12 @@ function RecapCardExport() {
 		}
 		let cancelled = false;
 		void (async () => {
-			await document.fonts.ready;
-			// again while something loads: a failed banner or avatar swaps in its fallback
+			// again while something loads: a failed banner or avatar swaps in its fallback, a font starts loading once its text is laid out
 			do {
+				await document.fonts.ready;
 				await Promise.all([...document.images].map((image) => (image.complete ? undefined : image.decode().catch(() => undefined))));
 				await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-			} while (!cancelled && [...document.images].some((image) => !image.complete));
+			} while (!cancelled && (document.fonts.status === "loading" || [...document.images].some((image) => !image.complete)));
 			if (!cancelled) {
 				document.title = `recap-ready:${year}:${kind}:${format}`;
 			}
@@ -62,7 +62,7 @@ function RecapCardExport() {
 		return null;
 	}
 	return (
-		<div className='w-[540px]'>
+		<div className={kind === "summary" ? "w-[960px]" : "w-[540px]"}>
 			<RecapCard recap={recap} kind={kind} service={query.data.service as AccountService} profile={query.data.profile} format={format} rounded={false} />
 		</div>
 	);

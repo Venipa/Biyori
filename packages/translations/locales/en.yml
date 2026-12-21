@@ -708,8 +708,12 @@ settings:
     applicationId: Custom application ID
     applicationIdPlaceholder: Leave empty to use Biyori's
     applicationIdHint: Only for your own Discord app with your own images.
-    elapsed: Show elapsed time
-    showButton: "Show the {{service}} button"
+    statusName: Watching…
+    statusNameTitle: Anime title
+    statusNameApp: App name
+    elapsed: Show elapsed time, or a progress bar for connected players
+    showButton: "Link to {{service}} (button, title and cover)"
+    showButtonHint: Only others see the button. Discord hides it on your own profile.
     showAccount: Show my account name on the small icon
     statusConnected: Connected to Discord
     statusWaiting: Connects when an episode plays (Discord must be open)
@@ -718,12 +722,10 @@ settings:
     previewExample: Example, nothing is playing
     previewPrivate: "Private entries are never shown. Example:"
     previewOff: "Off: nothing is shown on Discord"
-    previewWatching: Watching
+    previewWatching: "Watching {{name}}"
     previewYourApp: Your Discord app
-    previewElapsed: "{{time}} elapsed"
-    previewSmallText: "Small icon: {{name}}"
+    previewSmallText: "On hover, the small icon shows: {{name}}"
     previewYou: You
-    previewStatus: "Watching {{title}}"
     httpTitle: HTTP
     httpDescription: "GET http://127.0.0.1:PORT returns now-playing JSON."
     enableHttp: Enable local HTTP server
@@ -1187,8 +1189,8 @@ fan:
   simulcastBody_one: "{{count}} of {{total}} finished show was caught within 6 weeks of its finale."
   simulcastBody_other: "{{count}} of {{total}} finished shows were caught within 6 weeks of their finale."
   obscure: "Most obscure finish:"
-  members_one: "{{count}} member"
-  members_other: "{{count}} members"
+  members_one: "{{count, number}} member"
+  members_other: "{{count, number}} members"
   habits: Habits
   backlogUnit_one: day of backlog
   backlogUnit_other: days of backlog
@@ -1268,8 +1270,6 @@ recap:
   latestOn: "{{date}} · latest"
   moreHours: "{{count}} h more than {{year}}"
   fewerHours: "{{count}} h less than {{year}}"
-  moreTitles: "{{count}} more than {{year}}"
-  fewerTitles: "{{count}} fewer than {{year}}"
   sameAs: "Same as {{year}}"
   importNote: The month card updates when the import finishes.
   rendering: "Rendering {{current}}/{{total}}"
@@ -1291,25 +1291,44 @@ recap:
   loadFailed: Could not load the recap
   open: Year recap
   pageTitle: "{{year}} recap"
-  yearInReview: "{{year}} · year in review"
   titlesFinished_one: title finished
   titlesFinished_other: titles finished
   episodes: episodes
   watched: watched
   meanScore: mean score
-  busiestMonthShort: busiest month
   hoursShort_one: "{{count}} h"
   hoursShort_other: "{{count}} h"
   hoursUnit_one: hour
   hoursUnit_other: hours
-  topGenre: top genre
-  topStudio: top studio
   timeSpent: Time spent
   timeBody: "That is {{days}} days of anime across {{episodes}} episodes."
   longest: Longest title
   topGenres: Top genres
   share: "{{count}} of your {{total}} finished titles"
   topRated: Highest rated
+  boardYear: "{{year}} in anime"
+  boardTitles_one: "{{count}} title"
+  boardTitles_other: "{{count}} titles"
+  boardEpisodes_one: "{{count, number}} episode"
+  boardEpisodes_other: "{{count, number}} episodes"
+  boardScore: "{{score}} mean score"
+  boardSpan: "From {{first}} on {{from}} to {{last}} on {{to}}"
+  boardDays: "{{days}} days of anime"
+  boardMonth: busiest month
+  boardWeekday: "mostly {{weekday}}s"
+  boardStreak_one: "{{days}}-day streak, {{count}} episode on your biggest day"
+  boardStreak_other: "{{days}}-day streak, {{count}} episodes on your biggest day"
+  boardTasteAbove_one: "points above the crowd, {{count}} title rated"
+  boardTasteAbove_other: "points above the crowd, {{count}} titles rated"
+  boardTasteBelow_one: "points below the crowd, {{count}} title rated"
+  boardTasteBelow_other: "points below the crowd, {{count}} titles rated"
+  boardGenre_one: "top genre, {{hits}} of {{count}} title"
+  boardGenre_other: "top genre, {{hits}} of {{count}} titles"
+  boardStudio_one: "top studio, {{count}} title"
+  boardStudio_other: "top studio, {{count}} titles"
+  boardTheme_one: "top theme, {{count}} title"
+  boardTheme_other: "top theme, {{count}} titles"
+  boardSeason: caught in season
   busiestMonth: Your busiest month
   monthFinished_one: "{{count}} finished"
   monthFinished_other: "{{count}} finished"

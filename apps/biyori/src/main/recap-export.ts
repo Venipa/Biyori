@@ -4,10 +4,11 @@ import type { RecapCardInput, RecapFormat, RecapKind, RecapQuality } from "./rec
 import { attachTrpcWindow } from "./trpc-handler";
 import { loadAppUrl } from "./windows/manager";
 
-// 540 CSS px wide, scaled up whatever the screen's scaling: story 1080 x 1920 or 2160 x 3840, post 1080 x 1350 or 2160 x 2700
-const CARD_WIDTH = 540;
+// CSS px, scaled up whatever the screen's scaling: story 1080 x 1920 or 2160 x 3840, post 1080 x 1350 or 2160 x 2700, board 1920 x 1080 or 3840 x 2160
 const CARD_SCALE: Record<RecapQuality, number> = { "1080p": 2, "4k": 4 };
-const CARD_HEIGHT: Record<RecapFormat, number> = { story: 960, post: 675 };
+const CARD_SIZE: Record<RecapFormat, { width: number; height: number }> = { story: { width: 540, height: 960 }, post: { width: 540, height: 675 } };
+/** the summary is the 16:9 board, whatever the format */
+const BOARD_SIZE = { width: 960, height: 540 };
 const RENDER_TIMEOUT_MS = 20_000;
 // looks the same as the PNG at about a ninth of the size (4K cards: 0.5 MB, not 4 MB)
 const WEBP_QUALITY = 90;
@@ -39,8 +40,7 @@ function loadCard(win: BrowserWindow, year: number, kind: RecapKind, format: Rec
 export async function renderRecapCard({ year, kind, format, quality }: RecapCardInput, type: "png" | "webp"): Promise<Buffer> {
 	const win = new BrowserWindow({
 		show: false,
-		width: CARD_WIDTH,
-		height: CARD_HEIGHT[format],
+		...(kind === "summary" ? BOARD_SIZE : CARD_SIZE[format]),
 		useContentSize: true,
 		frame: false,
 		webPreferences: {

@@ -39,6 +39,7 @@ describe("year recap", () => {
 		expect(recapCardInput.safeParse({ ...card, year: new Date().getFullYear() + 1 }).success).toBe(false);
 		expect(recapFileName(card)).toBe("biyori-recap-2020-intro-story-4k.webp");
 		expect(recapFileName({ ...card, quality: "1080p" })).toBe("biyori-recap-2020-intro-story.png");
+		expect(recapFileName({ ...card, kind: "summary", quality: "1080p" })).toBe("biyori-recap-2020-summary.png");
 		expect(recapFileType(card, "C:/out/card.PNG")).toBe("png");
 		expect(recapFileType(card, "C:/out/card")).toBe("webp");
 	});
@@ -77,13 +78,13 @@ describe("year recap", () => {
 
 	test("each card gets its own subject as backdrop, never twice", () => {
 		const entries = [
-			entry(1, "2026-03-01", { score: 95, genres: ["Drama"] }),
+			entry(1, "2026-03-01", { score: 95, genres: ["Drama"], bannerUrl: "wide.jpg" }),
 			entry(2, "2026-09-02", { score: 70, genres: ["Action"], episodes: 50 }),
 			entry(3, "2026-09-03", { score: 80, genres: ["Action"], studios: ["Bones"] }),
 			entry(4, "2026-09-04", { score: 60, genres: ["Action"] }),
 		];
 		const backdrops = buildRecap(entries, 2026)?.backdrops ?? {};
-		expect(backdrops.summary?.id).toBe(1);
+		expect(backdrops.summary).toMatchObject({ id: 1, bannerUrl: "wide.jpg" });
 		// longest title
 		expect(backdrops.time?.id).toBe(2);
 		// best Action title still free

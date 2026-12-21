@@ -3,7 +3,16 @@ import { useTranslation } from "@biyori/translations/react";
 import { CheckIcon, ChevronLeftIcon, ChevronRightIcon, CopyIcon, DownloadIcon, ImagesIcon, PauseIcon, XIcon } from "lucide-react";
 import { type ReactElement, type RefObject, useEffect, useRef, useState } from "react";
 import { mediaImageUrl } from "@/lib/media-url";
-import { RecapCard, type RecapData, type RecapFormat, type RecapKind, type RecapProfile, type RecapQuality } from "@/mainview/components/app/recap/recap-card";
+import {
+	BOARD_RADIUS,
+	CARD_RADIUS,
+	RecapCard,
+	type RecapData,
+	type RecapFormat,
+	type RecapKind,
+	type RecapProfile,
+	type RecapQuality,
+} from "@/mainview/components/app/recap/recap-card";
 import { PanelBoundary } from "@/mainview/components/app/shared/panel-boundary";
 import type { AccountService } from "@/mainview/components/app/shell/account-avatar";
 import { Button } from "@/mainview/components/ui/button";
@@ -15,6 +24,8 @@ const CARD_MS = 7000;
 const TAP_MS = 250;
 // fits the height left by the bars, and the width left by the arrows at narrow windows
 const CARD_HEIGHT = "min(calc(100vh - var(--app-toolbar-height) - 10rem), 880px, calc((100vw - 8rem) * 16 / 9))";
+// the 16:9 board: the same height limit, but its width runs out first
+const BOARD_HEIGHT = "min(calc(100vh - var(--app-toolbar-height) - 10rem), 1080px, calc((100vw - 10rem) * 9 / 16))";
 // one focus style for every overlay control: white/60 stays above 3:1 on the dark blurred backdrop
 const RING = "focus-visible:border-transparent focus-visible:ring-3 focus-visible:ring-white/60";
 
@@ -173,6 +184,7 @@ export function RecapStory({
 	const popupRef = useRef<HTMLDivElement>(null);
 	const kind = kinds[Math.min(index, kinds.length - 1)] ?? "summary";
 	const last = index >= kinds.length - 1;
+	const board = kind === "summary";
 	const paused = held || hoverActions;
 	const go = (delta: number) => setIndex((current) => Math.max(0, Math.min(kinds.length - 1, current + delta)));
 	const backdrop = recap.backdrops[kind];
@@ -206,8 +218,12 @@ export function RecapStory({
 	});
 
 	const peek = (offset: number) => {
+		// the board needs the whole width
+		if (board) {
+			return null;
+		}
 		const other = kinds[index + offset];
-		const size = { height: `calc(${CARD_HEIGHT} * 0.66)` };
+		const size = other === "summary" ? { width: `calc(${CARD_HEIGHT} * 0.66 * 9 / 16)` } : { height: `calc(${CARD_HEIGHT} * 0.66)` };
 		if (!other) {
 			return <div aria-hidden className='hidden aspect-9/16 shrink-0 lg:block' style={size} />;
 		}
@@ -217,7 +233,10 @@ export function RecapStory({
 				// the arrow beside it is the tab stop; this is a pointer shortcut
 				tabIndex={-1}
 				aria-label={offset < 0 ? t("recap.previous") : t("recap.next")}
-				className='hidden aspect-9/16 shrink-0 rounded-xl opacity-40 saturate-50 transition-[opacity,scale,filter] duration-200 ease-out outline-none hover:scale-[1.02] hover:opacity-75 hover:saturate-100 focus-visible:opacity-75 focus-visible:ring-3 focus-visible:ring-white/60 lg:block'
+				className={cn(
+					"hidden shrink-0 opacity-40 saturate-50 transition-[opacity,scale,filter] duration-200 ease-out outline-none hover:scale-[1.02] hover:opacity-75 hover:saturate-100 focus-visible:opacity-75 focus-visible:ring-3 focus-visible:ring-white/60 lg:block",
+					other === "summary" ? ["aspect-video", BOARD_RADIUS] : ["aspect-9/16", CARD_RADIUS],
+				)}
 				style={size}
 				onClick={() => go(offset)}>
 				<RecapCard recap={recap} kind={other} service={service} profile={profile} />
@@ -290,7 +309,9 @@ export function RecapStory({
 								<ChevronLeftIcon />
 							</Button>
 							<div className='flex flex-col items-center gap-3'>
-								<div className='relative aspect-9/16 rounded-2xl shadow-[0_24px_64px_-16px_rgb(0_0_0/0.8)]' style={{ height: CARD_HEIGHT }}>
+								<div
+									className={cn("relative shadow-[0_24px_64px_-16px_rgb(0_0_0/0.8)]", board ? ["aspect-video", BOARD_RADIUS] : ["aspect-9/16", CARD_RADIUS])}
+									style={{ height: board ? BOARD_HEIGHT : CARD_HEIGHT }}>
 									<div key={kind} className='recap-in size-full'>
 										<RecapCard recap={recap} kind={kind} service={service} profile={profile} />
 									</div>

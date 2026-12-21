@@ -15,6 +15,8 @@ export enum DiscordActivityStatusDisplayType {
 
 export interface DiscordActivity {
 	type?: DiscordActivityType;
+	/** replaces the app name; Discord uses the app's own name without it */
+	name?: string;
 	status_display_type: DiscordActivityStatusDisplayType;
 	state?: string;
 	state_url?: string;

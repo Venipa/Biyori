@@ -64,7 +64,7 @@ export type NowPlayingSnapshot = {
 	similar: SimilarTitle[];
 	delayRemainingSeconds: number;
 	/** position from a connected player; targetPercent is set while the percent rule waits on it */
-	playback: { position: number; duration: number; targetPercent: number | null } | null;
+	playback: { position: number; duration: number; paused: boolean; targetPercent: number | null } | null;
 	pendingConfirm: PendingConfirm | null;
 	startedAt: number | null;
 	progressRevision: number;

@@ -9,6 +9,7 @@ import { SettingsCheckbox } from "@/mainview/components/app/settings/settings-ch
 import { SettingsFieldError } from "@/mainview/components/app/settings/settings-field-error";
 import { useSettingsForm } from "@/mainview/components/app/settings/settings-form-context";
 import { SettingsSectionCard } from "@/mainview/components/app/settings/settings-section-card";
+import { SettingsSelect } from "@/mainview/components/app/settings/settings-select";
 import { serviceLabel, useActiveService } from "@/mainview/components/app/shell/account-avatar";
 import { Field, FieldDescription, FieldLabel } from "@/mainview/components/ui/field";
 import { Input } from "@/mainview/components/ui/input";
@@ -27,6 +28,7 @@ export function SharingPanel() {
 	const { form } = useSettingsForm();
 	const buttonId = useId();
 	const accountId = useId();
+	const statusNameId = useId();
 	const service = useActiveService();
 	const presenceOn = useStore(form.store, (state) => state.values.updateRichPresence);
 
@@ -38,8 +40,25 @@ export function SharingPanel() {
 						<div className='flex flex-col gap-3'>
 							<SettingsCheckbox name='updateRichPresence' id={presenceId} label={t("settings.sharing.updatePresence")} />
 							{presenceOn ? <DiscordStatus /> : null}
+							<form.Field name='discordStatusName'>
+								{(field) => (
+									<Field>
+										<FieldLabel htmlFor={statusNameId}>{t("settings.sharing.statusName")}</FieldLabel>
+										<SettingsSelect
+											id={statusNameId}
+											value={field.state.value === "app" ? "app" : "title"}
+											onValueChange={(value) => field.handleChange(value as typeof field.state.value)}
+											options={[
+												{ value: "title", label: t("settings.sharing.statusNameTitle") },
+												{ value: "app", label: t("settings.sharing.statusNameApp") },
+											]}
+										/>
+									</Field>
+								)}
+							</form.Field>
 							<SettingsCheckbox name='showElapsedTime' id={elapsedId} label={t("settings.sharing.elapsed")} />
 							<SettingsCheckbox name='discordShowButton' id={buttonId} label={t("settings.sharing.showButton", { service: serviceLabel(service) })} />
+							<FieldDescription className='-mt-2 pl-6'>{t("settings.sharing.showButtonHint")}</FieldDescription>
 							<SettingsCheckbox name='discordShowAccount' id={accountId} label={t("settings.sharing.showAccount")} />
 							<Collapsible.Root>
 								<Collapsible.Trigger className='group flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground'>

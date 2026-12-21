@@ -173,6 +173,7 @@ function evaluateRule(settings: AppSettings, progress: PlayerProgress | null, ap
 			? {
 					position: Math.floor(progress.position),
 					duration: played.duration,
+					paused: progress.paused,
 					targetPercent: settings.updateRule === "percent" && remaining > 0 ? settings.updatePercent : null,
 				}
 			: null;
@@ -191,7 +192,11 @@ function clockStep(): void {
 	advanceClock(Date.now(), media, settings, progress);
 	const applyKey = snapshot.match && parsed.episode != null ? `${lastFingerprint}|${snapshot.match.id}|${parsed.episode}` : lastFingerprint;
 	const next = evaluateRule(settings, progress, appliedFingerprint === applyKey);
-	if (next.delayRemainingSeconds === snapshot.delayRemainingSeconds && next.playback?.position === snapshot.playback?.position) {
+	if (
+		next.delayRemainingSeconds === snapshot.delayRemainingSeconds &&
+		next.playback?.position === snapshot.playback?.position &&
+		next.playback?.paused === snapshot.playback?.paused
+	) {
 		return;
 	}
 	const due = becameDue(snapshot.delayRemainingSeconds, next.delayRemainingSeconds);
@@ -550,10 +555,13 @@ async function runTick(): Promise<void> {
 		progressRevision,
 		user,
 	};
+	// before the early return below: a saved Discord setting or a pause must reach Discord with the position unchanged (the client skips repeats)
+	syncDiscordPresence(next, settings);
 	if (
 		reuse &&
 		snapshot.delayRemainingSeconds === remaining &&
 		snapshot.playback?.position === playback?.position &&
+		snapshot.playback?.paused === playback?.paused &&
 		snapshot.media?.foreground === media.foreground &&
 		snapshot.pendingConfirm === pending &&
 		snapshot.progressRevision === progressRevision
@@ -561,7 +569,6 @@ async function runTick(): Promise<void> {
 		return;
 	}
 	emit(next);
-	syncDiscordPresence(next, settings);
 }
 
 export async function confirmPendingUpdate(): Promise<void> {

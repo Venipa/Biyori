@@ -5,6 +5,7 @@ import { createRoot } from "react-dom/client";
 import { scrubSentryEvent } from "../../shared/sentry-scrub";
 import { ipcTrpc } from "./desktop-rpc";
 import "@fontsource-variable/inter";
+import "@fontsource/barlow-condensed/700.css";
 import "./index.css";
 import { initTheme } from "./lib/theme";
 import { router } from "./router";

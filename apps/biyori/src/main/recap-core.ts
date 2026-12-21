@@ -8,7 +8,7 @@ import type { FanInsights } from "./fan-insights";
 export const RECAP_KINDS = ["intro", "bookends", "time", "genres", "topRated", "months", "studios", "taste", "rhythm", "discovery", "themes", "fanTitle", "summary"] as const;
 // backdrop picking order: the summary gets the best poster, the intro what is left
 const BACKDROP_ORDER = ["summary", "time", "genres", "topRated", "months", "studios", "taste", "rhythm", "discovery", "themes", "bookends", "fanTitle", "intro"] as const;
-/** export size by width: 1080p = 1080 px (PNG), 4k = 2160 px (saved as WebP) */
+/** export size by the short side of a story: 1080p = 1080 px (PNG), 4k = 2160 px (saved as WebP) */
 export const RECAP_QUALITIES = ["1080p", "4k"] as const;
 export type RecapQuality = (typeof RECAP_QUALITIES)[number];
 export const RECAP_FORMATS = ["story", "post"] as const;
@@ -56,7 +56,7 @@ export type Recap = {
 	/** cards that have something to show, in order */
 	cards: RecapKind[];
 	/** blurred poster behind each card: the card's own subject, never the same title twice */
-	backdrops: Partial<Record<RecapKind, RecapTitle>>;
+	backdrops: Partial<Record<RecapKind, RecapTitle & { bannerUrl: string }>>;
 	/** the year before, for "9 more than 2025"; null when nothing was finished then */
 	previous: RecapTotals | null;
 	/** first and latest finish that has artwork to show (no adult titles); null with fewer than two */
@@ -116,7 +116,9 @@ export function recapFileType({ quality }: RecapCardInput, path = ""): "png" | "
 }
 
 export function recapFileName(card: RecapCardInput): string {
-	return `biyori-recap-${card.year}-${card.kind}-${card.format}${card.quality === "4k" ? "-4k" : ""}.${recapFileType(card)}`;
+	// the summary is always the 16:9 board
+	const name = card.kind === "summary" ? card.kind : `${card.kind}-${card.format}`;
+	return `biyori-recap-${card.year}-${name}${card.quality === "4k" ? "-4k" : ""}.${recapFileType(card)}`;
 }
 
 /** Years with at least one finished title, newest first. The running year shows up (locked) from 1 July, later years never. */
@@ -260,7 +262,7 @@ function pickBackdrops(finished: readonly RecapEntry[], recap: Recap, longest: R
 		const pick = [...subjects[kind], ...rated].find((entry) => !used.has(entry.id));
 		if (pick) {
 			used.add(pick.id);
-			backdrops[kind] = { id: pick.id, title: pick.title, coverUrl: pick.coverUrl };
+			backdrops[kind] = { id: pick.id, title: pick.title, coverUrl: pick.coverUrl, bannerUrl: pick.bannerUrl ?? "" };
 		}
 	}
 	return backdrops;
