@@ -703,7 +703,6 @@ declare module "i18next" {
 						enablePlayers: string;
 						connectionTag: string;
 						connectionShared: string;
-						connectionSame: string;
 						connectionToggle: string;
 						connectionNotFound: string;
 						connectionIdle: string;

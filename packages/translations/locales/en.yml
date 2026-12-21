@@ -652,7 +652,6 @@ settings:
     enablePlayers: Enable media player detection
     connectionTag: Connection
     connectionShared: "One connection for {{names}}"
-    connectionSame: Same connection
     connectionToggle: "Connection setup for {{name}}"
     connectionNotFound: Not found
     connectionIdle: Connected · nothing playing

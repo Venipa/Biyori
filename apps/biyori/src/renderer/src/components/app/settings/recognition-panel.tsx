@@ -234,7 +234,7 @@ function MediaPlayersFields() {
 					const allOn = options.every((option) => selectedSet.has(option.id));
 					return (
 						<ScrollArea className='h-auto max-h-72 rounded-md border bg-background' viewportClassName='h-auto max-h-72'>
-							<ul className='p-2' data-disabled={!playersEnabled || undefined}>
+							<ul className='flex flex-col gap-2 p-2' data-disabled={!playersEnabled || undefined}>
 								<li className='border-b pb-1'>
 									<Field orientation='horizontal'>
 										<Checkbox
@@ -251,44 +251,53 @@ function MediaPlayersFields() {
 									</Field>
 								</li>
 								{MEDIA_PLAYERS.map((player) => {
-									const itemId = `${playersAllId}-${player.id}`;
-									const checkbox = (
-										<Field orientation='horizontal' className='w-auto flex-none'>
-											<Checkbox
-												id={itemId}
-												disabled={!playersEnabled}
-												checked={selectedSet.has(player.id)}
-												onCheckedChange={(checked) => {
-													field.handleChange(toggleId(options, selected, player.id, checked === true));
-												}}
-											/>
-											<FieldLabel htmlFor={itemId} className='font-normal'>
-												{playerLabel(player.id)}
-											</FieldLabel>
-										</Field>
-									);
+									const checkbox = (id: string) => {
+										const boxId = `${playersAllId}-${id}`;
+										return (
+											<Field orientation='horizontal' className='w-auto flex-none'>
+												<Checkbox
+													id={boxId}
+													disabled={!playersEnabled}
+													checked={selectedSet.has(id)}
+													onCheckedChange={(checked) => {
+														field.handleChange(toggleId(options, selected, id, checked === true));
+													}}
+												/>
+												<FieldLabel htmlFor={boxId} className='font-normal'>
+													{playerLabel(id)}
+												</FieldLabel>
+											</Field>
+										);
+									};
 									const connection = connections.data?.find((item) => item.processes.includes(player.id));
 									if (!connection) {
 										return (
 											<li key={player.id} className='pl-4'>
-												{checkbox}
+												{checkbox(player.id)}
 											</li>
 										);
 									}
+									// one group per connection, at its first player; the others render inside it
+									const members = MEDIA_PLAYERS.filter((item) => connection.processes.includes(item.id)).map((item) => item.id);
+									if (members[0] !== player.id) {
+										return null;
+									}
 									// the checkbox is the only switch: a player that is not detected is not connected either
-									const active = playersEnabled ? connection.processes.filter((id) => selectedSet.has(id)) : [];
-									const open = openBands[connection.id] ?? (active.length > 0 && !connection.address);
-									const toggle = () => setOpenBands({ ...openBands, [connection.id]: !open });
-									const last = connection.processes.findLast((id) => MEDIA_PLAYERS.some((item) => item.id === id)) === player.id;
+									const active = playersEnabled && members.some((id) => selectedSet.has(id));
+									const open = openBands[connection.id] ?? (active && !connection.address);
 									return (
-										<Fragment key={player.id}>
-											<li className='flex items-center gap-2 pr-1 pl-4'>
-												{checkbox}
-												<Badge variant='outline' size='sm' className='h-4 px-1.5 text-[0.625rem]'>
+										<li key={connection.id} className={cn("-mx-2 flex flex-col gap-2 border-y py-2.5 pr-3 pl-6", open ? "bg-muted/30" : "bg-muted/15")}>
+											<div className='flex items-start gap-2'>
+												<div className='flex flex-col gap-2'>
+													{members.map((id) => (
+														<Fragment key={id}>{checkbox(id)}</Fragment>
+													))}
+												</div>
+												<Badge variant='outline' size='sm' className='h-4 px-1.5 text-[0.625rem] font-normal text-muted-foreground'>
 													{t("settings.recognition.connectionTag")}
 												</Badge>
 												<span className='flex min-w-0 flex-1 items-center justify-end gap-2 text-xs text-muted-foreground'>
-													{active[0] === player.id ? <ConnectionStatus connection={connection} /> : active.includes(player.id) ? t("settings.recognition.connectionSame") : null}
+													{active ? <ConnectionStatus connection={connection} /> : null}
 												</span>
 												<Button
 													type='button'
@@ -296,13 +305,13 @@ function MediaPlayersFields() {
 													size='icon-xs'
 													className='-my-1'
 													aria-expanded={open}
-													aria-label={t("settings.recognition.connectionToggle", { name: playerLabel(player.id) })}
-													onClick={toggle}>
+													aria-label={t("settings.recognition.connectionToggle", { name: members.map(playerLabel).join(", ") })}
+													onClick={() => setOpenBands({ ...openBands, [connection.id]: !open })}>
 													<ChevronDownIcon className={cn("transition-transform duration-150", open ? "" : "-rotate-90")} />
 												</Button>
-											</li>
-											{last && open ? <ConnectionBand connection={connection} addresses={addresses} /> : null}
-										</Fragment>
+											</div>
+											{open ? <ConnectionSetup connection={connection} addresses={addresses} /> : null}
+										</li>
 									);
 								})}
 								<CustomEntryRows
@@ -380,7 +389,7 @@ function StreamingFields() {
 					const allOn = options.every((option) => selectedSet.has(option.id));
 					return (
 						<ScrollArea className='h-auto max-h-72 rounded-md border bg-background' viewportClassName='h-auto max-h-72'>
-							<ul className='p-2'>
+							<ul className='flex flex-col gap-2 p-2'>
 								<li className='border-b pb-1'>
 									<Field orientation='horizontal'>
 										<Checkbox
@@ -721,18 +730,20 @@ function ConnectionStatus({ connection }: { connection: PlayerConnectionStatus }
 	);
 }
 
-/** The connection's setup, opened edge to edge across the list under the last player that uses it. */
-function ConnectionBand({ connection, addresses }: { connection: PlayerConnectionStatus; addresses: Record<string, string> }) {
+/** The connection's address and setup line, inside its group when opened. */
+function ConnectionSetup({ connection, addresses }: { connection: PlayerConnectionStatus; addresses: Record<string, string> }) {
 	const inputId = useId();
 	const { t } = useTranslation();
 	const { form } = useSettingsForm();
 	return (
-		<li className='-mx-2 my-1 flex flex-col gap-2 border-y bg-muted/30 py-2.5 pr-3 pl-10 text-sm'>
+		<div className='flex flex-col gap-2 border-t pt-2.5 text-sm'>
 			{connection.processes.length > 1 ? (
 				<p className='text-xs text-muted-foreground'>{t("settings.recognition.connectionShared", { names: connection.processes.map(playerLabel).join(", ") })}</p>
 			) : null}
 			<Field>
-				<FieldLabel htmlFor={inputId}>{t("settings.recognition.connectionAddress")}</FieldLabel>
+				<FieldLabel htmlFor={inputId} className='text-xs'>
+					{t("settings.recognition.connectionAddress")}
+				</FieldLabel>
 				<Input
 					id={inputId}
 					className='font-mono text-xs'
@@ -759,6 +770,6 @@ function ConnectionBand({ connection, addresses }: { connection: PlayerConnectio
 					{t("settings.recognition.copyLine")}
 				</Button>
 			</div>
-		</li>
+		</div>
 	);
 }
