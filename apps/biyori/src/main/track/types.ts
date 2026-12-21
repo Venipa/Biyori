@@ -63,6 +63,8 @@ export type NowPlayingSnapshot = {
 	unrecognized: boolean;
 	similar: SimilarTitle[];
 	delayRemainingSeconds: number;
+	/** set while the percent rule waits on a connected player's position */
+	playback: { position: number; duration: number; targetPercent: number } | null;
 	pendingConfirm: PendingConfirm | null;
 	startedAt: number | null;
 	progressRevision: number;

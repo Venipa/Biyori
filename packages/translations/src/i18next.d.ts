@@ -37,6 +37,8 @@ declare module "i18next" {
 				};
 				nowPlaying: {
 					updateCountdown: string;
+					updateAtPercent: string;
+					playbackPosition: string;
 					updateAsk: string;
 					episodes: string;
 					playing: string;
@@ -684,6 +686,12 @@ declare module "i18next" {
 						updatesTitle: string;
 						updatesDescription: string;
 						delay: string;
+						delayFallback: string;
+						updateWhen: string;
+						updateByPercent: string;
+						percentLabel: string;
+						percentDone: string;
+						updateByTime: string;
 						mustFocus: string;
 						waitExit: string;
 						confirm: string;
@@ -693,6 +701,17 @@ declare module "i18next" {
 						playersTitle: string;
 						playersDescription: string;
 						enablePlayers: string;
+						connectionsTitle: string;
+						connectionsDescription: string;
+						connectionNotFound: string;
+						connectionIdle: string;
+						connectionFile: string;
+						connectionPlaying: string;
+						connectionAddress: string;
+						connectionAuto: string;
+						connectionAutoHint: string;
+						connectionSetup: string;
+						copyLine: string;
 						selectAll: string;
 						streamingTitle: string;
 						streamingDescription: string;

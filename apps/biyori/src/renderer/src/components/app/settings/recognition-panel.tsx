@@ -94,11 +94,14 @@ import { SettingsSectionCard } from "@/mainview/components/app/settings/settings
 import { Badge } from "@/mainview/components/ui/badge";
 import { Button } from "@/mainview/components/ui/button";
 import { Checkbox } from "@/mainview/components/ui/checkbox";
-import { Field, FieldLabel } from "@/mainview/components/ui/field";
+import { Field, FieldDescription, FieldLabel } from "@/mainview/components/ui/field";
 import { Input } from "@/mainview/components/ui/input";
+import { RadioGroup, RadioGroupItem } from "@/mainview/components/ui/radio-group";
 import { ScrollArea } from "@/mainview/components/ui/scroll-area";
 import { Textarea } from "@/mainview/components/ui/textarea";
 import { numberInputProps, textInputProps } from "@/mainview/lib/form-inputs";
+import { cn } from "@/mainview/lib/utils";
+import { trpc } from "@/mainview/trpc";
 
 /** Keeps the options' own order, so unchecking and checking again gives back the same list (and no false unsaved change). */
 function toggleId(options: readonly { id: string }[], ids: string[], id: string, checked: boolean): string[] {
@@ -109,6 +112,9 @@ export function RecognitionGeneralPanel() {
 	const ignoreId = useId();
 	const rangeId = useId();
 	const delayId = useId();
+	const ruleId = useId();
+	const percentRuleId = useId();
+	const timeRuleId = useId();
 	const enableId = useId();
 	const confirmId = useId();
 	const ignoredId = useId();
@@ -139,11 +145,40 @@ export function RecognitionGeneralPanel() {
 				<SettingsCheckbox name='goToNowPlayingOnUnrecognized' id={gotoBadId} label={t("settings.recognition.goToNowPlaying")} />
 			</SettingsSectionCard>
 			<SettingsSectionCard id='updates' title={t("settings.recognition.updatesTitle")} description={t("settings.recognition.updatesDescription")}>
+				<form.Field name='updateRule'>
+					{(field) => (
+						<Field>
+							<FieldLabel id={ruleId}>{t("settings.recognition.updateWhen")}</FieldLabel>
+							<RadioGroup aria-labelledby={ruleId} value={field.state.value ?? "time"} onValueChange={(value) => field.handleChange(value === "percent" ? "percent" : "time")}>
+								<Field orientation='horizontal'>
+									<RadioGroupItem id={percentRuleId} value='percent' />
+									<FieldLabel htmlFor={percentRuleId} className='font-normal'>
+										{t("settings.recognition.updateByPercent")}
+									</FieldLabel>
+									<form.Field name='updatePercent'>
+										{(percentField) => (
+											<Input aria-label={t("settings.recognition.percentLabel")} type='number' min={1} max={100} className='w-20' {...numberInputProps(percentField)} />
+										)}
+									</form.Field>
+									<span className='text-sm text-muted-foreground'>{t("settings.recognition.percentDone")}</span>
+								</Field>
+								<Field orientation='horizontal'>
+									<RadioGroupItem id={timeRuleId} value='time' />
+									<FieldLabel htmlFor={timeRuleId} className='font-normal'>
+										{t("settings.recognition.updateByTime")}
+									</FieldLabel>
+								</Field>
+							</RadioGroup>
+							<SettingsFieldError name='updatePercent' />
+						</Field>
+					)}
+				</form.Field>
 				<Field>
 					<FieldLabel htmlFor={delayId}>{t("settings.recognition.delay")}</FieldLabel>
 					<div className='flex items-center gap-2'>
 						<form.Field name='recognitionDelaySeconds'>{(field) => <Input id={delayId} type='number' className='w-20' {...numberInputProps(field)} />}</form.Field>
 					</div>
+					<FieldDescription>{t("settings.recognition.delayFallback")}</FieldDescription>
 					<SettingsFieldError name='recognitionDelaySeconds' />
 				</Field>
 				<SettingsCheckbox name='playerMustBeInFocus' id={focusId} label={t("settings.recognition.mustFocus")} />
@@ -167,6 +202,7 @@ export function RecognitionSourcesPanel() {
 	return (
 		<SettingsPageNav>
 			<MediaPlayersFields />
+			<PlayerConnectionsFields />
 			<StreamingFields />
 		</SettingsPageNav>
 	);
@@ -602,5 +638,68 @@ function ExperimentalBadge({ hint }: { hint: string }) {
 		<Badge variant='outline' size='sm' className='h-3.5 px-1 text-[0.625rem] leading-none border-amber-500/40 bg-amber-500/10 text-amber-600 dark:text-amber-400' title={hint}>
 			{t("settings.recognition.experimental")}
 		</Badge>
+	);
+}
+
+function fileName(path: string): string {
+	return path.split(/[\\/]/).pop() ?? path;
+}
+
+function PlayerConnectionsFields() {
+	const addressId = useId();
+	const { t } = useTranslation();
+	const { form } = useSettingsForm();
+	const addresses = useStore(form.store, (state) => state.values.playerConnectionAddresses) ?? {};
+	// polled only while this page is open; the form's addresses let an unsaved path be tried
+	const status = trpc.media.playerConnections.useQuery({ addresses }, { refetchInterval: 2000 });
+	return (
+		<SettingsSectionCard id='connections' title={t("settings.recognition.connectionsTitle")} description={t("settings.recognition.connectionsDescription")}>
+			{(status.data ?? []).map((connection) => {
+				const name = connection.processes.map(playerLabel).join(", ");
+				const state = !connection.address
+					? t("settings.recognition.connectionNotFound")
+					: connection.filePath
+						? connection.percent != null
+							? t("settings.recognition.connectionPlaying", { file: fileName(connection.filePath), percent: Math.round(connection.percent) })
+							: t("settings.recognition.connectionFile", { file: fileName(connection.filePath) })
+						: t("settings.recognition.connectionIdle");
+				const inputId = `${addressId}-${connection.id}`;
+				return (
+					<Field key={connection.id}>
+						<div className='flex min-w-0 items-center gap-2 text-sm'>
+							<span aria-hidden className={cn("size-2 shrink-0 rounded-full", connection.address ? "bg-success" : "bg-muted-foreground")} />
+							<span className='font-medium'>{name}</span>
+							<span className='min-w-0 truncate text-muted-foreground'>{state}</span>
+						</div>
+						<FieldLabel htmlFor={inputId}>{t("settings.recognition.connectionAddress")}</FieldLabel>
+						<Input
+							id={inputId}
+							className='font-mono text-xs'
+							placeholder={t("settings.recognition.connectionAuto")}
+							value={addresses[connection.id] ?? ""}
+							onChange={(event) => {
+								form.setFieldValue("playerConnectionAddresses", { ...addresses, [connection.id]: event.target.value });
+							}}
+						/>
+						<FieldDescription>{t("settings.recognition.connectionAutoHint", { list: connection.autoAddresses.join(", ") })}</FieldDescription>
+						<FieldDescription>{t("settings.recognition.connectionSetup")}</FieldDescription>
+						<div className='flex flex-wrap items-center gap-2'>
+							<code className='rounded-md bg-muted px-2 py-1 font-mono text-xs'>{connection.setupLine}</code>
+							<Button
+								type='button'
+								variant='outline'
+								size='sm'
+								onClick={() => {
+									void navigator.clipboard.writeText(connection.setupLine).catch(() => {
+										/* ignore clipboard failures */
+									});
+								}}>
+								{t("settings.recognition.copyLine")}
+							</Button>
+						</div>
+					</Field>
+				);
+			})}
+		</SettingsSectionCard>
 	);
 }

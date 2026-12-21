@@ -120,6 +120,25 @@ export function historyChanges(current: ListState | undefined, payload: QueuePay
 	return changes;
 }
 
+/**
+ * Whether the list update is due, and seconds left (for the countdown). The percent rule needs a known percent from a
+ * connected player; without one the delay applies, and the delay keeps counting either way so a dropped connection falls back without restarting.
+ */
+export function updateDue(input: {
+	rule: "time" | "percent";
+	percent: number;
+	delaySeconds: number;
+	elapsedSeconds: number;
+	played: { percent: number; duration: number } | null;
+}): { due: boolean; remainingSeconds: number } {
+	if (input.rule === "percent" && input.played) {
+		const remaining = Math.ceil(((input.percent - input.played.percent) / 100) * input.played.duration);
+		return remaining <= 0 || input.played.percent >= input.percent ? { due: true, remainingSeconds: 0 } : { due: false, remainingSeconds: Math.max(1, remaining) };
+	}
+	const remaining = Math.max(0, Math.ceil(input.delaySeconds - input.elapsedSeconds));
+	return { due: remaining === 0, remainingSeconds: remaining };
+}
+
 /** Seconds to add to the watch delay since the last tick; capped so sleep or a stalled timer is not counted as watching. */
 export function watchGapSeconds(now: number, lastTickAt: number, pollSeconds: number): number {
 	return Math.min(Math.max(0, (now - lastTickAt) / 1000), Math.max(1, pollSeconds) * 3);

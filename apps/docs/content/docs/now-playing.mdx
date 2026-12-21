@@ -26,7 +26,8 @@ Under **Settings -> Recognition -> General**:
 | **Enable media recognition** | Master switch. |
 | **Ignore files outside of library folders** | Only update for files under a library folder. |
 | **Ignore if episode number is greater than next episode** | Skip files that jump ahead of your progress. |
-| **Delay (seconds)** | Wait this long before writing progress. |
+| **Update when** | **The episode is N% done**: a connected player (see below) updates the list at that point of the episode. **Only after the delay**: the time rule for every player. Default: delay. |
+| **Delay (seconds)** | Wait this long before writing progress. With the percent rule, this applies to players that are not connected. Paused time of a connected player does not count. |
 | **Media player must be in focus** | Only count the player you are looking at. |
 | **Wait for media player to close** | Write progress when the player closes. |
 | **Ask for confirmation** | Show "Update list?" before writing. |
@@ -39,3 +40,13 @@ Library folder rules ([episode rules](/docs/library-rules)) apply to playback to
 ## Share what you play
 
 Playback can go to Discord, a webhook and a local HTTP endpoint. See [Sharing](/docs/sharing).
+
+## Player connections
+
+A connected player tells Biyori where playback is, so the list can update at a percent of the episode instead of after a fixed delay. **Settings → Recognition → Sources → Player connections** shows each connection's status.
+
+- **mpv and mpv.net.** Turn on mpv's IPC by adding one line to `mpv.conf` (Windows: `%APPDATA%\mpv\mpv.conf`, or `portable_config` next to `mpv.exe`; macOS and Linux: `~/.config/mpv/mpv.conf`), then restart the player:
+  - Windows: `input-ipc-server=\\.\pipe\mpvsocket`
+  - macOS and Linux: `input-ipc-server=/tmp/mpvsocket`
+- **Socket or pipe** stays empty (Auto) for the usual names. Enter your own path if your config uses another one.
+- The percent is the playback position: seeking to the end counts. Progress is only used when the player reports the same file Biyori recognized.

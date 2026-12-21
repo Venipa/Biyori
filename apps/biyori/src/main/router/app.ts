@@ -49,6 +49,7 @@ import {
 	subscribeTorrentItems,
 	subscribeTorrentPollStatus,
 } from "../torrents";
+import { PLAYER_CONNECTIONS, playedPercent, readConnection } from "../track/connections";
 import { hanaVersion } from "../track/hana-client";
 import { historyAccount, ownHistory } from "../track/history-account";
 import {
@@ -718,6 +719,23 @@ export const appRouter = trpc.router({
 			await skipPendingUpdate();
 			return { ok: true as const };
 		}),
+		/** Status of each player connection; addresses come from the form so an unsaved path can be tried. */
+		playerConnections: trpc.procedure.input(z.object({ addresses: z.record(z.string(), z.string().max(300)) })).query(async ({ input }) =>
+			Promise.all(
+				PLAYER_CONNECTIONS.map(async (connection) => {
+					const hit = await readConnection(connection, { playerConnectionAddresses: input.addresses });
+					return {
+						id: connection.id,
+						processes: [...connection.processes],
+						autoAddresses: connection.autoAddresses(),
+						setupLine: connection.setupLine(),
+						address: hit?.address ?? null,
+						filePath: hit?.progress.filePath ?? null,
+						percent: hit ? playedPercent(hit.progress) : null,
+					};
+				}),
+			),
+		),
 		chooseMatch: trpc.procedure.input(z.object({ animeId: z.number().int() })).mutation(async ({ input }) => {
 			await chooseNowPlayingMatch(input.animeId);
 			return getNowPlayingSnapshot();

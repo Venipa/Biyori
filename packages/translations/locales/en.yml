@@ -30,6 +30,8 @@ common:
   viewMissing: This view does not exist.
 nowPlaying:
   updateCountdown: "List updates to episode {{episode}} in {{seconds}}s"
+  updateAtPercent: "List updates to episode {{episode}} at {{percent}}%"
+  playbackPosition: "{{position}} / {{duration}} · {{percent}}%"
   updateAsk: "Update your list to episode {{episode}}?"
   episodes: Episodes
   playing: Playing
@@ -633,6 +635,12 @@ settings:
     updatesTitle: List updates and sharing
     updatesDescription: Delay and extra checks before writing progress.
     delay: Delay (seconds)
+    delayFallback: Also used for players that are not connected.
+    updateWhen: Update when
+    updateByPercent: The episode is
+    percentLabel: Percent of the episode
+    percentDone: "% done (connected players)"
+    updateByTime: Only after the delay below
     mustFocus: Media player must be in focus
     waitExit: Wait for media player to close
     confirm: Ask for confirmation
@@ -642,6 +650,17 @@ settings:
     playersTitle: Media players
     playersDescription: Select the players you use, deselect the others.
     enablePlayers: Enable media player detection
+    connectionsTitle: Player connections
+    connectionsDescription: Connected players report how far the episode is, for the percent rule.
+    connectionNotFound: Not found
+    connectionIdle: Connected · nothing playing
+    connectionFile: "Connected · {{file}}"
+    connectionPlaying: "Connected · {{file}} · {{percent}}%"
+    connectionAddress: Socket or pipe
+    connectionAuto: Auto
+    connectionAutoHint: "Auto tries {{list}}."
+    connectionSetup: "Add this line to the player's config file (mpv.conf), then restart the player:"
+    copyLine: Copy line
     selectAll: Select/deselect all
     streamingTitle: Streaming media
     streamingDescription: Supported browsers are Google Chrome, Microsoft Edge, Brave, Mozilla Firefox, Zen, Opera, and Helium. Works best with a browser in English.

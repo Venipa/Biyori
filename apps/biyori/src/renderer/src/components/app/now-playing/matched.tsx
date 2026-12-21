@@ -208,10 +208,16 @@ function PendingUpdateBar({ snapshot }: { snapshot: NowPlayingSnapshot }) {
 	if (!pending && counting == null) {
 		return null;
 	}
+	const playback = snapshot.playback;
+	const playedShare = playback ? Math.min(100, (playback.position / playback.duration) * 100) : 0;
 	return (
 		<div className='flex max-w-xl flex-wrap items-center gap-3 rounded-lg border bg-card px-3 py-2 text-sm'>
 			<span className='min-w-0 flex-1'>
-				{pending ? t("nowPlaying.updateAsk", { episode: pending.episode }) : t("nowPlaying.updateCountdown", { episode: counting, seconds: snapshot.delayRemainingSeconds })}
+				{pending
+					? t("nowPlaying.updateAsk", { episode: pending.episode })
+					: playback
+						? t("nowPlaying.updateAtPercent", { episode: counting, percent: playback.targetPercent })
+						: t("nowPlaying.updateCountdown", { episode: counting, seconds: snapshot.delayRemainingSeconds })}
 			</span>
 			{pending ? (
 				<WatchConfirmActions disabled={confirm.isPending} onSkip={() => skip.mutate()} onUpdate={() => confirm.mutate()} />
@@ -220,8 +226,28 @@ function PendingUpdateBar({ snapshot }: { snapshot: NowPlayingSnapshot }) {
 					{t("confirm.skip")}
 				</Button>
 			)}
+			{!pending && playback ? (
+				<div className='flex w-full flex-col gap-1'>
+					<div className='relative h-1 w-full rounded-full bg-muted'>
+						<div className='h-full rounded-full bg-primary' style={{ width: `${playedShare}%` }} />
+						{/* where the list updates */}
+						<div aria-hidden className='absolute -top-1 -bottom-1 w-0.5 bg-amber-300' style={{ left: `${playback.targetPercent}%` }} />
+					</div>
+					<span className='text-xs text-muted-foreground tabular-nums'>
+						{t("nowPlaying.playbackPosition", { position: clock(playback.position), duration: clock(playback.duration), percent: Math.floor(playedShare) })}
+					</span>
+				</div>
+			) : null}
 		</div>
 	);
+}
+
+/** 586 -> "9:46", 3725 -> "1:02:05" */
+function clock(seconds: number): string {
+	const total = Math.max(0, Math.floor(seconds));
+	const parts = [Math.floor(total / 3600), Math.floor((total % 3600) / 60), total % 60];
+	const [h, m, s] = parts;
+	return h > 0 ? `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}` : `${m}:${String(s).padStart(2, "0")}`;
 }
 
 const STRIP_STATE: Record<

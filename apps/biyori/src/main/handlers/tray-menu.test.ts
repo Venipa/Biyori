@@ -12,6 +12,7 @@ const nothing: NowPlayingSnapshot = {
 	unrecognized: false,
 	similar: [],
 	delayRemainingSeconds: 0,
+	playback: null,
 	pendingConfirm: null,
 	startedAt: null,
 	progressRevision: 0,

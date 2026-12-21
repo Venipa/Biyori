@@ -75,6 +75,11 @@ export const appSettingsSchema = z.object({
 	ignoreOutsideLibrary: z.boolean(),
 	ignoreOutOfRangeEpisode: z.boolean().default(false),
 	recognitionDelaySeconds: z.coerce.number().int().min(0, "common.required"),
+	/** "percent": connected players update at updatePercent; the delay is the fallback for the others */
+	updateRule: z.enum(["time", "percent"]).catch("time").default("time"),
+	updatePercent: z.coerce.number().int().min(1, "common.required").max(100).default(80),
+	/** connection id -> pipe or socket path; missing or empty = Auto */
+	playerConnectionAddresses: z.record(z.string(), z.string().trim().max(300)).catch({}).default({}),
 	askToConfirmUpdate: z.boolean(),
 	enableRecognition: z.boolean(),
 	enableMediaPlayerDetection: z.boolean().default(true),
@@ -190,6 +195,9 @@ export const appSettingsDefaultValues: AppSettingsInput = {
 	ignoreOutsideLibrary: true,
 	ignoreOutOfRangeEpisode: false,
 	recognitionDelaySeconds: 120,
+	updateRule: "time",
+	updatePercent: 80,
+	playerConnectionAddresses: {},
 	askToConfirmUpdate: true,
 	enableRecognition: true,
 	enableMediaPlayerDetection: true,

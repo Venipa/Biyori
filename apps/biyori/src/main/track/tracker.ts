@@ -20,6 +20,7 @@ import { setNowPlayingForHttp } from "../share/http";
 import { setNowPlayingForWebhook } from "../share/webhook";
 import { accountKey, credentialsStore } from "../stores";
 import { rememberPlaybackApplied, wasPlaybackApplied } from "./applied-playback";
+import { playedPercent, readPlayerProgress } from "./connections";
 import { getNowPlayingMedia } from "./detect";
 import { hana } from "./hana-client";
 import { assignAnimeFolderIfEmpty } from "./library";
@@ -27,7 +28,7 @@ import { type Candidate, ensureHanaStore, invalidateCandidateCache, loadCandidat
 import { parsePlayback } from "./parse";
 import { enqueueUpdate, initQueueFlush } from "./queue";
 import { redirectEpisode, refreshRelations } from "./relations";
-import { canApplyProgress, isSkipAhead, progressPayload, unrecognizedNotice, watchGapSeconds, withAppliedProgress } from "./tracker-progress";
+import { canApplyProgress, isSkipAhead, progressPayload, unrecognizedNotice, updateDue, watchGapSeconds, withAppliedProgress } from "./tracker-progress";
 import type { MatchedAnime, NowPlayingMedia, NowPlayingSnapshot, NowPlayingUser, PendingConfirm } from "./types";
 
 type Listener = (snapshot: NowPlayingSnapshot) => void;
@@ -39,6 +40,7 @@ const IDLE: NowPlayingSnapshot = {
 	unrecognized: false,
 	similar: [],
 	delayRemainingSeconds: 0,
+	playback: null,
 	pendingConfirm: null,
 	startedAt: null,
 	progressRevision: 0,
@@ -238,7 +240,7 @@ async function runTick(): Promise<void> {
 		lastMediaIdentity = "";
 		await flushPendingExit(settings);
 		if (pending) {
-			emit({ ...snapshot, media: null, delayRemainingSeconds: 0, user });
+			emit({ ...snapshot, media: null, delayRemainingSeconds: 0, playback: null, user });
 			syncDiscordPresence(null, settings);
 			return;
 		}
@@ -263,6 +265,7 @@ async function runTick(): Promise<void> {
 			unrecognized: true,
 			similar: [],
 			delayRemainingSeconds: 0,
+			playback: null,
 			pendingConfirm: pending,
 			startedAt: snapshot.startedAt,
 			progressRevision,
@@ -293,6 +296,7 @@ async function runTick(): Promise<void> {
 				unrecognized: true,
 				similar: [],
 				delayRemainingSeconds: 0,
+				playback: null,
 				pendingConfirm: pending,
 				startedAt: snapshot.startedAt,
 				progressRevision,
@@ -342,6 +346,7 @@ async function runTick(): Promise<void> {
 			unrecognized: true,
 			similar: [],
 			delayRemainingSeconds: 0,
+			playback: null,
 			pendingConfirm: pending,
 			startedAt: snapshot.startedAt,
 			progressRevision,
@@ -388,8 +393,11 @@ async function runTick(): Promise<void> {
 		}
 	}
 
+	const progress = await readPlayerProgress(media, settings);
+	const percent = progress ? playedPercent(progress) : null;
 	const now = Date.now();
-	const isActive = !settings.playerMustBeInFocus || media.foreground;
+	// a connected player that reports pause stops the clock; others count as before
+	const isActive = (!settings.playerMustBeInFocus || media.foreground) && !progress?.paused;
 	if (isActive && delayLastTickAt > 0) {
 		delayElapsedSeconds += watchGapSeconds(now, delayLastTickAt, settings.mediaDetectionInterval);
 	}
@@ -399,7 +407,19 @@ async function runTick(): Promise<void> {
 	if (wasPlaybackApplied(applyKey)) {
 		appliedFingerprint = applyKey;
 	}
-	const remaining = appliedFingerprint === applyKey ? 0 : Math.max(0, Math.ceil(settings.recognitionDelaySeconds - delayElapsedSeconds));
+	const played = percent != null && progress?.duration ? { percent, duration: progress.duration } : null;
+	const rule = updateDue({
+		rule: settings.updateRule,
+		percent: settings.updatePercent,
+		delaySeconds: settings.recognitionDelaySeconds,
+		elapsedSeconds: delayElapsedSeconds,
+		played,
+	});
+	const remaining = appliedFingerprint === applyKey ? 0 : rule.remainingSeconds;
+	const playback =
+		settings.updateRule === "percent" && played && progress?.position != null && remaining > 0
+			? { position: Math.floor(progress.position), duration: played.duration, targetPercent: settings.updatePercent }
+			: null;
 
 	if (match && episode != null && remaining === 0 && appliedFingerprint !== applyKey && !pending) {
 		// the file may have been playing for hours: a sync or another device can have moved progress since the match was read
@@ -444,6 +464,7 @@ async function runTick(): Promise<void> {
 		unrecognized: !match,
 		similar: match ? [] : similar,
 		delayRemainingSeconds: remaining,
+		playback,
 		pendingConfirm: pending,
 		startedAt: sessionStartedAt || now,
 		progressRevision,
@@ -452,6 +473,7 @@ async function runTick(): Promise<void> {
 	if (
 		reuse &&
 		snapshot.delayRemainingSeconds === remaining &&
+		snapshot.playback?.position === playback?.position &&
 		snapshot.media?.foreground === media.foreground &&
 		snapshot.pendingConfirm === pending &&
 		snapshot.progressRevision === progressRevision

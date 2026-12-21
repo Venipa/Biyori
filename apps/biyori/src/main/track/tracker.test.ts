@@ -1,5 +1,15 @@
 import { describe, expect, test } from "bun:test";
-import { canApplyProgress, isSkipAhead, localIsoDate, marksEpisodeAdvanced, progressPayload, unrecognizedNotice, watchGapSeconds, withAppliedProgress } from "./tracker-progress";
+import {
+	canApplyProgress,
+	isSkipAhead,
+	localIsoDate,
+	marksEpisodeAdvanced,
+	progressPayload,
+	unrecognizedNotice,
+	updateDue,
+	watchGapSeconds,
+	withAppliedProgress,
+} from "./tracker-progress";
 
 test("localIsoDate uses the local day, not the UTC day", () => {
 	expect(localIsoDate(new Date(2026, 11, 10, 0, 30))).toBe("2026-12-10");
@@ -92,4 +102,19 @@ test("a long gap between ticks is not counted as watch time", () => {
 	// woke up after an hour of sleep: at most three poll intervals count
 	expect(watchGapSeconds(3_600_000, 0, 5)).toBe(15);
 	expect(watchGapSeconds(1_000, 2_000, 5)).toBe(0);
+});
+
+describe("updateDue", () => {
+	const base = { percent: 80, delaySeconds: 120, elapsedSeconds: 30 };
+	test("percent rule waits for the player's position, not the delay", () => {
+		expect(updateDue({ ...base, rule: "percent", elapsedSeconds: 600, played: { percent: 42, duration: 1420 } })).toEqual({ due: false, remainingSeconds: 540 });
+		expect(updateDue({ ...base, rule: "percent", played: { percent: 80, duration: 1420 } })).toEqual({ due: true, remainingSeconds: 0 });
+	});
+	test("percent rule without progress falls back to the delay that kept counting", () => {
+		expect(updateDue({ ...base, rule: "percent", played: null })).toEqual({ due: false, remainingSeconds: 90 });
+		expect(updateDue({ ...base, rule: "percent", elapsedSeconds: 120, played: null })).toEqual({ due: true, remainingSeconds: 0 });
+	});
+	test("time rule ignores the position", () => {
+		expect(updateDue({ ...base, rule: "time", played: { percent: 95, duration: 1420 } })).toEqual({ due: false, remainingSeconds: 90 });
+	});
 });
