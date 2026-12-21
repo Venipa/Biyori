@@ -77,7 +77,8 @@ export const appSettingsSchema = z.object({
 	recognitionDelaySeconds: z.coerce.number().int().min(0, "common.required"),
 	/** "percent": connected players update at updatePercent; the delay is the fallback for the others */
 	updateRule: z.enum(["time", "percent"]).catch("time").default("time"),
-	updatePercent: z.coerce.number().int().min(1, "common.required").max(100).default(80),
+	// 100 is never reached: mpv stops a frame early or closes the file
+	updatePercent: z.coerce.number().int().min(1, "common.required").max(99).default(80),
 	/** connection id -> pipe or socket path; missing or empty = Auto */
 	playerConnectionAddresses: z.record(z.string(), z.string().trim().max(300)).catch({}).default({}),
 	askToConfirmUpdate: z.boolean(),

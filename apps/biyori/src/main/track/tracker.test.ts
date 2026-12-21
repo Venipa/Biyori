@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
+	becameDue,
 	canApplyProgress,
 	isSkipAhead,
 	localIsoDate,
@@ -102,6 +103,12 @@ test("a long gap between ticks is not counted as watch time", () => {
 	// woke up after an hour of sleep: at most three poll intervals count
 	expect(watchGapSeconds(3_600_000, 0, 5)).toBe(15);
 	expect(watchGapSeconds(1_000, 2_000, 5)).toBe(0);
+});
+
+test("becameDue hands over once, not on every step that stays at 0", () => {
+	expect(becameDue(1, 0)).toBe(true);
+	expect(becameDue(0, 0)).toBe(false);
+	expect(becameDue(5, 4)).toBe(false);
 });
 
 describe("updateDue", () => {

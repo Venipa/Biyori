@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { playedPercent, samePlaybackFile } from "./index";
+import { playedPercent, readConnection, samePlaybackFile } from "./index";
 import { applyMpvEvent, mpvConnection, mpvProgressFromLines } from "./mpv";
 
 describe("mpv connection", () => {
@@ -85,6 +85,20 @@ describe("mpv push events", () => {
 			server.close();
 		}
 	});
+});
+
+test.if(process.platform === "win32")("a short pipe name gets the Windows pipe prefix", async () => {
+	const tried: string[] = [];
+	const connection = {
+		...mpvConnection,
+		read: async (address: string) => {
+			tried.push(address);
+			return null;
+		},
+	};
+	await readConnection(connection, { playerConnectionAddresses: { mpv: "mpvsocket" } });
+	await readConnection(connection, { playerConnectionAddresses: { mpv: "\\\\.\\pipe\\own" } });
+	expect(tried).toEqual(["\\\\.\\pipe\\mpvsocket", "\\\\.\\pipe\\own"]);
 });
 
 describe("samePlaybackFile", () => {

@@ -30,7 +30,11 @@ export const PLAYER_CONNECTIONS: readonly PlayerConnection[] = [mpvConnection];
 
 function addressesFor(connection: PlayerConnection, settings: Pick<AppSettings, "playerConnectionAddresses">): string[] {
 	const own = settings.playerConnectionAddresses[connection.id]?.trim();
-	return own ? [own] : connection.autoAddresses();
+	if (!own) {
+		return connection.autoAddresses();
+	}
+	// mpv accepts "input-ipc-server=mpvsocket" and adds the pipe prefix itself; Node would read it as a file
+	return [process.platform === "win32" && !own.startsWith("\\\\") ? `\\\\.\\pipe\\${own}` : own];
 }
 
 /** First address that answers; null when none does. */

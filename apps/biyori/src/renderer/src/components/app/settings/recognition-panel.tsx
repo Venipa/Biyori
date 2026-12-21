@@ -158,7 +158,7 @@ export function RecognitionGeneralPanel() {
 										</FieldLabel>
 										<form.Field name='updatePercent'>
 											{(percentField) => (
-												<Input aria-label={t("settings.recognition.percentLabel")} type='number' min={1} max={100} className='w-20' {...numberInputProps(percentField)} />
+												<Input aria-label={t("settings.recognition.percentLabel")} type='number' min={1} max={99} className='w-20' {...numberInputProps(percentField)} />
 											)}
 										</form.Field>
 										<span className='text-sm text-muted-foreground'>{t("settings.recognition.percentDone")}</span>

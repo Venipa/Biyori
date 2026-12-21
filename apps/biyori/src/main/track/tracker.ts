@@ -29,7 +29,7 @@ import { type Candidate, ensureHanaStore, invalidateCandidateCache, loadCandidat
 import { parsePlayback } from "./parse";
 import { enqueueUpdate, initQueueFlush } from "./queue";
 import { redirectEpisode, refreshRelations } from "./relations";
-import { canApplyProgress, isSkipAhead, progressPayload, unrecognizedNotice, updateDue, watchGapSeconds, withAppliedProgress } from "./tracker-progress";
+import { becameDue, canApplyProgress, isSkipAhead, progressPayload, unrecognizedNotice, updateDue, watchGapSeconds, withAppliedProgress } from "./tracker-progress";
 import type { MatchedAnime, NowPlayingMedia, NowPlayingSnapshot, NowPlayingUser, PendingConfirm } from "./types";
 
 /** clockOnly: only the countdown or playback position moved (every second); the tray and webhook ignore those */
@@ -193,8 +193,9 @@ function clockStep(): void {
 	if (next.delayRemainingSeconds === snapshot.delayRemainingSeconds && next.playback?.position === snapshot.playback?.position) {
 		return;
 	}
+	const due = becameDue(snapshot.delayRemainingSeconds, next.delayRemainingSeconds);
 	emit({ ...snapshot, ...next }, true);
-	if (next.delayRemainingSeconds === 0 && snapshot.match) {
+	if (due && snapshot.match) {
 		void tick();
 	}
 }
