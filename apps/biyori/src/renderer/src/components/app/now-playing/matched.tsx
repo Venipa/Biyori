@@ -7,7 +7,7 @@ import { AnimeScoreControl } from "@/mainview/components/app/anime-info/score-co
 import { AnimeSeriesInfo } from "@/mainview/components/app/anime-info/series-info";
 import { AnimeStatusNotice } from "@/mainview/components/app/anime-info/status-notice";
 import { useWatchConfirm, WatchConfirmActions } from "@/mainview/components/app/confirm/watch-actions";
-import { PlaybackBar } from "@/mainview/components/app/now-playing/playback-bar";
+import { clock, PlaybackBar } from "@/mainview/components/app/now-playing/playback-bar";
 import { formatNowPlayingLine, type NowPlayingSnapshot } from "@/mainview/components/app/now-playing/utils";
 import { serviceAnimeUrl, serviceLabel, useActiveService } from "@/mainview/components/app/shell/account-avatar";
 import { Button } from "@/mainview/components/ui/button";
@@ -237,14 +237,6 @@ function PendingUpdateBar({ snapshot }: { snapshot: NowPlayingSnapshot }) {
 			) : null}
 		</div>
 	);
-}
-
-/** 586 -> "9:46", 3725 -> "1:02:05" */
-function clock(seconds: number): string {
-	const total = Math.max(0, Math.floor(seconds));
-	const parts = [Math.floor(total / 3600), Math.floor((total % 3600) / 60), total % 60];
-	const [h, m, s] = parts;
-	return h > 0 ? `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}` : `${m}:${String(s).padStart(2, "0")}`;
 }
 
 const STRIP_STATE: Record<

@@ -1,10 +1,12 @@
 import { t, useTranslation } from "@biyori/translations/react";
 import { useStore } from "@tanstack/react-form";
-import { InfoIcon, PencilIcon, PlusIcon, Trash2Icon } from "lucide-react";
-import { type KeyboardEvent, useId, useState } from "react";
+import type { inferRouterOutputs } from "@trpc/server";
+import { ChevronDownIcon, InfoIcon, PencilIcon, PlusIcon, Trash2Icon } from "lucide-react";
+import { Fragment, type KeyboardEvent, useId, useState } from "react";
 import { cleanProcessName, cleanSiteAddress, MEDIA_PLAYERS, processOwner, STREAMING_PROVIDERS } from "@/lib/recognition-catalog";
 import { Alert, AlertDescription } from "@/mainview/components/ui/alert";
 import { isMac } from "@/mainview/lib/platform";
+import type { AppRouter } from "@/shared/app-router";
 
 function playerLabel(id: string): string {
 	switch (id) {
@@ -86,6 +88,7 @@ function providerLabel(id: string): string {
 	}
 }
 
+import { clock, PlaybackBar } from "@/mainview/components/app/now-playing/playback-bar";
 import { SettingsCheckbox } from "@/mainview/components/app/settings/settings-checkbox";
 import { SettingsFieldError } from "@/mainview/components/app/settings/settings-field-error";
 import { useSettingsForm } from "@/mainview/components/app/settings/settings-form-context";
@@ -204,7 +207,6 @@ export function RecognitionSourcesPanel() {
 	return (
 		<SettingsPageNav>
 			<MediaPlayersFields />
-			<PlayerConnectionsFields />
 			<StreamingFields />
 		</SettingsPageNav>
 	);
@@ -217,6 +219,10 @@ function MediaPlayersFields() {
 	const { form } = useSettingsForm();
 	const playersEnabled = useStore(form.store, (state) => state.values.enableMediaPlayerDetection);
 	const customPlayers = useStore(form.store, (state) => state.values.customMediaPlayers) ?? [];
+	const addresses = useStore(form.store, (state) => state.values.playerConnectionAddresses) ?? {};
+	// polled only while this page is open; the form's addresses let an unsaved path be tried
+	const connections = trpc.media.playerConnections.useQuery({ addresses }, { refetchInterval: 2000 });
+	const [openBands, setOpenBands] = useState<Record<string, boolean>>({});
 	return (
 		<SettingsSectionCard id='players' title={t("settings.recognition.playersTitle")} description={t("settings.recognition.playersDescription")}>
 			<SettingsCheckbox name='enableMediaPlayerDetection' id={playersEnableId} label={t("settings.recognition.enablePlayers")} />
@@ -246,22 +252,57 @@ function MediaPlayersFields() {
 								</li>
 								{MEDIA_PLAYERS.map((player) => {
 									const itemId = `${playersAllId}-${player.id}`;
+									const checkbox = (
+										<Field orientation='horizontal' className='w-auto flex-none'>
+											<Checkbox
+												id={itemId}
+												disabled={!playersEnabled}
+												checked={selectedSet.has(player.id)}
+												onCheckedChange={(checked) => {
+													field.handleChange(toggleId(options, selected, player.id, checked === true));
+												}}
+											/>
+											<FieldLabel htmlFor={itemId} className='font-normal'>
+												{playerLabel(player.id)}
+											</FieldLabel>
+										</Field>
+									);
+									const connection = connections.data?.find((item) => item.processes.includes(player.id));
+									if (!connection) {
+										return (
+											<li key={player.id} className='pl-4'>
+												{checkbox}
+											</li>
+										);
+									}
+									// the checkbox is the only switch: a player that is not detected is not connected either
+									const active = playersEnabled ? connection.processes.filter((id) => selectedSet.has(id)) : [];
+									const open = openBands[connection.id] ?? (active.length > 0 && !connection.address);
+									const toggle = () => setOpenBands({ ...openBands, [connection.id]: !open });
+									const last = connection.processes.findLast((id) => MEDIA_PLAYERS.some((item) => item.id === id)) === player.id;
 									return (
-										<li key={player.id} className='pl-4'>
-											<Field orientation='horizontal'>
-												<Checkbox
-													id={itemId}
-													disabled={!playersEnabled}
-													checked={selectedSet.has(player.id)}
-													onCheckedChange={(checked) => {
-														field.handleChange(toggleId(options, selected, player.id, checked === true));
-													}}
-												/>
-												<FieldLabel htmlFor={itemId} className='font-normal'>
-													{playerLabel(player.id)}
-												</FieldLabel>
-											</Field>
-										</li>
+										<Fragment key={player.id}>
+											<li className='flex items-center gap-2 pr-1 pl-4'>
+												{checkbox}
+												<Badge variant='outline' size='sm' className='h-4 px-1.5 text-[0.625rem]'>
+													{t("settings.recognition.connectionTag")}
+												</Badge>
+												<span className='flex min-w-0 flex-1 items-center justify-end gap-2 text-xs text-muted-foreground'>
+													{active[0] === player.id ? <ConnectionStatus connection={connection} /> : active.includes(player.id) ? t("settings.recognition.connectionSame") : null}
+												</span>
+												<Button
+													type='button'
+													variant='ghost'
+													size='icon-xs'
+													className='-my-1'
+													aria-expanded={open}
+													aria-label={t("settings.recognition.connectionToggle", { name: playerLabel(player.id) })}
+													onClick={toggle}>
+													<ChevronDownIcon className={cn("transition-transform duration-150", open ? "" : "-rotate-90")} />
+												</Button>
+											</li>
+											{last && open ? <ConnectionBand connection={connection} addresses={addresses} /> : null}
+										</Fragment>
 									);
 								})}
 								<CustomEntryRows
@@ -647,61 +688,77 @@ function fileName(path: string): string {
 	return path.split(/[\\/]/).pop() ?? path;
 }
 
-function PlayerConnectionsFields() {
-	const addressId = useId();
+type PlayerConnectionStatus = inferRouterOutputs<AppRouter>["media"]["playerConnections"][number];
+
+/** Live line of a connection: position, length and the playback bar; or why there is none. */
+function ConnectionStatus({ connection }: { connection: PlayerConnectionStatus }) {
+	const { t } = useTranslation();
+	const { position, duration, filePath } = connection;
+	if (!connection.address) {
+		return (
+			<>
+				<span aria-hidden className='size-2 shrink-0 rounded-full bg-muted-foreground' />
+				{t("settings.recognition.connectionNotFound")}
+			</>
+		);
+	}
+	if (!filePath || position == null || duration == null || duration <= 0) {
+		return (
+			<>
+				<span aria-hidden className='size-2 shrink-0 rounded-full bg-success' />
+				<span className='truncate'>{t("settings.recognition.connectionIdle")}</span>
+			</>
+		);
+	}
+	return (
+		<>
+			<span aria-hidden className='size-2 shrink-0 rounded-full bg-success' />
+			<span className='truncate tabular-nums' title={fileName(filePath)}>
+				{clock(position)} / {clock(duration)}
+			</span>
+			<PlaybackBar className='h-0.75 w-20 shrink-0' position={position} duration={duration} mark={null} />
+		</>
+	);
+}
+
+/** The connection's setup, opened edge to edge across the list under the last player that uses it. */
+function ConnectionBand({ connection, addresses }: { connection: PlayerConnectionStatus; addresses: Record<string, string> }) {
+	const inputId = useId();
 	const { t } = useTranslation();
 	const { form } = useSettingsForm();
-	const addresses = useStore(form.store, (state) => state.values.playerConnectionAddresses) ?? {};
-	// polled only while this page is open; the form's addresses let an unsaved path be tried
-	const status = trpc.media.playerConnections.useQuery({ addresses }, { refetchInterval: 2000 });
 	return (
-		<SettingsSectionCard id='connections' title={t("settings.recognition.connectionsTitle")} description={t("settings.recognition.connectionsDescription")}>
-			{(status.data ?? []).map((connection) => {
-				const name = connection.processes.map(playerLabel).join(", ");
-				const state = !connection.address
-					? t("settings.recognition.connectionNotFound")
-					: connection.filePath
-						? connection.percent != null
-							? t("settings.recognition.connectionPlaying", { file: fileName(connection.filePath), percent: Math.round(connection.percent) })
-							: t("settings.recognition.connectionFile", { file: fileName(connection.filePath) })
-						: t("settings.recognition.connectionIdle");
-				const inputId = `${addressId}-${connection.id}`;
-				return (
-					<Field key={connection.id}>
-						<div className='flex min-w-0 items-center gap-2 text-sm'>
-							<span aria-hidden className={cn("size-2 shrink-0 rounded-full", connection.address ? "bg-success" : "bg-muted-foreground")} />
-							<span className='shrink-0 font-medium'>{name}</span>
-							<span className='min-w-0 truncate text-muted-foreground'>{state}</span>
-						</div>
-						<FieldLabel htmlFor={inputId}>{t("settings.recognition.connectionAddress")}</FieldLabel>
-						<Input
-							id={inputId}
-							className='font-mono text-xs'
-							placeholder={t("settings.recognition.connectionAuto")}
-							value={addresses[connection.id] ?? ""}
-							onChange={(event) => {
-								form.setFieldValue("playerConnectionAddresses", { ...addresses, [connection.id]: event.target.value });
-							}}
-						/>
-						<FieldDescription>{t("settings.recognition.connectionAutoHint", { list: connection.autoAddresses.join(", ") })}</FieldDescription>
-						<FieldDescription>{t("settings.recognition.connectionSetup")}</FieldDescription>
-						<div className='flex flex-wrap items-center gap-2'>
-							<code className='rounded-md bg-muted px-2 py-1 font-mono text-xs'>{connection.setupLine}</code>
-							<Button
-								type='button'
-								variant='outline'
-								size='sm'
-								onClick={() => {
-									void navigator.clipboard.writeText(connection.setupLine).catch(() => {
-										/* ignore clipboard failures */
-									});
-								}}>
-								{t("settings.recognition.copyLine")}
-							</Button>
-						</div>
-					</Field>
-				);
-			})}
-		</SettingsSectionCard>
+		<li className='-mx-2 my-1 flex flex-col gap-2 border-y bg-muted/30 py-2.5 pr-3 pl-10 text-sm'>
+			{connection.processes.length > 1 ? (
+				<p className='text-xs text-muted-foreground'>{t("settings.recognition.connectionShared", { names: connection.processes.map(playerLabel).join(", ") })}</p>
+			) : null}
+			<Field>
+				<FieldLabel htmlFor={inputId}>{t("settings.recognition.connectionAddress")}</FieldLabel>
+				<Input
+					id={inputId}
+					className='font-mono text-xs'
+					placeholder={t("settings.recognition.connectionAuto")}
+					value={addresses[connection.id] ?? ""}
+					onChange={(event) => {
+						form.setFieldValue("playerConnectionAddresses", { ...addresses, [connection.id]: event.target.value });
+					}}
+				/>
+				<FieldDescription>{t("settings.recognition.connectionAutoHint", { list: connection.autoAddresses.join(", ") })}</FieldDescription>
+			</Field>
+			<p className='text-xs text-muted-foreground'>{t("settings.recognition.connectionSetup")}</p>
+			<div className='flex flex-wrap items-center gap-2'>
+				<code className='rounded-md bg-muted px-2 py-1 font-mono text-xs'>{connection.setupLine}</code>
+				<Button
+					type='button'
+					variant='outline'
+					size='sm'
+					onClick={() => {
+						void navigator.clipboard.writeText(connection.setupLine).catch(() => {
+							/* ignore clipboard failures */
+						});
+					}}>
+					{t("settings.recognition.copyLine")}
+				</Button>
+			</div>
+		</li>
 	);
 }

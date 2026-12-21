@@ -43,7 +43,7 @@ Playback can go to Discord, a webhook and a local HTTP endpoint. See [Sharing](/
 
 ## Player connections
 
-A connected player tells Biyori where playback is, so the list can update at a percent of the episode instead of after a fixed delay. **Settings → Recognition → Sources → Player connections** shows each connection's status.
+A connected player tells Biyori where playback is, so the list can update at a percent of the episode instead of after a fixed delay. In **Settings → Recognition → Sources → Media players**, players with a connection carry a Connection tag and show its status; the arrow opens its setup. Unticking the player turns its connection off too.
 
 - **mpv and mpv.net.** Turn on mpv's IPC by adding one line to `mpv.conf` (Windows: `%APPDATA%\mpv\mpv.conf`, or `portable_config` next to `mpv.exe`; macOS and Linux: `~/.config/mpv/mpv.conf`), then restart the player:
   - Windows: `input-ipc-server=\\.\pipe\mpvsocket`

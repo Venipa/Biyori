@@ -701,12 +701,12 @@ declare module "i18next" {
 						playersTitle: string;
 						playersDescription: string;
 						enablePlayers: string;
-						connectionsTitle: string;
-						connectionsDescription: string;
+						connectionTag: string;
+						connectionShared: string;
+						connectionSame: string;
+						connectionToggle: string;
 						connectionNotFound: string;
 						connectionIdle: string;
-						connectionFile: string;
-						connectionPlaying: string;
 						connectionAddress: string;
 						connectionAuto: string;
 						connectionAutoHint: string;

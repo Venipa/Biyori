@@ -24,3 +24,11 @@ export function PlaybackBar({
 		</span>
 	);
 }
+
+/** 586 -> "9:46", 3725 -> "1:02:05" */
+export function clock(seconds: number): string {
+	const total = Math.max(0, Math.floor(seconds));
+	const parts = [Math.floor(total / 3600), Math.floor((total % 3600) / 60), total % 60];
+	const [h, m, s] = parts;
+	return h > 0 ? `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}` : `${m}:${String(s).padStart(2, "0")}`;
+}

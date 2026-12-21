@@ -732,6 +732,8 @@ export const appRouter = trpc.router({
 						address: hit?.address ?? null,
 						filePath: hit?.progress.filePath ?? null,
 						percent: hit ? playedPercent(hit.progress) : null,
+						position: hit?.progress.position ?? null,
+						duration: hit?.progress.duration ?? null,
 					};
 				}),
 			),

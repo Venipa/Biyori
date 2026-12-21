@@ -648,14 +648,14 @@ settings:
     ignoredDescription: Strip these from titles before matching. One per line.
     ignoredLabel: Ignored strings
     playersTitle: Media players
-    playersDescription: Select the players you use, deselect the others.
+    playersDescription: Select the players you use. Connected players also report how far the episode is.
     enablePlayers: Enable media player detection
-    connectionsTitle: Player connections
-    connectionsDescription: Connected players report how far the episode is, for the percent rule.
+    connectionTag: Connection
+    connectionShared: "One connection for {{names}}"
+    connectionSame: Same connection
+    connectionToggle: "Connection setup for {{name}}"
     connectionNotFound: Not found
     connectionIdle: Connected · nothing playing
-    connectionFile: "Connected · {{file}}"
-    connectionPlaying: "Connected · {{percent}}% · {{file}}"
     connectionAddress: Socket or pipe
     connectionAuto: Auto
     connectionAutoHint: "Auto tries {{list}}."
