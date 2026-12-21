@@ -38,4 +38,9 @@ test("libraryAllows follows Taiga's outside-library rule", () => {
 	expect(libraryAllows(null, roots, true)).toBe(true);
 	expect(libraryAllows("C:\\x.mkv", [], true)).toBe(true);
 	expect(libraryAllows("C:\\x.mkv", roots, false)).toBe(true);
+	// mpv.net reports long-path forms
+	expect(libraryAllows("\\\\?\\D:\\Anime\\Frieren\\07.mkv", roots, true)).toBe(true);
+	expect(libraryAllows("\\\\?\\UNC\\nas\\anime\\x.mkv", roots, true)).toBe(true);
+	expect(libraryAllows("\\\\.\\D:\\Anime\\x.mkv", roots, true)).toBe(true);
+	expect(libraryAllows("\\\\?\\C:\\Downloads\\x.mkv", roots, true)).toBe(false);
 });

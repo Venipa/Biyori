@@ -9,8 +9,16 @@ export function normalizeFolderPath(path: string): string {
 	return trimmed.replace(/[\\/]+$/, "");
 }
 
+/** Windows long-path forms as players report them (mpv.net: "\\\\?\\Z:\\anime\\x.mkv"; also "\\\\?\\UNC\\nas\\share" and "\\\\.\\D:\\x"). */
+function withoutLongPathPrefix(path: string): string {
+	if (/^[\\/]{2}[?.][\\/]unc[\\/]/i.test(path)) {
+		return `\\\\${path.slice(8)}`;
+	}
+	return path.replace(/^[\\/]{2}[?.][\\/]/, "");
+}
+
 function foldPath(path: string): string {
-	return normalizeFolderPath(path).replaceAll("/", "\\").toLowerCase();
+	return normalizeFolderPath(withoutLongPathPrefix(path.trim())).replaceAll("/", "\\").toLowerCase();
 }
 
 export function sameFolderPath(left: string, right: string): boolean {
