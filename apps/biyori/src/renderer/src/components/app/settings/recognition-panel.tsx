@@ -1,9 +1,9 @@
 import { t, useTranslation } from "@biyori/translations/react";
 import { useStore } from "@tanstack/react-form";
 import type { inferRouterOutputs } from "@trpc/server";
-import { InfoIcon, PencilIcon, PlusIcon, Trash2Icon, UnplugIcon } from "lucide-react";
-import { type KeyboardEvent, useId, useState } from "react";
-import { cleanProcessName, cleanSiteAddress, MEDIA_PLAYERS, processOwner, STREAMING_PROVIDERS } from "@/lib/recognition-catalog";
+import { InfoIcon, UnplugIcon } from "lucide-react";
+import { useId, useState } from "react";
+import { cleanProcessName, cleanSiteAddress, MEDIA_PLAYERS, patternParts, processOwner, STREAMING_PROVIDERS } from "@/lib/recognition-catalog";
 import { Alert, AlertDescription } from "@/mainview/components/ui/alert";
 import { isMac } from "@/mainview/lib/platform";
 import type { AppRouter } from "@/shared/app-router";
@@ -94,16 +94,15 @@ import { SettingsFieldError } from "@/mainview/components/app/settings/settings-
 import { useSettingsForm } from "@/mainview/components/app/settings/settings-form-context";
 import { SettingsPageNav } from "@/mainview/components/app/settings/settings-page-nav";
 import { SettingsSectionCard } from "@/mainview/components/app/settings/settings-section-card";
+import { Chips, CustomEntryPane, type EntryDraft, ExperimentalBadge, SourceListDetail } from "@/mainview/components/app/settings/source-list-detail";
 import { Badge } from "@/mainview/components/ui/badge";
 import { Button } from "@/mainview/components/ui/button";
-import { Checkbox } from "@/mainview/components/ui/checkbox";
 import { Field, FieldDescription, FieldLabel } from "@/mainview/components/ui/field";
 import { Input } from "@/mainview/components/ui/input";
 import { RadioGroup, RadioGroupItem } from "@/mainview/components/ui/radio-group";
-import { ScrollArea } from "@/mainview/components/ui/scroll-area";
 import { Textarea } from "@/mainview/components/ui/textarea";
 import { numberInputProps, textInputProps } from "@/mainview/lib/form-inputs";
-import { cn } from "@/mainview/lib/utils";
+import { pickFilePath } from "@/mainview/lib/library-folder";
 import { trpc } from "@/mainview/trpc";
 
 /** Keeps the options' own order, so unchecking and checking again gives back the same list (and no false unsaved change). */
@@ -212,24 +211,27 @@ export function RecognitionSourcesPanel() {
 	);
 }
 
-/** The detail pane opens on mpv, a player with a connection, so the feature is visible. */
+/** The detail panes open on an entry worth seeing: mpv has a connection, Crunchyroll is the most used site. */
 const DEFAULT_PLAYER = "mpv";
-const NEW_PLAYER = "new";
+const DEFAULT_SITE = "crunchyroll";
+const NEW_ENTRY = "new";
+const MAX_CUSTOM_ENTRIES = 50;
 
 function MediaPlayersFields() {
 	const playersEnableId = useId();
-	const playersAllId = useId();
 	const { t } = useTranslation();
 	const { form } = useSettingsForm();
-	const playersEnabled = useStore(form.store, (state) => state.values.enableMediaPlayerDetection);
+	const playersEnabled = useStore(form.store, (state) => state.values.enableMediaPlayerDetection) === true;
 	const customPlayers = useStore(form.store, (state) => state.values.customMediaPlayers) ?? [];
 	const addresses = useStore(form.store, (state) => state.values.playerConnectionAddresses) ?? {};
+	// which players have a connection is fixed, so the groups never jump while the live status loads
+	const connectionPlayers = trpc.media.connectionPlayers.useQuery(undefined, { staleTime: Number.POSITIVE_INFINITY });
 	// polled only while this page is open; the form's addresses let an unsaved path be tried
 	const connections = trpc.media.playerConnections.useQuery({ addresses }, { refetchInterval: 2000 });
-	// the detail pane starts on a player that has a connection, so the feature is visible
-	const [shown, setShown] = useState<string>(DEFAULT_PLAYER);
+	const [shown, setShown] = useState(DEFAULT_PLAYER);
 	// bumping it remounts the edit form, so Cancel brings back the saved values
 	const [resetKey, setResetKey] = useState(0);
+	const connected = new Set((connectionPlayers.data ?? []).flatMap((item) => item.processes));
 	return (
 		<SettingsSectionCard id='players' title={t("settings.recognition.playersTitle")} description={t("settings.recognition.playersDescription")}>
 			<SettingsCheckbox name='enableMediaPlayerDetection' id={playersEnableId} label={t("settings.recognition.enablePlayers")} />
@@ -238,10 +240,14 @@ function MediaPlayersFields() {
 					const selected = field.state.value ?? [];
 					const selectedSet = new Set(selected);
 					const options = [...MEDIA_PLAYERS, ...customPlayers];
-					const allOn = options.every((option) => selectedSet.has(option.id));
 					const connectionOf = (id: string) => connections.data?.find((item) => item.processes.includes(id));
+					const row = (id: string) => ({
+						id,
+						label: playerLabel(id),
+						dot: connected.has(id) ? playersEnabled && selectedSet.has(id) && connectionOf(id)?.address != null : undefined,
+					});
 					const setCustom = (next: typeof customPlayers) => form.setFieldValue("customMediaPlayers", next);
-					const checkPlayer = (draft: EntryDraft, exceptId?: string): string | null => {
+					const check = (draft: EntryDraft, exceptId?: string): string | null => {
 						if (!draft.value) {
 							return t("settings.recognition.programRequired");
 						}
@@ -262,164 +268,91 @@ function MediaPlayersFields() {
 						const names = [...MEDIA_PLAYERS.map((player) => playerLabel(player.id)), ...others.map((player) => player.name)];
 						return names.some((name) => name.toLowerCase() === draft.name.toLowerCase()) ? t("settings.recognition.playerNameTaken") : null;
 					};
-					const playerRow = (id: string, label: string) => {
-						const connection = connectionOf(id);
-						const connected = playersEnabled && selectedSet.has(id) && connection?.address != null;
-						return (
-							<li key={id} className={cn("flex items-center gap-2 rounded-md pl-1.5 hover:bg-muted/50", shown === id && "bg-muted hover:bg-muted")}>
-								<Checkbox
-									disabled={!playersEnabled}
-									aria-label={label}
-									checked={selectedSet.has(id)}
-									onCheckedChange={(checked) => {
-										field.handleChange(toggleId(options, selected, id, checked === true));
+					const custom = customPlayers.find((player) => player.id === shown);
+					const paneCopy = {
+						hint: t("settings.recognition.experimentalPlayerHint"),
+						valueLabel: t("settings.recognition.programLabel"),
+						valuePlaceholder: t("settings.recognition.playerProgram"),
+						clean: cleanProcessName,
+						choose: pickFilePath,
+						note: (draft: EntryDraft) => (
+							<div className='flex flex-col gap-1.5'>
+								{t("settings.recognition.playerTitleRule")}
+								<Chips values={[`Title - 08.mkv - ${draft.name || t("settings.recognition.entryName")}`]} />
+							</div>
+						),
+					};
+					return (
+						<SourceListDetail
+							groups={[
+								{
+									key: "connected",
+									label: t("settings.recognition.groupConnected"),
+									rows: MEDIA_PLAYERS.filter((player) => connected.has(player.id)).map((player) => row(player.id)),
+								},
+								{
+									key: "title",
+									label: t("settings.recognition.groupWindowTitle"),
+									rows: MEDIA_PLAYERS.filter((player) => !connected.has(player.id)).map((player) => row(player.id)),
+								},
+								{
+									key: "custom",
+									custom: true,
+									label: t("settings.recognition.yourPlayers"),
+									badge: <ExperimentalBadge hint={t("settings.recognition.experimentalPlayerHint")} />,
+									rows: customPlayers.map((player) => ({ id: player.id, label: player.name })),
+								},
+							]}
+							selected={selectedSet}
+							disabled={!playersEnabled}
+							allOn={options.every((option) => selectedSet.has(option.id))}
+							onAll={(on) => field.handleChange(on ? options.map((option) => option.id) : [])}
+							onToggle={(id, on) => field.handleChange(toggleId(options, selected, id, on))}
+							shown={shown}
+							onShow={setShown}
+							filterLabel={t("settings.recognition.filterPlayers")}
+							addId={NEW_ENTRY}
+							addLabel={t("settings.recognition.addPlayer")}
+							canAdd={customPlayers.length < MAX_CUSTOM_ENTRIES}>
+							{shown === NEW_ENTRY ? (
+								<CustomEntryPane
+									{...paneCopy}
+									title={t("settings.recognition.addPlayer")}
+									initial={{ name: "", value: "" }}
+									submitLabel={t("settings.recognition.addPlayer")}
+									check={(draft) => check(draft)}
+									onSubmit={(draft) => {
+										const id = `custom-${crypto.randomUUID().slice(0, 8)}`;
+										setCustom([...customPlayers, { id, name: draft.name, process: draft.value }]);
+										field.handleChange([...selected, id]);
+										setShown(id);
+									}}
+									onCancel={() => setShown(DEFAULT_PLAYER)}
+								/>
+							) : custom ? (
+								<CustomEntryPane
+									{...paneCopy}
+									key={`${custom.id}-${resetKey}`}
+									title={custom.name}
+									initial={{ name: custom.name, value: custom.process }}
+									submitLabel={t("common.save")}
+									check={(draft) => check(draft, custom.id)}
+									onSubmit={(draft) => setCustom(customPlayers.map((player) => (player.id === custom.id ? { ...player, name: draft.name, process: draft.value } : player)))}
+									onCancel={() => setResetKey((key) => key + 1)}
+									onRemove={() => {
+										setCustom(customPlayers.filter((player) => player.id !== custom.id));
+										field.handleChange(selected.filter((id) => id !== custom.id));
+										setShown(DEFAULT_PLAYER);
 									}}
 								/>
-								<button
-									type='button'
-									aria-current={shown === id || undefined}
-									className='flex min-w-0 flex-1 items-center gap-2 py-1 pr-2 text-left text-sm outline-none focus-visible:underline'
-									onClick={() => setShown(id)}>
-									<span className='truncate'>{label}</span>
-									{connection ? <span aria-hidden className={cn("ml-auto size-1.5 shrink-0 rounded-full", connected ? "bg-success" : "bg-muted-foreground/60")} /> : null}
-								</button>
-							</li>
-						);
-					};
-					const custom = customPlayers.find((player) => player.id === shown);
-					const detail =
-						shown === NEW_PLAYER ? (
-							<CustomPlayerPane
-								title={t("settings.recognition.addPlayer")}
-								initial={{ name: "", value: "" }}
-								submitLabel={t("common.add")}
-								check={(draft) => checkPlayer(draft)}
-								onSubmit={(draft) => {
-									const id = `custom-${crypto.randomUUID().slice(0, 8)}`;
-									setCustom([...customPlayers, { id, name: draft.name, process: draft.value }]);
-									field.handleChange([...selected, id]);
-									setShown(id);
-								}}
-								onCancel={() => setShown(DEFAULT_PLAYER)}
-							/>
-						) : custom ? (
-							<CustomPlayerPane
-								key={`${custom.id}-${resetKey}`}
-								title={custom.name}
-								initial={{ name: custom.name, value: custom.process }}
-								submitLabel={t("common.save")}
-								check={(draft) => checkPlayer(draft, custom.id)}
-								onSubmit={(draft) => setCustom(customPlayers.map((player) => (player.id === custom.id ? { ...player, name: draft.name, process: draft.value } : player)))}
-								onCancel={() => setResetKey((key) => key + 1)}
-								onRemove={() => {
-									setCustom(customPlayers.filter((player) => player.id !== custom.id));
-									field.handleChange(selected.filter((id) => id !== custom.id));
-									setShown(DEFAULT_PLAYER);
-								}}
-							/>
-						) : (
-							<PlayerDetail
-								id={shown}
-								ticked={playersEnabled === true && selectedSet.has(shown)}
-								connection={connectionOf(shown)}
-								withConnection={(connections.data ?? []).flatMap((item) => item.processes)}
-								addresses={addresses}
-							/>
-						);
-					return (
-						<div className='grid h-96 grid-cols-[13rem_1fr] overflow-hidden rounded-md border' data-disabled={!playersEnabled || undefined}>
-							<ScrollArea className='min-h-0 border-r'>
-								<ul className='flex flex-col gap-0.5 p-1.5'>
-									<li className='mb-1 border-b px-1.5 pt-1 pb-2'>
-										<Field orientation='horizontal'>
-											<Checkbox
-												id={playersAllId}
-												disabled={!playersEnabled}
-												checked={allOn}
-												onCheckedChange={(checked) => {
-													field.handleChange(checked === true ? options.map((option) => option.id) : []);
-												}}
-											/>
-											<FieldLabel htmlFor={playersAllId} className='font-normal'>
-												{t("settings.recognition.selectAll")}
-											</FieldLabel>
-										</Field>
-									</li>
-									{MEDIA_PLAYERS.map((player) => playerRow(player.id, playerLabel(player.id)))}
-									{customPlayers.length > 0 ? (
-										<li className='mt-1 flex items-center justify-between border-t px-1.5 pt-2 pb-0.5 text-xs font-medium text-muted-foreground'>
-											{t("settings.recognition.yourPlayers")}
-											<ExperimentalBadge hint={t("settings.recognition.experimentalPlayerHint")} />
-										</li>
-									) : null}
-									{customPlayers.map((player) => playerRow(player.id, player.name))}
-									{customPlayers.length < MAX_CUSTOM_ENTRIES ? (
-										<li>
-											<Button
-												type='button'
-												variant='ghost'
-												size='sm'
-												className={cn("w-full justify-start text-muted-foreground", shown === NEW_PLAYER && "bg-muted text-foreground")}
-												disabled={!playersEnabled}
-												onClick={() => setShown(NEW_PLAYER)}>
-												<PlusIcon />
-												{t("settings.recognition.addPlayer")}
-											</Button>
-										</li>
-									) : null}
-								</ul>
-							</ScrollArea>
-							<ScrollArea className='min-h-0'>{detail}</ScrollArea>
-						</div>
+							) : (
+								<PlayerDetail id={shown} ticked={playersEnabled && selectedSet.has(shown)} connection={connectionOf(shown)} withConnection={[...connected]} addresses={addresses} />
+							)}
+						</SourceListDetail>
 					);
 				}}
 			</form.Field>
 		</SettingsSectionCard>
-	);
-}
-
-/** Right pane for your own player: name and program, with Remove when it exists. */
-function CustomPlayerPane({
-	title,
-	initial,
-	submitLabel,
-	check,
-	onSubmit,
-	onCancel,
-	onRemove,
-}: {
-	title: string;
-	initial: EntryDraft;
-	submitLabel: string;
-	check: (draft: EntryDraft) => string | null;
-	onSubmit: (draft: EntryDraft) => void;
-	onCancel: () => void;
-	onRemove?: () => void;
-}) {
-	const { t } = useTranslation();
-	return (
-		<div className='flex flex-col gap-3 p-4'>
-			<div className='flex items-center gap-2'>
-				<span className='min-w-0 truncate text-sm font-medium'>{title}</span>
-				<ExperimentalBadge hint={t("settings.recognition.experimentalPlayerHint")} />
-				{onRemove ? (
-					<Button type='button' variant='ghost' size='sm' className='ml-auto text-muted-foreground' onClick={onRemove}>
-						<Trash2Icon />
-						{t("settings.recognition.removeEntry", { name: title })}
-					</Button>
-				) : null}
-			</div>
-			<p className='text-xs text-muted-foreground'>{t("settings.recognition.experimentalPlayerHint")}</p>
-			<CustomEntryForm
-				initial={initial}
-				valueLabel={t("settings.recognition.playerProgram")}
-				clean={cleanProcessName}
-				check={check}
-				submitLabel={submitLabel}
-				onSubmit={onSubmit}
-				onCancel={onCancel}
-			/>
-		</div>
 	);
 }
 
@@ -475,11 +408,12 @@ function PlayerDetail({
 
 function StreamingFields() {
 	const streamEnableId = useId();
-	const streamAllId = useId();
 	const { t } = useTranslation();
 	const { form } = useSettingsForm();
-	const streamingEnabled = useStore(form.store, (state) => state.values.enableStreamingDetection);
+	const streamingEnabled = useStore(form.store, (state) => state.values.enableStreamingDetection) === true;
 	const customSites = useStore(form.store, (state) => state.values.customStreamingProviders) ?? [];
+	const [shown, setShown] = useState(DEFAULT_SITE);
+	const [resetKey, setResetKey] = useState(0);
 	return (
 		<SettingsSectionCard id='streaming' title={t("settings.recognition.streamingTitle")} description={t("settings.recognition.streamingDescription")}>
 			<SettingsCheckbox name='enableStreamingDetection' id={streamEnableId} label={t("settings.recognition.enableStreaming")} />
@@ -494,75 +428,81 @@ function StreamingFields() {
 					const selected = field.state.value ?? [];
 					const selectedSet = new Set(selected);
 					const options = [...STREAMING_PROVIDERS, ...customSites];
-					const allOn = options.every((option) => selectedSet.has(option.id));
+					const setCustom = (next: typeof customSites) => form.setFieldValue("customStreamingProviders", next);
+					const check = (draft: EntryDraft, exceptId?: string): string | null => {
+						const names = [
+							...STREAMING_PROVIDERS.flatMap((provider) => [providerLabel(provider.id), provider.titlePattern]),
+							...customSites.filter((site) => site.id !== exceptId).map((site) => site.name),
+						];
+						return names.some((name) => name.toLowerCase() === draft.name.toLowerCase()) ? t("settings.recognition.siteNameTaken") : null;
+					};
+					const custom = customSites.find((site) => site.id === shown);
+					const provider = STREAMING_PROVIDERS.find((item) => item.id === shown);
+					const paneCopy = {
+						hint: t("settings.recognition.experimentalSiteHint"),
+						valueLabel: t("settings.recognition.siteAddress"),
+						valuePlaceholder: "animex.to/watch",
+						valueHint: t("settings.recognition.siteMatchesTitle"),
+						clean: cleanSiteAddress,
+					};
 					return (
-						<ScrollArea className='h-auto max-h-72 rounded-md border bg-background' viewportClassName='h-auto max-h-72'>
-							<ul className='flex flex-col gap-2 p-2'>
-								<li className='border-b pb-1'>
-									<Field orientation='horizontal'>
-										<Checkbox
-											id={streamAllId}
-											disabled={!streamingEnabled}
-											checked={allOn}
-											onCheckedChange={(checked) => {
-												field.handleChange(checked === true ? options.map((option) => option.id) : []);
-											}}
-										/>
-										<FieldLabel htmlFor={streamAllId} className='font-normal'>
-											{t("settings.recognition.selectAll")}
-										</FieldLabel>
-									</Field>
-								</li>
-								{STREAMING_PROVIDERS.map((provider) => {
-									const itemId = `${streamAllId}-${provider.id}`;
-									return (
-										<li key={provider.id} className='pl-4'>
-											<Field orientation='horizontal'>
-												<Checkbox
-													id={itemId}
-													disabled={!streamingEnabled}
-													checked={selectedSet.has(provider.id)}
-													onCheckedChange={(checked) => {
-														field.handleChange(toggleId(options, selected, provider.id, checked === true));
-													}}
-												/>
-												<FieldLabel htmlFor={itemId} className='font-normal'>
-													{providerLabel(provider.id)}
-												</FieldLabel>
-											</Field>
-										</li>
-									);
-								})}
-								<CustomEntryRows
-									entries={customSites.map((site) => ({ id: site.id, name: site.name, value: site.address }))}
-									selected={selected}
-									disabled={!streamingEnabled}
-									copy={{
-										header: t("settings.recognition.yourSites"),
-										add: t("settings.recognition.addSite"),
-										valueLabel: t("settings.recognition.siteAddress"),
-										emptyValue: t("settings.recognition.siteMatchesTitle"),
-										hint: t("settings.recognition.experimentalSiteHint"),
+						<SourceListDetail
+							groups={[
+								{ key: "sites", label: t("settings.recognition.groupSites"), rows: STREAMING_PROVIDERS.map((item) => ({ id: item.id, label: providerLabel(item.id) })) },
+								{
+									key: "custom",
+									custom: true,
+									label: t("settings.recognition.yourSites"),
+									badge: <ExperimentalBadge hint={t("settings.recognition.experimentalSiteHint")} />,
+									rows: customSites.map((site) => ({ id: site.id, label: site.name })),
+								},
+							]}
+							selected={selectedSet}
+							disabled={!streamingEnabled}
+							allOn={options.every((option) => selectedSet.has(option.id))}
+							onAll={(on) => field.handleChange(on ? options.map((option) => option.id) : [])}
+							onToggle={(id, on) => field.handleChange(toggleId(options, selected, id, on))}
+							shown={shown}
+							onShow={setShown}
+							filterLabel={t("settings.recognition.filterSites")}
+							addId={NEW_ENTRY}
+							addLabel={t("settings.recognition.addSite")}
+							canAdd={customSites.length < MAX_CUSTOM_ENTRIES}>
+							{shown === NEW_ENTRY ? (
+								<CustomEntryPane
+									{...paneCopy}
+									title={t("settings.recognition.addSite")}
+									initial={{ name: "", value: "" }}
+									submitLabel={t("settings.recognition.addSite")}
+									check={(draft) => check(draft)}
+									onSubmit={(draft) => {
+										const id = `custom-${crypto.randomUUID().slice(0, 8)}`;
+										setCustom([...customSites, { id, name: draft.name, address: draft.value }]);
+										field.handleChange([...selected, id]);
+										setShown(id);
 									}}
-									clean={cleanSiteAddress}
-									check={(draft, exceptId) => {
-										const names = [
-											...STREAMING_PROVIDERS.flatMap((provider) => [providerLabel(provider.id), provider.titlePattern]),
-											...customSites.filter((site) => site.id !== exceptId).map((site) => site.name),
-										];
-										return names.some((name) => name.toLowerCase() === draft.name.toLowerCase()) ? t("settings.recognition.siteNameTaken") : null;
-									}}
-									onEntries={(next) =>
-										form.setFieldValue(
-											"customStreamingProviders",
-											next.map((entry) => ({ id: entry.id, name: entry.name, address: entry.value })),
-										)
-									}
-									onSelected={(next) => field.handleChange(next)}
-									onToggle={(id, on) => field.handleChange(toggleId(options, selected, id, on))}
+									onCancel={() => setShown(DEFAULT_SITE)}
 								/>
-							</ul>
-						</ScrollArea>
+							) : custom ? (
+								<CustomEntryPane
+									{...paneCopy}
+									key={`${custom.id}-${resetKey}`}
+									title={custom.name}
+									initial={{ name: custom.name, value: custom.address }}
+									submitLabel={t("common.save")}
+									check={(draft) => check(draft, custom.id)}
+									onSubmit={(draft) => setCustom(customSites.map((site) => (site.id === custom.id ? { ...site, name: draft.name, address: draft.value } : site)))}
+									onCancel={() => setResetKey((key) => key + 1)}
+									onRemove={() => {
+										setCustom(customSites.filter((site) => site.id !== custom.id));
+										field.handleChange(selected.filter((id) => id !== custom.id));
+										setShown(DEFAULT_SITE);
+									}}
+								/>
+							) : provider ? (
+								<SiteDetail provider={provider} />
+							) : null}
+						</SourceListDetail>
 					);
 				}}
 			</form.Field>
@@ -570,234 +510,37 @@ function StreamingFields() {
 	);
 }
 
-const MAX_CUSTOM_ENTRIES = 50;
+/** Browsers Biyori reads tabs from; names are brands, so they are not translated. */
+const BROWSER_NAMES = ["Chrome", "Edge", "Brave", "Firefox", "Zen", "Opera", "Helium"] as const;
 
-type CustomEntry = { id: string; name: string; value: string };
-type EntryDraft = { name: string; value: string };
-
-type CustomEntryCopy = { header: string; add: string; valueLabel: string; emptyValue: string; hint: string };
-
-/** Your own sites/players: "+ Add" opens an inline form; only these rows can be edited or removed. */
-function CustomEntryRows({
-	entries,
-	selected,
-	disabled,
-	copy,
-	clean,
-	check,
-	onEntries,
-	onSelected,
-	onToggle,
-}: {
-	entries: CustomEntry[];
-	selected: string[];
-	disabled: boolean;
-	copy: CustomEntryCopy;
-	clean: (value: string) => string;
-	/** Error text for a draft (already cleaned), or null; exceptId is the entry being edited. */
-	check: (draft: EntryDraft, exceptId?: string) => string | null;
-	onEntries: (next: CustomEntry[]) => void;
-	onSelected: (next: string[]) => void;
-	onToggle: (id: string, checked: boolean) => void;
-}) {
+/** A built-in site: what Biyori matches in the tab, its desktop app if any, and the browsers it reads. */
+function SiteDetail({ provider }: { provider: (typeof STREAMING_PROVIDERS)[number] }) {
 	const { t } = useTranslation();
-	const baseId = useId();
-	const [editing, setEditing] = useState<string | null>(null);
-	const add = (draft: EntryDraft) => {
-		const id = `custom-${crypto.randomUUID().slice(0, 8)}`;
-		onEntries([...entries, { id, ...draft }]);
-		onSelected([...selected, id]);
-		setEditing(null);
-	};
-	const save = (id: string, draft: EntryDraft) => {
-		onEntries(entries.map((entry) => (entry.id === id ? { id, ...draft } : entry)));
-		setEditing(null);
-	};
-	const remove = (id: string) => {
-		onEntries(entries.filter((entry) => entry.id !== id));
-		onSelected(selected.filter((item) => item !== id));
-	};
 	return (
-		<>
-			{entries.length > 0 || editing === "new" ? (
-				<li className='mt-1 flex items-center justify-between border-t pt-2 pr-1 pb-0.5 pl-4 text-xs font-medium text-muted-foreground'>
-					{copy.header}
-					<ExperimentalBadge hint={copy.hint} />
-				</li>
-			) : null}
-			{entries.map((entry) => {
-				if (editing === entry.id) {
-					return (
-						<li key={entry.id} className='pl-4'>
-							<CustomEntryForm
-								initial={entry}
-								valueLabel={copy.valueLabel}
-								clean={clean}
-								check={(draft) => check(draft, entry.id)}
-								submitLabel={t("common.save")}
-								onSubmit={(draft) => save(entry.id, draft)}
-								onCancel={() => setEditing(null)}
-							/>
-						</li>
-					);
-				}
-				const itemId = `${baseId}-${entry.id}`;
-				return (
-					<li key={entry.id} className='group flex items-center gap-1 rounded-md pl-4 hover:bg-muted/50'>
-						<Field orientation='horizontal' className='flex-1'>
-							<Checkbox id={itemId} disabled={disabled} checked={selected.includes(entry.id)} onCheckedChange={(checked) => onToggle(entry.id, checked === true)} />
-							<FieldLabel htmlFor={itemId} className='flex flex-col items-start gap-0 font-normal'>
-								<span>{entry.name}</span>
-								<span className='text-xs text-muted-foreground'>{entry.value || copy.emptyValue}</span>
-							</FieldLabel>
-						</Field>
-						<div className='flex opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100'>
-							<Button
-								type='button'
-								variant='ghost'
-								size='icon-xs'
-								disabled={disabled}
-								aria-label={t("settings.recognition.editEntry", { name: entry.name })}
-								onClick={() => setEditing(entry.id)}>
-								<PencilIcon />
-							</Button>
-							<Button
-								type='button'
-								variant='ghost'
-								size='icon-xs'
-								disabled={disabled}
-								aria-label={t("settings.recognition.removeEntry", { name: entry.name })}
-								onClick={() => remove(entry.id)}>
-								<Trash2Icon />
-							</Button>
-						</div>
-					</li>
-				);
-			})}
-			{editing === "new" ? (
-				<li className='pl-4'>
-					<CustomEntryForm
-						initial={{ name: "", value: "" }}
-						valueLabel={copy.valueLabel}
-						clean={clean}
-						check={(draft) => check(draft)}
-						submitLabel={t("common.add")}
-						onSubmit={add}
-						onCancel={() => setEditing(null)}
-					/>
-				</li>
-			) : entries.length < MAX_CUSTOM_ENTRIES ? (
-				<li className='flex items-center justify-between pr-1 pl-2.5'>
-					<Button type='button' variant='ghost' size='sm' className='text-muted-foreground' disabled={disabled} onClick={() => setEditing("new")}>
-						<PlusIcon />
-						{copy.add}
-					</Button>
-					{entries.length === 0 ? <ExperimentalBadge hint={copy.hint} /> : null}
-				</li>
-			) : null}
-		</>
-	);
-}
-
-function CustomEntryForm({
-	initial,
-	valueLabel,
-	clean,
-	check,
-	submitLabel,
-	onSubmit,
-	onCancel,
-}: {
-	initial: EntryDraft;
-	valueLabel: string;
-	clean: (value: string) => string;
-	check: (draft: EntryDraft) => string | null;
-	submitLabel: string;
-	onSubmit: (draft: EntryDraft) => void;
-	onCancel: () => void;
-}) {
-	const { t } = useTranslation();
-	const nameId = useId();
-	const valueId = useId();
-	const [draft, setDraft] = useState(initial);
-	const [error, setError] = useState<string | null>(null);
-	const value = clean(draft.value);
-	const submit = () => {
-		const name = draft.name.trim();
-		const problem = name ? check({ name, value }) : t("settings.recognition.entryNameRequired");
-		if (problem) {
-			setError(problem);
-			return;
-		}
-		onSubmit({ name, value });
-	};
-	// Enter must not submit the whole settings form; Escape closes only this form.
-	const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
-		if (event.key === "Enter") {
-			event.preventDefault();
-			submit();
-		} else if (event.key === "Escape") {
-			event.preventDefault();
-			event.stopPropagation();
-			onCancel();
-		}
-	};
-	return (
-		<div className='my-1 flex flex-col gap-1.5 rounded-lg bg-muted/30 p-1.5'>
-			<div className='flex gap-1.5'>
-				<label className='sr-only' htmlFor={nameId}>
-					{t("settings.recognition.entryName")}
-				</label>
-				<Input
-					id={nameId}
-					autoFocus
-					className='h-7'
-					maxLength={60}
-					placeholder={t("settings.recognition.entryName")}
-					value={draft.name}
-					aria-invalid={error ? true : undefined}
-					onChange={(event) => {
-						setDraft({ ...draft, name: event.target.value });
-						setError(null);
-					}}
-					onKeyDown={onKeyDown}
-				/>
-				<label className='sr-only' htmlFor={valueId}>
-					{valueLabel}
-				</label>
-				<Input
-					id={valueId}
-					className='h-7'
-					maxLength={200}
-					placeholder={valueLabel}
-					value={draft.value}
-					onChange={(event) => {
-						setDraft({ ...draft, value: event.target.value });
-						setError(null);
-					}}
-					onKeyDown={onKeyDown}
-				/>
+		<div className='flex flex-col gap-3 p-4 text-xs'>
+			<span className='text-sm font-medium'>{providerLabel(provider.id)}</span>
+			<div className='flex flex-col gap-1.5'>
+				<span className='font-medium'>{t("settings.recognition.siteTitleContains")}</span>
+				<Chips values={[provider.titlePattern]} />
 			</div>
-			{error ? <p className='text-xs text-destructive'>{error}</p> : null}
-			{value && value !== draft.value.trim() ? <p className='text-xs text-muted-foreground'>{t("settings.recognition.entrySavedAs", { value })}</p> : null}
-			<div className='flex justify-end gap-1.5'>
-				<Button type='button' variant='ghost' size='sm' onClick={onCancel}>
-					{t("common.cancel")}
-				</Button>
-				<Button type='button' size='sm' onClick={submit}>
-					{submitLabel}
-				</Button>
+			{provider.urlPattern ? (
+				<div className='flex flex-col gap-1.5'>
+					<span className='font-medium'>{t("settings.recognition.siteAddressContains")}</span>
+					<Chips values={patternParts(provider.urlPattern)} />
+				</div>
+			) : null}
+			{provider.processes?.length ? (
+				<div className='flex flex-col gap-1.5'>
+					<span className='font-medium'>{t("settings.recognition.siteApps")}</span>
+					<Chips values={provider.processes} />
+				</div>
+			) : null}
+			<div className='flex flex-col gap-1.5'>
+				<span className='font-medium'>{t("settings.recognition.siteBrowsers")}</span>
+				<Chips values={BROWSER_NAMES} />
 			</div>
+			<p className='rounded-md border px-3 py-2 text-muted-foreground'>{t("settings.recognition.siteNote")}</p>
 		</div>
-	);
-}
-
-function ExperimentalBadge({ hint }: { hint: string }) {
-	const { t } = useTranslation();
-	return (
-		<Badge variant='outline' size='sm' className='h-3.5 px-1 text-[0.625rem] leading-none border-amber-500/40 bg-amber-500/10 text-amber-600 dark:text-amber-400' title={hint}>
-			{t("settings.recognition.experimental")}
-		</Badge>
 	);
 }
 

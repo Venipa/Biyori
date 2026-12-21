@@ -720,6 +720,20 @@ declare module "i18next" {
 						enableStreaming: string;
 						streamingMacPermission: string;
 						yourSites: string;
+						filterPlayers: string;
+						filterSites: string;
+						noMatches: string;
+						groupConnected: string;
+						groupWindowTitle: string;
+						groupSites: string;
+						programLabel: string;
+						chooseProgram: string;
+						playerTitleRule: string;
+						siteTitleContains: string;
+						siteAddressContains: string;
+						siteApps: string;
+						siteBrowsers: string;
+						siteNote: string;
 						yourPlayers: string;
 						experimental: string;
 						experimentalSiteHint: string;
@@ -729,7 +743,6 @@ declare module "i18next" {
 						entryName: string;
 						entryNameRequired: string;
 						entrySavedAs: string;
-						editEntry: string;
 						removeEntry: string;
 						siteAddress: string;
 						siteMatchesTitle: string;

@@ -108,3 +108,9 @@ export function processOwner(process: string, custom: readonly { name: string; p
 	const own = custom.find((item) => processCovers(key, cleanProcessName(item.process)) || processCovers(cleanProcessName(item.process), key));
 	return own ? { custom: own.name } : null;
 }
+
+/** For display: "crunchyroll\\.com/" -> ["crunchyroll.com/"]; a pattern with groups stays whole, split only on its top-level "|". */
+export function patternParts(pattern: string): string[] {
+	const plain = pattern.replaceAll("\\.", ".");
+	return /[()]/.test(plain) ? [plain] : plain.split("|");
+}

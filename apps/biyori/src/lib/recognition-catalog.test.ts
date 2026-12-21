@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { cleanProcessName, cleanSiteAddress, processOwner, siteAddressPattern } from "./recognition-catalog";
+import { cleanProcessName, cleanSiteAddress, patternParts, processOwner, siteAddressPattern } from "./recognition-catalog";
 
 describe("custom streaming sites", () => {
 	test("address drops scheme and www", () => {
@@ -29,4 +29,10 @@ describe("custom media players", () => {
 		expect(processOwner("foo64", own)).toEqual({ custom: "Foo" });
 		expect(processOwner("bar", own)).toBeNull();
 	});
+});
+
+test("shows url patterns as plain address parts", () => {
+	expect(patternParts("crunchyroll\\.com/")).toEqual(["crunchyroll.com/"]);
+	expect(patternParts("plex\\.tv|/web/|localhost:32400")).toEqual(["plex.tv", "/web/", "localhost:32400"]);
+	expect(patternParts("animenewsnetwork\\.(?:com|cc)/video/")).toEqual(["animenewsnetwork.(?:com|cc)/video/"]);
 });

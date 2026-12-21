@@ -669,6 +669,20 @@ settings:
     enableStreaming: Enable streaming media detection
     streamingMacPermission: On macOS, Biyori reads most browsers directly, and macOS asks once to let Biyori control each one. Opera needs Screen Recording access instead. Turn on Biyori in System Settings → Privacy & Security → Screen & System Audio Recording, then restart Biyori.
     yourSites: Your sites
+    filterPlayers: Filter players
+    filterSites: Filter sites
+    noMatches: Nothing matches.
+    groupConnected: Connected
+    groupWindowTitle: Window title
+    groupSites: Sites
+    programLabel: Program
+    chooseProgram: Choose…
+    playerTitleRule: "The window title must show the file name, for example:"
+    siteTitleContains: Tab title contains
+    siteAddressContains: Address contains
+    siteApps: Also its desktop app
+    siteBrowsers: Works in
+    siteNote: Works best with the browser in English. Sites have no connection, so the list updates after the delay.
     yourPlayers: Your players
     experimental: Experimental
     experimentalSiteHint: Your sites are matched by name in the tab title and, on Windows, by address. Detection may miss or misfire.
@@ -678,7 +692,6 @@ settings:
     entryName: Name
     entryNameRequired: Enter a name.
     entrySavedAs: "Saved as: {{value}}"
-    editEntry: Edit {{name}}
     removeEntry: Remove {{name}}
     siteAddress: Address (optional)
     siteMatchesTitle: Matches by tab title
