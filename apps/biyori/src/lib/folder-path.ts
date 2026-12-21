@@ -53,3 +53,11 @@ export function longestContainingFolder(filePath: string, folders: readonly stri
 	}
 	return best;
 }
+
+/** Taiga's "ignore files outside library folders": a player with no file path, or no library folders set, is never ignored. */
+export function libraryAllows(filePath: string | null, folders: readonly string[], enabled: boolean): boolean {
+	if (!enabled || !filePath || folders.length === 0) {
+		return true;
+	}
+	return folders.some((folder) => isPathInsideFolder(filePath, folder));
+}

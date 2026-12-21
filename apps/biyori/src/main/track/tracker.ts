@@ -1,10 +1,11 @@
+import { realpath } from "node:fs/promises";
 import { logger } from "@biyori/logger";
 import { normalizeTitle } from "@biyori/recognition";
 import { t } from "@biyori/translations/i18n";
 import { observable } from "@trpc/server/observable";
 import { eq } from "drizzle-orm";
 import { parseStoredTitles, titleStrings } from "../../lib/anime-titles";
-import { isPathInsideFolder } from "../../lib/folder-path";
+import { libraryAllows } from "../../lib/folder-path";
 import { applyFolderRules } from "../../lib/folder-rules";
 import type { AppSettings } from "../../lib/schemas/app-settings";
 import { joinTitleList, splitTitleList } from "../../lib/split-title-list";
@@ -208,11 +209,17 @@ function mediaIdentity(media: NowPlayingMedia): string {
 	return `${media.player}|${media.filePath ?? media.title}|${media.windowId}`;
 }
 
-function isInsideLibrary(filePath: string | null, folders: Array<{ path: string }>): boolean {
-	if (!filePath) {
-		return true;
+let libraryRootCache = { key: "", roots: [] as string[] };
+
+/** Library folders as typed plus their real paths (junction, symlink, subst), resolved once per folder list and off the main thread. */
+async function libraryRootsWithRealPaths(folders: Array<{ path: string }>): Promise<string[]> {
+	const typed = folders.map((folder) => folder.path).filter((path) => path.trim() !== "");
+	const key = typed.join("\n");
+	if (key !== libraryRootCache.key) {
+		const real = await Promise.all(typed.map((path) => realpath(path).catch(() => path)));
+		libraryRootCache = { key, roots: [...new Set([...typed, ...real])] };
 	}
-	return folders.some((folder) => isPathInsideFolder(filePath, folder.path));
+	return libraryRootCache.roots;
 }
 
 export function getNowPlayingSnapshot(): NowPlayingSnapshot {
@@ -335,7 +342,12 @@ async function runTick(): Promise<void> {
 		return;
 	}
 
-	const media = await getNowPlayingMedia(settings, snapshot.media?.windowId);
+	const found = await getNowPlayingMedia(settings, snapshot.media?.windowId);
+	// a file outside the library counts as nothing playing (Taiga), so a held update is flushed and the live watch stops
+	const media =
+		found && libraryAllows(found.filePath, settings.ignoreOutsideLibrary ? await libraryRootsWithRealPaths(settings.libraryFolders) : [], settings.ignoreOutsideLibrary)
+			? found
+			: null;
 	if (!media) {
 		stopLive();
 		lastMediaIdentity = "";
@@ -355,24 +367,6 @@ async function runTick(): Promise<void> {
 			emit(idleSnapshot(user));
 			syncDiscordPresence(null, settings);
 		}
-		return;
-	}
-
-	if (settings.ignoreOutsideLibrary && media.filePath && !isInsideLibrary(media.filePath, settings.libraryFolders)) {
-		emit({
-			media,
-			parsed: null,
-			match: null,
-			unrecognized: true,
-			similar: [],
-			delayRemainingSeconds: 0,
-			playback: null,
-			pendingConfirm: pending,
-			startedAt: snapshot.startedAt,
-			progressRevision,
-			user,
-		});
-		syncDiscordPresence(null, settings);
 		return;
 	}
 

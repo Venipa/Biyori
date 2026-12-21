@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { folderDisplayName, folderPathExists, isPathInsideFolder, longestContainingFolder, normalizeFolderPath, sameFolderPath } from "./folder-path";
+import { folderDisplayName, folderPathExists, isPathInsideFolder, libraryAllows, longestContainingFolder, normalizeFolderPath, sameFolderPath } from "./folder-path";
 
 describe("folder paths", () => {
 	test("strips trailing separators except drive roots", () => {
@@ -27,4 +27,15 @@ describe("folder paths", () => {
 		expect(longestContainingFolder("D:\\Anime\\Kids\\ep.mkv", ["D:\\Anime", "D:\\Anime\\Kids"])).toBe("D:\\Anime\\Kids");
 		expect(longestContainingFolder("E:\\Other\\ep.mkv", ["D:\\Anime"])).toBe(null);
 	});
+});
+
+test("libraryAllows follows Taiga's outside-library rule", () => {
+	const roots = ["D:\\Anime", "\\\\nas\\anime"];
+	expect(libraryAllows("D:\\Anime\\Frieren\\07.mkv", roots, true)).toBe(true);
+	expect(libraryAllows("C:\\Users\\me\\Downloads\\07.mkv", roots, true)).toBe(false);
+	expect(libraryAllows("\\\\NAS\\Anime\\x.mkv", roots, true)).toBe(true);
+	expect(libraryAllows("D:\\Anime2\\x.mkv", roots, true)).toBe(false);
+	expect(libraryAllows(null, roots, true)).toBe(true);
+	expect(libraryAllows("C:\\x.mkv", [], true)).toBe(true);
+	expect(libraryAllows("C:\\x.mkv", roots, false)).toBe(true);
 });
