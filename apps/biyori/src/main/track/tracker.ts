@@ -6,6 +6,7 @@ import { eq } from "drizzle-orm";
 import { parseStoredTitles, titleStrings } from "../../lib/anime-titles";
 import { isPathInsideFolder } from "../../lib/folder-path";
 import { applyFolderRules } from "../../lib/folder-rules";
+import type { AppSettings } from "../../lib/schemas/app-settings";
 import { joinTitleList, splitTitleList } from "../../lib/split-title-list";
 import { pushNotice } from "../activity";
 import { readAnilistAuth } from "../anilist/store";
@@ -20,7 +21,7 @@ import { setNowPlayingForHttp } from "../share/http";
 import { setNowPlayingForWebhook } from "../share/webhook";
 import { accountKey, credentialsStore } from "../stores";
 import { rememberPlaybackApplied, wasPlaybackApplied } from "./applied-playback";
-import { playedPercent, readPlayerProgress } from "./connections";
+import { type PlayerProgress, playedPercent, readPlayerProgress, samePlaybackFile } from "./connections";
 import { getNowPlayingMedia } from "./detect";
 import { hana } from "./hana-client";
 import { assignAnimeFolderIfEmpty } from "./library";
@@ -31,7 +32,8 @@ import { redirectEpisode, refreshRelations } from "./relations";
 import { canApplyProgress, isSkipAhead, progressPayload, unrecognizedNotice, updateDue, watchGapSeconds, withAppliedProgress } from "./tracker-progress";
 import type { MatchedAnime, NowPlayingMedia, NowPlayingSnapshot, NowPlayingUser, PendingConfirm } from "./types";
 
-type Listener = (snapshot: NowPlayingSnapshot) => void;
+/** clockOnly: only the countdown or playback position moved (every second); the tray and webhook ignore those */
+type Listener = (snapshot: NowPlayingSnapshot, clockOnly: boolean) => void;
 
 const IDLE: NowPlayingSnapshot = {
 	media: null,
@@ -92,12 +94,104 @@ let pendingExit: PendingConfirm | null = null;
 let boundMatch: { identity: string; animeId: number } | null = null;
 const listeners = new Set<Listener>();
 
-function emit(next: NowPlayingSnapshot): void {
+function emit(next: NowPlayingSnapshot, clockOnly = false): void {
 	snapshot = next;
 	setNowPlayingForHttp(next);
-	setNowPlayingForWebhook(next);
+	if (!clockOnly) {
+		// the webhook debounce restarts on every call; per-second clock updates would keep it from ever settling
+		setNowPlayingForWebhook(next);
+	}
 	for (const listener of listeners) {
-		listener(snapshot);
+		listener(snapshot, clockOnly);
+	}
+}
+
+/** Progress from the last poll (file already checked) and from a player that pushes changes. */
+let polledProgress: PlayerProgress | null = null;
+let live: { address: string; stop: () => void; progress: PlayerProgress | null } | null = null;
+let clockTimer: ReturnType<typeof setInterval> | null = null;
+
+function stopLive(): void {
+	live?.stop();
+	live = null;
+	polledProgress = null;
+}
+
+function ensureLive(hit: Awaited<ReturnType<typeof readPlayerProgress>>): void {
+	if (!hit?.connection.watch || live?.address === hit.address) {
+		return;
+	}
+	live?.stop();
+	const entry: NonNullable<typeof live> = { address: hit.address, stop: () => {}, progress: hit.progress };
+	entry.stop = hit.connection.watch(
+		hit.address,
+		(progress) => {
+			entry.progress = progress;
+			if (live === entry) {
+				clockStep();
+			}
+		},
+		() => {
+			if (live === entry) {
+				live = null;
+			}
+		},
+	);
+	live = entry;
+}
+
+function currentProgress(media: NowPlayingMedia): PlayerProgress | null {
+	if (live?.progress && samePlaybackFile(live.progress.filePath, media.filePath)) {
+		return live.progress;
+	}
+	return polledProgress;
+}
+
+/** Adds the time since the last step when it counts: player in focus (if required) and not paused. */
+function advanceClock(now: number, media: NowPlayingMedia, settings: AppSettings, progress: PlayerProgress | null): void {
+	const isActive = (!settings.playerMustBeInFocus || media.foreground) && !progress?.paused;
+	if (isActive && delayLastTickAt > 0) {
+		delayElapsedSeconds += watchGapSeconds(now, delayLastTickAt, settings.mediaDetectionInterval);
+	}
+	delayLastTickAt = now;
+}
+
+function evaluateRule(settings: AppSettings, progress: PlayerProgress | null, applied: boolean): Pick<NowPlayingSnapshot, "delayRemainingSeconds" | "playback"> {
+	const percent = progress ? playedPercent(progress) : null;
+	const played = percent != null && progress?.duration ? { percent, duration: progress.duration } : null;
+	const rule = updateDue({
+		rule: settings.updateRule,
+		percent: settings.updatePercent,
+		delaySeconds: settings.recognitionDelaySeconds,
+		elapsedSeconds: delayElapsedSeconds,
+		played,
+	});
+	const remaining = applied ? 0 : rule.remainingSeconds;
+	const playback =
+		settings.updateRule === "percent" && played && progress?.position != null && remaining > 0
+			? { position: Math.floor(progress.position), duration: played.duration, targetPercent: settings.updatePercent }
+			: null;
+	return { delayRemainingSeconds: remaining, playback };
+}
+
+/** Between polls: moves the countdown and position every second (and at once on a pushed change); hands over to a full tick when the update is due. */
+function clockStep(): void {
+	const media = snapshot.media;
+	const parsed = snapshot.parsed;
+	if (!db || tickInFlight || !media || !parsed || !lastFingerprint || pending) {
+		return;
+	}
+	const settings = loadAppSettings();
+	const progress = currentProgress(media);
+	advanceClock(Date.now(), media, settings, progress);
+	const applyKey = snapshot.match && parsed.episode != null ? `${lastFingerprint}|${snapshot.match.id}|${parsed.episode}` : lastFingerprint;
+	const next = evaluateRule(settings, progress, appliedFingerprint === applyKey);
+	if (next.delayRemainingSeconds === snapshot.delayRemainingSeconds && next.playback?.position === snapshot.playback?.position) {
+		return;
+	}
+	emit({ ...snapshot, ...next }, true);
+	if (next.delayRemainingSeconds === 0 && snapshot.match) {
+		void tick();
 	}
 }
 
@@ -219,6 +313,7 @@ async function runTick(): Promise<void> {
 	const settings = loadAppSettings();
 	const user = await resolveNowPlayingUser();
 	if (!settings.enableRecognition) {
+		stopLive();
 		delayElapsedSeconds = 0;
 		delayLastTickAt = 0;
 		sessionStartedAt = 0;
@@ -237,6 +332,7 @@ async function runTick(): Promise<void> {
 
 	const media = await getNowPlayingMedia(settings, snapshot.media?.windowId);
 	if (!media) {
+		stopLive();
 		lastMediaIdentity = "";
 		await flushPendingExit(settings);
 		if (pending) {
@@ -393,33 +489,18 @@ async function runTick(): Promise<void> {
 		}
 	}
 
-	const progress = await readPlayerProgress(media, settings);
-	const percent = progress ? playedPercent(progress) : null;
+	const hit = await readPlayerProgress(media, settings);
+	polledProgress = hit?.progress ?? null;
+	ensureLive(hit);
+	const progress = currentProgress(media);
 	const now = Date.now();
-	// a connected player that reports pause stops the clock; others count as before
-	const isActive = (!settings.playerMustBeInFocus || media.foreground) && !progress?.paused;
-	if (isActive && delayLastTickAt > 0) {
-		delayElapsedSeconds += watchGapSeconds(now, delayLastTickAt, settings.mediaDetectionInterval);
-	}
-	delayLastTickAt = now;
+	advanceClock(now, media, settings, progress);
 	const episode = parsed.episode;
 	const applyKey = match && episode != null ? `${key}|${match.id}|${episode}` : key;
 	if (wasPlaybackApplied(applyKey)) {
 		appliedFingerprint = applyKey;
 	}
-	const played = percent != null && progress?.duration ? { percent, duration: progress.duration } : null;
-	const rule = updateDue({
-		rule: settings.updateRule,
-		percent: settings.updatePercent,
-		delaySeconds: settings.recognitionDelaySeconds,
-		elapsedSeconds: delayElapsedSeconds,
-		played,
-	});
-	const remaining = appliedFingerprint === applyKey ? 0 : rule.remainingSeconds;
-	const playback =
-		settings.updateRule === "percent" && played && progress?.position != null && remaining > 0
-			? { position: Math.floor(progress.position), duration: played.duration, targetPercent: settings.updatePercent }
-			: null;
+	const { delayRemainingSeconds: remaining, playback } = evaluateRule(settings, progress, appliedFingerprint === applyKey);
 
 	if (match && episode != null && remaining === 0 && appliedFingerprint !== applyKey && !pending) {
 		// the file may have been playing for hours: a sync or another device can have moved progress since the match was read
@@ -611,6 +692,10 @@ export async function restartTracker(): Promise<void> {
 		clearInterval(flushTimer);
 		flushTimer = null;
 	}
+	if (clockTimer) {
+		clearInterval(clockTimer);
+		clockTimer = null;
+	}
 	if (startTimer) {
 		clearTimeout(startTimer);
 		startTimer = null;
@@ -635,6 +720,7 @@ export async function restartTracker(): Promise<void> {
 			pollTimer = setInterval(() => {
 				void tick();
 			}, interval);
+			clockTimer = setInterval(clockStep, 1000);
 			flushTimer = setInterval(() => {
 				void refreshRelations(database, activeProvider().relationsColumn);
 			}, 60_000);

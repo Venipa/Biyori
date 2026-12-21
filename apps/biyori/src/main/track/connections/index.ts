@@ -22,6 +22,8 @@ export type PlayerConnection = {
 	/** config line the user adds to the player */
 	setupLine(): string;
 	read(address: string): Promise<PlayerProgress | null>;
+	/** optional push channel: players that announce changes skip the poll delay; returns stop */
+	watch?(address: string, onChange: (progress: PlayerProgress) => void, onEnd: () => void): () => void;
 };
 
 export const PLAYER_CONNECTIONS: readonly PlayerConnection[] = [mpvConnection];
@@ -66,11 +68,14 @@ export function playedPercent(progress: PlayerProgress): number | null {
 }
 
 /** Progress of the recognized file, or null: no connection for this player, no answer, or another file (a second player window owns the pipe). */
-export async function readPlayerProgress(media: NowPlayingMedia, settings: Pick<AppSettings, "playerConnectionAddresses">): Promise<PlayerProgress | null> {
+export async function readPlayerProgress(
+	media: NowPlayingMedia,
+	settings: Pick<AppSettings, "playerConnectionAddresses">,
+): Promise<{ connection: PlayerConnection; address: string; progress: PlayerProgress } | null> {
 	const connection = PLAYER_CONNECTIONS.find((item) => item.processes.includes(media.player));
 	if (!connection) {
 		return null;
 	}
 	const hit = await readConnection(connection, settings);
-	return hit && samePlaybackFile(hit.progress.filePath, media.filePath) ? hit.progress : null;
+	return hit && samePlaybackFile(hit.progress.filePath, media.filePath) ? { connection, ...hit } : null;
 }

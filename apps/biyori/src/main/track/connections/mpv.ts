@@ -33,6 +33,83 @@ export function mpvProgressFromLines(lines: string[]): PlayerProgress | null {
 	};
 }
 
+type MpvState = { filePath: string | null; position: number | null; duration: number | null; paused: boolean };
+
+/** Folds one observe_property event into the state; true when a shown value changed (position by whole seconds). */
+export function applyMpvEvent(state: MpvState, line: string): boolean {
+	let event: { event?: unknown; name?: unknown; data?: unknown };
+	try {
+		event = JSON.parse(line);
+	} catch {
+		return false;
+	}
+	if (event.event !== "property-change") {
+		return false;
+	}
+	const num = typeof event.data === "number" && Number.isFinite(event.data) ? event.data : null;
+	switch (event.name) {
+		case "path": {
+			const next = typeof event.data === "string" && event.data ? event.data : null;
+			const changed = next !== state.filePath;
+			state.filePath = next;
+			return changed;
+		}
+		case "time-pos": {
+			const changed = (num == null) !== (state.position == null) || (num != null && state.position != null && Math.floor(num) !== Math.floor(state.position));
+			state.position = num;
+			return changed;
+		}
+		case "duration": {
+			const changed = num !== state.duration;
+			state.duration = num;
+			return changed;
+		}
+		case "pause": {
+			const changed = (event.data === true) !== state.paused;
+			state.paused = event.data === true;
+			return changed;
+		}
+		default:
+			return false;
+	}
+}
+
+/** Keeps one connection open; mpv pushes each property change, so the tracker hears seeks and pauses at once. */
+function watch(address: string, onChange: (progress: PlayerProgress) => void, onEnd: () => void): () => void {
+	const socket = connect(address);
+	const state: MpvState = { filePath: null, position: null, duration: null, paused: false };
+	let buffer = "";
+	let ended = false;
+	const end = () => {
+		if (!ended) {
+			ended = true;
+			socket.destroy();
+			onEnd();
+		}
+	};
+	socket.on("error", end);
+	socket.on("close", end);
+	socket.on("connect", () => {
+		socket.write(PROPERTIES.map((name, index) => `${JSON.stringify({ command: ["observe_property", index + 1, name] })}\n`).join(""));
+	});
+	socket.on("data", (chunk) => {
+		buffer += chunk.toString("utf8");
+		const parts = buffer.split("\n");
+		buffer = parts.pop() ?? "";
+		let changed = false;
+		for (const line of parts) {
+			changed = applyMpvEvent(state, line) || changed;
+		}
+		if (changed) {
+			onChange({ ...state });
+		}
+	});
+	return () => {
+		ended = true;
+		socket.destroy();
+	};
+}
+
 function query(address: string): Promise<PlayerProgress | null> {
 	return new Promise((resolve) => {
 		const socket = connect(address);
@@ -82,4 +159,5 @@ export const mpvConnection: PlayerConnection = {
 		return process.platform === "win32" ? "input-ipc-server=\\\\.\\pipe\\mpvsocket" : "input-ipc-server=/tmp/mpvsocket";
 	},
 	read: query,
+	watch,
 };

@@ -65,7 +65,16 @@ function keepLinuxMenuFresh(created: Tray, onQuit: () => void): () => void {
 		}
 	};
 	refresh();
-	const stops = [subscribeNowPlaying(refresh), subscribeSyncStatus(refresh), subscribeUpdateState(refresh), subscribeSettings(refresh)];
+	const stops = [
+		subscribeNowPlaying((_, clockOnly) => {
+			if (!clockOnly) {
+				refresh();
+			}
+		}),
+		subscribeSyncStatus(refresh),
+		subscribeUpdateState(refresh),
+		subscribeSettings(refresh),
+	];
 	// "Last synced … ago" ages without any event
 	const timer = setInterval(refresh, 60_000);
 	return () => {

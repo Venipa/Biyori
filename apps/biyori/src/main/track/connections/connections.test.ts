@@ -3,7 +3,7 @@ import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { playedPercent, samePlaybackFile } from "./index";
-import { mpvConnection, mpvProgressFromLines } from "./mpv";
+import { applyMpvEvent, mpvConnection, mpvProgressFromLines } from "./mpv";
 
 describe("mpv connection", () => {
 	test("skips event lines and reads the replies by request_id", () => {
@@ -45,6 +45,42 @@ describe("mpv connection", () => {
 		try {
 			expect(await mpvConnection.read(address)).toEqual({ filePath: "/a/05.mkv", position: 60, duration: 120, paused: true });
 			expect(await mpvConnection.read(`${address}-missing`)).toBeNull();
+		} finally {
+			server.close();
+		}
+	});
+});
+
+describe("mpv push events", () => {
+	test("position changes count only per whole second; pause and path count at once", () => {
+		const state: Parameters<typeof applyMpvEvent>[0] = { filePath: null, position: null, duration: null, paused: false };
+		expect(applyMpvEvent(state, '{"event":"property-change","id":1,"name":"path","data":"/a/05.mkv"}')).toBe(true);
+		expect(applyMpvEvent(state, '{"event":"property-change","id":2,"name":"time-pos","data":10.1}')).toBe(true);
+		expect(applyMpvEvent(state, '{"event":"property-change","id":2,"name":"time-pos","data":10.9}')).toBe(false);
+		expect(applyMpvEvent(state, '{"event":"property-change","id":2,"name":"time-pos","data":11.0}')).toBe(true);
+		expect(applyMpvEvent(state, '{"event":"property-change","id":4,"name":"pause","data":true}')).toBe(true);
+		expect(applyMpvEvent(state, '{"request_id":0,"error":"success"}')).toBe(false);
+		expect(state).toEqual({ filePath: "/a/05.mkv", position: 11, duration: null, paused: true });
+	});
+
+	test("watch streams changes from a live pipe and reports its end", async () => {
+		const address = process.platform === "win32" ? `\\\\.\\pipe\\biyori-watch-${process.pid}` : join(tmpdir(), `biyori-watch-${process.pid}.sock`);
+		const server = createServer((socket) => {
+			socket.once("data", () => {
+				socket.write('{"event":"property-change","id":1,"name":"path","data":"/a/05.mkv"}\n{"event":"property-change","id":2,"name":"time-pos","data":3.2}\n');
+				setTimeout(() => socket.end('{"event":"property-change","id":4,"name":"pause","data":true}\n'), 20);
+			});
+		});
+		await new Promise<void>((resolve) => server.listen(address, resolve));
+		try {
+			const seen: Array<{ position: number | null; paused: boolean }> = [];
+			await new Promise<void>((resolve) => {
+				mpvConnection.watch?.(address, (progress) => seen.push({ position: progress.position, paused: progress.paused }), resolve);
+			});
+			expect(seen).toEqual([
+				{ position: 3.2, paused: false },
+				{ position: 3.2, paused: true },
+			]);
 		} finally {
 			server.close();
 		}
