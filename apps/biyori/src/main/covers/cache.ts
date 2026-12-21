@@ -19,7 +19,7 @@ export class MediaCacheError extends Error {
 	}
 }
 
-const ALLOWED_MIME = new Set(["image/jpeg", "image/jpg", "image/png", "image/webp"]);
+const ALLOWED_MIME = new Set(["image/jpeg", "image/jpg", "image/png", "image/webp", "image/gif"]);
 
 export type CachedMediaImage = {
 	mime: string;
@@ -30,9 +30,9 @@ const MAX_IMAGE_BYTES = 15 * 1024 * 1024;
 
 const SIGNED_URL = /[?&]X-Amz-Expires=/;
 
-/** The URL without its query: a signed link gets a new signature on every load but is the same image. */
+/** A signed link gets a new signature on every load but is the same image: compare it without its query. */
 function stableUrl(url: string): string {
-	return url.split("?")[0];
+	return SIGNED_URL.test(url) ? url.split("?")[0] : url;
 }
 
 async function freshImageUrl(db: DatabaseClient, animeId: number, kind: MediaImageKind): Promise<string> {
@@ -104,14 +104,15 @@ export async function pruneMediaCache(db: DatabaseClient, dir = appCacheDir(), n
 }
 
 /**
- * Cache-first cover/banner bytes. The source URL is the local anime row's, else `fallbackUrl` (titles not in the list).
+ * Cache-first image bytes. The source URL is the local anime row's, else `fallbackUrl` (titles not in the list, account pictures).
  * Hit: cached file whose source URL matches (or no URL known). Miss: download, replace the old file, upsert media_cache.
  */
 export async function resolveMediaImage(db: DatabaseClient, input: { animeId: number; kind: MediaImageKind; fallbackUrl?: string }): Promise<CachedMediaImage> {
 	const id = `${input.kind}:${input.animeId}`;
 	const [cached] = await db.select().from(mediaCache).where(eq(mediaCache.id, id)).limit(1);
 	const [row] = await db.select({ coverUrl: anime.coverUrl, bannerUrl: anime.bannerUrl }).from(anime).where(eq(anime.id, input.animeId)).limit(1);
-	const sourceUrl = ((input.kind === "banner" ? row?.bannerUrl : row?.coverUrl) || input.fallbackUrl || "").trim();
+	const titleUrl = input.kind === "banner" ? row?.bannerUrl : input.kind === "cover" ? row?.coverUrl : undefined;
+	const sourceUrl = (titleUrl || input.fallbackUrl || "").trim();
 
 	if (cached?.mime && cached.fileName && (!sourceUrl || stableUrl(cached.sourceUrl) === stableUrl(sourceUrl))) {
 		const file = join(appCacheDir(), cached.fileName);
@@ -129,7 +130,7 @@ export async function resolveMediaImage(db: DatabaseClient, input: { animeId: nu
 		downloaded = await downloadImage(input.kind, url);
 	} catch (error) {
 		// Kitsu's signed links expire after 15 minutes: load the title again for a fresh one
-		const fresh = SIGNED_URL.test(url) ? await freshImageUrl(db, input.animeId, input.kind) : "";
+		const fresh = titleUrl && SIGNED_URL.test(url) ? await freshImageUrl(db, input.animeId, input.kind) : "";
 		if (!fresh || fresh === url) {
 			throw error;
 		}

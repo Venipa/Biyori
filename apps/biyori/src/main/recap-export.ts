@@ -8,9 +8,8 @@ import { loadAppUrl } from "./windows/manager";
 const CARD_SCALE: Record<RecapQuality, number> = { "1080p": 2, "4k": 4 };
 const CARD_SIZE: Record<RecapFormat, { width: number; height: number }> = { story: { width: 540, height: 960 }, post: { width: 540, height: 675 } };
 const WIDE_SIZE = { width: 960, height: 540 };
-const RENDER_TIMEOUT_MS = 20_000;
-// looks the same as the PNG at about a ninth of the size (4K cards: 0.5 MB, not 4 MB)
-const WEBP_QUALITY = 90;
+// art that is not cached yet downloads first, up to 15 s per try
+const RENDER_TIMEOUT_MS = 60_000;
 
 function loadCard(win: BrowserWindow, year: number, kind: RecapCardInput["kind"], format: RecapFormat): Promise<void> {
 	const ready = `recap-ready:${year}:${kind}:${format}`;
@@ -35,8 +34,8 @@ function loadCard(win: BrowserWindow, year: number, kind: RecapCardInput["kind"]
 	});
 }
 
-/** Draws one recap card in a hidden window and returns the image file's bytes. */
-export async function renderRecapCard({ year, kind, format, quality }: RecapCardInput, type: "png" | "webp"): Promise<Buffer> {
+/** Draws one recap card in a hidden window and returns it as a PNG: lossy formats turn the soft gradients into blocks. */
+export async function renderRecapCard({ year, kind, format, quality }: RecapCardInput): Promise<Buffer> {
 	const win = new BrowserWindow({
 		show: false,
 		...(isWideKind(kind) ? WIDE_SIZE : CARD_SIZE[format]),
@@ -52,12 +51,9 @@ export async function renderRecapCard({ year, kind, format, quality }: RecapCard
 	attachTrpcWindow(win);
 	try {
 		await loadCard(win, year, kind, format);
-		if (type === "png") {
-			return (await win.webContents.capturePage()).toPNG();
-		}
-		// NativeImage can't write WebP, Chromium's own screenshot command can
+		// not capturePage: it returns the last drawn frame, which can be from before the art and font were in
 		win.webContents.debugger.attach();
-		const { data } = await win.webContents.debugger.sendCommand("Page.captureScreenshot", { format: "webp", quality: WEBP_QUALITY });
+		const { data } = await win.webContents.debugger.sendCommand("Page.captureScreenshot", { format: "png" });
 		return Buffer.from(data, "base64");
 	} finally {
 		win.destroy();

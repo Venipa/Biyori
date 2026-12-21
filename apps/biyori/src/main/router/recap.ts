@@ -5,17 +5,17 @@ import { z } from "zod";
 import { activeService } from "../lib/app-paths";
 import { runFileDialog } from "../lib/file";
 import { loadRecap } from "../recap";
-import { recapCardInput, recapFileName, recapFileType } from "../recap-core";
+import { recapCardInput, recapFileName } from "../recap-core";
 import { renderRecapCard } from "../recap-export";
 import { accountKey, credentialsStore } from "../stores";
 import { historyAccount } from "../track/history-account";
 import { t } from "../trpc";
 
-/** name, avatar and banner as last synced; empty strings when signed out or not set */
+/** id, name, avatar and banner as last synced; empty strings when signed out or not set */
 function activeProfile() {
 	const active = credentialsStore.get("activeAccount");
 	const token = active ? credentialsStore.get("tokens")?.[accountKey(active)] : undefined;
-	return { username: token?.username ?? "", avatarUrl: token?.avatarUrl ?? "", bannerUrl: token?.bannerUrl ?? "" };
+	return { id: active?.id ?? 0, username: token?.username ?? "", avatarUrl: token?.avatarUrl ?? "", bannerUrl: token?.bannerUrl ?? "" };
 }
 let pickedFolder: string | null = null;
 
@@ -26,19 +26,17 @@ export const recapRouter = t.router({
 		profile: activeProfile(),
 	})),
 	copy: t.procedure.input(recapCardInput).mutation(async ({ input }) => {
-		// always PNG: few apps can paste WebP
-		const image = await renderRecapCard(input, "png");
+		const image = await renderRecapCard(input);
 		await clipboard.write([new ClipboardItem({ "image/png": new Blob([new Uint8Array(image)], { type: "image/png" }) })]);
 	}),
 	save: t.procedure.input(recapCardInput).mutation(async ({ ctx, input }) => {
-		const type = recapFileType(input);
 		const result = await runFileDialog(ctx.getBrowserWindow(), () =>
-			dialog.showSaveDialog({ defaultPath: join(app.getPath("pictures"), recapFileName(input)), filters: [{ name: type === "webp" ? "WebP" : "PNG", extensions: [type] }] }),
+			dialog.showSaveDialog({ defaultPath: join(app.getPath("pictures"), recapFileName(input)), filters: [{ name: "PNG", extensions: ["png"] }] }),
 		);
 		if (result.canceled || !result.filePath) {
 			return { saved: 0 };
 		}
-		await writeFile(result.filePath, await renderRecapCard(input, recapFileType(input, result.filePath)));
+		await writeFile(result.filePath, await renderRecapCard(input));
 		return { saved: 1 };
 	}),
 	/** Save all, step 1: the folder; the renderer then saves card by card (saveToFolder) to show progress */
@@ -56,6 +54,6 @@ export const recapRouter = t.router({
 		if (!pickedFolder) {
 			throw new Error("No folder picked");
 		}
-		await writeFile(join(pickedFolder, recapFileName(input)), await renderRecapCard(input, recapFileType(input)));
+		await writeFile(join(pickedFolder, recapFileName(input)), await renderRecapCard(input));
 	}),
 });

@@ -36,7 +36,9 @@ function RecapCardExport() {
 	const { year, kind, format } = Route.useSearch();
 	const query = trpc.recap.get.useQuery({ year });
 	// a year without titles falls back to another one: never export that under this year's name
-	const ready = query.data?.recap?.year === year;
+	// the UI font is a setting: without it the card is drawn in the system font
+	const settings = trpc.settings.get.useQuery();
+	const ready = query.data?.recap?.year === year && !settings.isPending;
 
 	useEffect(() => {
 		if (!ready) {
@@ -47,7 +49,7 @@ function RecapCardExport() {
 			// again while something loads: a failed banner or avatar swaps in its fallback, a font starts loading once its text is laid out
 			do {
 				await document.fonts.ready;
-				await Promise.all([...document.images].map((image) => (image.complete ? undefined : image.decode().catch(() => undefined))));
+				await Promise.all([...document.images].map((image) => image.decode().catch(() => undefined)));
 				await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
 			} while (!cancelled && (document.fonts.status === "loading" || [...document.images].some((image) => !image.complete)));
 			if (!cancelled) {

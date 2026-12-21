@@ -8,7 +8,7 @@ import { drizzle } from "drizzle-orm/bun-sqlite";
 mock.module("../http-stats", () => ({ trackedFetch: fetch }));
 mock.module("../lib/app-paths", () => ({ appCacheDir: () => "" }));
 mock.module("../providers", () => ({ activeProvider: () => ({}) }));
-const { pruneMediaCache } = await import("./cache");
+const { pruneMediaCache, resolveMediaImage } = await import("./cache");
 
 test("prunes only old rows of titles that are not on the list", async () => {
 	const sqlite = new Database(":memory:");
@@ -30,4 +30,16 @@ test("prunes only old rows of titles that are not on the list", async () => {
 	expect(await pruneMediaCache(drizzle(sqlite) as any, dir)).toBe(1);
 	expect(existsSync(join(dir, "b"))).toBe(false);
 	expect(existsSync(join(dir, "a")) && existsSync(join(dir, "c"))).toBe(true);
+});
+
+test("an account picture never takes the art of the title with the same id", async () => {
+	const sqlite = new Database(":memory:");
+	sqlite.run("create table anime (id integer primary key, cover_url text, banner_url text)");
+	sqlite.run("create table media_cache (id text primary key, kind text, anime_id integer, source_url text, mime text, file_name text, fetched_at text)");
+	sqlite.run("insert into anime values (1, 'https://example.com/cover.jpg', 'https://example.com/banner.jpg')");
+	// biome-ignore lint/suspicious/noExplicitAny: bun-sqlite drizzle stands in for the app's client
+	const db = drizzle(sqlite) as any;
+	await expect(resolveMediaImage(db, { animeId: 1, kind: "avatar" })).rejects.toThrow("No avatar URL");
+	await expect(resolveMediaImage(db, { animeId: 1, kind: "profile-banner" })).rejects.toThrow("No profile-banner URL");
+	await expect(resolveMediaImage(db, { animeId: 1, kind: "cover" })).rejects.toThrow("Prohibited cover URL");
 });

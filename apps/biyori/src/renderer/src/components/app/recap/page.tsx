@@ -61,7 +61,7 @@ export function RecapPage({ year, play }: { year?: number; play: boolean }): Rea
 	const recap = data?.recap ?? null;
 	const lockedUntil = data?.lockedUntil ?? null;
 	const service = (data?.service ?? "anilist") as AccountService;
-	const profile = data?.profile ?? { username: "", avatarUrl: "", bannerUrl: "" };
+	const profile = data?.profile ?? { id: 0, username: "", avatarUrl: "", bannerUrl: "" };
 	// History reaches the month card only when it covers the whole year; AniList can import the rest
 	const showHint = recap !== null && service === "anilist" && recap.monthsFrom === "list";
 	const setPlay = (next: boolean) => void navigate({ to: "/app/recap", search: { year, play: next || undefined }, replace: true });

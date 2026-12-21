@@ -15,6 +15,16 @@ describe("isAllowedMediaUrl", () => {
 		expect(isAllowedCoverUrl("http://cdn.myanimelist.net/images/anime/1008/98996l.jpg")).toBe(false);
 	});
 
+	test("allows account pictures only as account pictures", () => {
+		const avatar = "https://s4.anilist.co/file/anilistcdn/user/avatar/large/b1-x.png";
+		expect(isAllowedMediaUrl("avatar", avatar)).toBe(true);
+		expect(isAllowedMediaUrl("cover", avatar)).toBe(false);
+		expect(isAllowedMediaUrl("profile-banner", "https://s4.anilist.co/file/anilistcdn/user/banner/b1-x.jpg")).toBe(true);
+		expect(isAllowedMediaUrl("avatar", "https://cdn.myanimelist.net/images/userimages/1.jpg?t=1")).toBe(true);
+		expect(isAllowedMediaUrl("avatar", "https://media.kitsu.app/users/avatars/1/large.jpg")).toBe(true);
+		expect(isAllowedMediaUrl("avatar", "https://example.com/user/avatar/1.png")).toBe(false);
+	});
+
 	test("allows kitsu posters and covers only", () => {
 		expect(isAllowedCoverUrl("https://kitsu-production-media.s3.us-west-002.backblazeb2.com/anime/poster_image/0a66.jpg?X-Amz-Expires=900")).toBe(true);
 		expect(isAllowedMediaUrl("banner", "https://kitsu-production-media.s3.us-west-002.backblazeb2.com/anime/cover_image/0a66.jpg")).toBe(true);

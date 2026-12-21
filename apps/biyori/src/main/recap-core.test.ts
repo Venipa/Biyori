@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { buildRecap, type RecapEntry, recapCardInput, recapFileName, recapFileType, recapUnlocksAt, recapYears } from "./recap-core";
+import { buildRecap, type RecapEntry, recapCardInput, recapFileName, recapUnlocksAt, recapYears } from "./recap-core";
 
 const entry = (id: number, dateCompleted: string, extra: Partial<RecapEntry> = {}): RecapEntry => ({
 	id,
@@ -33,16 +33,15 @@ describe("year recap", () => {
 		expect(recapYears(entries, new Date(2026, 11, 31).getTime())).toEqual([2026, 2025]);
 	});
 
-	test("export: a locked year is refused, 4K is WebP, a typed extension wins", () => {
+	test("export: a locked year is refused, every size is a PNG", () => {
 		const card = { year: 2020, kind: "intro", format: "story", quality: "4k" } as const;
 		expect(recapCardInput.safeParse(card).success).toBe(true);
 		expect(recapCardInput.safeParse({ ...card, year: new Date().getFullYear() + 1 }).success).toBe(false);
-		expect(recapFileName(card)).toBe("biyori-recap-2020-intro-story-4k.webp");
+		expect(recapFileName(card)).toBe("biyori-recap-2020-intro-story-4k.png");
 		expect(recapFileName({ ...card, quality: "1080p" })).toBe("biyori-recap-2020-intro-story.png");
 		expect(recapFileName({ ...card, kind: "cards", quality: "1080p" })).toBe("biyori-recap-2020-cards.png");
-		expect(recapFileName({ ...card, kind: "manga" })).toBe("biyori-recap-2020-manga-4k.webp");
-		expect(recapFileType(card, "C:/out/card.PNG")).toBe("png");
-		expect(recapFileType(card, "C:/out/card")).toBe("webp");
+		expect(recapFileName({ ...card, position: 2 })).toBe("biyori-recap-2020-02-intro-story-4k.png");
+		expect(recapFileName({ ...card, kind: "manga" })).toBe("biyori-recap-2020-manga-4k.png");
 	});
 
 	test("the running year is hidden until July and locked until 22 December", () => {

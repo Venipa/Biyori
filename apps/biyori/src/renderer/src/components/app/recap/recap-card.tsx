@@ -41,16 +41,17 @@ const BRAND: Record<AccountService, { background: string; tint: string; accent: 
 
 /** No fade-in: the export captures it as soon as it has loaded. A GIF stays on its first frame. Initials stay when there is none or it fails. */
 function ProfileAvatar({ profile, className }: { profile: RecapProfile; className: string }): ReactElement {
-	const [failed, setFailed] = useState(false);
+	const avatar = useFirstImage([profile.avatarUrl && mediaImageUrl("avatar", profile.id, profile.avatarUrl), profile.avatarUrl]);
 	const still = useRef<HTMLCanvasElement>(null);
 	return (
 		<span className={cn("relative grid shrink-0 place-items-center overflow-hidden rounded-full bg-[#24364a] font-semibold text-white", className)}>
 			{profileInitials(profile.username)}
-			{profile.avatarUrl && !failed ? (
+			{avatar ? (
 				<>
 					{/* only loads the picture (the export waits for every img); the canvas shows it, and drawImage always takes a GIF's first frame */}
 					<img
-						src={profile.avatarUrl}
+						key={avatar.src}
+						src={avatar.src}
 						alt=''
 						className='invisible absolute inset-0 size-full'
 						onLoad={({ currentTarget: image }) => {
@@ -61,7 +62,7 @@ function ProfileAvatar({ profile, className }: { profile: RecapProfile; classNam
 								canvas.getContext("2d")?.drawImage(image, 0, 0);
 							}
 						}}
-						onError={() => setFailed(true)}
+						onError={avatar.onError}
 					/>
 					<canvas ref={still} className='absolute inset-0 size-full object-cover' />
 				</>
@@ -78,8 +79,12 @@ function useFirstImage(candidates: ReadonlyArray<string | undefined>): { src: st
 	return src ? { src, onError: () => setFailed((count) => count + 1) } : null;
 }
 
-/** The user's banner, else the best rated title's (Kitsu's signed links expire). */
-const bannerSources = (recap: RecapData, profile: RecapProfile) => [profile.bannerUrl, recap.banner ? mediaImageUrl("banner", recap.banner.id, recap.banner.url) : undefined];
+/** The user's banner from the cache, else straight from the service, else the best rated title's (Kitsu's signed links expire). */
+const bannerSources = (recap: RecapData, profile: RecapProfile) => [
+	profile.bannerUrl && mediaImageUrl("profile-banner", profile.id, profile.bannerUrl),
+	profile.bannerUrl,
+	recap.banner ? mediaImageUrl("banner", recap.banner.id, recap.banner.url) : undefined,
+];
 
 /** Without a banner the poster backdrop shows. */
 function IntroBanner({ recap, profile, tall }: { recap: RecapData; profile: RecapProfile; tall: boolean }): ReactElement | null {
@@ -872,7 +877,7 @@ function Tile({ children }: { children: ReactNode }): ReactElement {
 /** The image reads as a poster, not as the story: title first, then the year, then the taste. */
 const CARDS_ORDER = ["fanTitle", "bookends", "time", "topRated", "months", "genres", "studios", "taste", "themes", "rhythm", "discovery"] as const satisfies readonly RecapKind[];
 
-/** The year's totals and every other card in one 16:9 image. Only exported, never a card in the story. */
+/** The year's totals and every other card in one 16:9 image, on the plain service background: a poster behind it tints every card. Only exported, never a card in the story. */
 export function RecapCardsBoard({ recap, service, profile }: { recap: RecapData; service: AccountService; profile: RecapProfile }): ReactElement {
 	const { t } = useTranslation();
 	const banner = useFirstImage(bannerSources(recap, profile));
@@ -900,8 +905,8 @@ export function RecapCardsBoard({ recap, service, profile }: { recap: RecapData;
 			<div
 				className='relative isolate flex aspect-video w-full flex-col gap-[1.05cqw] overflow-hidden px-[2.5cqw] pt-[2.3cqw] pb-[1.6cqw] text-left text-white'
 				style={{ background: brand.background }}>
-				<Backdrop recap={recap} kind='summary' tint={brand.tint} />
-				<div className='relative isolate flex h-[9.2cqw] shrink-0 items-center gap-[1.5cqw] overflow-hidden rounded-[0.85cqw] bg-white/6 px-[1.9cqw]'>
+				{/* the mask flattens art and scrim before the corners are cut, else the art shines through the edge */}
+				<div className='relative isolate flex h-[9.2cqw] shrink-0 items-center gap-[1.5cqw] overflow-hidden rounded-[0.85cqw] bg-white/6 mask-[linear-gradient(#000,#000)] px-[1.9cqw]'>
 					{banner ? (
 						<>
 							<img key={banner.src} src={banner.src} alt='' className='absolute inset-0 -z-20 size-full object-cover' onError={banner.onError} />

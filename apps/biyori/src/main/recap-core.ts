@@ -1,6 +1,5 @@
 /** Year recap: list entries finished in a year, plus watch history for the month card when it covers the year. */
 
-import { extname } from "node:path";
 import { z } from "zod";
 import type { FanInsights } from "./fan-insights";
 
@@ -8,7 +7,7 @@ import type { FanInsights } from "./fan-insights";
 export const RECAP_KINDS = ["intro", "bookends", "time", "genres", "topRated", "months", "studios", "taste", "rhythm", "discovery", "themes", "fanTitle", "summary"] as const;
 // backdrop picking order: the summary gets the best poster, the intro what is left
 const BACKDROP_ORDER = ["summary", "time", "genres", "topRated", "months", "studios", "taste", "rhythm", "discovery", "themes", "bookends", "fanTitle", "intro"] as const;
-/** export size by the short side of a story: 1080p = 1080 px (PNG), 4k = 2160 px (saved as WebP) */
+/** export size by the short side of a story: 1080p = 1080 px, 4k = 2160 px */
 export const RECAP_QUALITIES = ["1080p", "4k"] as const;
 export type RecapQuality = (typeof RECAP_QUALITIES)[number];
 export const RECAP_FORMATS = ["story", "post"] as const;
@@ -103,24 +102,22 @@ export function recapUnlocksAt(year: number): number {
 	return new Date(year, 11, 22).getTime();
 }
 
-/** One card to export; a year that is still locked is refused. */
+/** One card to export; a year that is still locked is refused. position: its place in the story, so files saved together sort in that order. */
 export const recapCardInput = z
-	.object({ year: z.number().int(), kind: z.enum([...RECAP_KINDS, ...RECAP_WIDE_KINDS]), format: z.enum(RECAP_FORMATS), quality: z.enum(RECAP_QUALITIES) })
+	.object({
+		year: z.number().int(),
+		kind: z.enum([...RECAP_KINDS, ...RECAP_WIDE_KINDS]),
+		format: z.enum(RECAP_FORMATS),
+		quality: z.enum(RECAP_QUALITIES),
+		position: z.number().int().positive().optional(),
+	})
 	.refine((card) => Date.now() >= recapUnlocksAt(card.year), "This recap is still locked");
 export type RecapCardInput = z.infer<typeof recapCardInput>;
 
-/** 4K is WebP: as PNG a card is about 4 MB. A name typed as .png or .webp in the save dialog wins. */
-export function recapFileType({ quality }: RecapCardInput, path = ""): "png" | "webp" {
-	const typed = extname(path).toLowerCase();
-	if (typed === ".png" || typed === ".webp") {
-		return typed === ".png" ? "png" : "webp";
-	}
-	return quality === "4k" ? "webp" : "png";
-}
-
 export function recapFileName(card: RecapCardInput): string {
 	const name = isWideKind(card.kind) ? card.kind : `${card.kind}-${card.format}`;
-	return `biyori-recap-${card.year}-${name}${card.quality === "4k" ? "-4k" : ""}.${recapFileType(card)}`;
+	const position = card.position ? `${String(card.position).padStart(2, "0")}-` : "";
+	return `biyori-recap-${card.year}-${position}${name}${card.quality === "4k" ? "-4k" : ""}.png`;
 }
 
 /** Years with at least one finished title, newest first. The running year shows up (locked) from 1 July, later years never. */

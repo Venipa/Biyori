@@ -118,7 +118,7 @@ function StoryActions({ recap, kind, format, quality, last }: { recap: RecapData
 				if (closed.current) {
 					return;
 				}
-				await saveToFolder.mutateAsync({ year: recap.year, kind: card, format, quality });
+				await saveToFolder.mutateAsync({ year: recap.year, kind: card, format, quality, position: index + 1 });
 				setRendered(index + 1);
 			}
 			setFlash("all");
