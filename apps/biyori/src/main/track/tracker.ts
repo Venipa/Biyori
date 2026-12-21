@@ -168,8 +168,12 @@ function evaluateRule(settings: AppSettings, progress: PlayerProgress | null, ap
 	});
 	const remaining = applied ? 0 : rule.remainingSeconds;
 	const playback =
-		settings.updateRule === "percent" && played && progress?.position != null && remaining > 0
-			? { position: Math.floor(progress.position), duration: played.duration, targetPercent: settings.updatePercent }
+		played && progress?.position != null
+			? {
+					position: Math.floor(progress.position),
+					duration: played.duration,
+					targetPercent: settings.updateRule === "percent" && remaining > 0 ? settings.updatePercent : null,
+				}
 			: null;
 	return { delayRemainingSeconds: remaining, playback };
 }

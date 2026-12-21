@@ -213,6 +213,19 @@ function nowPlayingSubLines(
 	return lines;
 }
 
+/** Last position a connected player reported; kept in memory only, so "Last played" can show where you stopped. */
+let lastPlayback: { animeId: number; position: number; duration: number } | null = null;
+
+function PlaybackBar({ position, duration, mark, stopped }: { position: number; duration: number; mark: number | null; stopped?: boolean }) {
+	const share = Math.min(100, (position / duration) * 100);
+	return (
+		<span aria-hidden className='relative mt-1 block h-0.75 w-full rounded-full bg-foreground/12'>
+			<span className={cn("absolute inset-y-0 left-0 rounded-full", stopped ? "bg-muted-foreground" : "bg-primary")} style={{ width: `${share}%` }} />
+			{mark != null ? <span className='absolute -top-0.5 -bottom-0.5 w-0.5 bg-amber-300' style={{ left: `${mark}%` }} /> : null}
+		</span>
+	);
+}
+
 function NowPlayingNavLink({ active }: { active: boolean }) {
 	const { t } = useTranslation();
 	const animeInfo = useAnimeInfoNav();
@@ -227,6 +240,10 @@ function NowPlayingNavLink({ active }: { active: boolean }) {
 				})
 			: [latest.data?.title];
 	const coverId = playing ? snapshot?.match?.id : latest.data?.animeId;
+	if (playing && snapshot?.match && snapshot.playback) {
+		lastPlayback = { animeId: snapshot.match.id, position: snapshot.playback.position, duration: snapshot.playback.duration };
+	}
+	const stopped = !playing && lastPlayback?.animeId === latest.data?.animeId ? lastPlayback : null;
 	const coverUrl = playing ? snapshot?.match?.coverUrl : latest.data?.coverUrl;
 	const rowClass = "flex w-full items-center gap-2.5 rounded-md px-2 py-1.5 text-left hover:bg-sidebar-accent/60 focus-visible:bg-foreground/20 active:bg-sidebar-accent";
 	const media = title ? (
@@ -238,6 +255,11 @@ function NowPlayingNavLink({ active }: { active: boolean }) {
 					{playing ? <PlayIcon aria-hidden className='size-3 shrink-0 fill-list-playing-foreground text-list-playing-foreground' /> : null}
 					<span className='truncate'>{playing ? [t("nowPlaying.kicker"), episodeLabel].filter(Boolean).join(" · ") : t("nav.lastPlayed")}</span>
 				</span>
+				{playing && snapshot?.playback ? (
+					<PlaybackBar position={snapshot.playback.position} duration={snapshot.playback.duration} mark={snapshot.playback.targetPercent} />
+				) : stopped ? (
+					<PlaybackBar position={stopped.position} duration={stopped.duration} mark={null} stopped />
+				) : null}
 			</span>
 		</>
 	) : null;

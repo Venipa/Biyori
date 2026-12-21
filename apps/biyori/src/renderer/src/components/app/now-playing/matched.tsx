@@ -208,7 +208,7 @@ function PendingUpdateBar({ snapshot }: { snapshot: NowPlayingSnapshot }) {
 	if (!pending && counting == null) {
 		return null;
 	}
-	const playback = snapshot.playback;
+	const playback = snapshot.playback?.targetPercent != null ? snapshot.playback : null;
 	const playedShare = playback ? Math.min(100, (playback.position / playback.duration) * 100) : 0;
 	return (
 		<div className='flex max-w-xl flex-wrap items-center gap-3 rounded-lg border bg-card px-3 py-2 text-sm'>
