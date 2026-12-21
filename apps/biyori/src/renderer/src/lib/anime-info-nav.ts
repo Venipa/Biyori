@@ -1,6 +1,7 @@
 import { useNavigate, useRouter } from "@tanstack/react-router";
 import { useCallback, useMemo, useSyncExternalStore } from "react";
 import { type AnimeInfoFrame, jumpAnimeInfoFrame, pushAnimeInfoFrame, replaceAnimeInfoFrame, type SavedAnimeInfo } from "@/mainview/lib/anime-info-stack";
+import { lastAppHrefWithTitle } from "@/mainview/lib/last-app-page";
 import { rememberOpenedAnime } from "@/mainview/lib/recent-anime";
 import { trpc } from "@/mainview/trpc";
 
@@ -134,6 +135,11 @@ export function useAnimeInfoNav() {
 			prefetchFrame(utils, options);
 			if (options.mediaType !== "MANGA") {
 				rememberOpenedAnime(options.id);
+			}
+			if (router.state.location.pathname.startsWith("/app/settings")) {
+				// a title is never shown over settings: go back to the last app page, which opens it from ?id= (the unsaved-settings prompt can cancel this)
+				void navigate({ href: lastAppHrefWithTitle(options.id, options.mediaType === "MANGA") });
+				return;
 			}
 			const fresh = current == null;
 			applyFrame(replaceAnimeInfoFrame(options));

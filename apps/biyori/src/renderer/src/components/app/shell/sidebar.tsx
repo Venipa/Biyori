@@ -11,6 +11,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/mainview/components/u
 import { ScrollArea } from "@/mainview/components/ui/scroll-area";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/mainview/components/ui/tooltip";
 import { useAnimeInfoNav } from "@/mainview/lib/anime-info-nav";
+import { getLastAppHref, rememberAppHref } from "@/mainview/lib/last-app-page";
 import { clearListFilterText, useListFilterText } from "@/mainview/lib/list-filter";
 import { matchSettingsNav, settingsSectionHref, settingsSections } from "@/mainview/lib/settings-nav";
 import { useUpdateStatus } from "@/mainview/lib/update-status";
@@ -81,9 +82,6 @@ function NavCount({ value }: { value: number | undefined }) {
 	return value ? <span className='text-xs text-muted-foreground tabular-nums in-data-active:text-sidebar-accent-foreground'>{value}</span> : null;
 }
 
-/** Where the settings back button returns to: the last app page before settings opened. */
-let lastAppHref = "/app/now-playing";
-
 const layerEase = [0.23, 1, 0.32, 1] as const;
 
 /** Push: settings comes in from the right over the app nav, which slides a little left; back reverses it. */
@@ -113,7 +111,7 @@ export function AppSidebar() {
 	const inSettings = pathname.startsWith("/app/settings");
 	const rail = useMediaQuery(NAV_RAIL_QUERY);
 	if (!inSettings) {
-		lastAppHref = href;
+		rememberAppHref(href);
 	}
 
 	return (
@@ -128,7 +126,7 @@ export function AppSidebar() {
 									className={cn(navItemClass, "shrink-0 font-medium text-foreground")}
 									aria-label={t("nav.backToApp")}
 									onClick={() => {
-										void navigate({ href: lastAppHref });
+										void navigate({ href: getLastAppHref() });
 									}}>
 									<ArrowLeftIcon />
 									<span className='flex-1 truncate'>{t("shell.settings")}</span>
