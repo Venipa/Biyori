@@ -7,6 +7,7 @@ import { AnimeScoreControl } from "@/mainview/components/app/anime-info/score-co
 import { AnimeSeriesInfo } from "@/mainview/components/app/anime-info/series-info";
 import { AnimeStatusNotice } from "@/mainview/components/app/anime-info/status-notice";
 import { useWatchConfirm, WatchConfirmActions } from "@/mainview/components/app/confirm/watch-actions";
+import { PlaybackBar } from "@/mainview/components/app/now-playing/playback-bar";
 import { formatNowPlayingLine, type NowPlayingSnapshot } from "@/mainview/components/app/now-playing/utils";
 import { serviceAnimeUrl, serviceLabel, useActiveService } from "@/mainview/components/app/shell/account-avatar";
 import { Button } from "@/mainview/components/ui/button";
@@ -228,11 +229,7 @@ function PendingUpdateBar({ snapshot }: { snapshot: NowPlayingSnapshot }) {
 			)}
 			{!pending && playback ? (
 				<div className='flex w-full flex-col gap-1'>
-					<div className='relative h-1 w-full rounded-full bg-muted'>
-						<div className='h-full rounded-full bg-primary' style={{ width: `${playedShare}%` }} />
-						{/* where the list updates */}
-						<div aria-hidden className='absolute -top-1 -bottom-1 w-0.5 bg-amber-300' style={{ left: `${playback.targetPercent}%` }} />
-					</div>
+					<PlaybackBar className='h-1' position={playback.position} duration={playback.duration} mark={playback.targetPercent} />
 					<span className='text-xs text-muted-foreground tabular-nums'>
 						{t("nowPlaying.playbackPosition", { position: clock(playback.position), duration: clock(playback.duration), percent: Math.floor(playedShare) })}
 					</span>

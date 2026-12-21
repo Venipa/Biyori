@@ -5,6 +5,7 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { createContext, type ReactElement, type ReactNode, useContext } from "react";
 import { desktopRpc } from "@/desktop-rpc";
 import { AnimeCover } from "@/mainview/components/app/anime/cover";
+import { PlaybackBar } from "@/mainview/components/app/now-playing/playback-bar";
 import { childCopy, sectionCopy } from "@/mainview/components/app/settings/chrome";
 import { Popover, PopoverContent, PopoverTrigger } from "@/mainview/components/ui/popover";
 import { ScrollArea } from "@/mainview/components/ui/scroll-area";
@@ -216,16 +217,6 @@ function nowPlayingSubLines(
 /** Last position a connected player reported; kept in memory only, so "Last played" can show where you stopped. */
 let lastPlayback: { animeId: number; position: number; duration: number } | null = null;
 
-function PlaybackBar({ position, duration, mark, stopped }: { position: number; duration: number; mark: number | null; stopped?: boolean }) {
-	const share = Math.min(100, (position / duration) * 100);
-	return (
-		<span aria-hidden className='relative mt-1 block h-0.75 w-full rounded-full bg-foreground/12'>
-			<span className={cn("absolute inset-y-0 left-0 rounded-full", stopped ? "bg-muted-foreground" : "bg-primary")} style={{ width: `${share}%` }} />
-			{mark != null ? <span className='absolute -top-0.5 -bottom-0.5 w-0.5 bg-amber-300' style={{ left: `${mark}%` }} /> : null}
-		</span>
-	);
-}
-
 function NowPlayingNavLink({ active }: { active: boolean }) {
 	const { t } = useTranslation();
 	const animeInfo = useAnimeInfoNav();
@@ -256,9 +247,9 @@ function NowPlayingNavLink({ active }: { active: boolean }) {
 					<span className='truncate'>{playing ? [t("nowPlaying.kicker"), episodeLabel].filter(Boolean).join(" · ") : t("nav.lastPlayed")}</span>
 				</span>
 				{playing && snapshot?.playback ? (
-					<PlaybackBar position={snapshot.playback.position} duration={snapshot.playback.duration} mark={snapshot.playback.targetPercent} />
+					<PlaybackBar className='mt-1 h-0.75' position={snapshot.playback.position} duration={snapshot.playback.duration} mark={snapshot.playback.targetPercent} />
 				) : stopped ? (
-					<PlaybackBar position={stopped.position} duration={stopped.duration} mark={null} stopped />
+					<PlaybackBar className='mt-1 h-0.75' position={stopped.position} duration={stopped.duration} mark={null} stopped />
 				) : null}
 			</span>
 		</>
