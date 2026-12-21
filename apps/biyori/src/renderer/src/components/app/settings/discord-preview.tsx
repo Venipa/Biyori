@@ -55,7 +55,17 @@ export function DiscordPreview() {
 				<p className='text-xs font-semibold text-[oklch(0.8_0.008_270)]'>{t("settings.sharing.previewWatching")}</p>
 				<div className='flex items-center gap-3'>
 					<div className='relative size-15 shrink-0'>
-						<img src={source.coverUrl} alt='' className='size-15 rounded-lg object-cover' referrerPolicy='no-referrer' />
+						<img
+							key={source.coverUrl}
+							src={source.coverUrl}
+							alt=''
+							className='size-15 rounded-lg bg-[oklch(0.32_0.006_270)] object-cover'
+							referrerPolicy='no-referrer'
+							// offline or a moved link: keep the plain tile instead of a broken-image icon
+							onError={(event) => {
+								event.currentTarget.style.visibility = "hidden";
+							}}
+						/>
 						<span
 							className='absolute -right-1 -bottom-1 grid size-6 place-items-center rounded-full border-[3px] border-[oklch(0.255_0.006_270)] bg-[oklch(0.2_0.005_270)]'
 							title={parts?.smallText}>

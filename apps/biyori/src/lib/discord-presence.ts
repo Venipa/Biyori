@@ -16,3 +16,11 @@ export function presenceParts(source: PresenceSource, options: PresenceOptions, 
 		button: options.discordShowButton,
 	};
 }
+
+/** Settings card status from the saved setting and the client: the client only connects once an episode plays, so "waiting" covers both "not tried yet" and "Discord closed". */
+export function discordStatus(presenceOn: boolean, connected: boolean): "off" | "connected" | "waiting" {
+	if (!presenceOn) {
+		return "off";
+	}
+	return connected ? "connected" : "waiting";
+}

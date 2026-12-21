@@ -1,5 +1,5 @@
 import { t } from "@biyori/translations/i18n";
-import { presenceParts } from "../../lib/discord-presence";
+import { discordStatus, presenceParts } from "../../lib/discord-presence";
 import type { AppSettings, DefaultService } from "../../lib/schemas/app-settings";
 import DiscordClient from "../lib/discord-rpc";
 import { type DiscordActivity, DiscordActivityStatusDisplayType, DiscordActivityType } from "../lib/discord-rpc/discord-rpc";
@@ -116,12 +116,8 @@ async function ensureConnected(settings: AppSettings): Promise<boolean> {
 	return connectPromise;
 }
 
-/** For the settings card: off in the saved settings, connected, or waiting for Discord to open. */
-export function discordConnectionState(): "off" | "connected" | "waiting" {
-	if (!wantConnected) {
-		return "off";
-	}
-	return client?.isConnected ? "connected" : "waiting";
+export function discordConnectionState(settings: Pick<AppSettings, "updateRichPresence">): ReturnType<typeof discordStatus> {
+	return discordStatus(settings.updateRichPresence, client?.isConnected === true);
 }
 
 export function syncDiscordPresence(snapshot: NowPlayingSnapshot | null, settings: AppSettings): void {

@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { presenceParts } from "./discord-presence";
+import { discordStatus, presenceParts } from "./discord-presence";
 
 const labels = { episode: (episode: number) => `Episode ${episode}`, watching: "Watching" };
 const source = { title: "Frieren", episode: 7, startedAt: 1000, userName: "me", isPrivate: false };
@@ -23,4 +23,10 @@ test("follows the presence options", () => {
 
 test("private entries show nothing", () => {
 	expect(presenceParts({ ...source, isPrivate: true }, { showElapsedTime: true, discordShowButton: true, discordShowAccount: true }, labels)).toBeNull();
+});
+
+test("status follows the saved setting, then the client", () => {
+	expect(discordStatus(false, true)).toBe("off");
+	expect(discordStatus(true, false)).toBe("waiting");
+	expect(discordStatus(true, true)).toBe("connected");
 });

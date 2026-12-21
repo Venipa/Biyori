@@ -721,7 +721,7 @@ export const appRouter = trpc.router({
 			return { ok: true as const };
 		}),
 		/** Status of each player connection; addresses come from the form so an unsaved path can be tried. */
-		discordStatus: trpc.procedure.query(() => discordConnectionState()),
+		discordStatus: trpc.procedure.query(async () => discordConnectionState(await loadAppSettings())),
 		connectionPlayers: trpc.procedure.query(() => PLAYER_CONNECTIONS.map((connection) => ({ id: connection.id, processes: [...connection.processes] }))),
 		playerConnections: trpc.procedure.input(z.object({ addresses: z.record(z.string(), z.string().max(300)) })).query(async ({ input }) =>
 			Promise.all(
