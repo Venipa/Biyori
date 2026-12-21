@@ -31,6 +31,8 @@ export type PlayerConnection = {
 	processes: readonly string[];
 	/** addresses tried when the user left the field empty */
 	autoAddresses(): string[];
+	/** addresses that differ per run, looked up on each read and tried after autoAddresses */
+	discoverAddresses?(): string[];
 	/** config line the user adds to the player */
 	setupLine(): string;
 	read(address: string): Promise<PlayerProgress | null>;
@@ -43,20 +45,21 @@ export const PLAYER_CONNECTIONS: readonly PlayerConnection[] = [mpvConnection];
 function addressesFor(connection: PlayerConnection, settings: Pick<AppSettings, "playerConnectionAddresses">): string[] {
 	const own = settings.playerConnectionAddresses[connection.id]?.trim();
 	if (!own) {
-		return connection.autoAddresses();
+		return [...connection.autoAddresses(), ...(connection.discoverAddresses?.() ?? [])];
 	}
 	// mpv accepts "input-ipc-server=mpvsocket" and adds the pipe prefix itself; Node would read it as a file
 	return [process.platform === "win32" && !own.startsWith("\\\\") ? `\\\\.\\pipe\\${own}` : own];
 }
 
-/** First address that answers; null when none does. */
+/** First address that answers and is accepted; null when none does. */
 export async function readConnection(
 	connection: PlayerConnection,
 	settings: Pick<AppSettings, "playerConnectionAddresses">,
+	accept: (progress: PlayerProgress) => boolean = () => true,
 ): Promise<{ address: string; progress: PlayerProgress } | null> {
 	for (const address of addressesFor(connection, settings)) {
 		const progress = await connection.read(address).catch(() => null);
-		if (progress) {
+		if (progress && accept(progress)) {
 			return { address, progress };
 		}
 	}
@@ -103,6 +106,6 @@ export async function readPlayerProgress(
 	if (!connection) {
 		return null;
 	}
-	const hit = await readConnection(connection, settings);
-	return hit && samePlaybackFile(hit.progress.filePath, media.filePath) ? { connection, ...hit } : null;
+	const hit = await readConnection(connection, settings, (progress) => samePlaybackFile(progress.filePath, media.filePath));
+	return hit && { connection, ...hit };
 }

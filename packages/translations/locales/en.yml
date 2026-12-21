@@ -684,7 +684,7 @@ settings:
     connectionIdle: Connected · nothing playing
     connectionAddress: Socket or pipe
     connectionAuto: Auto
-    connectionAutoHint: "Auto tries {{list}}."
+    connectionAutoHint: "Auto tries {{list}} and the mpv started by Syncplay."
     connectionSetup: "Add this line to the player's config file (mpv.conf), then restart the player:"
     copyLine: Copy line
     selectAll: Select/deselect all
