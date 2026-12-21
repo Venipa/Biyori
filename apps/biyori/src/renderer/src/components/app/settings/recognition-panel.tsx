@@ -1,8 +1,8 @@
 import { t, useTranslation } from "@biyori/translations/react";
 import { useStore } from "@tanstack/react-form";
 import type { inferRouterOutputs } from "@trpc/server";
-import { ChevronDownIcon, InfoIcon, PencilIcon, PlusIcon, Trash2Icon } from "lucide-react";
-import { Fragment, type KeyboardEvent, useId, useState } from "react";
+import { InfoIcon, PencilIcon, PlusIcon, Trash2Icon, UnplugIcon } from "lucide-react";
+import { type KeyboardEvent, useId, useState } from "react";
 import { cleanProcessName, cleanSiteAddress, MEDIA_PLAYERS, processOwner, STREAMING_PROVIDERS } from "@/lib/recognition-catalog";
 import { Alert, AlertDescription } from "@/mainview/components/ui/alert";
 import { isMac } from "@/mainview/lib/platform";
@@ -222,7 +222,8 @@ function MediaPlayersFields() {
 	const addresses = useStore(form.store, (state) => state.values.playerConnectionAddresses) ?? {};
 	// polled only while this page is open; the form's addresses let an unsaved path be tried
 	const connections = trpc.media.playerConnections.useQuery({ addresses }, { refetchInterval: 2000 });
-	const [openBands, setOpenBands] = useState<Record<string, boolean>>({});
+	// the detail pane starts on a player that has a connection, so the feature is visible
+	const [shown, setShown] = useState<string>(() => MEDIA_PLAYERS.find((player) => player.id === "mpv")?.id ?? MEDIA_PLAYERS[0]?.id ?? "");
 	return (
 		<SettingsSectionCard id='players' title={t("settings.recognition.playersTitle")} description={t("settings.recognition.playersDescription")}>
 			<SettingsCheckbox name='enableMediaPlayerDetection' id={playersEnableId} label={t("settings.recognition.enablePlayers")} />
@@ -232,136 +233,158 @@ function MediaPlayersFields() {
 					const selectedSet = new Set(selected);
 					const options = [...MEDIA_PLAYERS, ...customPlayers];
 					const allOn = options.every((option) => selectedSet.has(option.id));
+					const connectionOf = (id: string) => connections.data?.find((item) => item.processes.includes(id));
 					return (
-						<ScrollArea className='h-auto max-h-72 rounded-md border bg-background' viewportClassName='h-auto max-h-72'>
-							<ul className='flex flex-col gap-2 p-2' data-disabled={!playersEnabled || undefined}>
-								<li className='border-b pb-1'>
-									<Field orientation='horizontal'>
-										<Checkbox
-											id={playersAllId}
-											disabled={!playersEnabled}
-											checked={allOn}
-											onCheckedChange={(checked) => {
-												field.handleChange(checked === true ? options.map((option) => option.id) : []);
-											}}
-										/>
-										<FieldLabel htmlFor={playersAllId} className='font-normal'>
-											{t("settings.recognition.selectAll")}
-										</FieldLabel>
-									</Field>
-								</li>
-								{MEDIA_PLAYERS.map((player) => {
-									const checkbox = (id: string) => {
-										const boxId = `${playersAllId}-${id}`;
+						<div className='grid h-96 grid-cols-[13rem_1fr] overflow-hidden rounded-md border bg-background' data-disabled={!playersEnabled || undefined}>
+							<ScrollArea className='min-h-0 border-r'>
+								<ul className='flex flex-col gap-0.5 p-1.5'>
+									<li className='mb-1 border-b px-1.5 pt-1 pb-2'>
+										<Field orientation='horizontal'>
+											<Checkbox
+												id={playersAllId}
+												disabled={!playersEnabled}
+												checked={allOn}
+												onCheckedChange={(checked) => {
+													field.handleChange(checked === true ? options.map((option) => option.id) : []);
+												}}
+											/>
+											<FieldLabel htmlFor={playersAllId} className='font-normal'>
+												{t("settings.recognition.selectAll")}
+											</FieldLabel>
+										</Field>
+									</li>
+									{MEDIA_PLAYERS.map((player) => {
+										const connection = connectionOf(player.id);
+										const connected = playersEnabled && selectedSet.has(player.id) && connection?.address != null;
 										return (
-											<Field orientation='horizontal' className='w-auto flex-none'>
+											<li key={player.id} className={cn("flex items-center gap-2 rounded-md pl-1.5 hover:bg-muted/50", shown === player.id && "bg-muted hover:bg-muted")}>
 												<Checkbox
-													id={boxId}
 													disabled={!playersEnabled}
-													checked={selectedSet.has(id)}
+													aria-label={playerLabel(player.id)}
+													checked={selectedSet.has(player.id)}
 													onCheckedChange={(checked) => {
-														field.handleChange(toggleId(options, selected, id, checked === true));
+														field.handleChange(toggleId(options, selected, player.id, checked === true));
 													}}
 												/>
-												<FieldLabel htmlFor={boxId} className='font-normal'>
-													{playerLabel(id)}
-												</FieldLabel>
-											</Field>
-										);
-									};
-									const connection = connections.data?.find((item) => item.processes.includes(player.id));
-									if (!connection) {
-										return (
-											<li key={player.id} className='pl-4'>
-												{checkbox(player.id)}
+												<button
+													type='button'
+													aria-current={shown === player.id || undefined}
+													className='flex min-w-0 flex-1 items-center gap-2 py-1 pr-2 text-left text-sm outline-none focus-visible:underline'
+													onClick={() => setShown(player.id)}>
+													<span className='truncate'>{playerLabel(player.id)}</span>
+													{connection ? <span aria-hidden className={cn("ml-auto size-1.5 shrink-0 rounded-full", connected ? "bg-success" : "bg-muted-foreground/60")} /> : null}
+												</button>
 											</li>
 										);
-									}
-									// one group per connection, at its first player; the others render inside it
-									const members = MEDIA_PLAYERS.filter((item) => connection.processes.includes(item.id)).map((item) => item.id);
-									if (members[0] !== player.id) {
-										return null;
-									}
-									// the checkbox is the only switch: a player that is not detected is not connected either
-									const active = playersEnabled && members.some((id) => selectedSet.has(id));
-									const open = openBands[connection.id] ?? (active && !connection.address);
-									return (
-										<li key={connection.id} className={cn("-mx-2 flex flex-col gap-2 border-y py-2.5 pr-3 pl-6", open ? "bg-muted/30" : "bg-muted/15")}>
-											<div className='flex items-start gap-2'>
-												<div className='flex flex-col gap-2'>
-													{members.map((id) => (
-														<Fragment key={id}>{checkbox(id)}</Fragment>
-													))}
-												</div>
-												<Badge variant='outline' size='sm' className='h-4 px-1.5 text-[0.625rem] font-normal text-muted-foreground'>
-													{t("settings.recognition.connectionTag")}
-												</Badge>
-												<span className='flex min-w-0 flex-1 items-center justify-end gap-2 text-xs text-muted-foreground'>
-													{active ? <ConnectionStatus connection={connection} /> : null}
-												</span>
-												<Button
-													type='button'
-													variant='ghost'
-													size='icon-xs'
-													className='-my-1'
-													aria-expanded={open}
-													aria-label={t("settings.recognition.connectionToggle", { name: members.map(playerLabel).join(", ") })}
-													onClick={() => setOpenBands({ ...openBands, [connection.id]: !open })}>
-													<ChevronDownIcon className={cn("transition-transform duration-150", open ? "" : "-rotate-90")} />
-												</Button>
-											</div>
-											{open ? <ConnectionSetup connection={connection} addresses={addresses} /> : null}
-										</li>
-									);
-								})}
-								<CustomEntryRows
-									entries={customPlayers.map((player) => ({ id: player.id, name: player.name, value: player.process }))}
-									selected={selected}
-									disabled={!playersEnabled}
-									copy={{
-										header: t("settings.recognition.yourPlayers"),
-										add: t("settings.recognition.addPlayer"),
-										valueLabel: t("settings.recognition.playerProgram"),
-										emptyValue: "",
-										hint: t("settings.recognition.experimentalPlayerHint"),
-									}}
-									clean={cleanProcessName}
-									check={(draft, exceptId) => {
-										if (!draft.value) {
-											return t("settings.recognition.programRequired");
+									})}
+									<CustomEntryRows
+										entries={customPlayers.map((player) => ({ id: player.id, name: player.name, value: player.process }))}
+										selected={selected}
+										disabled={!playersEnabled}
+										copy={{
+											header: t("settings.recognition.yourPlayers"),
+											add: t("settings.recognition.addPlayer"),
+											valueLabel: t("settings.recognition.playerProgram"),
+											emptyValue: "",
+											hint: t("settings.recognition.experimentalPlayerHint"),
+										}}
+										clean={cleanProcessName}
+										check={(draft, exceptId) => {
+											if (!draft.value) {
+												return t("settings.recognition.programRequired");
+											}
+											const others = customPlayers.filter((player) => player.id !== exceptId);
+											const owner = processOwner(draft.value, others);
+											if (owner) {
+												return owner.builtin
+													? t("settings.recognition.programSupported", {
+															name:
+																owner.builtin === "browser"
+																	? t("settings.recognition.streamingTitle")
+																	: MEDIA_PLAYERS.some((player) => player.id === owner.builtin)
+																		? playerLabel(owner.builtin)
+																		: providerLabel(owner.builtin),
+														})
+													: t("settings.recognition.programTaken", { name: owner.custom });
+											}
+											const names = [...MEDIA_PLAYERS.map((player) => playerLabel(player.id)), ...others.map((player) => player.name)];
+											return names.some((name) => name.toLowerCase() === draft.name.toLowerCase()) ? t("settings.recognition.playerNameTaken") : null;
+										}}
+										onEntries={(next) =>
+											form.setFieldValue(
+												"customMediaPlayers",
+												next.map((entry) => ({ id: entry.id, name: entry.name, process: entry.value })),
+											)
 										}
-										const others = customPlayers.filter((player) => player.id !== exceptId);
-										const owner = processOwner(draft.value, others);
-										if (owner) {
-											return owner.builtin
-												? t("settings.recognition.programSupported", {
-														name:
-															owner.builtin === "browser"
-																? t("settings.recognition.streamingTitle")
-																: MEDIA_PLAYERS.some((player) => player.id === owner.builtin)
-																	? playerLabel(owner.builtin)
-																	: providerLabel(owner.builtin),
-													})
-												: t("settings.recognition.programTaken", { name: owner.custom });
-										}
-										const names = [...MEDIA_PLAYERS.map((player) => playerLabel(player.id)), ...others.map((player) => player.name)];
-										return names.some((name) => name.toLowerCase() === draft.name.toLowerCase()) ? t("settings.recognition.playerNameTaken") : null;
-									}}
-									onEntries={(next) =>
-										form.setFieldValue(
-											"customMediaPlayers",
-											next.map((entry) => ({ id: entry.id, name: entry.name, process: entry.value })),
-										)
-									}
-									onSelected={(next) => field.handleChange(next)}
-									onToggle={(id, on) => field.handleChange(toggleId(options, selected, id, on))}
+										onSelected={(next) => field.handleChange(next)}
+										onToggle={(id, on) => field.handleChange(toggleId(options, selected, id, on))}
+									/>
+								</ul>
+							</ScrollArea>
+							<ScrollArea className='min-h-0'>
+								<PlayerDetail
+									id={shown}
+									ticked={playersEnabled === true && selectedSet.has(shown)}
+									connection={connectionOf(shown)}
+									withConnection={(connections.data ?? []).flatMap((item) => item.processes)}
+									addresses={addresses}
 								/>
-							</ul>
-						</ScrollArea>
+							</ScrollArea>
+						</div>
 					);
 				}}
 			</form.Field>
 		</SettingsSectionCard>
+	);
+}
+
+/** Right pane: the shown player's connection (status and setup), or an empty state when it has none. */
+function PlayerDetail({
+	id,
+	ticked,
+	connection,
+	withConnection,
+	addresses,
+}: {
+	id: string;
+	ticked: boolean;
+	connection: PlayerConnectionStatus | undefined;
+	withConnection: string[];
+	addresses: Record<string, string>;
+}) {
+	const { t } = useTranslation();
+	const name = playerLabel(id);
+	if (!connection) {
+		return (
+			<div className='flex h-full min-h-80 flex-col items-center justify-center gap-2 p-6 text-center'>
+				<span className='mb-1 grid size-10 place-items-center rounded-full bg-muted text-muted-foreground'>
+					<UnplugIcon className='size-5' />
+				</span>
+				<p className='text-sm font-medium'>{t("settings.recognition.noIntegrationTitle", { name })}</p>
+				<p className='max-w-72 text-xs text-muted-foreground'>{t("settings.recognition.noIntegrationBody", { name })}</p>
+				{withConnection.length > 0 ? (
+					<p className='max-w-72 text-xs text-muted-foreground'>{t("settings.recognition.noIntegrationOthers", { names: withConnection.map(playerLabel).join(", ") })}</p>
+				) : null}
+			</div>
+		);
+	}
+	return (
+		<div className='flex flex-col gap-3 p-4'>
+			<div className='flex items-center gap-2'>
+				<span className='text-sm font-medium'>{name}</span>
+				<Badge variant='outline' size='sm' className='h-4 px-1.5 text-[0.625rem] font-normal text-muted-foreground'>
+					{t("settings.recognition.connectionTag")}
+				</Badge>
+			</div>
+			{ticked ? (
+				<div className='flex min-w-0 items-center gap-2 text-xs text-muted-foreground'>
+					<ConnectionStatus connection={connection} />
+				</div>
+			) : (
+				<p className='text-xs text-muted-foreground'>{t("settings.recognition.connectionUnticked", { name })}</p>
+			)}
+			<ConnectionSetup connection={connection} addresses={addresses} />
+		</div>
 	);
 }
 
@@ -736,7 +759,7 @@ function ConnectionSetup({ connection, addresses }: { connection: PlayerConnecti
 	const { t } = useTranslation();
 	const { form } = useSettingsForm();
 	return (
-		<div className='flex flex-col gap-2 border-t pt-2.5 text-sm'>
+		<div className='flex flex-col gap-2 text-sm'>
 			{connection.processes.length > 1 ? (
 				<p className='text-xs text-muted-foreground'>{t("settings.recognition.connectionShared", { names: connection.processes.map(playerLabel).join(", ") })}</p>
 			) : null}

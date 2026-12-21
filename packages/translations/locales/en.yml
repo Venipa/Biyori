@@ -652,7 +652,10 @@ settings:
     enablePlayers: Enable media player detection
     connectionTag: Connection
     connectionShared: "One connection for {{names}}"
-    connectionToggle: "Connection setup for {{name}}"
+    connectionUnticked: "Tick {{name}} to detect it and use its connection."
+    noIntegrationTitle: "No integration for {{name}} yet"
+    noIntegrationBody: "Biyori finds {{name}} by its window title, so the list updates after the delay. The percent rule needs a player with a connection."
+    noIntegrationOthers: "With a connection today: {{names}}"
     connectionNotFound: Not found
     connectionIdle: Connected · nothing playing
     connectionAddress: Socket or pipe
