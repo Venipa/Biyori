@@ -14,6 +14,9 @@ export type RecapQuality = (typeof RECAP_QUALITIES)[number];
 export const RECAP_FORMATS = ["story", "post"] as const;
 export type RecapFormat = (typeof RECAP_FORMATS)[number];
 export type RecapKind = (typeof RECAP_KINDS)[number];
+/** the whole year in one 16:9 image, whatever the format: every card side by side, or as a manga page */
+export const RECAP_WIDE_KINDS = ["cards", "manga"] as const;
+export const isWideKind = (kind: string) => RECAP_WIDE_KINDS.some((wide) => wide === kind);
 
 export type RecapEntry = {
 	id: number;
@@ -102,7 +105,7 @@ export function recapUnlocksAt(year: number): number {
 
 /** One card to export; a year that is still locked is refused. */
 export const recapCardInput = z
-	.object({ year: z.number().int(), kind: z.enum(RECAP_KINDS), format: z.enum(RECAP_FORMATS), quality: z.enum(RECAP_QUALITIES) })
+	.object({ year: z.number().int(), kind: z.enum([...RECAP_KINDS, ...RECAP_WIDE_KINDS]), format: z.enum(RECAP_FORMATS), quality: z.enum(RECAP_QUALITIES) })
 	.refine((card) => Date.now() >= recapUnlocksAt(card.year), "This recap is still locked");
 export type RecapCardInput = z.infer<typeof recapCardInput>;
 
@@ -116,8 +119,7 @@ export function recapFileType({ quality }: RecapCardInput, path = ""): "png" | "
 }
 
 export function recapFileName(card: RecapCardInput): string {
-	// the summary is always the 16:9 board
-	const name = card.kind === "summary" ? card.kind : `${card.kind}-${card.format}`;
+	const name = isWideKind(card.kind) ? card.kind : `${card.kind}-${card.format}`;
 	return `biyori-recap-${card.year}-${name}${card.quality === "4k" ? "-4k" : ""}.${recapFileType(card)}`;
 }
 

@@ -1,21 +1,25 @@
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
 import { useTranslation } from "@biyori/translations/react";
-import { CheckIcon, ChevronLeftIcon, ChevronRightIcon, CopyIcon, DownloadIcon, ImagesIcon, PauseIcon, XIcon } from "lucide-react";
+import {
+	BookOpenIcon,
+	CheckIcon,
+	ChevronDownIcon,
+	ChevronLeftIcon,
+	ChevronRightIcon,
+	CopyIcon,
+	DownloadIcon,
+	ImagesIcon,
+	LayoutDashboardIcon,
+	PauseIcon,
+	XIcon,
+} from "lucide-react";
 import { type ReactElement, type RefObject, useEffect, useRef, useState } from "react";
 import { mediaImageUrl } from "@/lib/media-url";
-import {
-	BOARD_RADIUS,
-	CARD_RADIUS,
-	RecapCard,
-	type RecapData,
-	type RecapFormat,
-	type RecapKind,
-	type RecapProfile,
-	type RecapQuality,
-} from "@/mainview/components/app/recap/recap-card";
+import { CARD_RADIUS, RecapCard, type RecapData, type RecapFormat, type RecapKind, type RecapProfile, type RecapQuality } from "@/mainview/components/app/recap/recap-card";
 import { PanelBoundary } from "@/mainview/components/app/shared/panel-boundary";
 import type { AccountService } from "@/mainview/components/app/shell/account-avatar";
 import { Button } from "@/mainview/components/ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/mainview/components/ui/dropdown-menu";
 import { cn } from "@/mainview/lib/utils";
 import { trpc } from "@/mainview/trpc";
 
@@ -24,8 +28,6 @@ const CARD_MS = 7000;
 const TAP_MS = 250;
 // fits the height left by the bars, and the width left by the arrows at narrow windows
 const CARD_HEIGHT = "min(calc(100vh - var(--app-toolbar-height) - 10rem), 880px, calc((100vw - 8rem) * 16 / 9))";
-// the 16:9 board: the same height limit, but its width runs out first
-const BOARD_HEIGHT = "min(calc(100vh - var(--app-toolbar-height) - 10rem), 1080px, calc((100vw - 10rem) * 9 / 16))";
 // one focus style for every overlay control: white/60 stays above 3:1 on the dark blurred backdrop
 const RING = "focus-visible:border-transparent focus-visible:ring-3 focus-visible:ring-white/60";
 
@@ -70,7 +72,20 @@ function Choice<Value extends string>({
 	);
 }
 
-/** Copy / Save under the card, Save all on the summary (pick 6A). */
+/** One way to save the whole year. */
+function SaveOption({ icon, title, hint, onClick }: { icon: ReactElement; title: string; hint: string; onClick: () => void }): ReactElement {
+	return (
+		<DropdownMenuItem className='gap-2.5 px-2 py-1.5' onClick={onClick}>
+			{icon}
+			<span className='flex flex-col'>
+				<span>{title}</span>
+				<span className='text-xs text-muted-foreground'>{hint}</span>
+			</span>
+		</DropdownMenuItem>
+	);
+}
+
+/** Copy / Save under the card; the summary adds a menu that saves the whole year. */
 function StoryActions({ recap, kind, format, quality, last }: { recap: RecapData; kind: RecapKind; format: RecapFormat; quality: RecapQuality; last: boolean }): ReactElement {
 	const { t } = useTranslation();
 	const [flash, setFlash] = useFlash();
@@ -79,6 +94,7 @@ function StoryActions({ recap, kind, format, quality, last }: { recap: RecapData
 	const clear = () => setError(null);
 	const copy = trpc.recap.copy.useMutation({ onMutate: clear, onSuccess: () => setFlash("copy"), onError: fail });
 	const save = trpc.recap.save.useMutation({ onMutate: clear, onSuccess: (result) => (result.saved > 0 ? setFlash("save") : undefined), onError: fail });
+	const saveWhole = trpc.recap.save.useMutation({ onMutate: clear, onSuccess: (result) => (result.saved > 0 ? setFlash("all") : undefined), onError: fail });
 	const pickFolder = trpc.recap.pickFolder.useMutation();
 	const saveToFolder = trpc.recap.saveToFolder.useMutation();
 	// cards rendered so far while Save all runs; null when idle
@@ -115,8 +131,9 @@ function StoryActions({ recap, kind, format, quality, last }: { recap: RecapData
 	const input = { year: recap.year, kind, format, quality };
 	const pill = cn("bg-white/12 text-white hover:bg-white/20", RING);
 	return (
-		<div className='flex flex-col items-center gap-2'>
-			<div className='flex flex-wrap justify-center gap-2'>
+		// w-0 min-w-full: a row wider than the card must not push the arrows and neighbours apart
+		<div className='flex w-0 min-w-full flex-col items-center gap-2'>
+			<div className='flex w-max max-w-[calc(100vw-2rem)] flex-wrap justify-center gap-2'>
 				<Button size='sm' variant='secondary' shape='pill' className={pill} loading={copy.isPending} onClick={() => copy.mutate(input)}>
 					{flash === "copy" ? <CheckIcon data-icon='inline-start' /> : <CopyIcon data-icon='inline-start' />}
 					{flash === "copy" ? t("recap.copied") : t("recap.copy")}
@@ -126,25 +143,41 @@ function StoryActions({ recap, kind, format, quality, last }: { recap: RecapData
 					{flash === "save" ? t("recap.saved") : t("recap.saveImage")}
 				</Button>
 				{last ? (
-					<Button
-						size='sm'
-						shape='pill'
-						className={cn("relative overflow-hidden", RING)}
-						loading={pickFolder.isPending}
-						disabled={rendered !== null}
-						onClick={() => void saveAll()}>
-						{flash === "all" ? <CheckIcon data-icon='inline-start' /> : <ImagesIcon data-icon='inline-start' />}
-						<span className='tabular-nums'>
-							{rendered !== null ? t("recap.rendering", { current: rendered, total: recap.cards.length }) : flash === "all" ? t("recap.saved") : t("recap.saveAll")}
-						</span>
-						{rendered !== null ? (
-							<span
-								aria-hidden
-								className='absolute inset-x-0 bottom-0 h-0.5 origin-left bg-current transition-transform duration-300'
-								style={{ transform: `scaleX(${rendered / recap.cards.length})` }}
+					<DropdownMenu>
+						<DropdownMenuTrigger
+							render={
+								<Button
+									size='sm'
+									shape='pill'
+									className={cn("relative overflow-hidden", RING)}
+									loading={pickFolder.isPending || saveWhole.isPending}
+									disabled={rendered !== null || pickFolder.isPending || saveWhole.isPending}
+								/>
+							}>
+							{flash === "all" ? <CheckIcon data-icon='inline-start' /> : <ImagesIcon data-icon='inline-start' />}
+							<span className='tabular-nums'>
+								{rendered !== null ? t("recap.rendering", { current: rendered, total: recap.cards.length }) : flash === "all" ? t("recap.saved") : t("recap.saveYear")}
+							</span>
+							<ChevronDownIcon data-icon='inline-end' />
+							{rendered !== null ? (
+								<span
+									aria-hidden
+									className='absolute inset-x-0 bottom-0 h-0.5 origin-left bg-current transition-transform duration-300'
+									style={{ transform: `scaleX(${rendered / recap.cards.length})` }}
+								/>
+							) : null}
+						</DropdownMenuTrigger>
+						<DropdownMenuContent side='top' align='end' className='w-auto min-w-64'>
+							<SaveOption icon={<ImagesIcon />} title={t("recap.saveSeparate")} hint={t("recap.saveSeparateHint", { count: recap.cards.length })} onClick={() => void saveAll()} />
+							<SaveOption
+								icon={<LayoutDashboardIcon />}
+								title={t("recap.saveCards")}
+								hint={t("recap.saveCardsHint")}
+								onClick={() => saveWhole.mutate({ ...input, kind: "cards" })}
 							/>
-						) : null}
-					</Button>
+							<SaveOption icon={<BookOpenIcon />} title={t("recap.saveManga")} hint={t("recap.saveMangaHint")} onClick={() => saveWhole.mutate({ ...input, kind: "manga" })} />
+						</DropdownMenuContent>
+					</DropdownMenu>
 				) : null}
 			</div>
 			{error ? (
@@ -184,7 +217,6 @@ export function RecapStory({
 	const popupRef = useRef<HTMLDivElement>(null);
 	const kind = kinds[Math.min(index, kinds.length - 1)] ?? "summary";
 	const last = index >= kinds.length - 1;
-	const board = kind === "summary";
 	const paused = held || hoverActions;
 	const go = (delta: number) => setIndex((current) => Math.max(0, Math.min(kinds.length - 1, current + delta)));
 	const backdrop = recap.backdrops[kind];
@@ -200,6 +232,10 @@ export function RecapStory({
 			return;
 		}
 		const onKey = (event: KeyboardEvent) => {
+			// an open save menu keeps its own keys
+			if (event.target instanceof Element && event.target.closest("[role=menu]")) {
+				return;
+			}
 			// Space on a focused button presses that button
 			if (event.key === " " && event.target instanceof HTMLButtonElement) {
 				return;
@@ -218,12 +254,8 @@ export function RecapStory({
 	});
 
 	const peek = (offset: number) => {
-		// the board needs the whole width
-		if (board) {
-			return null;
-		}
 		const other = kinds[index + offset];
-		const size = other === "summary" ? { width: `calc(${CARD_HEIGHT} * 0.66 * 9 / 16)` } : { height: `calc(${CARD_HEIGHT} * 0.66)` };
+		const size = { height: `calc(${CARD_HEIGHT} * 0.66)` };
 		if (!other) {
 			return <div aria-hidden className='hidden aspect-9/16 shrink-0 lg:block' style={size} />;
 		}
@@ -234,8 +266,8 @@ export function RecapStory({
 				tabIndex={-1}
 				aria-label={offset < 0 ? t("recap.previous") : t("recap.next")}
 				className={cn(
-					"hidden shrink-0 opacity-40 saturate-50 transition-[opacity,scale,filter] duration-200 ease-out outline-none hover:scale-[1.02] hover:opacity-75 hover:saturate-100 focus-visible:opacity-75 focus-visible:ring-3 focus-visible:ring-white/60 lg:block",
-					other === "summary" ? ["aspect-video", BOARD_RADIUS] : ["aspect-9/16", CARD_RADIUS],
+					"hidden aspect-9/16 shrink-0 opacity-40 saturate-50 transition-[opacity,scale,filter] duration-200 ease-out outline-none hover:scale-[1.02] hover:opacity-75 hover:saturate-100 focus-visible:opacity-75 focus-visible:ring-3 focus-visible:ring-white/60 lg:block",
+					CARD_RADIUS,
 				)}
 				style={size}
 				onClick={() => go(offset)}>
@@ -309,9 +341,7 @@ export function RecapStory({
 								<ChevronLeftIcon />
 							</Button>
 							<div className='flex flex-col items-center gap-3'>
-								<div
-									className={cn("relative shadow-[0_24px_64px_-16px_rgb(0_0_0/0.8)]", board ? ["aspect-video", BOARD_RADIUS] : ["aspect-9/16", CARD_RADIUS])}
-									style={{ height: board ? BOARD_HEIGHT : CARD_HEIGHT }}>
+								<div className={cn("relative aspect-9/16 shadow-[0_24px_64px_-16px_rgb(0_0_0/0.8)]", CARD_RADIUS)} style={{ height: CARD_HEIGHT }}>
 									<div key={kind} className='recap-in size-full'>
 										<RecapCard recap={recap} kind={kind} service={service} profile={profile} />
 									</div>

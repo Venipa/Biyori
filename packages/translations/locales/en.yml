@@ -1270,6 +1270,8 @@ recap:
   latestOn: "{{date}} · latest"
   moreHours: "{{count}} h more than {{year}}"
   fewerHours: "{{count}} h less than {{year}}"
+  moreTitles: "{{count}} more than {{year}}"
+  fewerTitles: "{{count}} fewer than {{year}}"
   sameAs: "Same as {{year}}"
   importNote: The month card updates when the import finishes.
   rendering: "Rendering {{current}}/{{total}}"
@@ -1291,15 +1293,19 @@ recap:
   loadFailed: Could not load the recap
   open: Year recap
   pageTitle: "{{year}} recap"
+  yearInReview: "{{year}} · year in review"
   titlesFinished_one: title finished
   titlesFinished_other: titles finished
   episodes: episodes
   watched: watched
   meanScore: mean score
+  busiestMonthShort: busiest month
   hoursShort_one: "{{count}} h"
   hoursShort_other: "{{count}} h"
   hoursUnit_one: hour
   hoursUnit_other: hours
+  topGenre: top genre
+  topStudio: top studio
   timeSpent: Time spent
   timeBody: "That is {{days}} days of anime across {{episodes}} episodes."
   longest: Longest title
@@ -1335,12 +1341,19 @@ recap:
   monthLogged_one: "{{count}} episode logged"
   monthLogged_other: "{{count}} episodes logged"
   studios: Studios you watched most
-  saveImage: Save image
+  saveImage: Save this card
   copy: Copy
   copyImage: Copy image
   copied: Copied
   saved: Saved
-  saveAll: Save all…
+  saveYear: Save whole year
+  saveSeparate: Separate images
+  saveSeparateHint_one: "{{count}} card, saved to a folder"
+  saveSeparateHint_other: "{{count}} cards, one file each"
+  saveCards: One image
+  saveCardsHint: All cards side by side, 16:9
+  saveManga: Manga page
+  saveMangaHint: The year as comic panels, 16:9
   savedAll_one: "Saved {{count}} image"
   savedAll_other: "Saved {{count}} images"
   exportFailed: Could not make the image

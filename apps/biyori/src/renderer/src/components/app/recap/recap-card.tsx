@@ -310,7 +310,7 @@ function FanTitle({ recap, accent, tall }: { recap: RecapData; accent: string; t
 	);
 }
 
-function Body({ recap, kind, accent, tall, locked }: { recap: RecapData; kind: Exclude<RecapKind, "summary">; accent: string; tall: boolean; locked: boolean }): ReactElement {
+function Body({ recap, kind, accent, tall, locked }: { recap: RecapData; kind: RecapKind; accent: string; tall: boolean; locked: boolean }): ReactElement {
 	const { t, i18n } = useTranslation();
 	const hours = Math.round(recap.minutes / 60);
 	const busiest = recap.months.indexOf(Math.max(...recap.months));
@@ -349,6 +349,59 @@ function Body({ recap, kind, accent, tall, locked }: { recap: RecapData; kind: E
 						<p className='text-[24cqw] leading-[0.9] font-bold tracking-tight tabular-nums'>{recap.year}</p>
 						<p className={cn("text-[4.6cqw] font-medium text-white/80", locked && "blur-[2cqw]")}>{t("recap.introBody", { count: recap.titles })}</p>
 					</div>
+				</>
+			);
+		case "summary":
+			return (
+				<>
+					{/* the hero takes the slack, so tiles and posters sit on the footer instead of leaving a hole above them */}
+					<div className='my-auto flex flex-col gap-[3cqw]'>
+						{kicker(t("recap.yearInReview", { year: recap.year }))}
+						<Big value={recap.titles} unit={t("recap.titlesFinished", { count: recap.titles })} className={numberHero} />
+						{previous ? (
+							<Versus
+								diff={recap.titles - previous.titles}
+								more={t("recap.moreTitles", { count: recap.titles - previous.titles, year: lastYear })}
+								fewer={t("recap.fewerTitles", { count: previous.titles - recap.titles, year: lastYear })}
+								same={t("recap.sameAs", { year: lastYear })}
+							/>
+						) : null}
+					</div>
+					<dl className={cn("grid grid-cols-2", tall ? "gap-[2.2cqw]" : "gap-[1.6cqw]")}>
+						{[
+							[recap.episodes.toLocaleString(), t("recap.episodes"), previous ? signed(recap.episodes - previous.episodes) : ""],
+							[t("recap.hoursShort", { count: hours }), t("recap.watched"), hoursDiff === 0 ? "" : `${signed(hoursDiff)} h`],
+							[
+								recap.meanScore === null ? "–" : String(recap.meanScore),
+								t("recap.meanScore"),
+								recap.meanScore !== null && previous?.meanScore != null ? signed(Math.round((recap.meanScore - previous.meanScore) * 10) / 10) : "",
+							],
+							[recap.months[busiest] ? monthName(i18n.language, busiest, "short") : "–", t("recap.busiestMonthShort")],
+							[recap.genres[0] ? genreLabel(recap.genres[0].label) : "–", t("recap.topGenre")],
+							[recap.studios[0]?.label ?? "–", t("recap.topStudio")],
+						].map(([value, label, change]) => (
+							<div
+								key={label}
+								className={cn(
+									"flex min-w-0 flex-col-reverse rounded-[2cqw] bg-white/8 ring-1 ring-white/8",
+									tall ? "gap-[0.8cqw] px-[3cqw] py-[2.8cqw]" : "gap-[0.4cqw] px-[2.6cqw] py-[1.6cqw]",
+								)}>
+								<dt className='truncate text-[2.9cqw] text-white/65'>{label}</dt>
+								<dd className={cn("truncate font-bold tabular-nums", tall ? "text-[6.4cqw]" : "text-[5cqw]")}>
+									{value}
+									{change ? <span className={cn("ml-[1.6cqw] text-[3.2cqw] font-semibold", change.startsWith("+") ? "text-emerald-400" : "text-white/60")}>{change}</span> : null}
+								</dd>
+							</div>
+						))}
+					</dl>
+					{/* only the story has room for the poster row; the 4:5 post ends on the tiles */}
+					{tall ? (
+						<div aria-hidden className='flex gap-[1.6cqw]'>
+							{recap.posters.map((title) => (
+								<Cover key={title.id} id={title.id} coverUrl={title.coverUrl} className='w-[16.4cqw] ring-1 ring-white/10' />
+							))}
+						</div>
+					) : null}
 				</>
 			);
 		case "time":
@@ -713,20 +766,8 @@ function BoardFact({ recap, kind, width, accent }: { recap: RecapData; kind: (ty
 	}
 }
 
-/** The last card: the whole year as a manga page, 16:9, one fact per slanted panel. */
-function RecapBoard({
-	recap,
-	service,
-	profile,
-	rounded,
-	className,
-}: {
-	recap: RecapData;
-	service: AccountService;
-	profile: RecapProfile;
-	rounded: boolean;
-	className?: string;
-}): ReactElement {
+/** The whole year in one 16:9 image, as a manga page with one fact per slanted panel. Only exported, never a card in the story. */
+export function RecapMangaPage({ recap, service, profile }: { recap: RecapData; service: AccountService; profile: RecapProfile }): ReactElement {
 	const { t, i18n } = useTranslation();
 	const fanTitle = useFanTitle(recap);
 	const brand = BRAND[service];
@@ -753,7 +794,7 @@ function RecapBoard({
 		totals.push([t("recap.boardScore", { score: recap.meanScore }), previous?.meanScore != null ? signed(Math.round((recap.meanScore - previous.meanScore) * 10) / 10) : ""]);
 	}
 	return (
-		<div className={cn("@container w-full", rounded && [BOARD_RADIUS, "mask-[linear-gradient(#000,#000)]"], className)}>
+		<div className='@container w-full'>
 			<div
 				className='relative aspect-video w-full overflow-hidden text-left leading-[1.35] font-medium text-white tabular-nums'
 				style={{ "--ink": brand.ink, background: `rgb(${brand.ink})`, fontSize: px(21) } as CSSProperties}>
@@ -817,12 +858,106 @@ function RecapBoard({
 	);
 }
 
+/** A tile's content is drawn like a 4:5 card; the ratio keeps it from outgrowing a wide, low tile. */
+function Tile({ children }: { children: ReactNode }): ReactElement {
+	return (
+		<div className='flex min-h-0 min-w-0 justify-center overflow-hidden rounded-[0.85cqw] bg-white/6 ring-1 ring-white/8 ring-inset'>
+			<div className='@container aspect-[15/16] h-full max-w-full'>
+				<div className='flex h-full flex-col gap-[2.6cqw] p-[5.5cqw] text-[3.6cqw]'>{children}</div>
+			</div>
+		</div>
+	);
+}
+
+/** The image reads as a poster, not as the story: title first, then the year, then the taste. */
+const CARDS_ORDER = ["fanTitle", "bookends", "time", "topRated", "months", "genres", "studios", "taste", "themes", "rhythm", "discovery"] as const satisfies readonly RecapKind[];
+
+/** The year's totals and every other card in one 16:9 image. Only exported, never a card in the story. */
+export function RecapCardsBoard({ recap, service, profile }: { recap: RecapData; service: AccountService; profile: RecapProfile }): ReactElement {
+	const { t } = useTranslation();
+	const banner = useFirstImage(bannerSources(recap, profile));
+	const brand = BRAND[service];
+	const { previous } = recap;
+	const hours = Math.round(recap.minutes / 60);
+	const hoursDiff = previous ? hours - Math.round(previous.minutes / 60) : 0;
+	const kinds = CARDS_ORDER.filter((kind) => recap.cards.includes(kind));
+	const rows = kinds.length > 4 ? 2 : 1;
+	// posters take the slot an odd number of cards leaves free
+	const posters = recap.posters.length > 0 && (kinds.length === 0 || kinds.length % rows > 0);
+	const columns = Math.max(1, Math.ceil(kinds.length / rows));
+	const stats = [
+		[recap.titles.toLocaleString(), t("recap.titlesFinished", { count: recap.titles }), previous ? signed(recap.titles - previous.titles) : ""],
+		[recap.episodes.toLocaleString(), t("recap.episodes"), previous ? signed(recap.episodes - previous.episodes) : ""],
+		[t("recap.hoursShort", { count: hours }), t("recap.watched"), hoursDiff === 0 ? "" : `${signed(hoursDiff)} h`],
+		[
+			recap.meanScore === null ? "–" : String(recap.meanScore),
+			t("recap.meanScore"),
+			recap.meanScore !== null && previous?.meanScore != null ? signed(Math.round((recap.meanScore - previous.meanScore) * 10) / 10) : "",
+		],
+	];
+	return (
+		<div className='@container w-full'>
+			<div
+				className='relative isolate flex aspect-video w-full flex-col gap-[1.05cqw] overflow-hidden px-[2.5cqw] pt-[2.3cqw] pb-[1.6cqw] text-left text-white'
+				style={{ background: brand.background }}>
+				<Backdrop recap={recap} kind='summary' tint={brand.tint} />
+				<div className='relative isolate flex h-[9.2cqw] shrink-0 items-center gap-[1.5cqw] overflow-hidden rounded-[0.85cqw] bg-white/6 px-[1.9cqw]'>
+					{banner ? (
+						<>
+							<img key={banner.src} src={banner.src} alt='' className='absolute inset-0 -z-20 size-full object-cover' onError={banner.onError} />
+							<div className='absolute inset-0 -z-10 opacity-80' style={{ background: brand.background }} />
+						</>
+					) : null}
+					{profile.username ? <ProfileAvatar profile={profile} className='size-[5.8cqw] text-[2cqw] ring-[0.2cqw] ring-black/50' /> : null}
+					<div className='flex min-w-0 flex-col gap-[0.2cqw]'>
+						<p className='text-[0.85cqw] font-semibold tracking-[0.12em] uppercase' style={{ color: brand.accent }}>
+							{t("recap.introKicker")}
+						</p>
+						<p className='text-[3.3cqw] leading-none font-bold tracking-tight tabular-nums'>{recap.year}</p>
+						{profile.username ? <p className='truncate text-[1.05cqw] font-semibold'>@{profile.username}</p> : null}
+					</div>
+					<dl className='ml-auto flex shrink-0 gap-[2.9cqw]'>
+						{stats.map(([value, label, change]) => (
+							<div key={label} className='flex flex-col-reverse'>
+								<dt className='text-[0.9cqw] text-white/75'>{label}</dt>
+								<dd className='text-[2.6cqw] leading-tight font-bold tracking-tight tabular-nums'>
+									{value}
+									{change ? (
+										<span className={cn("ml-[0.4cqw] text-[1cqw] font-semibold tracking-normal", change.startsWith("+") ? "text-emerald-400" : "text-white/65")}>{change}</span>
+									) : null}
+								</dd>
+							</div>
+						))}
+					</dl>
+				</div>
+				<div
+					className='grid min-h-0 flex-1 gap-[1.05cqw]'
+					style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`, gridTemplateRows: `repeat(${rows}, minmax(0, 1fr))` }}>
+					{kinds.map((kind) => (
+						<Tile key={kind}>
+							<Body recap={recap} kind={kind} accent={brand.accent} tall={false} locked={false} />
+						</Tile>
+					))}
+					{posters ? (
+						<Tile>
+							<PosterFan posters={recap.posters} tall />
+						</Tile>
+					) : null}
+				</div>
+				<p className='flex items-center gap-[0.5cqw] text-[0.85cqw] text-white/60'>
+					<ServiceLogo service={service} className='size-[1.15cqw]' />
+					{serviceLabel(service)}
+					<LogoMark aria-hidden className='ml-auto size-[1.45cqw] shrink-0 opacity-40' />
+				</p>
+			</div>
+		</div>
+	);
+}
+
 /** A story card's corners: 4% of its width, for the card and anything that follows its outline (shadow, focus ring). */
 export const CARD_RADIUS = "rounded-[4%/2.25%]";
-/** The same for the 16:9 board. */
-export const BOARD_RADIUS = "rounded-[1.125%/2%]";
 
-/** One recap card, sized by its container width: story 9:16 or post 4:5, the summary always the 16:9 board. */
+/** One recap card, sized by its container width: story 9:16 or post 4:5. */
 export function RecapCard({
 	recap,
 	kind,
@@ -843,9 +978,6 @@ export function RecapCard({
 	locked?: boolean;
 	className?: string;
 }): ReactElement {
-	if (kind === "summary") {
-		return <RecapBoard recap={recap} service={service} profile={profile} rounded={rounded} className={className} />;
-	}
 	const brand = BRAND[service];
 	const tall = format === "story";
 	return (

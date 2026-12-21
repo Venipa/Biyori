@@ -39,7 +39,8 @@ describe("year recap", () => {
 		expect(recapCardInput.safeParse({ ...card, year: new Date().getFullYear() + 1 }).success).toBe(false);
 		expect(recapFileName(card)).toBe("biyori-recap-2020-intro-story-4k.webp");
 		expect(recapFileName({ ...card, quality: "1080p" })).toBe("biyori-recap-2020-intro-story.png");
-		expect(recapFileName({ ...card, kind: "summary", quality: "1080p" })).toBe("biyori-recap-2020-summary.png");
+		expect(recapFileName({ ...card, kind: "cards", quality: "1080p" })).toBe("biyori-recap-2020-cards.png");
+		expect(recapFileName({ ...card, kind: "manga" })).toBe("biyori-recap-2020-manga-4k.webp");
 		expect(recapFileType(card, "C:/out/card.PNG")).toBe("png");
 		expect(recapFileType(card, "C:/out/card")).toBe("webp");
 	});

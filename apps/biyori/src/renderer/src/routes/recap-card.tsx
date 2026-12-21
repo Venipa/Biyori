@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect } from "react";
 import { z } from "zod";
-import { RecapCard, type RecapFormat, type RecapKind } from "@/mainview/components/app/recap/recap-card";
+import { RecapCard, RecapCardsBoard, type RecapFormat, type RecapKind, RecapMangaPage } from "@/mainview/components/app/recap/recap-card";
 import type { AccountService } from "@/mainview/components/app/shell/account-avatar";
 import { trpc } from "@/mainview/trpc";
 
@@ -20,7 +20,9 @@ const kindSchema = z.enum({
 	themes: "themes",
 	fanTitle: "fanTitle",
 	summary: "summary",
-} satisfies { [Kind in RecapKind]: Kind });
+	cards: "cards",
+	manga: "manga",
+} satisfies { [Kind in RecapKind | "cards" | "manga"]: Kind });
 const formatSchema = z.enum({ story: "story", post: "post" } satisfies { [Format in RecapFormat]: Format });
 
 /** Bare page for the hidden export window: one card at its export size, then the title tells main it can capture. */
@@ -61,9 +63,18 @@ function RecapCardExport() {
 	if (!query.data || !recap) {
 		return null;
 	}
+	const { profile } = query.data;
+	const service = query.data.service as AccountService;
+	const wide = kind === "cards" || kind === "manga";
 	return (
-		<div className={kind === "summary" ? "w-[960px]" : "w-[540px]"}>
-			<RecapCard recap={recap} kind={kind} service={query.data.service as AccountService} profile={query.data.profile} format={format} rounded={false} />
+		<div className={wide ? "w-[960px]" : "w-[540px]"}>
+			{kind === "cards" ? (
+				<RecapCardsBoard recap={recap} service={service} profile={profile} />
+			) : kind === "manga" ? (
+				<RecapMangaPage recap={recap} service={service} profile={profile} />
+			) : (
+				<RecapCard recap={recap} kind={kind} service={service} profile={profile} format={format} rounded={false} />
+			)}
 		</div>
 	);
 }
