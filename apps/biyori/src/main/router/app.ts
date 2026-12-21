@@ -29,6 +29,7 @@ import { getAppNotice, subscribeAppNotice } from "../notice";
 import { activeProvider } from "../providers";
 import type { BookResult } from "../providers/types";
 import { loadAppSettings, loadSettingsFormValues, patchAppSettings, patchSettingsForm, subscribeFilters, subscribeSettings } from "../settings";
+import { discordConnectionState } from "../share/discord";
 import { startupSnapshot, subscribeStartup } from "../startup-status";
 import { loadStatistics } from "../statistics";
 import type { AccountService } from "../stores";
@@ -720,6 +721,7 @@ export const appRouter = trpc.router({
 			return { ok: true as const };
 		}),
 		/** Status of each player connection; addresses come from the form so an unsaved path can be tried. */
+		discordStatus: trpc.procedure.query(() => discordConnectionState()),
 		connectionPlayers: trpc.procedure.query(() => PLAYER_CONNECTIONS.map((connection) => ({ id: connection.id, processes: [...connection.processes] }))),
 		playerConnections: trpc.procedure.input(z.object({ addresses: z.record(z.string(), z.string().max(300)) })).query(async ({ input }) =>
 			Promise.all(

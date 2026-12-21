@@ -1,4 +1,5 @@
 import { t } from "@biyori/translations/i18n";
+import { presenceParts } from "../../lib/discord-presence";
 import type { AppSettings, DefaultService } from "../../lib/schemas/app-settings";
 import DiscordClient from "../lib/discord-rpc";
 import { type DiscordActivity, DiscordActivityStatusDisplayType, DiscordActivityType } from "../lib/discord-rpc/discord-rpc";
@@ -115,6 +116,14 @@ async function ensureConnected(settings: AppSettings): Promise<boolean> {
 	return connectPromise;
 }
 
+/** For the settings card: off in the saved settings, connected, or waiting for Discord to open. */
+export function discordConnectionState(): "off" | "connected" | "waiting" {
+	if (!wantConnected) {
+		return "off";
+	}
+	return client?.isConnected ? "connected" : "waiting";
+}
+
 export function syncDiscordPresence(snapshot: NowPlayingSnapshot | null, settings: AppSettings): void {
 	const clientId = clientIdFrom(settings);
 	wantConnected = settings.updateRichPresence && Boolean(clientId);
@@ -128,18 +137,31 @@ export function syncDiscordPresence(snapshot: NowPlayingSnapshot | null, setting
 		if (!ok || !client?.isConnected) {
 			return;
 		}
-		if (!snapshot?.match || !snapshot.parsed || snapshot.match.private) {
+		const parts =
+			snapshot?.match && snapshot.parsed
+				? presenceParts(
+						{
+							title: snapshot.match.title,
+							episode: snapshot.parsed.episode ?? null,
+							startedAt: snapshot.startedAt,
+							userName: snapshot.user.name ?? null,
+							isPrivate: snapshot.match.private,
+						},
+						settings,
+						{ episode: (episode) => t("nowPlaying.episodeNumber", { episode }), watching: t("list.watching") },
+					)
+				: null;
+		if (!snapshot?.match || !parts) {
 			client.clearActivity();
 			return;
 		}
 		const largeImage = snapshot.match.coverUrl.startsWith("https://") ? snapshot.match.coverUrl : proxiedCoverImage(snapshot.match.coverUrl);
-		const smallImage = providerSmallImage(snapshot.user.provider);
 		const assets: DiscordActivity["assets"] = {
 			large_text: snapshot.match.title,
-			small_image: smallImage,
+			small_image: providerSmallImage(snapshot.user.provider),
 		};
-		if (snapshot.user.name) {
-			assets.small_text = snapshot.user.name;
+		if (parts.smallText) {
+			assets.small_text = parts.smallText;
 		}
 		if (largeImage) {
 			assets.large_image = largeImage;
@@ -147,19 +169,12 @@ export function syncDiscordPresence(snapshot: NowPlayingSnapshot | null, setting
 		client.setActivity({
 			type: DiscordActivityType.Watching,
 			status_display_type: DiscordActivityStatusDisplayType.Details,
-			details: snapshot.match.title,
-			state: snapshot.parsed.episode ? t("nowPlaying.episodeNumber", { episode: snapshot.parsed.episode }) : t("list.watching"),
-			timestamps: settings.showElapsedTime && snapshot.startedAt ? { start: snapshot.startedAt } : undefined,
+			details: parts.details,
+			state: parts.state,
+			timestamps: parts.start ? { start: parts.start } : undefined,
 			assets,
 			instance: false,
-			buttons: snapshot.match
-				? [
-						{
-							label: serviceName(),
-							url: serviceAnimeUrl(snapshot.match.id),
-						},
-					]
-				: undefined,
+			buttons: parts.button ? [{ label: serviceName(), url: serviceAnimeUrl(snapshot.match.id) }] : undefined,
 		});
 	});
 }

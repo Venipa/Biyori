@@ -703,11 +703,27 @@ settings:
     playerNameTaken: A player with this name already exists.
   sharing:
     discordTitle: Discord
-    discordDescription: Requires the Discord desktop client.
-    updatePresence: Update rich presence
-    applicationId: Application ID
-    applicationIdPlaceholder: VITE_DISCORD_CLIENT_ID or paste here
-    elapsed: Display elapsed time
+    discordDescription: Requires the Discord desktop app.
+    updatePresence: Show what I watch on Discord
+    applicationId: Custom application ID
+    applicationIdPlaceholder: Leave empty to use Biyori's
+    applicationIdHint: Only for your own Discord app with your own images.
+    elapsed: Show elapsed time
+    showButton: "Show the {{service}} button"
+    showAccount: Show my account name on the small icon
+    statusConnected: Connected to Discord
+    statusWaiting: Discord is not running
+    statusSave: Save to connect to Discord
+    previewNow: Now playing, as others see it
+    previewExample: Example, nothing is playing
+    previewPrivate: "Private entries are never shown. Example:"
+    previewOff: "Off: nothing is shown on Discord"
+    previewWatching: Watching
+    previewYourApp: Your Discord app
+    previewElapsed: "{{time}} elapsed"
+    previewSmallText: "Small icon: {{name}}"
+    previewYou: You
+    previewStatus: "Watching {{title}}"
     httpTitle: HTTP
     httpDescription: "GET http://127.0.0.1:PORT returns now-playing JSON."
     enableHttp: Enable local HTTP server

@@ -1,12 +1,15 @@
 import { Collapsible } from "@base-ui/react/collapsible";
 import { useTranslation } from "@biyori/translations/react";
+import { useStore } from "@tanstack/react-form";
 import { ChevronRightIcon } from "lucide-react";
 import { useId } from "react";
 import { type WebhookEvent, webhookBody } from "@/lib/webhook-body";
+import { DiscordPreview, DiscordStatus } from "@/mainview/components/app/settings/discord-preview";
 import { SettingsCheckbox } from "@/mainview/components/app/settings/settings-checkbox";
 import { SettingsFieldError } from "@/mainview/components/app/settings/settings-field-error";
 import { useSettingsForm } from "@/mainview/components/app/settings/settings-form-context";
 import { SettingsSectionCard } from "@/mainview/components/app/settings/settings-section-card";
+import { serviceLabel, useActiveService } from "@/mainview/components/app/shell/account-avatar";
 import { Field, FieldDescription, FieldLabel } from "@/mainview/components/ui/field";
 import { Input } from "@/mainview/components/ui/input";
 import { ScrollArea } from "@/mainview/components/ui/scroll-area";
@@ -22,19 +25,44 @@ export function SharingPanel() {
 	const clientId = useId();
 	const webhookId = useId();
 	const { form } = useSettingsForm();
+	const buttonId = useId();
+	const accountId = useId();
+	const service = useActiveService();
+	const presenceOn = useStore(form.store, (state) => state.values.updateRichPresence);
 
 	return (
 		<>
 			<SettingsSectionCard title={t("settings.sharing.discordTitle")} description={t("settings.sharing.discordDescription")}>
-				<SettingsCheckbox name='updateRichPresence' id={presenceId} label={t("settings.sharing.updatePresence")} />
-				<Field>
-					<FieldLabel htmlFor={clientId}>{t("settings.sharing.applicationId")}</FieldLabel>
-					<form.Field name='discordApplicationId'>
-						{(field) => <Input id={clientId} placeholder={t("settings.sharing.applicationIdPlaceholder")} {...textInputProps(field)} />}
-					</form.Field>
-					<SettingsFieldError name='discordApplicationId' />
-				</Field>
-				<SettingsCheckbox name='showElapsedTime' id={elapsedId} label={t("settings.sharing.elapsed")} />
+				<div className='@container'>
+					<div className='grid gap-4 @xl:grid-cols-[minmax(0,1fr)_18.75rem]'>
+						<div className='flex flex-col gap-3'>
+							<SettingsCheckbox name='updateRichPresence' id={presenceId} label={t("settings.sharing.updatePresence")} />
+							{presenceOn ? <DiscordStatus /> : null}
+							<SettingsCheckbox name='showElapsedTime' id={elapsedId} label={t("settings.sharing.elapsed")} />
+							<SettingsCheckbox name='discordShowButton' id={buttonId} label={t("settings.sharing.showButton", { service: serviceLabel(service) })} />
+							<SettingsCheckbox name='discordShowAccount' id={accountId} label={t("settings.sharing.showAccount")} />
+							<Collapsible.Root>
+								<Collapsible.Trigger className='group flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground'>
+									<ChevronRightIcon className='size-3.5 transition-transform duration-150 group-data-panel-open:rotate-90' />
+									{t("settings.sharing.applicationId")}
+								</Collapsible.Trigger>
+								<Collapsible.Panel className='pt-2'>
+									<Field>
+										<FieldLabel htmlFor={clientId} className='sr-only'>
+											{t("settings.sharing.applicationId")}
+										</FieldLabel>
+										<form.Field name='discordApplicationId'>
+											{(field) => <Input id={clientId} placeholder={t("settings.sharing.applicationIdPlaceholder")} {...textInputProps(field)} />}
+										</form.Field>
+										<SettingsFieldError name='discordApplicationId' />
+										<FieldDescription>{t("settings.sharing.applicationIdHint")}</FieldDescription>
+									</Field>
+								</Collapsible.Panel>
+							</Collapsible.Root>
+						</div>
+						<DiscordPreview />
+					</div>
+				</div>
 			</SettingsSectionCard>
 			<SettingsSectionCard title={t("settings.sharing.httpTitle")} description={t("settings.sharing.httpDescription")}>
 				<SettingsCheckbox name='enableHttp' id={httpId} label={t("settings.sharing.enableHttp")} />
