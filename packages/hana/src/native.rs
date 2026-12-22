@@ -338,6 +338,83 @@ pub fn recognize_js(input: RecognizeInput) -> AsyncTask<RecognizeTask> {
 	})
 }
 
+pub struct EpisodeSoundTask {
+	path: String,
+}
+
+#[napi]
+impl Task for EpisodeSoundTask {
+	type Output = Option<Vec<u8>>;
+	type JsValue = Option<Buffer>;
+
+	fn compute(&mut self) -> Result<Self::Output> {
+		use std::io::ErrorKind::{InvalidData, Unsupported};
+		let path = std::mem::take(&mut self.path);
+		match panic_to_err(move || hana_skip::Episode::read(path.as_ref()))? {
+			Ok(episode) => Ok(Some(episode.to_bytes())),
+			Err(error) if matches!(error.kind(), InvalidData | Unsupported) => Ok(None),
+			Err(error) => Err(Error::from_reason(error.to_string())),
+		}
+	}
+
+	fn resolve(&mut self, _env: Env, output: Self::Output) -> Result<Self::JsValue> {
+		Ok(output.map(Buffer::from))
+	}
+}
+
+/// The sound of an episode's first and last minutes as bytes to store and compare; null when the file is no MKV with AAC sound. Reads for seconds.
+#[napi]
+pub fn episode_sound(path: String) -> AsyncTask<EpisodeSoundTask> {
+	AsyncTask::new(EpisodeSoundTask { path })
+}
+
+#[napi(object)]
+pub struct SkipSection {
+	/// Seconds into the episode.
+	pub start: f64,
+	pub end: f64,
+}
+
+#[napi(object)]
+pub struct SkipSections {
+	pub opening: Option<SkipSection>,
+	pub ending: Option<SkipSection>,
+}
+
+pub struct FindSectionsTask {
+	episode: Vec<u8>,
+	others: Vec<Vec<u8>>,
+}
+
+#[napi]
+impl Task for FindSectionsTask {
+	type Output = SkipSections;
+	type JsValue = SkipSections;
+
+	fn compute(&mut self) -> Result<Self::Output> {
+		let (episode, others) = (std::mem::take(&mut self.episode), std::mem::take(&mut self.others));
+		panic_to_err(move || {
+			let Some(episode) = hana_skip::Episode::from_bytes(&episode) else {
+				return SkipSections { opening: None, ending: None };
+			};
+			let others: Vec<_> = others.iter().filter_map(|other| hana_skip::Episode::from_bytes(other)).collect();
+			let found = hana_skip::find(&episode, &others.iter().collect::<Vec<_>>());
+			let section = |section: hana_skip::Section| SkipSection { start: section.start, end: section.end };
+			SkipSections { opening: found.opening.map(section), ending: found.ending.map(section) }
+		})
+	}
+
+	fn resolve(&mut self, _env: Env, output: Self::Output) -> Result<Self::JsValue> {
+		Ok(output)
+	}
+}
+
+/// Opening and ending of an episode, from the `episodeSound` bytes of it and of others of the same show, nearest first.
+#[napi]
+pub fn find_sections(episode: Buffer, others: Vec<Buffer>) -> AsyncTask<FindSectionsTask> {
+	AsyncTask::new(FindSectionsTask { episode: episode.to_vec(), others: others.iter().map(|other| other.to_vec()).collect() })
+}
+
 #[napi]
 pub fn version() -> String {
 	crate::VERSION.into()

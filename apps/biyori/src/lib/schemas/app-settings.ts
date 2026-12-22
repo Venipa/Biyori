@@ -81,6 +81,11 @@ export const appSettingsSchema = z.object({
 	updatePercent: z.coerce.number().int().min(1, "common.required").max(99).default(80),
 	/** connection id -> pipe or socket path; missing or empty = Auto */
 	playerConnectionAddresses: z.record(z.string(), z.string().trim().max(300)).catch({}).default({}),
+	/** experimental: connected players skip openings and endings */
+	skipSections: z.boolean().default(false),
+	skipMode: z.enum(["button", "auto"]).catch("button").default("button"),
+	skipOpenings: z.boolean().default(true),
+	skipEndings: z.boolean().default(true),
 	askToConfirmUpdate: z.boolean(),
 	enableRecognition: z.boolean(),
 	enableMediaPlayerDetection: z.boolean().default(true),
@@ -202,6 +207,10 @@ export const appSettingsDefaultValues: AppSettingsInput = {
 	updateRule: "time",
 	updatePercent: 80,
 	playerConnectionAddresses: {},
+	skipSections: false,
+	skipMode: "button",
+	skipOpenings: true,
+	skipEndings: true,
 	askToConfirmUpdate: true,
 	enableRecognition: true,
 	enableMediaPlayerDetection: true,

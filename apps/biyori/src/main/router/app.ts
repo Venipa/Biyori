@@ -75,6 +75,7 @@ import {
 } from "../track/library";
 import { ensureHanaStore, loadCandidates, suggestTitles } from "../track/match";
 import { countQueued, subscribeHistoryFlush } from "../track/queue";
+import { skipCurrentSection, skipStatus } from "../track/skip";
 import { chooseNowPlayingMatch, confirmPendingUpdate, getNowPlayingSnapshot, nowPlayingObservable, skipPendingUpdate } from "../track/tracker";
 import { t as trpc } from "../trpc";
 import { accountRouter } from "./account";
@@ -720,6 +721,11 @@ export const appRouter = trpc.router({
 			await skipPendingUpdate();
 			return { ok: true as const };
 		}),
+		skipSection: trpc.procedure.mutation(() => {
+			skipCurrentSection();
+			return { ok: true as const };
+		}),
+		skipStatus: trpc.procedure.query(() => skipStatus()),
 		/** Status of each player connection; addresses come from the form so an unsaved path can be tried. */
 		discordStatus: trpc.procedure.query(async () => discordConnectionState(await loadAppSettings())),
 		connectionPlayers: trpc.procedure.query(() => PLAYER_CONNECTIONS.map((connection) => ({ id: connection.id, processes: [...connection.processes] }))),

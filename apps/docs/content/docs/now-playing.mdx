@@ -53,3 +53,13 @@ A connected player tells Biyori where playback is, so the list can update at a p
 - **Socket or pipe** stays empty (Auto) for the usual names. Enter your own path if your config uses another one.
 - The percent is the playback position: seeking to the end counts. Progress is only used when the player reports the same file Biyori recognized.
 - Position and pause update live, in **Now playing** and in the playback bar under **Home** in the sidebar.
+
+## Skip openings and endings
+
+Experimental, off by default, for connected players only. Turn it on under **Settings → Playback**.
+
+- **Show a button**: mpv shows **Skip opening** while the opening plays. Press `Tab` in mpv, or use the button in **Now playing**.
+- **Skip automatically**: mpv jumps past it by itself. Press `Tab` within 6 seconds to go back.
+- Openings and endings are blue in the playback bar, and marked on mpv's own bar when the file has no chapters.
+
+Biyori uses the file's named chapters (Opening, Intro, Ending, Credits) when there are any. Otherwise it compares the sound of the episode with others of the same show in your library. That needs MKV files with AAC sound and at least two episodes. The first time takes up to a minute while the episode plays; the result is stored on your computer.

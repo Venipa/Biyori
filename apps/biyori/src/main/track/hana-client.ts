@@ -11,5 +11,7 @@ export type {
 	ScanProgress,
 	ScanResult,
 	ScrollGestureEvent,
+	SkipSection,
+	SkipSections,
 } from "@biyori/hana";
 export { Hana, hana, playerMarkers, requestScreenCapture, version as hanaVersion, watchScrollGestures } from "@biyori/hana";

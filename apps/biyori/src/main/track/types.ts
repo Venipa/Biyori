@@ -1,4 +1,5 @@
 import type { StoredAnimeTitles } from "../../lib/anime-titles";
+import type { PlaybackSection } from "../../lib/playback-sections";
 import type { DefaultService } from "../../lib/schemas/app-settings";
 import type { Anime, ListEntry } from "../db/types";
 
@@ -63,8 +64,8 @@ export type NowPlayingSnapshot = {
 	unrecognized: boolean;
 	similar: SimilarTitle[];
 	delayRemainingSeconds: number;
-	/** position from a connected player; targetPercent is set while the percent rule waits on it */
-	playback: { position: number; duration: number; paused: boolean; targetPercent: number | null } | null;
+	/** position from a connected player; targetPercent is set while the percent rule waits on it; sections: found opening and ending */
+	playback: { position: number; duration: number; paused: boolean; targetPercent: number | null; sections: PlaybackSection[] } | null;
 	pendingConfirm: PendingConfirm | null;
 	startedAt: number | null;
 	progressRevision: number;

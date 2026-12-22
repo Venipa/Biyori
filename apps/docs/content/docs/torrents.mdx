@@ -27,7 +27,7 @@ Biyori fetches a feed at most once per interval, also across restarts and after 
 ## Download queue and location
 
 - **Sort by** episode number or release date, **Ascending** or **Descending**.
-- **Use anime folders as the download folder**, with a **Fallback download folder** and **Create a subfolder using the anime title as its name**.
+- **Use anime folders as the download folder**, with **Use another folder for titles without one**, and **Create a subfolder** named after the anime title.
 - **BitTorrent client**: use the default application for `.torrent` files, or a custom path. Supported clients: aria2, Deluge, PicoTorrent, qBittorrent, Transmission, uTorrent.
 
 **Settings -> Advanced -> General** has the **Download path for .torrent files** and the **Archive limit** (0 keeps everything; any other value is at least 500, so trimmed feed items are not announced again). When you download several selected releases at once, one that fails does not stop the others; Biyori names the failed ones afterwards.

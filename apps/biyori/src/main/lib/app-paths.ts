@@ -21,10 +21,14 @@ export function appFeedDir(): string {
 	return dir;
 }
 
-export function serviceDatabasePath(service: AccountService): string {
+export function appDatabaseDir(): string {
 	const dir = join(appRootDir(), "db");
 	mkdirSync(dir, { recursive: true });
-	return join(dir, `${service}.db`);
+	return dir;
+}
+
+export function serviceDatabasePath(service: AccountService): string {
+	return join(appDatabaseDir(), `${service}.db`);
 }
 
 /** One DB per list service; signed out browses the AniList catalog. */

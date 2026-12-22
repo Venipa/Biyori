@@ -22,7 +22,7 @@ import { setNowPlayingForHttp } from "../share/http";
 import { setNowPlayingForWebhook } from "../share/webhook";
 import { accountKey, credentialsStore } from "../stores";
 import { rememberPlaybackApplied, wasPlaybackApplied } from "./applied-playback";
-import { type PlayerProgress, playedPercent, readPlayerProgress, samePlaybackFile } from "./connections";
+import { type PlayerLink, type PlayerProgress, playedPercent, readPlayerProgress, samePlaybackFile } from "./connections";
 import { getNowPlayingMedia } from "./detect";
 import { hana } from "./hana-client";
 import { assignAnimeFolderIfEmpty } from "./library";
@@ -30,6 +30,7 @@ import { type Candidate, ensureHanaStore, invalidateCandidateCache, loadCandidat
 import { parsePlayback } from "./parse";
 import { enqueueUpdate, initQueueFlush } from "./queue";
 import { redirectEpisode, refreshRelations } from "./relations";
+import { followForSkipping, playbackSections, stepSkipping, stopSkipping } from "./skip";
 import { becameDue, canApplyProgress, isSkipAhead, progressPayload, unrecognizedNotice, updateDue, watchGapSeconds, withAppliedProgress } from "./tracker-progress";
 import type { MatchedAnime, NowPlayingMedia, NowPlayingSnapshot, NowPlayingUser, PendingConfirm } from "./types";
 
@@ -109,11 +110,12 @@ function emit(next: NowPlayingSnapshot, clockOnly = false): void {
 
 /** Progress from the last poll (file already checked) and from a player that pushes changes. */
 let polledProgress: PlayerProgress | null = null;
-let live: { address: string; stop: () => void; progress: PlayerProgress | null } | null = null;
+let live: { address: string; link: PlayerLink | null; progress: PlayerProgress | null } | null = null;
 let clockTimer: ReturnType<typeof setInterval> | null = null;
 
 function stopLive(): void {
-	live?.stop();
+	stopSkipping();
+	live?.link?.stop();
 	live = null;
 	polledProgress = null;
 }
@@ -122,18 +124,20 @@ function ensureLive(hit: Awaited<ReturnType<typeof readPlayerProgress>>): void {
 	if (!hit?.connection.watch || live?.address === hit.address) {
 		return;
 	}
-	live?.stop();
-	const entry: NonNullable<typeof live> = { address: hit.address, stop: () => {}, progress: hit.progress };
-	entry.stop = hit.connection.watch(
+	live?.link?.stop();
+	const entry: NonNullable<typeof live> = { address: hit.address, link: null, progress: hit.progress };
+	entry.link = hit.connection.watch(
 		hit.address,
 		(progress) => {
 			entry.progress = progress;
 			if (live === entry) {
+				stepSkipping(progress, loadAppSettings());
 				clockStep();
 			}
 		},
 		() => {
 			if (live === entry) {
+				stopSkipping();
 				live = null;
 			}
 		},
@@ -157,7 +161,12 @@ function advanceClock(now: number, media: NowPlayingMedia, settings: AppSettings
 	delayLastTickAt = now;
 }
 
-function evaluateRule(settings: AppSettings, progress: PlayerProgress | null, applied: boolean): Pick<NowPlayingSnapshot, "delayRemainingSeconds" | "playback"> {
+function evaluateRule(
+	settings: AppSettings,
+	progress: PlayerProgress | null,
+	applied: boolean,
+	filePath: string | null,
+): Pick<NowPlayingSnapshot, "delayRemainingSeconds" | "playback"> {
 	const percent = progress ? playedPercent(progress) : null;
 	const played = percent != null && progress?.duration ? { percent, duration: progress.duration } : null;
 	const rule = updateDue({
@@ -175,6 +184,7 @@ function evaluateRule(settings: AppSettings, progress: PlayerProgress | null, ap
 					duration: played.duration,
 					paused: progress.paused,
 					targetPercent: settings.updateRule === "percent" && remaining > 0 ? settings.updatePercent : null,
+					sections: playbackSections(filePath),
 				}
 			: null;
 	return { delayRemainingSeconds: remaining, playback };
@@ -191,11 +201,12 @@ function clockStep(): void {
 	const progress = currentProgress(media);
 	advanceClock(Date.now(), media, settings, progress);
 	const applyKey = snapshot.match && parsed.episode != null ? `${lastFingerprint}|${snapshot.match.id}|${parsed.episode}` : lastFingerprint;
-	const next = evaluateRule(settings, progress, appliedFingerprint === applyKey);
+	const next = evaluateRule(settings, progress, appliedFingerprint === applyKey, media.filePath);
 	if (
 		next.delayRemainingSeconds === snapshot.delayRemainingSeconds &&
 		next.playback?.position === snapshot.playback?.position &&
-		next.playback?.paused === snapshot.playback?.paused
+		next.playback?.paused === snapshot.playback?.paused &&
+		next.playback?.sections === snapshot.playback?.sections
 	) {
 		return;
 	}
@@ -497,6 +508,17 @@ async function runTick(): Promise<void> {
 	polledProgress = hit?.progress ?? null;
 	ensureLive(hit);
 	const progress = currentProgress(media);
+	followForSkipping(
+		db,
+		{ path: media.filePath, animeId: match?.id ?? null, title: match?.title ?? parsed.title, episode: fileEpisode ?? parsed.episode, link: live?.link ?? null, progress },
+		settings,
+		() => {
+			if (live?.progress) {
+				stepSkipping(live.progress, loadAppSettings());
+			}
+			clockStep();
+		},
+	);
 	const now = Date.now();
 	advanceClock(now, media, settings, progress);
 	const episode = parsed.episode;
@@ -504,7 +526,7 @@ async function runTick(): Promise<void> {
 	if (wasPlaybackApplied(applyKey)) {
 		appliedFingerprint = applyKey;
 	}
-	const { delayRemainingSeconds: remaining, playback } = evaluateRule(settings, progress, appliedFingerprint === applyKey);
+	const { delayRemainingSeconds: remaining, playback } = evaluateRule(settings, progress, appliedFingerprint === applyKey, media.filePath);
 
 	if (match && episode != null && remaining === 0 && appliedFingerprint !== applyKey && !pending) {
 		// the file may have been playing for hours: a sync or another device can have moved progress since the match was read
@@ -562,6 +584,7 @@ async function runTick(): Promise<void> {
 		snapshot.delayRemainingSeconds === remaining &&
 		snapshot.playback?.position === playback?.position &&
 		snapshot.playback?.paused === playback?.paused &&
+		snapshot.playback?.sections === playback?.sections &&
 		snapshot.media?.foreground === media.foreground &&
 		snapshot.pendingConfirm === pending &&
 		snapshot.progressRevision === progressRevision

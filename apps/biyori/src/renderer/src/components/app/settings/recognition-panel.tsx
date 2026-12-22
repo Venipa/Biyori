@@ -89,11 +89,11 @@ function providerLabel(id: string): string {
 }
 
 import { clock, PlaybackBar } from "@/mainview/components/app/now-playing/playback-bar";
-import { SettingsCheckbox } from "@/mainview/components/app/settings/settings-checkbox";
 import { SettingsFieldError } from "@/mainview/components/app/settings/settings-field-error";
 import { useSettingsForm } from "@/mainview/components/app/settings/settings-form-context";
 import { SettingsPageNav } from "@/mainview/components/app/settings/settings-page-nav";
 import { SettingsSectionCard } from "@/mainview/components/app/settings/settings-section-card";
+import { SettingsSwitch } from "@/mainview/components/app/settings/settings-switch";
 import { Chips, CustomEntryPane, type EntryDraft, ExperimentalBadge, SourceListDetail } from "@/mainview/components/app/settings/source-list-detail";
 import { Badge } from "@/mainview/components/ui/badge";
 import { Button } from "@/mainview/components/ui/button";
@@ -111,40 +111,30 @@ function toggleId(options: readonly { id: string }[], ids: string[], id: string,
 }
 
 export function RecognitionGeneralPanel() {
-	const ignoreId = useId();
-	const rangeId = useId();
 	const delayId = useId();
 	const ruleId = useId();
 	const percentRuleId = useId();
 	const timeRuleId = useId();
-	const enableId = useId();
-	const confirmId = useId();
 	const ignoredId = useId();
-	const waitId = useId();
-	const focusId = useId();
-	const notifyOkId = useId();
-	const gotoOkId = useId();
-	const notifyBadId = useId();
-	const gotoBadId = useId();
 	const { t } = useTranslation();
 	const { form } = useSettingsForm();
 
 	return (
 		<SettingsPageNav>
 			<SettingsSectionCard id='enable' title={t("settings.recognition.title")} description={t("settings.recognition.description")}>
-				<SettingsCheckbox name='enableRecognition' id={enableId} label={t("settings.recognition.enable")} />
+				<SettingsSwitch name='enableRecognition' label={t("settings.recognition.enable")} />
 			</SettingsSectionCard>
 			<SettingsSectionCard id='validation' title={t("settings.recognition.validationTitle")}>
-				<SettingsCheckbox name='ignoreOutsideLibrary' id={ignoreId} label={t("settings.recognition.ignoreOutside")} />
-				<SettingsCheckbox name='ignoreOutOfRangeEpisode' id={rangeId} label={t("settings.recognition.ignoreRange")} />
+				<SettingsSwitch name='ignoreOutsideLibrary' label={t("settings.recognition.ignoreOutside")} description={t("settings.recognition.ignoreOutsideHint")} />
+				<SettingsSwitch name='ignoreOutOfRangeEpisode' label={t("settings.recognition.ignoreRange")} description={t("settings.recognition.ignoreRangeHint")} />
 			</SettingsSectionCard>
 			<SettingsSectionCard id='recognized' title={t("settings.recognition.recognizedTitle")}>
-				<SettingsCheckbox name='notifyOnRecognized' id={notifyOkId} label={t("settings.recognition.notify")} />
-				<SettingsCheckbox name='goToNowPlayingOnRecognized' id={gotoOkId} label={t("settings.recognition.goToNowPlaying")} />
+				<SettingsSwitch name='notifyOnRecognized' label={t("settings.recognition.notify")} description={t("settings.recognition.notifyHint")} />
+				<SettingsSwitch name='goToNowPlayingOnRecognized' label={t("settings.recognition.goToNowPlaying")} description={t("settings.recognition.goToHint")} />
 			</SettingsSectionCard>
 			<SettingsSectionCard id='unrecognized' title={t("settings.recognition.unrecognizedTitle")}>
-				<SettingsCheckbox name='notifyOnUnrecognized' id={notifyBadId} label={t("settings.recognition.notify")} />
-				<SettingsCheckbox name='goToNowPlayingOnUnrecognized' id={gotoBadId} label={t("settings.recognition.goToNowPlaying")} />
+				<SettingsSwitch name='notifyOnUnrecognized' label={t("settings.recognition.notify")} description={t("settings.recognition.notifyHint")} />
+				<SettingsSwitch name='goToNowPlayingOnUnrecognized' label={t("settings.recognition.goToNowPlaying")} description={t("settings.recognition.goToHint")} />
 			</SettingsSectionCard>
 			<SettingsSectionCard id='updates' title={t("settings.recognition.updatesTitle")} description={t("settings.recognition.updatesDescription")}>
 				<form.Field name='updateRule'>
@@ -185,9 +175,9 @@ export function RecognitionGeneralPanel() {
 					<FieldDescription>{t("settings.recognition.delayFallback")}</FieldDescription>
 					<SettingsFieldError name='recognitionDelaySeconds' />
 				</Field>
-				<SettingsCheckbox name='playerMustBeInFocus' id={focusId} label={t("settings.recognition.mustFocus")} />
-				<SettingsCheckbox name='waitUntilPlayerExits' id={waitId} label={t("settings.recognition.waitExit")} />
-				<SettingsCheckbox name='askToConfirmUpdate' id={confirmId} label={t("settings.recognition.confirm")} />
+				<SettingsSwitch name='playerMustBeInFocus' label={t("settings.recognition.mustFocus")} description={t("settings.recognition.mustFocusHint")} />
+				<SettingsSwitch name='waitUntilPlayerExits' label={t("settings.recognition.waitExit")} description={t("settings.recognition.waitExitHint")} />
+				<SettingsSwitch name='askToConfirmUpdate' label={t("settings.recognition.confirm")} description={t("settings.recognition.confirmHint")} />
 			</SettingsSectionCard>
 			<SettingsSectionCard id='ignored' title={t("settings.recognition.ignoredTitle")} description={t("settings.recognition.ignoredDescription")}>
 				<Field>
@@ -218,7 +208,6 @@ const NEW_ENTRY = "new";
 const MAX_CUSTOM_ENTRIES = 50;
 
 function MediaPlayersFields() {
-	const playersEnableId = useId();
 	const { t } = useTranslation();
 	const { form } = useSettingsForm();
 	const playersEnabled = useStore(form.store, (state) => state.values.enableMediaPlayerDetection) === true;
@@ -234,7 +223,7 @@ function MediaPlayersFields() {
 	const connected = new Set((connectionPlayers.data ?? []).flatMap((item) => item.processes));
 	return (
 		<SettingsSectionCard id='players' title={t("settings.recognition.playersTitle")} description={t("settings.recognition.playersDescription")}>
-			<SettingsCheckbox name='enableMediaPlayerDetection' id={playersEnableId} label={t("settings.recognition.enablePlayers")} />
+			<SettingsSwitch name='enableMediaPlayerDetection' label={t("settings.recognition.enablePlayers")} />
 			<form.Field name='enabledMediaPlayers'>
 				{(field) => {
 					const selected = field.state.value ?? [];
@@ -407,7 +396,6 @@ function PlayerDetail({
 }
 
 function StreamingFields() {
-	const streamEnableId = useId();
 	const { t } = useTranslation();
 	const { form } = useSettingsForm();
 	const streamingEnabled = useStore(form.store, (state) => state.values.enableStreamingDetection) === true;
@@ -416,7 +404,7 @@ function StreamingFields() {
 	const [resetKey, setResetKey] = useState(0);
 	return (
 		<SettingsSectionCard id='streaming' title={t("settings.recognition.streamingTitle")} description={t("settings.recognition.streamingDescription")}>
-			<SettingsCheckbox name='enableStreamingDetection' id={streamEnableId} label={t("settings.recognition.enableStreaming")} />
+			<SettingsSwitch name='enableStreamingDetection' label={t("settings.recognition.enableStreaming")} />
 			{isMac ? (
 				<Alert>
 					<InfoIcon />

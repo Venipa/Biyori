@@ -1,5 +1,5 @@
 import type { LucideIcon } from "lucide-react";
-import { AppWindowIcon, DownloadIcon, FolderIcon, GlobeIcon, ScanEyeIcon, Share2Icon, SlidersHorizontalIcon } from "lucide-react";
+import { AppWindowIcon, DownloadIcon, FolderIcon, GlobeIcon, ScanEyeIcon, Share2Icon, SkipForwardIcon, SlidersHorizontalIcon } from "lucide-react";
 
 export type SettingsNavChild = {
 	id: string;
@@ -20,6 +20,7 @@ export const settingsSections = [
 		icon: ScanEyeIcon,
 		children: [{ id: "general" }, { id: "sources" }],
 	},
+	{ id: "playback", icon: SkipForwardIcon },
 	{ id: "sharing", icon: Share2Icon },
 	{
 		id: "torrents",
@@ -153,6 +154,10 @@ export const settingsFieldNav: Record<string, { section: SettingsSectionId; chil
 	torrentDownloadSortBy: { section: "torrents", child: "general" },
 	torrentDownloadSortOrder: { section: "torrents", child: "general" },
 	torrentArchiveMaxCount: { section: "advanced", child: "general" },
+	skipSections: { section: "playback" },
+	skipMode: { section: "playback" },
+	skipOpenings: { section: "playback" },
+	skipEndings: { section: "playback" },
 	ignoredStrings: { section: "recognition", child: "general" },
 	waitUntilPlayerExits: { section: "recognition", child: "general" },
 	updateRichPresence: { section: "sharing" },

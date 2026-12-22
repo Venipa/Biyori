@@ -40,6 +40,10 @@ Your year as story cards. Copy or save any card as an image, up to 4K.
 
 ![Biyori year recap story](.github/readme/recap.webp)
 
+### [Skip openings and endings](https://biyori.moe/docs/now-playing/#skip-openings-and-endings) (experimental)
+
+Shows a "Skip opening" button in mpv and mpv.net, or skips by itself. Biyori finds openings and endings from chapter names, or by comparing the sound of your episodes (MKV with AAC, two or more episodes of a show). Off by default: **Settings → Playback**.
+
 ### Seasons
 
 See what is airing, what comes next and what is already on your list.

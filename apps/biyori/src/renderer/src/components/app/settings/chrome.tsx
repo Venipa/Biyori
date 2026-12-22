@@ -16,6 +16,8 @@ export function sectionCopy(id: string): { label: string; description: string } 
 			return { label: t("settings.nav.application.label"), description: t("settings.nav.application.description") };
 		case "recognition":
 			return { label: t("settings.nav.recognition.label"), description: t("settings.nav.recognition.description") };
+		case "playback":
+			return { label: t("settings.nav.playback.label"), description: t("settings.nav.playback.description") };
 		case "sharing":
 			return { label: t("settings.nav.sharing.label"), description: t("settings.nav.sharing.description") };
 		case "torrents":

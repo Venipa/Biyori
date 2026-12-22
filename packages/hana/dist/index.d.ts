@@ -170,6 +170,10 @@ export type LibraryWatchHandle = {
 	close(): void;
 };
 
+/** seconds into the episode */
+export type SkipSection = { start: number; end: number };
+export type SkipSections = { opening?: SkipSection | null; ending?: SkipSection | null };
+
 export declare class Hana {
 	parse(input: ParseInput): Promise<ParseResult | null>;
 	parseTogether(input: ParseTogetherInput): Promise<(ParseResult | null)[]>;
@@ -184,6 +188,10 @@ export declare class Hana {
 	nowPlaying(input: NowPlayingInput): Promise<NowPlaying | null>;
 	match(input: MatchInput): Promise<MatchHit | null>;
 	recognize(input: RecognizeInput): Promise<RecognizeHit[]>;
+	/** Sound of an episode's first and last minutes (some 40 KB), to store and compare; null when it is no MKV with AAC sound. Reads for seconds. */
+	episodeSound(path: string): Promise<Buffer | null>;
+	/** Opening and ending of an episode; `others` are of the same show, nearest first. */
+	findSections(episode: Buffer, others: Buffer[]): Promise<SkipSections>;
 	watch(roots: string[], pollIntervalMs: number, onEvent: (event: LibraryWatchEvent) => void): LibraryWatchHandle;
 }
 

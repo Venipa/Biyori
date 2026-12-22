@@ -38,6 +38,10 @@ declare module "i18next" {
 				nowPlaying: {
 					updateCountdown: string;
 					updateAtPercent: string;
+					skipOpening: string;
+					skipEnding: string;
+					openingUntil: string;
+					endingUntil: string;
 					playbackPosition: string;
 					updateAsk: string;
 					episodes: string;
@@ -351,6 +355,13 @@ declare module "i18next" {
 						updateTitle: string;
 						updatedToEpisode: string;
 					};
+					skip: {
+						opening: string;
+						ending: string;
+						openingSkipped: string;
+						endingSkipped: string;
+						goBack: string;
+					};
 					list: {
 						updating: string;
 						updatingQueued: string;
@@ -496,6 +507,10 @@ declare module "i18next" {
 								description: string;
 							};
 						};
+						playback: {
+							label: string;
+							description: string;
+						};
 						sharing: {
 							label: string;
 							description: string;
@@ -634,6 +649,7 @@ declare module "i18next" {
 						staleDays_one: string;
 						staleDays_other: string;
 						showPlanned: string;
+						showPlannedHint: string;
 					};
 					application: {
 						titlesTitle: string;
@@ -660,12 +676,15 @@ declare module "i18next" {
 						defaultStatus: string;
 						startupTitle: string;
 						autostart: string;
+						autostartHint: string;
 						autostartTray: string;
+						autostartTrayHint: string;
 						updatesTitle: string;
 						updatesDescription: string;
 						releaseChannel: string;
 						trayTitle: string;
 						closeToTray: string;
+						closeToTrayHint: string;
 						privacyTitle: string;
 						privacyDescription: string;
 						sendCrashReports: string;
@@ -678,11 +697,15 @@ declare module "i18next" {
 						enable: string;
 						validationTitle: string;
 						ignoreOutside: string;
+						ignoreOutsideHint: string;
 						ignoreRange: string;
+						ignoreRangeHint: string;
 						recognizedTitle: string;
 						unrecognizedTitle: string;
 						notify: string;
+						notifyHint: string;
 						goToNowPlaying: string;
+						goToHint: string;
 						updatesTitle: string;
 						updatesDescription: string;
 						delay: string;
@@ -693,8 +716,11 @@ declare module "i18next" {
 						percentDone: string;
 						updateByTime: string;
 						mustFocus: string;
+						mustFocusHint: string;
 						waitExit: string;
+						waitExitHint: string;
 						confirm: string;
+						confirmHint: string;
 						ignoredTitle: string;
 						ignoredDescription: string;
 						ignoredLabel: string;
@@ -753,6 +779,30 @@ declare module "i18next" {
 						programTaken: string;
 						playerNameTaken: string;
 					};
+					playback: {
+						skipTitle: string;
+						skipDescription: string;
+						experimentalHint: string;
+						mode: string;
+						modeButton: string;
+						modeAuto: string;
+						openings: string;
+						endings: string;
+						limits: string;
+						statusSave: string;
+						statusWaiting: string;
+						statusReading: string;
+						statusBoth: string;
+						statusOpening: string;
+						statusEnding: string;
+						statusNone: string;
+						statusUnsupported: string;
+						statusRead: string;
+						previewCaption: string;
+						previewSkippedOpening: string;
+						previewSkippedEnding: string;
+						previewGoBack: string;
+					};
 					sharing: {
 						discordTitle: string;
 						discordDescription: string;
@@ -764,9 +814,11 @@ declare module "i18next" {
 						statusNameTitle: string;
 						statusNameApp: string;
 						elapsed: string;
+						elapsedHint: string;
 						showButton: string;
 						showButtonHint: string;
 						showAccount: string;
+						showAccountHint: string;
 						statusConnected: string;
 						statusWaiting: string;
 						statusSave: string;
@@ -797,6 +849,7 @@ declare module "i18next" {
 						flareSolverrHint: string;
 						automationTitle: string;
 						checkAuto: string;
+						checkAutoHint: string;
 						interval: string;
 						minutes: string;
 						whenNew: string;
@@ -812,12 +865,17 @@ declare module "i18next" {
 						locationTitle: string;
 						locationDescription: string;
 						useAnimeFolder: string;
+						useAnimeFolderHint: string;
 						fallback: string;
+						fallbackHint: string;
 						fallbackFolder: string;
+						downloadFolder: string;
 						browse: string;
 						createSubfolder: string;
+						createSubfolderHint: string;
 						clientTitle: string;
 						openTorrent: string;
+						openTorrentHint: string;
 						defaultApp: string;
 						customApp: string;
 						clientPath: string;
@@ -825,7 +883,6 @@ declare module "i18next" {
 						filtersDescription: string;
 						filters: {
 							enable: string;
-							hint: string;
 							name: string;
 							appliesTo: string;
 							all: string;

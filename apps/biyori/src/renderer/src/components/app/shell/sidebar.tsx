@@ -245,7 +245,13 @@ function NowPlayingNavLink({ active }: { active: boolean }) {
 					<span className='truncate'>{playing ? [t("nowPlaying.kicker"), episodeLabel].filter(Boolean).join(" · ") : t("nav.lastPlayed")}</span>
 				</span>
 				{playing && snapshot?.playback ? (
-					<PlaybackBar className='mt-1 h-0.75' position={snapshot.playback.position} duration={snapshot.playback.duration} mark={snapshot.playback.targetPercent} />
+					<PlaybackBar
+						className='mt-1 h-0.75'
+						position={snapshot.playback.position}
+						duration={snapshot.playback.duration}
+						mark={snapshot.playback.targetPercent}
+						sections={snapshot.playback.sections}
+					/>
 				) : stopped ? (
 					<PlaybackBar className='mt-1 h-0.75' position={stopped.position} duration={stopped.duration} mark={null} stopped />
 				) : null}

@@ -6,12 +6,16 @@ publish = false
 description = "Hana. native subsidary for Biyori."
 license = "Apache-2.0"
 
+[workspace]
+members = ["crates/skip"]
+
 [lib]
 name = "hana"
 crate-type = ["cdylib", "rlib"]
 path = "src/lib.rs"
 
 [dependencies]
+hana-skip = { path = "crates/skip" }
 unicode-normalization = { version = "0.1", default-features = false }
 regex = { version = "1", default-features = false, features = ["std"] }
 napi = { version = "2", default-features = false, features = ["napi4"] }

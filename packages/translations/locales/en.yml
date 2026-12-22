@@ -31,6 +31,10 @@ common:
 nowPlaying:
   updateCountdown: "List updates to episode {{episode}} in {{seconds}}s"
   updateAtPercent: "List updates to episode {{episode}} at {{percent}}%"
+  skipOpening: Skip opening
+  skipEnding: Skip ending
+  openingUntil: "Opening until {{time}}"
+  endingUntil: "Ending until {{time}}"
   playbackPosition: "{{position}} / {{duration}} · {{percent}}%"
   updateAsk: "Update your list to episode {{episode}}?"
   episodes: Episodes
@@ -332,6 +336,12 @@ main:
     unrecognizedBody: Unrecognized
     updateTitle: "Update {{title}}"
     updatedToEpisode: Updated to episode {{episode}}
+  skip:
+    opening: Skip opening
+    ending: Skip ending
+    openingSkipped: Skipped opening
+    endingSkipped: Skipped ending
+    goBack: "{{key}} to go back"
   list:
     updating: Updating anime list...
     updatingQueued: Updating anime list... ({{queued}} queued)
@@ -458,6 +468,9 @@ settings:
       sources:
         label: Sources
         description: Media players and streaming sites.
+    playback:
+      label: Playback
+      description: What Biyori does in connected players.
     sharing:
       label: Sharing
       description: Discord presence and local HTTP.
@@ -585,6 +598,7 @@ settings:
     staleDays_one: "{{count}} day"
     staleDays_other: "{{count}} days"
     showPlanned: Show Plan to watch titles
+    showPlannedHint: Also suggests titles you have not started.
   application:
     titlesTitle: Titles
     titlesDescription: How anime titles appear in lists and details.
@@ -610,12 +624,15 @@ settings:
     defaultStatus: Default status
     startupTitle: Startup
     autostart: Autostart
+    autostartHint: Starts Biyori when you sign in to your computer.
     autostartTray: Autostart in tray
+    autostartTrayHint: Starts without opening the window.
     updatesTitle: Updates
     updatesDescription: Which release channel the updater checks.
     releaseChannel: Release channel
     trayTitle: Tray
     closeToTray: Close to tray
+    closeToTrayHint: Closing the window keeps Biyori running.
     privacyTitle: Privacy
     privacyDescription: Crash reports go to the Biyori Sentry project. No AniList name or token.
     sendCrashReports: Send crash reports
@@ -627,11 +644,15 @@ settings:
     enable: Enable media recognition
     validationTitle: Validation
     ignoreOutside: Ignore files outside of library folders
+    ignoreOutsideHint: Only episodes in your folders count as playing.
     ignoreRange: Ignore if episode number is greater than next episode
+    ignoreRangeHint: An episode further ahead does not update your list.
     recognizedTitle: When an episode is recognized
     unrecognizedTitle: When an episode is not recognized
     notify: Notify me
+    notifyHint: Adds a line to the activity center.
     goToNowPlaying: Go to Now Playing
+    goToHint: Opens the page when the episode starts.
     updatesTitle: List updates and sharing
     updatesDescription: Delay and extra checks before writing progress.
     delay: Delay (seconds)
@@ -642,8 +663,11 @@ settings:
     percentDone: "% done (connected players)"
     updateByTime: Only after the delay below
     mustFocus: Media player must be in focus
+    mustFocusHint: The delay pauses while another window is in front.
     waitExit: Wait for media player to close
+    waitExitHint: Your list updates after you close the player.
     confirm: Ask for confirmation
+    confirmHint: Biyori asks before it changes your list.
     ignoredTitle: Ignored strings
     ignoredDescription: Strip these from titles before matching. One per line.
     ignoredLabel: Ignored strings
@@ -701,6 +725,29 @@ settings:
     programSupported: "Already supported: {{name}}"
     programTaken: "You already added this program as {{name}}."
     playerNameTaken: A player with this name already exists.
+  playback:
+    skipTitle: Skip openings and endings
+    skipDescription: Finds them by comparing the sound of your episodes.
+    experimentalHint: May miss an opening or ending, or be a few seconds off.
+    mode: At an opening or ending
+    modeButton: Show a button
+    modeAuto: Skip automatically
+    openings: Openings
+    endings: Endings
+    limits: Works with mpv and mpv.net, for MKV files with AAC sound and two or more episodes in your library. Files with named chapters need neither.
+    statusSave: Save to turn it on.
+    statusWaiting: Waits for an episode in a connected player.
+    statusReading: "{{title}}: comparing the sound…"
+    statusBoth: "{{title}}: opening and ending found."
+    statusOpening: "{{title}}: opening found."
+    statusEnding: "{{title}}: ending found."
+    statusNone: "{{title}}: no opening or ending found."
+    statusUnsupported: "{{title}}: the sound of this file can't be compared."
+    statusRead: "{{read}} of {{total}} episodes read."
+    previewCaption: How it looks in mpv
+    previewSkippedOpening: Skipped opening
+    previewSkippedEnding: Skipped ending
+    previewGoBack: Tab to go back
   sharing:
     discordTitle: Discord
     discordDescription: Requires the Discord desktop app.
@@ -711,10 +758,12 @@ settings:
     statusName: Watching…
     statusNameTitle: Anime title
     statusNameApp: App name
-    elapsed: Show elapsed time, or a progress bar for connected players
-    showButton: "Link to {{service}} (button, title and cover)"
-    showButtonHint: Only others see the button. Discord hides it on your own profile.
-    showAccount: Show my account name on the small icon
+    elapsed: Show elapsed time
+    elapsedHint: Connected players show a progress bar instead.
+    showButton: "Link to {{service}}"
+    showButtonHint: On the button, title and cover. Discord hides the button on your own profile.
+    showAccount: Show my account name
+    showAccountHint: On the small icon.
     statusConnected: Connected to Discord
     statusWaiting: Connects when an episode plays (Discord must be open)
     statusSave: Save to connect to Discord
@@ -744,6 +793,7 @@ settings:
     flareSolverrHint: Only needed when a feed is behind a bot check (DDoS-Guard, Cloudflare). Leave empty to turn off.
     automationTitle: Automation
     checkAuto: Check new torrents automatically
+    checkAutoHint: Reads your feeds in the background.
     interval: Interval
     minutes: (minutes)
     whenNew: When there are new torrents
@@ -759,12 +809,17 @@ settings:
     locationTitle: Download location
     locationDescription: "Supported clients: aria2, Deluge, PicoTorrent, qBittorrent, Transmission, uTorrent."
     useAnimeFolder: Use anime folders as the download folder
-    fallback: "If no anime folder is set, use this folder instead:"
+    useAnimeFolderHint: Each episode goes to the folder of its title.
+    fallback: Use another folder for titles without one
+    fallbackHint: "Off: the BitTorrent client decides."
     fallbackFolder: Fallback download folder
+    downloadFolder: Download folder
     browse: Browse...
-    createSubfolder: Create a subfolder using the anime title as its name
+    createSubfolder: Create a subfolder
+    createSubfolderHint: Named after the anime title.
     clientTitle: BitTorrent client
     openTorrent: Open downloaded .torrent files
+    openTorrentHint: Hands them to your BitTorrent client.
     defaultApp: Use the default application associated with .torrent files
     customApp: "Use a custom application:"
     clientPath: BitTorrent client path
@@ -772,7 +827,6 @@ settings:
     filtersDescription: Download the files you want and ignore the others.
     filters:
       enable: Enable torrent filters
-      hint: Filters allow you to download the files you want and ignore the others.
       name: Name
       appliesTo: Applies to
       all: All

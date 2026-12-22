@@ -1,6 +1,7 @@
 import { useTranslation } from "@biyori/translations/react";
 import { ExternalLinkIcon } from "lucide-react";
 import { desktopRpc } from "@/desktop-rpc";
+import { activeSection } from "@/lib/playback-sections";
 import { AnimeCover } from "@/mainview/components/app/anime/cover";
 import { listStatusLabel } from "@/mainview/components/app/anime/list-action";
 import { AnimeScoreControl } from "@/mainview/components/app/anime-info/score-control";
@@ -201,37 +202,49 @@ export function MatchedPlayback({ snapshot }: { snapshot: NowPlayingSnapshot }) 
 	);
 }
 
-/** The list write that is coming: counting down (can be skipped) or waiting for a yes. */
+/** The list write that is coming (counting down or waiting for a yes), and the opening and ending of the playing file. */
 function PendingUpdateBar({ snapshot }: { snapshot: NowPlayingSnapshot }) {
 	const { t } = useTranslation();
 	const { pending, confirm, skip } = useWatchConfirm();
 	const counting = snapshot.delayRemainingSeconds > 0 ? snapshot.parsed?.episode : undefined;
-	if (!pending && counting == null) {
+	const skipSection = trpc.media.skipSection.useMutation();
+	const sections = snapshot.playback?.sections ?? [];
+	const updates = pending != null || counting != null;
+	if (!updates && sections.length === 0) {
 		return null;
 	}
-	const playback = snapshot.playback?.targetPercent != null ? snapshot.playback : null;
+	const playback = snapshot.playback?.targetPercent != null || sections.length > 0 ? snapshot.playback : null;
+	const section = playback && activeSection(sections, playback.position);
 	const playedShare = playback ? Math.min(100, (playback.position / playback.duration) * 100) : 0;
 	return (
 		<div className='flex max-w-xl flex-wrap items-center gap-3 rounded-lg border bg-card px-3 py-2 text-sm'>
 			<span className='min-w-0 flex-1'>
 				{pending
 					? t("nowPlaying.updateAsk", { episode: pending.episode })
-					: playback
-						? t("nowPlaying.updateAtPercent", { episode: counting, percent: playback.targetPercent })
-						: t("nowPlaying.updateCountdown", { episode: counting, seconds: snapshot.delayRemainingSeconds })}
+					: counting == null
+						? t("nowPlaying.kicker")
+						: playback?.targetPercent != null
+							? t("nowPlaying.updateAtPercent", { episode: counting, percent: playback.targetPercent })
+							: t("nowPlaying.updateCountdown", { episode: counting, seconds: snapshot.delayRemainingSeconds })}
 			</span>
+			{section ? (
+				<Button type='button' size='sm' disabled={skipSection.isPending} onClick={() => skipSection.mutate()}>
+					{t(section.kind === "opening" ? "nowPlaying.skipOpening" : "nowPlaying.skipEnding")}
+				</Button>
+			) : null}
 			{pending ? (
 				<WatchConfirmActions disabled={confirm.isPending} onSkip={() => skip.mutate()} onUpdate={() => confirm.mutate()} />
-			) : (
+			) : counting != null ? (
 				<Button type='button' variant='outline' size='sm' disabled={skip.isPending} onClick={() => skip.mutate()}>
 					{t("confirm.skip")}
 				</Button>
-			)}
-			{!pending && playback ? (
+			) : null}
+			{playback && (!pending || sections.length > 0) ? (
 				<div className='flex w-full flex-col gap-1'>
-					<PlaybackBar className='h-1' position={playback.position} duration={playback.duration} mark={playback.targetPercent} />
+					<PlaybackBar className='h-1' position={playback.position} duration={playback.duration} mark={playback.targetPercent} sections={sections} />
 					<span className='text-xs text-muted-foreground tabular-nums'>
 						{t("nowPlaying.playbackPosition", { position: clock(playback.position), duration: clock(playback.duration), percent: Math.floor(playedShare) })}
+						{section ? ` · ${t(section.kind === "opening" ? "nowPlaying.openingUntil" : "nowPlaying.endingUntil", { time: clock(section.end) })}` : null}
 					</span>
 				</div>
 			) : null}

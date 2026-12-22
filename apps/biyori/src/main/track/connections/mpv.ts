@@ -1,7 +1,8 @@
 import { connect } from "node:net";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import type { PlayerConnection, PlayerProgress } from "./index";
+import type { PlayerConnection, PlayerLink, PlayerProgress } from "./index";
+import { PROMPT_KEY } from "./prompt-key";
 
 const PROPERTIES = ["path", "time-pos", "duration", "pause"] as const;
 const TIMEOUT_MS = 250;
@@ -52,6 +53,10 @@ export function applyMpvEvent(state: MpvState, line: string): boolean {
 			const next = typeof event.data === "string" && event.data ? event.data : null;
 			const changed = next !== state.filePath;
 			state.filePath = next;
+			if (changed) {
+				// the old file's position must not count for the new one
+				state.position = null;
+			}
 			return changed;
 		}
 		case "time-pos": {
@@ -74,17 +79,71 @@ export function applyMpvEvent(state: MpvState, line: string): boolean {
 	}
 }
 
+/** Rough width of bold text at this size: mpv can't measure it, and the box only needs to be wide enough. */
+function textWidth(text: string, size: number): number {
+	return [...text].reduce((width, char) => width + (char.charCodeAt(0) > 0x2e80 ? size : size * 0.58), 0);
+}
+
+/** The prompt as ASS drawing commands for a 720 px high picture: dark box, bold text, grey key hint. */
+export function promptOverlay(text: string, hint: string, width: number): string {
+	const plain = (value: string) => value.replaceAll("\\", "/").replaceAll("{", "(").replaceAll("}", ")");
+	const boxWidth = Math.round(textWidth(text, 22) + textWidth(hint, 18) + 56);
+	const [left, right, top, middle] = [Math.round(width) - 40 - boxWidth, Math.round(width) - 40, 560, 583];
+	const flat = "\\bord0\\shad0";
+	return [
+		`{\\an7\\pos(${left},${top})${flat}\\1c&H141414&\\1a&H18&\\p1}m 0 0 l ${boxWidth} 0 ${boxWidth} 46 0 46{\\p0}`,
+		`{\\an4\\pos(${left + 16},${middle})${flat}\\b1\\fs22\\1c&HFFFFFF&}${plain(text)}`,
+		`{\\an6\\pos(${right - 16},${middle})${flat}\\b0\\fs18\\1c&HB4B4B4&}${plain(hint)}`,
+	].join("\n");
+}
+
+const PROMPT_SECTION = "biyori-prompt";
+
 /** Keeps one connection open; mpv pushes each property change, so the tracker hears seeks and pauses at once. */
-function watch(address: string, onChange: (progress: PlayerProgress) => void, onEnd: () => void): () => void {
+function watch(address: string, onChange: (progress: PlayerProgress) => void, onEnd: () => void): PlayerLink {
 	const socket = connect(address);
 	const state: MpvState = { filePath: null, position: null, duration: null, paused: false };
+	const replies = new Map<number, (data: unknown) => void>();
+	let lastRequest = 0;
 	let buffer = "";
 	let ended = false;
+	let promptId = 0;
+	const close = () => {
+		ended = true;
+		socket.destroy();
+		for (const reply of replies.values()) {
+			reply(null);
+		}
+		replies.clear();
+	};
 	const end = () => {
 		if (!ended) {
-			ended = true;
-			socket.destroy();
+			close();
 			onEnd();
+		}
+	};
+	/** Resolves to the reply's data; null when mpv refuses or the connection ends. */
+	const send = (command: unknown): Promise<unknown> => {
+		if (ended) {
+			return Promise.resolve(null);
+		}
+		lastRequest += 1;
+		const id = lastRequest;
+		return new Promise((resolve) => {
+			replies.set(id, resolve);
+			socket.write(`${JSON.stringify({ command, request_id: id })}\n`);
+		});
+	};
+	const settle = (line: string) => {
+		try {
+			const reply = JSON.parse(line) as { request_id?: number; error?: string; data?: unknown };
+			const resolve = reply.request_id == null ? undefined : replies.get(reply.request_id);
+			if (resolve && reply.request_id != null) {
+				replies.delete(reply.request_id);
+				resolve(reply.error === "success" ? (reply.data ?? null) : null);
+			}
+		} catch {
+			// not JSON: nothing waits for it
 		}
 	};
 	socket.on("error", end);
@@ -98,15 +157,46 @@ function watch(address: string, onChange: (progress: PlayerProgress) => void, on
 		buffer = parts.pop() ?? "";
 		let changed = false;
 		for (const line of parts) {
+			settle(line);
 			changed = applyMpvEvent(state, line) || changed;
 		}
 		if (changed) {
 			onChange({ ...state });
 		}
 	});
-	return () => {
-		ended = true;
-		socket.destroy();
+	return {
+		stop: close,
+		seek(seconds) {
+			void send(["no-osd", "seek", seconds, "absolute+exact"]);
+		},
+		async chapters() {
+			const list = await send(["get_property", "chapter-list"]);
+			return Array.isArray(list) ? list.map((chapter) => ({ title: String(chapter?.title ?? ""), time: Number(chapter?.time) || 0 })) : [];
+		},
+		setChapters(chapters) {
+			void send(["set_property", "chapter-list", chapters]);
+		},
+		prompt(prompt) {
+			promptId += 1;
+			const id = promptId;
+			if (!prompt) {
+				void send({ name: "osd-overlay", id: 1, format: "none", data: "" });
+				void send(["disable-section", PROMPT_SECTION]);
+				return;
+			}
+			void (async () => {
+				const size = (await send(["get_property", "osd-dimensions"])) as { w?: number; h?: number } | null;
+				if (id !== promptId) {
+					return;
+				}
+				// shortcut: placed for the window as it is now; redraw on osd-dimensions if a resize during a prompt bothers someone
+				const width = size?.w && size.h ? (720 * size.w) / size.h : 1280;
+				void send({ name: "osd-overlay", id: 1, format: "ass-events", data: promptOverlay(prompt.text, prompt.hint, width), res_x: Math.round(width), res_y: 720, z: 10 });
+				// mpv drops the section and the overlay by itself when this connection closes
+				void send(["define-section", PROMPT_SECTION, `${PROMPT_KEY.toUpperCase()} no-osd seek ${prompt.target} absolute+exact`, "force"]);
+				void send(["enable-section", PROMPT_SECTION, "allow-hide-cursor+allow-vo-dragging"]);
+			})();
+		},
 	};
 }
 

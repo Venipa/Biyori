@@ -1,14 +1,13 @@
 import { t, useTranslation } from "@biyori/translations/react";
 import { UI_LOCALES } from "@biyori/translations/ui-locales";
-import { useStore } from "@tanstack/react-form";
 import { useId } from "react";
-import { SettingsCheckbox } from "@/mainview/components/app/settings/settings-checkbox";
 import { SettingsFieldError } from "@/mainview/components/app/settings/settings-field-error";
 import { SettingsFontPicker } from "@/mainview/components/app/settings/settings-font-picker";
 import { useSettingsForm } from "@/mainview/components/app/settings/settings-form-context";
 import { SettingsPageNav } from "@/mainview/components/app/settings/settings-page-nav";
 import { SettingsSectionCard } from "@/mainview/components/app/settings/settings-section-card";
 import { SettingsSelect } from "@/mainview/components/app/settings/settings-select";
+import { SettingsSwitch } from "@/mainview/components/app/settings/settings-switch";
 import { Field, FieldError, FieldLabel } from "@/mainview/components/ui/field";
 import { Textarea } from "@/mainview/components/ui/textarea";
 import { textInputProps } from "@/mainview/lib/form-inputs";
@@ -67,9 +66,6 @@ export function ApplicationPanel() {
 	const uiFontId = useId();
 	const uiFontSizeId = useId();
 	const defaultAddToListStatusId = useId();
-	const autostartId = useId();
-	const closeToTrayId = useId();
-	const sendCrashReportsId = useId();
 	const updateChannelId = useId();
 	const externalLinksId = useId();
 	const { form } = useSettingsForm();
@@ -172,8 +168,9 @@ export function ApplicationPanel() {
 				</form.Field>
 			</SettingsSectionCard>
 			<SettingsSectionCard id='startup' title={t("settings.application.startupTitle")}>
-				<SettingsCheckbox name='autostart' id={autostartId} label={t("settings.application.autostart")} />
-				<AutostartTrayField />
+				<SettingsSwitch name='autostart' label={t("settings.application.autostart")} description={t("settings.application.autostartHint")}>
+					<SettingsSwitch name='autostartTray' label={t("settings.application.autostartTray")} description={t("settings.application.autostartTrayHint")} />
+				</SettingsSwitch>
 			</SettingsSectionCard>
 			<SettingsSectionCard id='updates' title={t("settings.application.updatesTitle")} description={t("settings.application.updatesDescription")}>
 				<form.Field name='updateChannel'>
@@ -197,10 +194,10 @@ export function ApplicationPanel() {
 				</form.Field>
 			</SettingsSectionCard>
 			<SettingsSectionCard id='tray' title={t("settings.application.trayTitle")}>
-				<SettingsCheckbox name='closeToTray' id={closeToTrayId} label={t("settings.application.closeToTray")} />
+				<SettingsSwitch name='closeToTray' label={t("settings.application.closeToTray")} description={t("settings.application.closeToTrayHint")} />
 			</SettingsSectionCard>
 			<SettingsSectionCard id='privacy' title={t("settings.application.privacyTitle")} description={t("settings.application.privacyDescription")}>
-				<SettingsCheckbox name='sendCrashReports' id={sendCrashReportsId} label={t("settings.application.sendCrashReports")} />
+				<SettingsSwitch name='sendCrashReports' label={t("settings.application.sendCrashReports")} />
 			</SettingsSectionCard>
 			<SettingsSectionCard id='externalLinks' title={t("settings.application.externalLinksTitle")} description={t("settings.application.externalLinksDescription")}>
 				<Field>
@@ -210,12 +207,4 @@ export function ApplicationPanel() {
 			</SettingsSectionCard>
 		</SettingsPageNav>
 	);
-}
-
-function AutostartTrayField() {
-	const { t } = useTranslation();
-	const autostartTrayId = useId();
-	const { form } = useSettingsForm();
-	const autostart = useStore(form.store, (state) => state.values.autostart);
-	return <SettingsCheckbox name='autostartTray' id={autostartTrayId} label={t("settings.application.autostartTray")} disabled={!autostart} />;
 }

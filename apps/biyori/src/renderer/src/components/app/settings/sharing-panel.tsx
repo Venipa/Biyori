@@ -1,15 +1,14 @@
 import { Collapsible } from "@base-ui/react/collapsible";
 import { useTranslation } from "@biyori/translations/react";
-import { useStore } from "@tanstack/react-form";
 import { ChevronRightIcon } from "lucide-react";
 import { useId } from "react";
 import { type WebhookEvent, webhookBody } from "@/lib/webhook-body";
 import { DiscordPreview, DiscordStatus } from "@/mainview/components/app/settings/discord-preview";
-import { SettingsCheckbox } from "@/mainview/components/app/settings/settings-checkbox";
 import { SettingsFieldError } from "@/mainview/components/app/settings/settings-field-error";
 import { useSettingsForm } from "@/mainview/components/app/settings/settings-form-context";
 import { SettingsSectionCard } from "@/mainview/components/app/settings/settings-section-card";
 import { SettingsSelect } from "@/mainview/components/app/settings/settings-select";
+import { SettingsSwitch } from "@/mainview/components/app/settings/settings-switch";
 import { serviceLabel, useActiveService } from "@/mainview/components/app/shell/account-avatar";
 import { Field, FieldDescription, FieldLabel } from "@/mainview/components/ui/field";
 import { Input } from "@/mainview/components/ui/input";
@@ -19,18 +18,12 @@ import { numberInputProps, textInputProps } from "@/mainview/lib/form-inputs";
 
 export function SharingPanel() {
 	const { t } = useTranslation();
-	const presenceId = useId();
-	const elapsedId = useId();
-	const httpId = useId();
 	const portId = useId();
 	const clientId = useId();
 	const webhookId = useId();
 	const { form } = useSettingsForm();
-	const buttonId = useId();
-	const accountId = useId();
 	const statusNameId = useId();
 	const service = useActiveService();
-	const presenceOn = useStore(form.store, (state) => state.values.updateRichPresence);
 
 	return (
 		<>
@@ -38,59 +31,63 @@ export function SharingPanel() {
 				<div className='@container'>
 					<div className='grid gap-4 @xl:grid-cols-[minmax(0,1fr)_18.75rem]'>
 						<div className='flex flex-col gap-3'>
-							<SettingsCheckbox name='updateRichPresence' id={presenceId} label={t("settings.sharing.updatePresence")} />
-							{presenceOn ? <DiscordStatus /> : null}
-							<form.Field name='discordStatusName'>
-								{(field) => (
-									<Field>
-										<FieldLabel htmlFor={statusNameId}>{t("settings.sharing.statusName")}</FieldLabel>
-										<SettingsSelect
-											id={statusNameId}
-											value={field.state.value === "app" ? "app" : "title"}
-											onValueChange={(value) => field.handleChange(value as typeof field.state.value)}
-											options={[
-												{ value: "title", label: t("settings.sharing.statusNameTitle") },
-												{ value: "app", label: t("settings.sharing.statusNameApp") },
-											]}
-										/>
-									</Field>
-								)}
-							</form.Field>
-							<SettingsCheckbox name='showElapsedTime' id={elapsedId} label={t("settings.sharing.elapsed")} />
-							<SettingsCheckbox name='discordShowButton' id={buttonId} label={t("settings.sharing.showButton", { service: serviceLabel(service) })} />
-							<FieldDescription className='-mt-2 pl-6'>{t("settings.sharing.showButtonHint")}</FieldDescription>
-							<SettingsCheckbox name='discordShowAccount' id={accountId} label={t("settings.sharing.showAccount")} />
-							<Collapsible.Root>
-								<Collapsible.Trigger className='group flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground'>
-									<ChevronRightIcon className='size-3.5 transition-transform duration-150 group-data-panel-open:rotate-90' />
-									{t("settings.sharing.applicationId")}
-								</Collapsible.Trigger>
-								<Collapsible.Panel className='pt-2'>
-									<Field>
-										<FieldLabel htmlFor={clientId} className='sr-only'>
-											{t("settings.sharing.applicationId")}
-										</FieldLabel>
-										<form.Field name='discordApplicationId'>
-											{(field) => <Input id={clientId} placeholder={t("settings.sharing.applicationIdPlaceholder")} {...textInputProps(field)} />}
-										</form.Field>
-										<SettingsFieldError name='discordApplicationId' />
-										<FieldDescription>{t("settings.sharing.applicationIdHint")}</FieldDescription>
-									</Field>
-								</Collapsible.Panel>
-							</Collapsible.Root>
+							<SettingsSwitch name='updateRichPresence' label={t("settings.sharing.updatePresence")}>
+								<DiscordStatus />
+								<form.Field name='discordStatusName'>
+									{(field) => (
+										<Field>
+											<FieldLabel htmlFor={statusNameId}>{t("settings.sharing.statusName")}</FieldLabel>
+											<SettingsSelect
+												id={statusNameId}
+												value={field.state.value === "app" ? "app" : "title"}
+												onValueChange={(value) => field.handleChange(value as typeof field.state.value)}
+												options={[
+													{ value: "title", label: t("settings.sharing.statusNameTitle") },
+													{ value: "app", label: t("settings.sharing.statusNameApp") },
+												]}
+											/>
+										</Field>
+									)}
+								</form.Field>
+								<SettingsSwitch name='showElapsedTime' label={t("settings.sharing.elapsed")} description={t("settings.sharing.elapsedHint")} />
+								<SettingsSwitch
+									name='discordShowButton'
+									label={t("settings.sharing.showButton", { service: serviceLabel(service) })}
+									description={t("settings.sharing.showButtonHint")}
+								/>
+								<SettingsSwitch name='discordShowAccount' label={t("settings.sharing.showAccount")} description={t("settings.sharing.showAccountHint")} />
+								<Collapsible.Root>
+									<Collapsible.Trigger className='group flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground'>
+										<ChevronRightIcon className='size-3.5 transition-transform duration-150 group-data-panel-open:rotate-90' />
+										{t("settings.sharing.applicationId")}
+									</Collapsible.Trigger>
+									<Collapsible.Panel className='pt-2'>
+										<Field>
+											<FieldLabel htmlFor={clientId} className='sr-only'>
+												{t("settings.sharing.applicationId")}
+											</FieldLabel>
+											<form.Field name='discordApplicationId'>
+												{(field) => <Input id={clientId} placeholder={t("settings.sharing.applicationIdPlaceholder")} {...textInputProps(field)} />}
+											</form.Field>
+											<SettingsFieldError name='discordApplicationId' />
+											<FieldDescription>{t("settings.sharing.applicationIdHint")}</FieldDescription>
+										</Field>
+									</Collapsible.Panel>
+								</Collapsible.Root>
+							</SettingsSwitch>
 						</div>
 						<DiscordPreview />
 					</div>
 				</div>
 			</SettingsSectionCard>
 			<SettingsSectionCard title={t("settings.sharing.httpTitle")} description={t("settings.sharing.httpDescription")}>
-				<SettingsCheckbox name='enableHttp' id={httpId} label={t("settings.sharing.enableHttp")} />
-				<Field>
-					<FieldLabel htmlFor={portId}>{t("settings.sharing.port")}</FieldLabel>
-					<form.Field name='httpPort'>{(field) => <Input id={portId} type='number' className='w-28' {...numberInputProps(field)} />}</form.Field>
-					<SettingsFieldError name='httpPort' />
-				</Field>
-				<FieldDescription>{t("settings.sharing.httpHint")}</FieldDescription>
+				<SettingsSwitch name='enableHttp' label={t("settings.sharing.enableHttp")} description={t("settings.sharing.httpHint")}>
+					<Field>
+						<FieldLabel htmlFor={portId}>{t("settings.sharing.port")}</FieldLabel>
+						<form.Field name='httpPort'>{(field) => <Input id={portId} type='number' className='w-28' {...numberInputProps(field)} />}</form.Field>
+						<SettingsFieldError name='httpPort' />
+					</Field>
+				</SettingsSwitch>
 				<Field>
 					<FieldLabel htmlFor={webhookId}>{t("settings.sharing.webhookUrl")}</FieldLabel>
 					<form.Field name='webhookUrl'>{(field) => <Input id={webhookId} type='url' placeholder='https://example.com/hook' {...textInputProps(field)} />}</form.Field>

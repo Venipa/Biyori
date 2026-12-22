@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { playedPercent, readConnection, samePlaybackFile } from "./index";
+import { connectedFilePath, playedPercent, readConnection, samePlaybackFile } from "./index";
 import { applyMpvEvent, mpvConnection, mpvProgressFromLines } from "./mpv";
 
 describe("mpv connection", () => {
@@ -45,9 +45,58 @@ describe("mpv connection", () => {
 		try {
 			expect(await mpvConnection.read(address)).toEqual({ filePath: "/a/05.mkv", position: 60, duration: 120, paused: true });
 			expect(await mpvConnection.read(`${address}-missing`)).toBeNull();
+			expect(await connectedFilePath("mpvnet", { playerConnectionAddresses: { mpv: address } })).toBe("/a/05.mkv");
+			expect(await connectedFilePath("mpvnet", { playerConnectionAddresses: {} })).toBeNull();
 		} finally {
 			server.close();
 		}
+	});
+});
+
+describe("mpv commands", () => {
+	test("reads chapters, seeks, and the prompt binds its key to the target", async () => {
+		const address = process.platform === "win32" ? `\\\\.\\pipe\\biyori-link-${process.pid}` : join(tmpdir(), `biyori-link-${process.pid}.sock`);
+		const commands: unknown[] = [];
+		const answers: Record<string, unknown> = { "chapter-list": [{ title: "Intro", time: 68 }, { time: 158 }], "osd-dimensions": { w: 1920, h: 1080 } };
+		const server = createServer((socket) => {
+			let buffer = "";
+			socket.on("data", (chunk) => {
+				buffer += chunk;
+				const lines = buffer.split("\n");
+				buffer = lines.pop() ?? "";
+				for (const { command, request_id } of lines.map((line) => JSON.parse(line))) {
+					if (command[0] !== "observe_property") {
+						commands.push(command);
+						socket.write(`${JSON.stringify({ request_id, error: "success", data: answers[command[1]] })}\n`);
+					}
+				}
+			});
+		});
+		await new Promise<void>((resolve) => server.listen(address, resolve));
+		const link = mpvConnection.watch?.(
+			address,
+			() => {},
+			() => {},
+		);
+		try {
+			expect(await link?.chapters()).toEqual([
+				{ title: "Intro", time: 68 },
+				{ title: "", time: 158 },
+			]);
+			link?.seek(158.4);
+			link?.prompt({ text: "Skip {opening}", hint: "Tab", target: 158.4 });
+			// answered last, so everything before it has arrived
+			await new Promise((resolve) => setTimeout(resolve, 100));
+			expect(commands).toContainEqual(["no-osd", "seek", 158.4, "absolute+exact"]);
+			expect(commands).toContainEqual(["define-section", "biyori-prompt", "TAB no-osd seek 158.4 absolute+exact", "force"]);
+			const overlay = commands.find((command) => (command as { name?: string }).name === "osd-overlay") as { data: string; res_x: number };
+			expect(overlay.res_x).toBe(1280);
+			expect(overlay.data).toContain("Skip (opening)");
+		} finally {
+			link?.stop();
+			server.close();
+		}
+		expect(await link?.chapters()).toEqual([]);
 	});
 });
 

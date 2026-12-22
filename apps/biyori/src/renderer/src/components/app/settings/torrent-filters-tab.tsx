@@ -1,11 +1,11 @@
 import { t, useTranslation } from "@biyori/translations/react";
 import { useStore } from "@tanstack/react-form";
 import { ArrowDownIcon, ArrowUpIcon, DownloadIcon, FilterIcon, FilterXIcon, MinusIcon, PlusIcon, UploadIcon, XIcon } from "lucide-react";
-import { useId, useState } from "react";
+import { useState } from "react";
 import { desktopRpc } from "@/desktop-rpc";
 import { cloneTorrentFilter, defaultTorrentFilters, parseTorrentFilterExport, type TorrentFilter, type TorrentFilterAction } from "@/lib/schemas/torrent-filter";
-import { SettingsCheckbox } from "@/mainview/components/app/settings/settings-checkbox";
 import { useSettingsForm } from "@/mainview/components/app/settings/settings-form-context";
+import { SettingsSwitch } from "@/mainview/components/app/settings/settings-switch";
 import {
 	AlertDialog,
 	AlertDialogAction,
@@ -18,7 +18,7 @@ import {
 } from "@/mainview/components/ui/alert-dialog";
 import { Button } from "@/mainview/components/ui/button";
 import { Checkbox } from "@/mainview/components/ui/checkbox";
-import { FieldDescription, FieldGroup } from "@/mainview/components/ui/field";
+import { FieldGroup } from "@/mainview/components/ui/field";
 import { ScrollArea } from "@/mainview/components/ui/scroll-area";
 import { Separator } from "@/mainview/components/ui/separator";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/mainview/components/ui/table";
@@ -63,7 +63,6 @@ function FilterActionIcon({ action }: { action: TorrentFilterAction }) {
 
 export function TorrentFiltersTab() {
 	const { t } = useTranslation();
-	const filterId = useId();
 	const { form } = useSettingsForm();
 	const rows = useStore(form.store, (state) => state.values.torrentFilters);
 	const enabled = useStore(form.store, (state) => state.values.torrentFilterEnabled);
@@ -92,8 +91,7 @@ export function TorrentFiltersTab() {
 
 	return (
 		<FieldGroup>
-			<SettingsCheckbox name='torrentFilterEnabled' id={filterId} label={t("settings.torrents.filters.enable")} />
-			<FieldDescription>{t("settings.torrents.filters.hint")}</FieldDescription>
+			<SettingsSwitch name='torrentFilterEnabled' label={t("settings.torrents.filters.enable")} />
 			<div className={cn("flex flex-col gap-2", !enabled && "pointer-events-none opacity-50")}>
 				<ScrollArea className='h-auto max-h-80 rounded-md border' viewportClassName='h-auto max-h-80'>
 					<Table containerClassName='overflow-visible'>

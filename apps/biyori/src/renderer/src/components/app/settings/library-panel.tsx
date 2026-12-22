@@ -5,10 +5,10 @@ import { FolderIcon, FolderPlusIcon, Trash2Icon } from "lucide-react";
 import { useId } from "react";
 import { folderDisplayName } from "@/lib/folder-path";
 import { CONTINUE_WATCHING_STALE_DAYS } from "@/lib/schemas/app-settings";
-import { SettingsCheckbox } from "@/mainview/components/app/settings/settings-checkbox";
 import { SettingsFieldError } from "@/mainview/components/app/settings/settings-field-error";
 import { useSettingsForm } from "@/mainview/components/app/settings/settings-form-context";
 import { SettingsSectionCard } from "@/mainview/components/app/settings/settings-section-card";
+import { SettingsSwitch } from "@/mainview/components/app/settings/settings-switch";
 import { Button } from "@/mainview/components/ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/mainview/components/ui/empty";
 import { Field, FieldError, FieldLabel } from "@/mainview/components/ui/field";
@@ -150,13 +150,9 @@ export function LibraryPanel() {
 		label: t("settings.library.staleDays", { count: day }),
 	}));
 	const staleItems = Object.fromEntries(staleOptions.map((option) => [option.value, option.label]));
-	const realtimeId = useId();
-	const scanId = useId();
 	const intervalId = useId();
 	const staleDaysId = useId();
-	const plannedId = useId();
 	const { form } = useSettingsForm();
-	const episodeScanEnabled = useStore(form.store, (state) => state.values.episodeScanEnabled);
 
 	return (
 		<>
@@ -164,22 +160,23 @@ export function LibraryPanel() {
 				<LibraryFoldersField />
 			</SettingsSectionCard>
 			<SettingsSectionCard title={t("settings.library.monitorTitle")} description={t("settings.library.monitorDescription")}>
-				<SettingsCheckbox name='realtimeMonitor' id={realtimeId} label={t("settings.library.detectNew")} />
+				<SettingsSwitch name='realtimeMonitor' label={t("settings.library.detectNew")} />
 			</SettingsSectionCard>
 			<SettingsSectionCard title={t("settings.library.scanTitle")} description={t("settings.library.scanDescription")}>
-				<SettingsCheckbox name='episodeScanEnabled' id={scanId} label={t("settings.library.scanMissing")} />
-				<Field>
-					<FieldLabel htmlFor={intervalId}>{t("settings.library.interval")}</FieldLabel>
-					<InputGroup className='w-40'>
-						<form.Field name='episodeScanIntervalMinutes'>
-							{(field) => <InputGroupInput id={intervalId} type='number' min={5} max={1440} disabled={!episodeScanEnabled} {...numberInputProps(field)} />}
-						</form.Field>
-						<InputGroupAddon align='inline-end'>
-							<InputGroupText>{t("settings.library.minutes")}</InputGroupText>
-						</InputGroupAddon>
-					</InputGroup>
-					<SettingsFieldError name='episodeScanIntervalMinutes' />
-				</Field>
+				<SettingsSwitch name='episodeScanEnabled' label={t("settings.library.scanMissing")}>
+					<Field>
+						<FieldLabel htmlFor={intervalId}>{t("settings.library.interval")}</FieldLabel>
+						<InputGroup className='w-40'>
+							<form.Field name='episodeScanIntervalMinutes'>
+								{(field) => <InputGroupInput id={intervalId} type='number' min={5} max={1440} {...numberInputProps(field)} />}
+							</form.Field>
+							<InputGroupAddon align='inline-end'>
+								<InputGroupText>{t("settings.library.minutes")}</InputGroupText>
+							</InputGroupAddon>
+						</InputGroup>
+						<SettingsFieldError name='episodeScanIntervalMinutes' />
+					</Field>
+				</SettingsSwitch>
 			</SettingsSectionCard>
 			<SettingsSectionCard title={t("settings.library.continueTitle")} description={t("settings.library.continueDescription")}>
 				<form.Field name='continueWatchingStaleDays'>
@@ -232,7 +229,7 @@ export function LibraryPanel() {
 						</Field>
 					)}
 				</form.Field>
-				<SettingsCheckbox name='continueWatchingPlanned' id={plannedId} label={t("settings.library.showPlanned")} />
+				<SettingsSwitch name='continueWatchingPlanned' label={t("settings.library.showPlanned")} description={t("settings.library.showPlannedHint")} />
 			</SettingsSectionCard>
 		</>
 	);

@@ -132,6 +132,16 @@ class Hana {
 		}
 	}
 
+	/** Sound of an episode's first and last minutes, to store and compare; null when it is no MKV with AAC sound. Reads for seconds. */
+	async episodeSound(path) {
+		return binding().episodeSound(path);
+	}
+
+	/** Opening and ending of an episode; `others` are of the same show, nearest first. */
+	async findSections(episode, others) {
+		return binding().findSections(episode, others);
+	}
+
 	/** Recursive watch; network drives and failed native watchers fall back to polling. */
 	watch(roots, pollIntervalMs, onEvent) {
 		const watcher = new (binding().LibraryWatcher)(roots, pollIntervalMs, (err, event) => {

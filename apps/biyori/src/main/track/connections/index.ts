@@ -12,6 +12,18 @@ export type PlayerProgress = {
 	paused: boolean;
 };
 
+export type PlayerChapter = { title: string; time: number };
+
+/** An open connection to a player that pushes changes and takes commands. */
+export type PlayerLink = {
+	stop(): void;
+	seek(seconds: number): void;
+	chapters(): Promise<PlayerChapter[]>;
+	setChapters(chapters: PlayerChapter[]): void;
+	/** Text over the picture; while it shows, the key named in `hint` jumps to `target`. null removes both. */
+	prompt(prompt: { text: string; hint: string; target: number } | null): void;
+};
+
 /** A player Biyori can ask for playback progress. Add a player: one file with this shape, one line in PLAYER_CONNECTIONS. */
 export type PlayerConnection = {
 	id: string;
@@ -22,8 +34,8 @@ export type PlayerConnection = {
 	/** config line the user adds to the player */
 	setupLine(): string;
 	read(address: string): Promise<PlayerProgress | null>;
-	/** optional push channel: players that announce changes skip the poll delay; returns stop */
-	watch?(address: string, onChange: (progress: PlayerProgress) => void, onEnd: () => void): () => void;
+	/** optional push channel: players that announce changes skip the poll delay */
+	watch?(address: string, onChange: (progress: PlayerProgress) => void, onEnd: () => void): PlayerLink;
 };
 
 export const PLAYER_CONNECTIONS: readonly PlayerConnection[] = [mpvConnection];
@@ -49,6 +61,17 @@ export async function readConnection(
 		}
 	}
 	return null;
+}
+
+/** The playing file from the player itself, when the user set an own address: hana only asks at the players' usual addresses. */
+export async function connectedFilePath(player: string, settings: Pick<AppSettings, "playerConnectionAddresses">): Promise<string | null> {
+	const connection = PLAYER_CONNECTIONS.find((item) => item.processes.includes(player));
+	if (!connection || !settings.playerConnectionAddresses[connection.id]?.trim()) {
+		return null;
+	}
+	const path = (await readConnection(connection, settings))?.progress.filePath;
+	// a relative path or a stream address says nothing about the folder
+	return path && isAbsolute(path) ? path : null;
 }
 
 /** mpv may report a relative path ("mpv ep05.mkv"): then only the file name can be compared. */

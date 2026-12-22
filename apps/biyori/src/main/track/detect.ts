@@ -1,5 +1,6 @@
 import { BROWSER_PROCESSES, MEDIA_PLAYERS, STREAMING_PROVIDERS, siteAddressPattern } from "../../lib/recognition-catalog";
 import type { AppSettings } from "../../lib/schemas/app-settings";
+import { connectedFilePath } from "./connections";
 import { hana } from "./hana-client";
 import type { NowPlayingMedia } from "./types";
 
@@ -80,7 +81,7 @@ export async function getNowPlayingMedia(settings: AppSettings, preferredWindowI
 			player: hit.player,
 			windowId: hit.windowId,
 			title: hit.title,
-			filePath: hit.filePath,
+			filePath: hit.filePath ?? (await connectedFilePath(hit.player, settings)),
 			url: hit.url,
 			foreground: hit.foreground,
 		};
