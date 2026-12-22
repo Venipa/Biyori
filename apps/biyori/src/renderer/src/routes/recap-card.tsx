@@ -28,12 +28,12 @@ const formatSchema = z.enum({ story: "story", post: "post" } satisfies { [Format
 /** Bare page for the hidden export window: one card at its export size, then the title tells main it can capture. */
 export const Route = createFileRoute("/recap-card")({
 	staticData: { chrome: "none" },
-	validateSearch: z.object({ year: z.number().int(), kind: kindSchema, format: formatSchema }),
+	validateSearch: z.object({ year: z.number().int(), kind: kindSchema, format: formatSchema, scale: z.number().positive() }),
 	component: RecapCardExport,
 });
 
 function RecapCardExport() {
-	const { year, kind, format } = Route.useSearch();
+	const { year, kind, format, scale } = Route.useSearch();
 	const query = trpc.recap.get.useQuery({ year });
 	// a year without titles falls back to another one: never export that under this year's name
 	// the UI font is a setting: without it the card is drawn in the system font
@@ -69,7 +69,7 @@ function RecapCardExport() {
 	const service = query.data.service as AccountService;
 	const wide = kind === "cards" || kind === "manga";
 	return (
-		<div className={wide ? "w-[960px]" : "w-[540px]"}>
+		<div className={wide ? "w-[960px]" : "w-[540px]"} style={{ zoom: scale }}>
 			{kind === "cards" ? (
 				<RecapCardsBoard recap={recap} service={service} profile={profile} />
 			) : kind === "manga" ? (
