@@ -3,6 +3,7 @@ import { useEffect } from "react";
 import { z } from "zod";
 import { RecapCard, RecapCardsBoard, type RecapFormat, type RecapKind, RecapMangaPage } from "@/mainview/components/app/recap/recap-card";
 import type { AccountService } from "@/mainview/components/app/shell/account-avatar";
+import { cn } from "@/mainview/lib/utils";
 import { trpc } from "@/mainview/trpc";
 
 // typed against RecapKind: a card missing here would render in the story but fail to export
@@ -69,7 +70,7 @@ function RecapCardExport() {
 	const service = query.data.service as AccountService;
 	const wide = kind === "cards" || kind === "manga";
 	return (
-		<div className={wide ? "w-[960px]" : "w-[540px]"} style={{ zoom: scale }}>
+		<div data-export className={cn("group", wide ? "w-[960px]" : "w-[540px]")} style={{ zoom: scale }}>
 			{kind === "cards" ? (
 				<RecapCardsBoard recap={recap} service={service} profile={profile} />
 			) : kind === "manga" ? (

@@ -48,12 +48,12 @@ function ProfileAvatar({ profile, className }: { profile: RecapProfile; classNam
 			{profileInitials(profile.username)}
 			{avatar ? (
 				<>
-					{/* only loads the picture (the export waits for every img); the canvas shows it, and drawImage always takes a GIF's first frame */}
+					{/* the canvas shows the picture: drawImage always takes a GIF's first frame. The export shows the img instead: canvases go missing in its screenshot */}
 					<img
 						key={avatar.src}
 						src={avatar.src}
 						alt=''
-						className='invisible absolute inset-0 size-full'
+						className='invisible absolute inset-0 size-full object-cover group-data-export:visible'
 						onLoad={({ currentTarget: image }) => {
 							const canvas = still.current;
 							if (canvas) {
@@ -64,7 +64,7 @@ function ProfileAvatar({ profile, className }: { profile: RecapProfile; classNam
 						}}
 						onError={avatar.onError}
 					/>
-					<canvas ref={still} className='absolute inset-0 size-full object-cover' />
+					<canvas ref={still} className='absolute inset-0 size-full object-cover group-data-export:hidden' />
 				</>
 			) : null}
 		</span>
