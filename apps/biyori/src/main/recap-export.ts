@@ -36,23 +36,28 @@ function loadCard(win: BrowserWindow, year: number, kind: RecapCardInput["kind"]
 
 /** Draws one recap card in a hidden window and returns it as a PNG: lossy formats turn the soft gradients into blocks. */
 export async function renderRecapCard({ year, kind, format, quality }: RecapCardInput): Promise<Buffer> {
+	const size = isWideKind(kind) ? WIDE_SIZE : CARD_SIZE[format];
 	const win = new BrowserWindow({
 		show: false,
-		...(isWideKind(kind) ? WIDE_SIZE : CARD_SIZE[format]),
+		...size,
 		useContentSize: true,
 		frame: false,
 		webPreferences: {
 			preload: join(__dirname, "../preload/index.js"),
 			sandbox: false,
 			contextIsolation: true,
-			offscreen: { deviceScaleFactor: CARD_SCALE[quality] },
+			offscreen: true,
 		},
 	});
 	attachTrpcWindow(win);
 	try {
+		win.webContents.debugger.attach();
+		// Electron crashes when the metrics are set before any page is loaded
+		await win.loadURL("about:blank");
+		// not offscreen.deviceScaleFactor or the window size: KDE Wayland ignores the first, X11 cuts the second to the screen
+		await win.webContents.debugger.sendCommand("Emulation.setDeviceMetricsOverride", { ...size, deviceScaleFactor: CARD_SCALE[quality], mobile: false });
 		await loadCard(win, year, kind, format);
 		// not capturePage: it returns the last drawn frame, which can be from before the art and font were in
-		win.webContents.debugger.attach();
 		const { data } = await win.webContents.debugger.sendCommand("Page.captureScreenshot", { format: "png" });
 		return Buffer.from(data, "base64");
 	} finally {
