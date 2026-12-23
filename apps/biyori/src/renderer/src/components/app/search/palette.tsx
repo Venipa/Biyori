@@ -167,7 +167,7 @@ function PaletteBody() {
 				role='option'
 				aria-selected={own === activeIndex}
 				tabIndex={-1}
-				className={cn("flex min-w-0 cursor-default items-center gap-2.5 rounded-md px-2 py-1.5 text-sm", own === activeIndex ? "bg-muted" : "hover:bg-muted/60")}
+				className={cn("flex min-w-0 items-center gap-2.5 rounded-md px-2 py-1.5 text-sm", own === activeIndex ? "bg-muted" : "hover:bg-muted/60")}
 				onMouseMove={() => setActive(own)}
 				onMouseDown={(event) => event.preventDefault()}
 				onClick={() => choose(option)}>

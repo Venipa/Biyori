@@ -5,7 +5,7 @@ import { cn } from "@/mainview/lib/utils";
 function Slider({ className, "aria-label": ariaLabel, ...props }: SliderPrimitive.Root.Props<number>) {
 	return (
 		<SliderPrimitive.Root thumbAlignment='edge' data-slot='slider' className={cn("flex w-full touch-none items-center select-none", className)} {...props}>
-			<SliderPrimitive.Control className='relative flex w-full items-center py-2'>
+			<SliderPrimitive.Control className='relative flex w-full cursor-pointer items-center py-2 data-disabled:cursor-default'>
 				<SliderPrimitive.Track className='relative h-1 w-full grow overflow-hidden rounded-full bg-muted'>
 					<SliderPrimitive.Indicator className='h-full bg-foreground' />
 				</SliderPrimitive.Track>

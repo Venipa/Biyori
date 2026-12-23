@@ -79,7 +79,7 @@ function AnimeLimitRow({
 					}}
 				/>
 				<AiringStatusMark status={airingStatus} shape='square' />
-				<label htmlFor={id} className='min-w-0 truncate'>
+				<label htmlFor={id} className='min-w-0 cursor-pointer truncate'>
 					{title}
 				</label>
 			</div>
