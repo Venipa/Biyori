@@ -613,7 +613,7 @@ function AnimeInfoBody({
 			<button
 				key='season'
 				type='button'
-				className='cursor-pointer rounded-xs tracking-[inherit] uppercase underline decoration-muted-foreground/40 underline-offset-4 outline-none hover:text-foreground hover:decoration-foreground focus-visible:ring-2 focus-visible:ring-ring'
+				className='rounded-xs tracking-[inherit] uppercase underline decoration-muted-foreground/40 underline-offset-4 outline-none hover:text-foreground hover:decoration-foreground focus-visible:ring-2 focus-visible:ring-ring'
 				onClick={() =>
 					guardAnimeInfoLeave(() => {
 						clearAnimeInfoFromHistory();

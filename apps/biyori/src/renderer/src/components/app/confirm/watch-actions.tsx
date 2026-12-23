@@ -6,7 +6,7 @@ import { trpc } from "@/mainview/trpc";
 export function WatchConfirmActions({ disabled, size = "sm", onSkip, onUpdate }: { disabled?: boolean; size?: "xs" | "sm"; onSkip: () => void; onUpdate: () => void }) {
 	const { t } = useTranslation();
 	return (
-		<div className='flex shrink-0 items-center gap-1 [&_button]:cursor-pointer'>
+		<div className='flex shrink-0 items-center gap-1'>
 			<Button type='button' variant='outline' size={size} onClick={onSkip}>
 				{t("confirm.skip")}
 			</Button>

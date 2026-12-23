@@ -308,7 +308,7 @@ function OnboardingPasteToken() {
 	const { t } = useTranslation();
 	return (
 		<details className='w-full max-w-xs'>
-			<summary className='cursor-pointer text-center text-xs text-muted-foreground'>{t("onboarding.pasteToken")}</summary>
+			<summary className='text-center text-xs text-muted-foreground'>{t("onboarding.pasteToken")}</summary>
 			<AnilistTokenForm rows={3} className='mt-3' hint={<FieldDescription>{t("onboarding.tokenHint")}</FieldDescription>} />
 		</details>
 	);

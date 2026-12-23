@@ -22,10 +22,7 @@ function RelatedMediaCard({ item, onOpen }: RelatedMediaCardProps) {
 		<button
 			type='button'
 			title={t("anime.titleMeta", { title: item.title, meta })}
-			className={cn(
-				"flex w-full cursor-pointer flex-col overflow-hidden rounded-md border bg-card text-left ring-1 ring-transparent",
-				"transition-shadow duration-150 hover:ring-foreground/15",
-			)}
+			className={cn("flex w-full flex-col overflow-hidden rounded-md border bg-card text-left ring-1 ring-transparent", "transition-shadow duration-150 hover:ring-foreground/15")}
 			onClick={onOpen}>
 			<div className='relative aspect-2/3 w-full bg-muted'>
 				<AnimeCover id={item.id} coverUrl={item.coverUrl || undefined} alt={item.title} className='size-full' lazy />

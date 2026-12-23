@@ -189,7 +189,7 @@ export function AppStatusBar() {
 					data-activity-toggle
 					aria-label={open ? t("shell.closeActivityCenter") : t("shell.openActivityCenter")}
 					aria-expanded={open}
-					className='flex min-w-0 flex-1 cursor-pointer items-center px-1.5 text-left leading-tight'
+					className='flex min-w-0 flex-1 items-center px-1.5 text-left leading-tight'
 					onClick={() => {
 						toggleActivityPanel();
 					}}>

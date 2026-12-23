@@ -58,7 +58,7 @@ function PosterTileImpl<T extends PosterTileRow>({ row, selected, playing, onOpe
 			tabIndex={0}
 			data-state={selected ? "selected" : undefined}
 			className={cn(
-				"group relative aspect-2/3 w-full cursor-pointer overflow-hidden rounded-lg bg-muted text-left outline-none ring-1 ring-foreground/10 transition-shadow duration-150 hover:ring-foreground/25 focus-visible:ring-2 focus-visible:ring-ring",
+				"group relative aspect-2/3 w-full overflow-hidden rounded-lg bg-muted text-left outline-none ring-1 ring-foreground/10 transition-shadow duration-150 hover:ring-foreground/25 focus-visible:ring-2 focus-visible:ring-ring",
 				playing ? "ring-2 ring-primary" : "data-[state=selected]:ring-foreground/40",
 			)}
 			onClick={() => onOpen(row)}

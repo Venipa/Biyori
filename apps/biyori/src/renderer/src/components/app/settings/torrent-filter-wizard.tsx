@@ -537,7 +537,7 @@ export function TorrentFilterWizard({ mode, onClose, onSave }: Props) {
 								}
 								return (
 									<details key={status} className='border-b px-2 py-1' open={status === "Currently watching" || undefined}>
-										<summary className='cursor-pointer text-sm font-medium'>{listStatusLabel(status)}</summary>
+										<summary className='text-sm font-medium'>{listStatusLabel(status)}</summary>
 										<ul className='flex flex-col gap-1 py-1'>
 											{rows.map((row) => (
 												<AnimeLimitRow

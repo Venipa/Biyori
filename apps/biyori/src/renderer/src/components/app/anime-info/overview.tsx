@@ -29,7 +29,7 @@ function FacetChip({ field, value, label }: { field: "genre" | "tags"; value: st
 	const navigate = useNavigate();
 	return (
 		<Popover>
-			<PopoverTrigger render={<Badge render={<button type='button' />} variant={field === "genre" ? "secondary" : "outline"} className='cursor-pointer hover:bg-accent' />}>
+			<PopoverTrigger render={<Badge render={<button type='button' />} variant={field === "genre" ? "secondary" : "outline"} className='hover:bg-accent' />}>
 				{label}
 			</PopoverTrigger>
 			<PopoverContent className='flex w-64 flex-col gap-2 p-3'>
@@ -83,11 +83,7 @@ export function AnimeOverview({ anime, book = false }: { anime: AnimeSeriesInfoD
 						<FacetChip key={`${chip.field}:${chip.value}`} field={chip.field} value={chip.value} label={chip.label} />
 					))}
 					{chips.length > FOLDED_CHIPS ? (
-						<Badge
-							render={<button type='button' />}
-							variant='outline'
-							className='cursor-pointer border-dashed text-muted-foreground hover:bg-accent'
-							onClick={() => setAllChips((open) => !open)}>
+						<Badge render={<button type='button' />} variant='outline' className='border-dashed text-muted-foreground hover:bg-accent' onClick={() => setAllChips((open) => !open)}>
 							{allChips ? t("anime.showLess") : t("anime.moreChips", { count: chips.length - FOLDED_CHIPS })}
 						</Badge>
 					) : null}
@@ -144,7 +140,7 @@ function SynopsisText({ text }: { text: string }) {
 function ShowMoreLink({ expanded, onToggle, className }: { expanded: boolean; onToggle: () => void; className?: string }) {
 	const { t } = useTranslation();
 	return (
-		<Button type='button' variant='link' className={cn("h-auto cursor-pointer p-0 text-[length:inherit] text-foreground", className)} aria-expanded={expanded} onClick={onToggle}>
+		<Button type='button' variant='link' className={cn("h-auto p-0 text-[length:inherit] text-foreground", className)} aria-expanded={expanded} onClick={onToggle}>
 			{expanded ? t("anime.showLess") : t("anime.showMore")}
 		</Button>
 	);

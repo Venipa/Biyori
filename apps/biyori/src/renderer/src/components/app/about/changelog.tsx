@@ -73,7 +73,7 @@ export function Changelog({
 						const open = index === 0 || index < changelog.items.findIndex((entry) => entry.version === installedVersion);
 						return (
 							<details key={item.version} open={open} className='px-4 py-3'>
-								<summary className='flex cursor-pointer list-none items-center gap-4 outline-none focus-visible:ring-3 focus-visible:ring-ring/50'>
+								<summary className='flex list-none items-center gap-4 outline-none focus-visible:ring-3 focus-visible:ring-ring/50'>
 									<div className='flex w-28 shrink-0 flex-col self-start text-sm text-muted-foreground'>
 										<time dateTime={item.publishedAt ?? undefined}>{published || "-"}</time>
 										{kind === "beta" || kind === "alpha" ? <span className='text-xs'>{t(kind === "beta" ? "update.beta" : "update.alpha")}</span> : null}
