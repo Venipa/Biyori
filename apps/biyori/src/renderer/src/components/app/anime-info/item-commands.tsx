@@ -55,6 +55,7 @@ export type DiscoverAnimeTarget = {
 	title: string;
 	episodes: number;
 	trailerId?: string | null;
+	malId?: number | null;
 	listStatus?: ListStatus | null;
 };
 
@@ -208,6 +209,8 @@ export function AnimeItemCommands({
 	const settingsQuery = trpc.settings.get.useQuery();
 	const customLinks = parseCustomExternalLinks(settingsQuery.data?.externalLinks ?? "", title, id);
 	const matchedList = listLookup.data?.find((row) => row.id === discover?.id);
+	// a season cached before MAL ids were stored has none, but a listed title may have its own
+	const malId = anime?.malId ?? discover?.malId ?? matchedList?.malId;
 	const matchedStatus = matchedList ? listStatusSchema.safeParse(matchedList.status) : null;
 	const discoverStatus = discover?.listStatus ?? (matchedStatus?.success ? matchedStatus.data : null);
 
@@ -221,7 +224,7 @@ export function AnimeItemCommands({
 	}
 
 	function openExternal(kind: (typeof externalItems)[number]["kind"]): void {
-		const url = externalUrl(kind, title, id, service, { malId: anime?.malId, trailerId });
+		const url = externalUrl(kind, title, id, service, { malId, trailerId });
 		if (!url) {
 			return;
 		}

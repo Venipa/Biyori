@@ -379,6 +379,7 @@ export const appRouter = trpc.router({
 					lastAiredEpisode: anime.lastAiredEpisode,
 					nextAiringAt: anime.nextAiringAt,
 					endDate: anime.endDate,
+					malId: anime.malId,
 					lastUpdated: listEntry.lastUpdated,
 				})
 				.from(anime)

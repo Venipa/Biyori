@@ -554,6 +554,7 @@ export function toMediaCardCached(media: AnilistMedia): AnilistMediaCardCached {
 		startDate: formatFuzzyDate(media.startDate),
 		endDate: formatFuzzyDate(media.endDate),
 		trailerId: pickTrailerId(media),
+		malId: media.idMal ?? null,
 		isAdult: isAdultMedia(media.isAdult, media.genres),
 	};
 }

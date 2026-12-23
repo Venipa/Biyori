@@ -261,6 +261,7 @@ export function SearchPage() {
 									title: menuRow.title,
 									episodes: menuRow.episodes,
 									trailerId: menuRow.trailerId,
+									malId: menuRow.malId,
 									listStatus: menuStatus,
 								}}
 								onInformation={() => {

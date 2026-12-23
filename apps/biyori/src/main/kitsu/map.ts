@@ -356,6 +356,7 @@ export function toKitsuCard(anime: KitsuAnime): AnilistMediaCardCached {
 		startDate: anime.startDate ?? null,
 		endDate: anime.endDate ?? null,
 		trailerId: anime.youtubeVideoId ?? null,
+		malId: null,
 		isAdult: isAdult(anime),
 	};
 }
