@@ -195,7 +195,7 @@ function FontList({ open, label, virtualizerRef }: { open: boolean; label: (name
 							value={name}
 							aria-setsize={filtered.length}
 							aria-posinset={row.index + 1}
-							className='absolute inset-x-1 top-0 flex cursor-default items-center gap-1.5 rounded-md pr-8 pl-1.5 text-sm outline-hidden select-none data-highlighted:bg-accent data-highlighted:text-accent-foreground'
+							className='absolute inset-x-1 top-0 flex items-center gap-1.5 rounded-md pr-8 pl-1.5 text-sm outline-hidden select-none data-highlighted:bg-accent data-highlighted:text-accent-foreground'
 							style={{ height: row.size, transform: `translateY(${row.start}px)`, ...fontStyle(name) }}>
 							<span className='truncate'>{label(name)}</span>
 							<Combobox.ItemIndicator className='pointer-events-none absolute right-2 flex size-4 items-center justify-center'>
