@@ -28,6 +28,7 @@ export const anilistMediaCardSchema = z.object({
 	startDate: z.string().nullable(),
 	endDate: z.string().nullable(),
 	trailerId: z.string().nullable(),
+	malId: z.number().int().nullable().default(null),
 	isAdult: z.boolean().default(false),
 });
 

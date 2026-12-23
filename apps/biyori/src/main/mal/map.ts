@@ -248,6 +248,7 @@ export function toMalCard(node: MalAnimeNode): AnilistMediaCardCached {
 		startDate: node.start_date ?? null,
 		endDate: node.end_date ?? null,
 		trailerId: null,
+		malId: null,
 		isAdult: isAdultMedia(
 			node.nsfw === "black",
 			(node.genres ?? []).map((genre) => genre.name),

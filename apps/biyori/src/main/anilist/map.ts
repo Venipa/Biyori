@@ -470,6 +470,7 @@ export function toAnimeRow(media: AnilistMedia, titleLanguage: TitleLanguage = "
 		endDate: formatFuzzyDate(media.endDate),
 		coverUrl: pickCoverUrl(media),
 		bannerUrl: pickBannerUrl(media),
+		malId: media.idMal ?? null,
 	};
 }
 
@@ -553,6 +554,7 @@ export function toMediaCardCached(media: AnilistMedia): AnilistMediaCardCached {
 		startDate: formatFuzzyDate(media.startDate),
 		endDate: formatFuzzyDate(media.endDate),
 		trailerId: pickTrailerId(media),
+		malId: media.idMal ?? null,
 		isAdult: isAdultMedia(media.isAdult, media.genres),
 	};
 }

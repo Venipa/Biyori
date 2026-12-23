@@ -37,6 +37,8 @@ export const anime = sqliteTable("anime", {
 	bannerUrl: text("banner_url").notNull().default(""),
 	staleAt: text("stale_at"),
 	related: text("related").notNull().default("[]"),
+	/** MyAnimeList id as AniList knows it; null when it has none, and in the MAL and Kitsu DBs */
+	malId: integer("mal_id"),
 });
 
 export const listEntry = sqliteTable("list_entry", {

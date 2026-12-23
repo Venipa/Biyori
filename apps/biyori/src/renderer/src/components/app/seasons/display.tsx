@@ -85,6 +85,7 @@ function SeasonDisplayImpl(props: SeasonDisplayProps) {
 						title: item.title,
 						episodes: item.episodes,
 						trailerId: item.trailerId,
+						malId: item.malId,
 						listStatus,
 					}}
 					onInformation={onOpen}

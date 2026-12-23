@@ -55,10 +55,17 @@ export type DiscoverAnimeTarget = {
 	title: string;
 	episodes: number;
 	trailerId?: string | null;
+	malId?: number | null;
 	listStatus?: ListStatus | null;
 };
 
-export function externalUrl(kind: (typeof externalItems)[number]["kind"], title: string, id: number | null, service: AccountService, trailerId?: string | null): string | null {
+export function externalUrl(
+	kind: (typeof externalItems)[number]["kind"],
+	title: string,
+	id: number | null,
+	service: AccountService,
+	known: { malId?: number | null; trailerId?: string | null } = {},
+): string | null {
 	const q = encodeURIComponent(title);
 	switch (kind) {
 		case "anilist":
@@ -74,6 +81,9 @@ export function externalUrl(kind: (typeof externalItems)[number]["kind"], title:
 			if (id != null && service === "myanimelist") {
 				return serviceAnimeUrl(service, id);
 			}
+			if (known.malId != null) {
+				return serviceAnimeUrl("myanimelist", known.malId);
+			}
 			return `https://myanimelist.net/anime.php?q=${q}`;
 		case "kitsu":
 			if (id != null && service === "kitsu") {
@@ -85,8 +95,8 @@ export function externalUrl(kind: (typeof externalItems)[number]["kind"], title:
 		case "wikipedia":
 			return `https://en.wikipedia.org/wiki/Special:Search?search=${q}`;
 		case "youtube":
-			if (trailerId) {
-				return `https://youtu.be/${trailerId}`;
+			if (known.trailerId) {
+				return `https://youtu.be/${known.trailerId}`;
 			}
 			return `https://www.youtube.com/results?search_query=${q}`;
 		case "google":
@@ -199,6 +209,8 @@ export function AnimeItemCommands({
 	const settingsQuery = trpc.settings.get.useQuery();
 	const customLinks = parseCustomExternalLinks(settingsQuery.data?.externalLinks ?? "", title, id);
 	const matchedList = listLookup.data?.find((row) => row.id === discover?.id);
+	// a season cached before MAL ids were stored has none, but a listed title may have its own
+	const malId = anime?.malId ?? discover?.malId ?? matchedList?.malId;
 	const matchedStatus = matchedList ? listStatusSchema.safeParse(matchedList.status) : null;
 	const discoverStatus = discover?.listStatus ?? (matchedStatus?.success ? matchedStatus.data : null);
 
@@ -212,7 +224,7 @@ export function AnimeItemCommands({
 	}
 
 	function openExternal(kind: (typeof externalItems)[number]["kind"]): void {
-		const url = externalUrl(kind, title, id, service, trailerId);
+		const url = externalUrl(kind, title, id, service, { malId, trailerId });
 		if (!url) {
 			return;
 		}
