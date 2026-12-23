@@ -1,5 +1,5 @@
 use super::mpris::player_state;
-use super::shared::{classify_player, file_path_from_cmd, file_url_to_path, mpris_player_name, pick_hit, query_unix_mpv};
+use super::shared::{classify_player, file_path_from_cmd, file_url_to_path, mpris_player_name, pick_hit, query_shared_mpv, query_unix_mpv};
 use crate::types::{NowPlaying, NowPlayingInput};
 use std::collections::HashMap;
 use std::sync::Mutex;
@@ -88,12 +88,15 @@ pub fn now_playing(input: NowPlayingInput) -> Option<NowPlaying> {
 			continue;
 		}
 		let pid_u32 = pid.as_u32();
-		let ipc = if key.contains("mpv") {
+		let is_mpv = key.contains("mpv");
+		let ipc = if is_mpv {
 			query_unix_mpv(pid_u32)
 		} else {
 			None
 		};
-		let file_path = ipc.or_else(|| file_path_from_cmd(proc.cmd()));
+		let file_path = ipc
+			.or_else(|| file_path_from_cmd(proc.cmd()))
+			.or_else(|| if is_mpv { query_shared_mpv() } else { None });
 		// no title on Linux, so without a file there is nothing to recognize (idle player, or one MPRIS already covered)
 		if file_path.is_none() {
 			continue;

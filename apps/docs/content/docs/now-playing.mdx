@@ -50,7 +50,7 @@ A connected player tells Biyori where playback is, so the list can update at a p
 - **mpv and mpv.net.** Turn on mpv's IPC by adding one line to `mpv.conf` (Windows: `%APPDATA%\mpv\mpv.conf`, or `portable_config` next to `mpv.exe`; macOS and Linux: `~/.config/mpv/mpv.conf`), then restart the player:
   - Windows: `input-ipc-server=\\.\pipe\mpvsocket`
   - macOS and Linux: `input-ipc-server=/tmp/mpvsocket`
-- **Socket or pipe** stays empty (Auto) for the usual names. Enter your own path if your config uses another one.
+- **Socket or pipe** stays empty (Auto) for the usual names and for the mpv that Syncplay starts. Enter your own path if your config uses another one.
 - The percent is the playback position: seeking to the end counts. Progress is only used when the player reports the same file Biyori recognized.
 - Position and pause update live, in **Now playing** and in the playback bar under **Home** in the sidebar.
 

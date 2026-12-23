@@ -560,10 +560,42 @@ pub fn unix_mpv_paths(pid: u32) -> Vec<std::path::PathBuf> {
 	paths
 }
 
+/// Sockets any mpv may own: the setup line Biyori shows, and Syncplay's, whose folder is random per run.
+#[cfg(unix)]
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+pub fn shared_mpv_paths(runtime_dir: &std::path::Path) -> Vec<std::path::PathBuf> {
+	let mut paths = vec![std::path::PathBuf::from("/tmp/mpvsocket")];
+	if let Ok(entries) = std::fs::read_dir(runtime_dir) {
+		paths.extend(
+			entries
+				.flatten()
+				.filter(|entry| entry.file_name().to_string_lossy().starts_with("syncplay-"))
+				.map(|entry| entry.path().join("mpv-socket")),
+		);
+	}
+	paths
+}
+
+/// Last resort for an mpv without a file in argv (Syncplay loads it over IPC): the socket is not tied to a pid.
+#[cfg(unix)]
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+pub fn query_shared_mpv() -> Option<String> {
+	let runtime_dir = std::env::var_os("XDG_RUNTIME_DIR")
+		.filter(|dir| !dir.is_empty())
+		.map(std::path::PathBuf::from)
+		.unwrap_or_else(std::env::temp_dir);
+	query_mpv_sockets(shared_mpv_paths(&runtime_dir))
+}
+
 #[cfg(unix)]
 pub fn query_unix_mpv(pid: u32) -> Option<String> {
+	query_mpv_sockets(unix_mpv_paths(pid))
+}
+
+#[cfg(unix)]
+fn query_mpv_sockets(paths: Vec<std::path::PathBuf>) -> Option<String> {
 	use std::os::unix::net::UnixStream;
-	for path in unix_mpv_paths(pid) {
+	for path in paths {
 		let Ok(stream) = UnixStream::connect(&path) else {
 			continue;
 		};
@@ -716,6 +748,19 @@ n/Users/a/Show 05.mkv
 	fn unix_mpv_paths_include_pid() {
 		let paths = super::unix_mpv_paths(42);
 		assert!(paths.iter().any(|path| path.to_string_lossy().contains("42")));
+	}
+
+	#[cfg(unix)]
+	#[test]
+	fn shared_mpv_paths_find_syncplay_folders() {
+		let dir = std::env::temp_dir().join(format!("hana-syncplay-{}", std::process::id()));
+		std::fs::create_dir_all(dir.join("syncplay-ab12cd")).unwrap();
+		std::fs::create_dir_all(dir.join("other-ab12cd")).unwrap();
+		let found = super::shared_mpv_paths(&dir);
+		let missing = super::shared_mpv_paths(&dir.join("missing"));
+		std::fs::remove_dir_all(&dir).unwrap();
+		assert_eq!(found, [std::path::PathBuf::from("/tmp/mpvsocket"), dir.join("syncplay-ab12cd/mpv-socket")]);
+		assert_eq!(missing, [std::path::PathBuf::from("/tmp/mpvsocket")]);
 	}
 
 	#[test]

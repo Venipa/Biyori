@@ -1,9 +1,10 @@
-import { describe, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { connectedFilePath, playedPercent, readConnection, samePlaybackFile } from "./index";
-import { applyMpvEvent, mpvConnection, mpvProgressFromLines } from "./mpv";
+import { connectedFilePath, playedPercent, readConnection, readPlayerProgress, samePlaybackFile } from "./index";
+import { applyMpvEvent, mpvConnection, mpvProgressFromLines, syncplayAddresses } from "./mpv";
 
 describe("mpv connection", () => {
 	test("skips event lines and reads the replies by request_id", () => {
@@ -148,6 +149,54 @@ test.if(process.platform === "win32")("a short pipe name gets the Windows pipe p
 	await readConnection(connection, { playerConnectionAddresses: { mpv: "mpvsocket" } });
 	await readConnection(connection, { playerConnectionAddresses: { mpv: "\\\\.\\pipe\\own" } });
 	expect(tried).toEqual(["\\\\.\\pipe\\mpvsocket", "\\\\.\\pipe\\own"]);
+});
+
+describe("Syncplay's mpv", () => {
+	let dir = "";
+	beforeEach(() => {
+		dir = mkdtempSync(join(tmpdir(), "biyori-test-"));
+	});
+	afterEach(() => rmSync(dir, { recursive: true, force: true }));
+
+	test("is found in its per-run temp folder on macOS and Linux", () => {
+		expect(syncplayAddresses("linux", dir)).toEqual([]);
+		mkdirSync(join(dir, "syncplay-ab12cd"));
+		mkdirSync(join(dir, "other-ab12cd"));
+		expect(syncplayAddresses("darwin", dir)).toEqual([join(dir, "syncplay-ab12cd", "mpv-socket")]);
+		expect(syncplayAddresses("linux", join(dir, "missing"))).toEqual([]);
+	});
+
+	test("is found among the Windows pipe names", () => {
+		// a plain folder stands in for \\.\pipe\ so the filter runs on every platform
+		for (const name of ["syncplay-mpv-123456", "syncplay-other", "mpvsocket"]) {
+			writeFileSync(join(dir, name), "");
+		}
+		expect(syncplayAddresses("win32", `${dir}/`)).toEqual([`${dir}/syncplay-mpv-123456`]);
+	});
+
+	test("is used when another mpv answers first with a different file", async () => {
+		const progress = (filePath: string | null) => ({ filePath, position: 1, duration: 2, paused: false });
+		const spies = [
+			spyOn(mpvConnection, "autoAddresses").mockReturnValue(["idle", "other"]),
+			spyOn(mpvConnection, "discoverAddresses").mockReturnValue(["stale", "syncplay"]),
+			spyOn(mpvConnection, "read").mockImplementation(async (address) => {
+				if (address === "stale") {
+					return null;
+				}
+				return progress({ other: "/a/01.mkv", syncplay: "/a/05.mkv" }[address] ?? null);
+			}),
+		];
+		try {
+			const media = { player: "mpv", windowId: "1", title: null, filePath: "/a/05.mkv", url: null, foreground: true };
+			const settings = { playerConnectionAddresses: {} };
+			expect((await readPlayerProgress(media, settings))?.address).toBe("syncplay");
+			expect(await readPlayerProgress({ ...media, filePath: "/a/09.mkv" }, settings)).toBeNull();
+		} finally {
+			for (const spy of spies) {
+				spy.mockRestore();
+			}
+		}
+	});
 });
 
 describe("samePlaybackFile", () => {

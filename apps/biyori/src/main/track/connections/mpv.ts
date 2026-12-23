@@ -1,5 +1,6 @@
+import { readdirSync } from "node:fs";
 import { connect } from "node:net";
-import { homedir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import type { PlayerConnection, PlayerLink, PlayerProgress } from "./index";
 import { PROMPT_KEY } from "./prompt-key";
@@ -228,6 +229,27 @@ function query(address: string): Promise<PlayerProgress | null> {
 	});
 }
 
+/** Syncplay starts mpv with its own --input-ipc-server, random per run, which overrides the line in mpv.conf. */
+export function syncplayAddresses(platform: NodeJS.Platform, dir: string): string[] {
+	let names: string[];
+	try {
+		names = readdirSync(dir);
+	} catch {
+		return [];
+	}
+	// folders left by a crashed Syncplay stay in the list: connecting to their dead socket fails at once
+	return platform === "win32"
+		? names.filter((name) => name.startsWith("syncplay-mpv-")).map((name) => `${dir}${name}`)
+		: names.filter((name) => name.startsWith("syncplay-")).map((name) => join(dir, name, "mpv-socket"));
+}
+
+function syncplayDir(): string {
+	if (process.platform === "win32") {
+		return "\\\\.\\pipe\\";
+	}
+	return (process.platform !== "darwin" && process.env.XDG_RUNTIME_DIR) || tmpdir();
+}
+
 export const mpvConnection: PlayerConnection = {
 	id: "mpv",
 	processes: ["mpv", "mpvnet"],
@@ -245,6 +267,7 @@ export const mpvConnection: PlayerConnection = {
 		}
 		return paths;
 	},
+	discoverAddresses: () => syncplayAddresses(process.platform, syncplayDir()),
 	setupLine() {
 		return process.platform === "win32" ? "input-ipc-server=\\\\.\\pipe\\mpvsocket" : "input-ipc-server=/tmp/mpvsocket";
 	},
