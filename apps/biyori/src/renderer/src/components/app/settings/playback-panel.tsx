@@ -6,7 +6,6 @@ import { PlaybackBar } from "@/mainview/components/app/now-playing/playback-bar"
 import { SettingsCheckbox } from "@/mainview/components/app/settings/settings-checkbox";
 import { useSettingsForm } from "@/mainview/components/app/settings/settings-form-context";
 import { SettingsSectionCard } from "@/mainview/components/app/settings/settings-section-card";
-import { SettingsCardSwitch } from "@/mainview/components/app/settings/settings-switch";
 import { ExperimentalBadge } from "@/mainview/components/app/settings/source-list-detail";
 import { Field, FieldDescription, FieldLabel } from "@/mainview/components/ui/field";
 import { Spinner } from "@/mainview/components/ui/spinner";
@@ -24,7 +23,7 @@ export function PlaybackPanel() {
 			title={t("settings.playback.skipTitle")}
 			badge={<ExperimentalBadge hint={t("settings.playback.experimentalHint")} />}
 			description={t("settings.playback.skipDescription")}
-			action={<SettingsCardSwitch name='skipSections' label={t("settings.playback.skipTitle")} />}>
+			toggle='skipSections'>
 			<div className='@container'>
 				<div className='grid gap-4 @xl:grid-cols-[minmax(0,1fr)_18.75rem]'>
 					<div className='flex flex-col gap-4'>
