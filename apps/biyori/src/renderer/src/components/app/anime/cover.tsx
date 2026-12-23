@@ -17,7 +17,8 @@ export function AnimeCover({ id, kind = "cover", sourceUrl, coverUrl, alt, class
 	const src = id == null ? null : mediaImageUrl(kind, id, sourceUrl || (kind === "cover" ? coverUrl : undefined));
 	return (
 		<div className={className}>
-			<Image src={src} alt={alt} loading={lazy ? "lazy" : undefined} className='size-full' />
+			{/* the image rounds itself: Chromium can drop the wrapper's rounded clip while a hover filter animates nearby */}
+			<Image src={src} alt={alt} loading={lazy ? "lazy" : undefined} className='size-full rounded-[inherit]' />
 		</div>
 	);
 }
