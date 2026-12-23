@@ -11,6 +11,7 @@ export type SelectedAnime = {
 	status: ListStatus;
 	notes: string;
 	malId?: number | null;
+	anilistId?: number | null;
 };
 
 let orderedIds: number[] = [];

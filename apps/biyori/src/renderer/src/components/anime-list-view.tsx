@@ -99,6 +99,7 @@ function toSelected(row: AnimeRow, status: ListStatus): SelectedAnime {
 		status,
 		notes: row.notes ?? "",
 		malId: row.malId,
+		anilistId: row.anilistId,
 	};
 }
 

@@ -263,6 +263,14 @@ describe("kitsu anime", () => {
 		});
 	});
 
+	test("ids on other sites from side-loaded mappings", () => {
+		const mapping = (id: string, externalSite: string, externalId: string) => ({ id, type: "mappings", attributes: { externalSite, externalId } });
+		const resource = { id: "49537", type: "anime", relationships: { mappings: { data: ["1", "2", "3"].map((id) => ({ type: "mappings", id })) } } };
+		const included = [mapping("1", "thetvdb", "76885"), mapping("2", "myanimelist/anime", "59675"), mapping("3", "anilist/anime", "180675")];
+		expect(toKitsuAnimeRow(toKitsuAnime(resource, included), "Romaji")).toMatchObject({ malId: 59675, anilistId: 180675 });
+		expect(toKitsuCard(toKitsuAnime(resource, [mapping("2", "myanimelist/anime", "")]))).toMatchObject({ malId: null, anilistId: null });
+	});
+
 	test("card and R18", () => {
 		expect(toKitsuCard(anime)).toMatchObject({ season: "SPRING", seasonYear: 1998, trailerId: "qig4KOK2R2g", isAdult: false });
 		expect(toKitsuCard({ ...anime, ageRating: "R18" }).isAdult).toBe(true);

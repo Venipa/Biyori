@@ -79,7 +79,7 @@ const animeAttributesSchema = z.object({
 	youtubeVideoId: z.string().nullish(),
 });
 
-export type KitsuAnime = z.infer<typeof animeAttributesSchema> & { id: number; genres: string[] };
+export type KitsuAnime = z.infer<typeof animeAttributesSchema> & { id: number; genres: string[]; malId?: number | null; anilistId?: number | null };
 
 /** Manga attributes share the anime names (titles, images, ranks); counts are chapters and volumes. */
 const mangaAttributesSchema = animeAttributesSchema.extend({ chapterCount: z.number().nullish(), volumeCount: z.number().nullish() });
@@ -148,8 +148,26 @@ function kitsuGenres(resource: KitsuResource, included?: KitsuResource[]): strin
 	});
 }
 
+/** The title's id on another site, from side-loaded `mappings`. */
+function mappedId(resource: KitsuResource, included: KitsuResource[] | undefined, site: "myanimelist/anime" | "anilist/anime"): number | null {
+	for (const ref of refs(resource, "mappings")) {
+		const attributes = findIncluded(included, ref)?.attributes;
+		const id = attributes?.externalSite === site ? Number(attributes.externalId) : 0;
+		if (Number.isInteger(id) && id > 0) {
+			return id;
+		}
+	}
+	return null;
+}
+
 export function toKitsuAnime(resource: KitsuResource, included?: KitsuResource[]): KitsuAnime {
-	return { ...animeAttributesSchema.parse(resource.attributes ?? {}), id: Number(resource.id), genres: kitsuGenres(resource, included) };
+	return {
+		...animeAttributesSchema.parse(resource.attributes ?? {}),
+		id: Number(resource.id),
+		genres: kitsuGenres(resource, included),
+		malId: mappedId(resource, included, "myanimelist/anime"),
+		anilistId: mappedId(resource, included, "anilist/anime"),
+	};
 }
 
 export function mapKitsuStatus(status: KitsuEntryAttributes["status"]): ListStatus {
@@ -356,7 +374,8 @@ export function toKitsuCard(anime: KitsuAnime): AnilistMediaCardCached {
 		startDate: anime.startDate ?? null,
 		endDate: anime.endDate ?? null,
 		trailerId: anime.youtubeVideoId ?? null,
-		malId: null,
+		malId: anime.malId ?? null,
+		anilistId: anime.anilistId ?? null,
 		isAdult: isAdult(anime),
 	};
 }

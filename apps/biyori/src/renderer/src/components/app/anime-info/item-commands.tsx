@@ -56,6 +56,7 @@ export type DiscoverAnimeTarget = {
 	episodes: number;
 	trailerId?: string | null;
 	malId?: number | null;
+	anilistId?: number | null;
 	listStatus?: ListStatus | null;
 };
 
@@ -64,13 +65,16 @@ export function externalUrl(
 	title: string,
 	id: number | null,
 	service: AccountService,
-	known: { malId?: number | null; trailerId?: string | null } = {},
+	known: { malId?: number | null; anilistId?: number | null; trailerId?: string | null } = {},
 ): string | null {
 	const q = encodeURIComponent(title);
 	switch (kind) {
 		case "anilist":
 			if (id != null && service === "anilist") {
 				return serviceAnimeUrl(service, id);
+			}
+			if (known.anilistId != null) {
+				return serviceAnimeUrl("anilist", known.anilistId);
 			}
 			return `https://anilist.co/search/anime?search=${q}`;
 		case "anidb":
@@ -209,8 +213,9 @@ export function AnimeItemCommands({
 	const settingsQuery = trpc.settings.get.useQuery();
 	const customLinks = parseCustomExternalLinks(settingsQuery.data?.externalLinks ?? "", title, id);
 	const matchedList = listLookup.data?.find((row) => row.id === discover?.id);
-	// a season cached before MAL ids were stored has none, but a listed title may have its own
+	// a season cached before these ids were stored has none, but a listed title may have its own
 	const malId = anime?.malId ?? discover?.malId ?? matchedList?.malId;
+	const anilistId = anime?.anilistId ?? discover?.anilistId ?? matchedList?.anilistId;
 	const matchedStatus = matchedList ? listStatusSchema.safeParse(matchedList.status) : null;
 	const discoverStatus = discover?.listStatus ?? (matchedStatus?.success ? matchedStatus.data : null);
 
@@ -224,7 +229,7 @@ export function AnimeItemCommands({
 	}
 
 	function openExternal(kind: (typeof externalItems)[number]["kind"]): void {
-		const url = externalUrl(kind, title, id, service, { malId, trailerId });
+		const url = externalUrl(kind, title, id, service, { malId, anilistId, trailerId });
 		if (!url) {
 			return;
 		}

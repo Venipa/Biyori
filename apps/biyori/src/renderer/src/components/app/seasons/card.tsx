@@ -159,6 +159,7 @@ function SeasonCardImpl(props: SeasonCardProps) {
 						episodes: item.episodes,
 						trailerId: item.trailerId,
 						malId: item.malId,
+						anilistId: item.anilistId,
 						listStatus,
 					}}
 					onInformation={onOpen}

@@ -36,8 +36,9 @@ import type { ListProvider } from "./types";
 
 const PAGE_LIMIT = 20;
 const LIST_LIMIT = 500;
-const ANIME_FIELDS = `fields[anime]=${KITSU_ANIME_FIELDS}`;
-const DETAIL_QUERY = `fields[anime]=${KITSU_ANIME_FIELDS},categories,mediaRelationships&include=categories,mediaRelationships.destination&fields[categories]=title&fields[mediaRelationships]=role,destination&fields[manga]=canonicalTitle,posterImage,subtype,chapterCount`;
+/** `mappings` carry the title's MyAnimeList and AniList ids; every query with these fields also includes them */
+const ANIME_FIELDS = `fields[anime]=${KITSU_ANIME_FIELDS},mappings&fields[mappings]=externalSite,externalId`;
+const DETAIL_QUERY = `fields[anime]=${KITSU_ANIME_FIELDS},categories,mediaRelationships,mappings&include=categories,mediaRelationships.destination,mappings&fields[mappings]=externalSite,externalId&fields[categories]=title&fields[mediaRelationships]=role,destination&fields[manga]=canonicalTitle,posterImage,subtype,chapterCount`;
 const BOOK_QUERY = `fields[manga]=${KITSU_MANGA_FIELDS},categories,mediaRelationships&include=categories,mediaRelationships.destination&fields[categories]=title&fields[mediaRelationships]=role,destination&fields[anime]=canonicalTitle,posterImage,subtype,episodeCount`;
 
 type EntryAttributes = Partial<ReturnType<typeof kitsuEntryAttributes>>;
@@ -121,7 +122,7 @@ async function saveAttributes(animeId: number, remoteEntryId: number | null, att
 }
 
 function listPath(): string {
-	return `/library-entries?filter[userId]=${requireUserId()}&filter[kind]=anime&include=anime&fields[libraryEntries]=${KITSU_ENTRY_FIELDS}&${ANIME_FIELDS}&page[limit]=${LIST_LIMIT}`;
+	return `/library-entries?filter[userId]=${requireUserId()}&filter[kind]=anime&include=anime.mappings&fields[libraryEntries]=${KITSU_ENTRY_FIELDS}&${ANIME_FIELDS}&page[limit]=${LIST_LIMIT}`;
 }
 
 /** Upserts every listed entry (queued local edits win); returns the anime ids seen. */
@@ -146,7 +147,7 @@ async function importPages(db: DatabaseClient, first: string, options: { signal?
 					continue;
 				}
 				// the list call has no genres: keep the ones a detail load stored
-				const { genres: _genres, ...row } = toKitsuAnimeRow(toKitsuAnime(included), titleLanguage);
+				const { genres: _genres, ...row } = toKitsuAnimeRow(toKitsuAnime(included, doc.included), titleLanguage);
 				upsertAnimeRow(tx, row);
 				if (!queued.has(animeId)) {
 					const entry = kitsuListEntryRow(animeId, resource.id, parseKitsuEntry(resource));
@@ -238,15 +239,15 @@ export const kitsuProvider: ListProvider = {
 	},
 	async search(query, page) {
 		const { titleLanguage } = loadAppSettings();
-		const doc = await get(`/anime?filter[text]=${encodeURIComponent(query)}&page[limit]=${PAGE_LIMIT}&page[offset]=${(page - 1) * PAGE_LIMIT}&${ANIME_FIELDS}`);
-		const items = docList(doc).map((resource) => withMediaCardTitle(toKitsuCard(toKitsuAnime(resource)), titleLanguage));
+		const doc = await get(`/anime?filter[text]=${encodeURIComponent(query)}&page[limit]=${PAGE_LIMIT}&page[offset]=${(page - 1) * PAGE_LIMIT}&include=mappings&${ANIME_FIELDS}`);
+		const items = docList(doc).map((resource) => withMediaCardTitle(toKitsuCard(toKitsuAnime(resource, doc.included)), titleLanguage));
 		return { items, hasNextPage: Boolean(doc.links?.next) };
 	},
 	async seasonItems(season, year, signal) {
 		const items: ReturnType<typeof toKitsuCard>[] = [];
-		for await (const doc of pages(`/anime?filter[season]=${season.toLowerCase()}&filter[seasonYear]=${year}&page[limit]=${PAGE_LIMIT}&${ANIME_FIELDS}`, signal)) {
+		for await (const doc of pages(`/anime?filter[season]=${season.toLowerCase()}&filter[seasonYear]=${year}&page[limit]=${PAGE_LIMIT}&include=mappings&${ANIME_FIELDS}`, signal)) {
 			// the grid is keyed by the requested season, whatever the start date says
-			items.push(...docList(doc).map((resource) => ({ ...toKitsuCard(toKitsuAnime(resource)), season, seasonYear: year })));
+			items.push(...docList(doc).map((resource) => ({ ...toKitsuCard(toKitsuAnime(resource, doc.included)), season, seasonYear: year })));
 		}
 		return items;
 	},
@@ -257,11 +258,11 @@ export const kitsuProvider: ListProvider = {
 		let wrote = 0;
 		for (let start = 0; start < ids.length; start += PAGE_LIMIT) {
 			const part = ids.slice(start, start + PAGE_LIMIT);
-			const doc = await get(`/anime?filter[id]=${part.join(",")}&page[limit]=${PAGE_LIMIT}&${ANIME_FIELDS}`, signal);
+			const doc = await get(`/anime?filter[id]=${part.join(",")}&page[limit]=${PAGE_LIMIT}&include=mappings&${ANIME_FIELDS}`, signal);
 			db.transaction((tx) => {
 				for (const resource of docList(doc)) {
 					// the list call has no genres: keep the ones a detail load stored
-					const { genres: _genres, ...row } = toKitsuAnimeRow(toKitsuAnime(resource), titleLanguage);
+					const { genres: _genres, ...row } = toKitsuAnimeRow(toKitsuAnime(resource, doc.included), titleLanguage);
 					upsertAnimeRow(tx, row);
 					wrote += 1;
 				}

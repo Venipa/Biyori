@@ -36,5 +36,7 @@ export function rowFromCard(
 		endDate: card.endDate,
 		coverUrl: card.coverUrl,
 		bannerUrl: card.bannerUrl,
+		malId: card.malId,
+		anilistId: card.anilistId ?? null,
 	};
 }

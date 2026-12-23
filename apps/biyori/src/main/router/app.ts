@@ -137,6 +137,7 @@ function toBookDetail({ row, related, chapters, volumes }: BookResult): AnimeDet
 		bannerUrl: row.bannerUrl ?? "",
 		staleAt: null,
 		malId: null,
+		anilistId: null,
 		related,
 		episodesWatched: 0,
 		score: null,
@@ -188,6 +189,7 @@ async function loadAnimeDetail(db: SelectDatabase, id: number): Promise<AnimeDet
 			staleAt: anime.staleAt,
 			related: anime.related,
 			malId: anime.malId,
+			anilistId: anime.anilistId,
 			episodesWatched: listEntry.episodesWatched,
 			score: listEntry.score,
 			status: listEntry.status,
@@ -312,6 +314,7 @@ export const appRouter = trpc.router({
 					nextAiringAt: anime.nextAiringAt,
 					endDate: anime.endDate,
 					malId: anime.malId,
+					anilistId: anime.anilistId,
 				})
 				.from(listEntry)
 				.innerJoin(anime, eq(listEntry.animeId, anime.id))
@@ -380,6 +383,7 @@ export const appRouter = trpc.router({
 					nextAiringAt: anime.nextAiringAt,
 					endDate: anime.endDate,
 					malId: anime.malId,
+					anilistId: anime.anilistId,
 					lastUpdated: listEntry.lastUpdated,
 				})
 				.from(anime)

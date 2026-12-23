@@ -29,6 +29,8 @@ export const anilistMediaCardSchema = z.object({
 	endDate: z.string().nullable(),
 	trailerId: z.string().nullable(),
 	malId: z.number().int().nullable().default(null),
+	/** only on Kitsu cards */
+	anilistId: z.number().int().nullish(),
 	isAdult: z.boolean().default(false),
 });
 

@@ -1,0 +1,1 @@
+ALTER TABLE `anime` ADD `anilist_id` integer;

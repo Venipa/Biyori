@@ -998,7 +998,7 @@ function ServiceLinks({ anime }: { anime: AnimeDetail }) {
 	const { t } = useTranslation();
 	const service = useActiveService();
 	const open = (kind: Parameters<typeof externalUrl>[0]) => {
-		const url = externalUrl(kind, anime.title, anime.id, service, { malId: anime.malId });
+		const url = externalUrl(kind, anime.title, anime.id, service, { malId: anime.malId, anilistId: anime.anilistId });
 		if (url) {
 			void desktopRpc.request.openExternal({ url });
 		}
