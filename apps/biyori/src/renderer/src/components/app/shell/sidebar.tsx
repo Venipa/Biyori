@@ -13,7 +13,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/mainview/components/u
 import { useAnimeInfoNav } from "@/mainview/lib/anime-info-nav";
 import { getLastAppHref, rememberAppHref } from "@/mainview/lib/last-app-page";
 import { clearListFilterText, useListFilterText } from "@/mainview/lib/list-filter";
-import { matchSettingsNav, settingsSectionHref, settingsSections } from "@/mainview/lib/settings-nav";
+import { settingsSectionHref, settingsSections } from "@/mainview/lib/settings-nav";
 import { useUpdateStatus } from "@/mainview/lib/update-status";
 import { NAV_RAIL_QUERY, useMediaQuery } from "@/mainview/lib/use-media-query";
 import { cn } from "@/mainview/lib/utils";
@@ -374,34 +374,18 @@ function AnimeListNavSection({ pathname }: { pathname: string }) {
 	);
 }
 
-/** Settings sections with the app nav's row and pill style; grouped sections list their pages indented. */
+/** Settings sections with the app nav's rows; grouped sections list their pages indented. */
 function SettingsNavItems({ pathname }: { pathname: string }) {
 	const { t } = useTranslation();
-	const reduceMotion = useReducedMotion();
-	const { section: active } = matchSettingsNav(pathname);
-	// one shared highlight per level, so group block and active row morph together instead of fading separately
-	const highlight = (id: string) => (
-		<motion.span
-			aria-hidden
-			layoutId={id}
-			className='absolute inset-0 -z-10 rounded-md bg-sidebar-accent/60'
-			transition={reduceMotion ? { duration: 0 } : { duration: 0.22, ease: layerEase }}
-		/>
-	);
-	const rowClass = cn(navItemClass, "isolate data-active:bg-transparent");
 	return (
 		<nav aria-label={t("settings.nav.sections")} className='flex flex-col gap-px'>
 			{settingsSections.map((item) => {
 				const children = "children" in item ? item.children : undefined;
-				const groupActive = active?.id === item.id;
 				if (!children?.length) {
 					const href = settingsSectionHref(item.id);
-					const isActive = pathname === href;
 					return (
 						<RailTip key={item.id} label={sectionCopy(item.id).label}>
-							<Link to={href} {...navItemProps(isActive)} className={rowClass}>
-								{isActive ? highlight("settings-nav-group") : null}
-								{isActive ? highlight("settings-nav-row") : null}
+							<Link to={href} {...navItemProps(pathname === href)}>
 								<item.icon />
 								<span className='flex-1 truncate'>{sectionCopy(item.id).label}</span>
 							</Link>
@@ -411,22 +395,18 @@ function SettingsNavItems({ pathname }: { pathname: string }) {
 				// the group row opens its first page itself, so that page gets no row of its own
 				const firstHref = settingsSectionHref(item.id, children[0].id);
 				return (
-					<div key={item.id} className='relative isolate flex flex-col gap-px'>
-						{groupActive ? highlight("settings-nav-group") : null}
+					<div key={item.id} className='flex flex-col gap-px'>
 						<RailTip label={sectionCopy(item.id).label}>
-							<Link to={firstHref} {...navItemProps(pathname === firstHref)} className={cn(rowClass, groupActive && "text-sidebar-accent-foreground")}>
-								{pathname === firstHref ? highlight("settings-nav-row") : null}
+							<Link to={firstHref} {...navItemProps(pathname === firstHref)}>
 								<item.icon />
 								<span className='flex-1 truncate'>{sectionCopy(item.id).label}</span>
 							</Link>
 						</RailTip>
 						{children.slice(1).map((child) => {
 							const href = settingsSectionHref(item.id, child.id);
-							const isActive = pathname === href;
 							return (
 								<RailTip key={child.id} label={childCopy(item.id, child.id).label}>
-									<Link to={href} {...navItemProps(isActive)} className={cn(rowClass, "pl-8.5 text-[0.8125rem] in-data-rail:pl-0")}>
-										{isActive ? highlight("settings-nav-row") : null}
+									<Link to={href} {...navItemProps(pathname === href)} className={cn(navItemClass, "pl-8.5 text-[0.8125rem] in-data-rail:pl-0")}>
 										{railDot}
 										<span className='flex-1 truncate'>{childCopy(item.id, child.id).label}</span>
 									</Link>
