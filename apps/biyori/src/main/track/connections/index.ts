@@ -66,13 +66,14 @@ export async function readConnection(
 	return null;
 }
 
-/** The playing file from the player itself, when the user set an own address: hana only asks at the players' usual addresses. */
+/** The playing file from the player itself: hana only asks at the usual addresses, not at an own one or one that differs per run. */
 export async function connectedFilePath(player: string, settings: Pick<AppSettings, "playerConnectionAddresses">): Promise<string | null> {
 	const connection = PLAYER_CONNECTIONS.find((item) => item.processes.includes(player));
-	if (!connection || !settings.playerConnectionAddresses[connection.id]?.trim()) {
+	if (!connection) {
 		return null;
 	}
-	const path = (await readConnection(connection, settings))?.progress.filePath;
+	// an idle player must not end the search
+	const path = (await readConnection(connection, settings, (progress) => progress.filePath != null))?.progress.filePath;
 	// a relative path or a stream address says nothing about the folder
 	return path && isAbsolute(path) ? path : null;
 }

@@ -47,7 +47,6 @@ describe("mpv connection", () => {
 			expect(await mpvConnection.read(address)).toEqual({ filePath: "/a/05.mkv", position: 60, duration: 120, paused: true });
 			expect(await mpvConnection.read(`${address}-missing`)).toBeNull();
 			expect(await connectedFilePath("mpvnet", { playerConnectionAddresses: { mpv: address } })).toBe("/a/05.mkv");
-			expect(await connectedFilePath("mpvnet", { playerConnectionAddresses: {} })).toBeNull();
 		} finally {
 			server.close();
 		}
@@ -191,6 +190,8 @@ describe("Syncplay's mpv", () => {
 			const settings = { playerConnectionAddresses: {} };
 			expect((await readPlayerProgress(media, settings))?.address).toBe("syncplay");
 			expect(await readPlayerProgress({ ...media, filePath: "/a/09.mkv" }, settings)).toBeNull();
+			// on Auto too, and the idle mpv that answers first is skipped
+			expect(await connectedFilePath("mpv", settings)).toBe("/a/01.mkv");
 		} finally {
 			for (const spy of spies) {
 				spy.mockRestore();
