@@ -86,7 +86,12 @@ export function CategoryNav({ items, value, onValueChange, "aria-label": ariaLab
 			<LayoutGroup id={layoutId}>
 				<nav aria-label={ariaLabel} className='relative min-w-0'>
 					{/* chevrons float over the edges, so showing one never moves the tabs; the mask fades tabs under them */}
-					<ScrollArea className='h-auto min-w-0' viewportClassName='flex min-w-0' viewportRef={scrollerRef} viewportStyle={arrows ? edgeMask(overflow) : undefined}>
+					<ScrollArea
+						gutter={!arrows}
+						className={cn("h-auto min-w-0", arrows && "[&_[data-slot=scroll-area-scrollbar]]:hidden")}
+						viewportClassName='flex min-w-0'
+						viewportRef={scrollerRef}
+						viewportStyle={arrows ? edgeMask(overflow) : undefined}>
 						{items.map((item) => {
 							const isActive = item.id === value;
 							return (
