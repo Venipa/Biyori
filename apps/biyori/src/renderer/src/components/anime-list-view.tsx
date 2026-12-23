@@ -98,6 +98,7 @@ function toSelected(row: AnimeRow, status: ListStatus): SelectedAnime {
 		episodesWatched: row.episodesWatched,
 		status,
 		notes: row.notes ?? "",
+		malId: row.malId,
 	};
 }
 

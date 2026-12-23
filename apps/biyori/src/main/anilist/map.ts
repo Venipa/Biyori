@@ -470,6 +470,7 @@ export function toAnimeRow(media: AnilistMedia, titleLanguage: TitleLanguage = "
 		endDate: formatFuzzyDate(media.endDate),
 		coverUrl: pickCoverUrl(media),
 		bannerUrl: pickBannerUrl(media),
+		malId: media.idMal ?? null,
 	};
 }
 

@@ -269,6 +269,7 @@ export async function upsertAnimeFromMedia(
 				endDate: animeRow.endDate,
 				coverUrl: animeRow.coverUrl,
 				bannerUrl: animeRow.bannerUrl,
+				malId: animeRow.malId,
 				...freshPatch,
 			})
 			.where(eq(anime.id, media.id));
@@ -429,6 +430,7 @@ function writeListChunk(db: DatabaseClient, entries: AnilistMediaList[], titleLa
 						endDate: sql`excluded.end_date`,
 						coverUrl: sql`excluded.cover_url`,
 						bannerUrl: sql`excluded.banner_url`,
+						malId: sql`excluded.mal_id`,
 					},
 				})
 				.run();

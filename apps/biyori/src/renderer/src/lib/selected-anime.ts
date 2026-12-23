@@ -10,6 +10,7 @@ export type SelectedAnime = {
 	episodesWatched: number;
 	status: ListStatus;
 	notes: string;
+	malId?: number | null;
 };
 
 let orderedIds: number[] = [];

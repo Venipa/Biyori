@@ -1,0 +1,1 @@
+ALTER TABLE `anime` ADD `mal_id` integer;

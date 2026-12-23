@@ -58,7 +58,13 @@ export type DiscoverAnimeTarget = {
 	listStatus?: ListStatus | null;
 };
 
-export function externalUrl(kind: (typeof externalItems)[number]["kind"], title: string, id: number | null, service: AccountService, trailerId?: string | null): string | null {
+export function externalUrl(
+	kind: (typeof externalItems)[number]["kind"],
+	title: string,
+	id: number | null,
+	service: AccountService,
+	known: { malId?: number | null; trailerId?: string | null } = {},
+): string | null {
 	const q = encodeURIComponent(title);
 	switch (kind) {
 		case "anilist":
@@ -74,6 +80,9 @@ export function externalUrl(kind: (typeof externalItems)[number]["kind"], title:
 			if (id != null && service === "myanimelist") {
 				return serviceAnimeUrl(service, id);
 			}
+			if (known.malId != null) {
+				return serviceAnimeUrl("myanimelist", known.malId);
+			}
 			return `https://myanimelist.net/anime.php?q=${q}`;
 		case "kitsu":
 			if (id != null && service === "kitsu") {
@@ -85,8 +94,8 @@ export function externalUrl(kind: (typeof externalItems)[number]["kind"], title:
 		case "wikipedia":
 			return `https://en.wikipedia.org/wiki/Special:Search?search=${q}`;
 		case "youtube":
-			if (trailerId) {
-				return `https://youtu.be/${trailerId}`;
+			if (known.trailerId) {
+				return `https://youtu.be/${known.trailerId}`;
 			}
 			return `https://www.youtube.com/results?search_query=${q}`;
 		case "google":
@@ -212,7 +221,7 @@ export function AnimeItemCommands({
 	}
 
 	function openExternal(kind: (typeof externalItems)[number]["kind"]): void {
-		const url = externalUrl(kind, title, id, service, trailerId);
+		const url = externalUrl(kind, title, id, service, { malId: anime?.malId, trailerId });
 		if (!url) {
 			return;
 		}
