@@ -99,6 +99,13 @@ function prefetchFrame(utils: ReturnType<typeof trpc.useUtils>, frame: Pick<Anim
 	void utils.anime.byId.prefetch({ id: frame.id }, PREFETCH);
 }
 
+/** Adds the title to the recently opened ones, which are anime only. */
+function rememberFrame(utils: ReturnType<typeof trpc.useUtils>, frame: Pick<AnimeInfoFrame, "id" | "mediaType">): void {
+	if (frame.mediaType !== "MANGA") {
+		void utils.account.status.ensureData().then(({ service }) => rememberOpenedAnime(service, frame.id));
+	}
+}
+
 function clearSearch(navigate: ReturnType<typeof useNavigate>): void {
 	void navigate({
 		to: ".",
@@ -133,9 +140,7 @@ export function useAnimeInfoNav() {
 				return;
 			}
 			prefetchFrame(utils, options);
-			if (options.mediaType !== "MANGA") {
-				rememberOpenedAnime(options.id);
-			}
+			rememberFrame(utils, options);
 			if (router.state.location.pathname.startsWith("/app/settings")) {
 				// a title is never shown over settings: go back to the last app page, which opens it from ?id= (the unsaved-settings prompt can cancel this)
 				void navigate({ href: lastAppHrefWithTitle(options.id, options.mediaType === "MANGA") });
@@ -163,6 +168,7 @@ export function useAnimeInfoNav() {
 				return;
 			}
 			prefetchFrame(utils, options);
+			rememberFrame(utils, options);
 			const next = pushAnimeInfoFrame(stack, current, options, from);
 			// a real step gets its own history entry, so browser back returns to the title before it
 			const stepped = next.stack.length > stack.length;
