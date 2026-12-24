@@ -134,7 +134,7 @@ export function useAnimeInfoNav() {
 			}
 			prefetchFrame(utils, options);
 			if (options.mediaType !== "MANGA") {
-				rememberOpenedAnime(options.id);
+				void utils.account.status.ensureData().then(({ service }) => rememberOpenedAnime(service, options.id));
 			}
 			if (router.state.location.pathname.startsWith("/app/settings")) {
 				// a title is never shown over settings: go back to the last app page, which opens it from ?id= (the unsaved-settings prompt can cancel this)
