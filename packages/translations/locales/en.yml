@@ -1835,6 +1835,8 @@ anime:
   viewOnAnilist: View on {{service}}
   torrents: Torrents
   copy: Copy
+  copyServiceLink: Copy {{service}} link
+  linkCopied: Link copied
   viewPoster: View poster
   savePosterAs: Save poster as...
   zoomIn: Zoom in
