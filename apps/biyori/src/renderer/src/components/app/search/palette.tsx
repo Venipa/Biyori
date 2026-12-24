@@ -1,6 +1,6 @@
 import { useTranslation } from "@biyori/translations/react";
 import { useNavigate } from "@tanstack/react-router";
-import { HistoryIcon, SearchIcon } from "lucide-react";
+import { HistoryIcon, SearchIcon, XIcon } from "lucide-react";
 import { type ReactNode, useEffect, useLayoutEffect, useState } from "react";
 import { AnimeCover } from "@/mainview/components/app/anime/cover";
 import { listStatusLabel } from "@/mainview/components/app/anime/list-action";
@@ -9,7 +9,7 @@ import { Button } from "@/mainview/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/mainview/components/ui/dialog";
 import { ScrollArea } from "@/mainview/components/ui/scroll-area";
 import { Spinner } from "@/mainview/components/ui/spinner";
-import { rememberAnilistSearch, useAnilistSearches } from "@/mainview/lib/anilist-search-history";
+import { forgetAnilistSearch, rememberAnilistSearch, useAnilistSearches } from "@/mainview/lib/anilist-search-history";
 import { useAnimeInfoNav } from "@/mainview/lib/anime-info-nav";
 import { animeTypeLabel } from "@/mainview/lib/anime-list-filter";
 import { invalidateAnimeQueries } from "@/mainview/lib/invalidate-anime";
@@ -167,7 +167,7 @@ function PaletteBody() {
 				role='option'
 				aria-selected={own === activeIndex}
 				tabIndex={-1}
-				className={cn("flex min-w-0 items-center gap-2.5 rounded-md px-2 py-1.5 text-sm", own === activeIndex ? "bg-muted" : "hover:bg-muted/60")}
+				className={cn("group/option flex min-w-0 items-center gap-2.5 rounded-md px-2 py-1.5 text-sm", own === activeIndex ? "bg-muted" : "hover:bg-muted/60")}
 				onMouseMove={() => setActive(own)}
 				onMouseDown={(event) => event.preventDefault()}
 				onClick={() => choose(option)}>
@@ -277,6 +277,17 @@ function PaletteBody() {
 										<HistoryIcon aria-hidden className='mx-1.5 size-4 shrink-0 text-muted-foreground' />
 										<span className='min-w-0 flex-1 truncate'>{item}</span>
 									</>,
+									<Button
+										variant='quiet'
+										size='icon-xs'
+										className='size-5 opacity-0 transition-none group-aria-selected/option:opacity-100 hover:bg-foreground/10 focus-visible:opacity-100'
+										aria-label={t("search.closeRecent", { query: item })}
+										onClick={(event) => {
+											event.stopPropagation();
+											forgetAnilistSearch(item);
+										}}>
+										<XIcon />
+									</Button>,
 								),
 							)}
 							{recentIds.length > 0 ? <Section title={t("search.recentlyOpened")} /> : null}
