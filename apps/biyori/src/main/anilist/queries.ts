@@ -251,6 +251,11 @@ query($ids: [Int], $page: Int) {
     }
     media(id_in: $ids, type: ANIME) {
       id
+      title {
+        romaji
+        english
+        native
+      }
       episodes
       status
       endDate {
