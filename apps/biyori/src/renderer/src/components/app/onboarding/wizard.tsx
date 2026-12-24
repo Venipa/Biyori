@@ -133,7 +133,7 @@ export function OnboardingWizard() {
 			<ScrollArea gutter={false} className='min-h-0 flex-1'>
 				<div className='flex min-h-full flex-col'>
 					{step === 0 ? (
-						<OnboardingConnectStep />
+						<OnboardingConnectStep onNext={() => setStep(1)} />
 					) : (
 						<div className='@container mx-auto flex w-full max-w-xl flex-col gap-6 px-6 py-6'>
 							{step === 1 ? <OnboardingLibraryStep /> : null}
@@ -200,7 +200,7 @@ export function OnboardingWizard() {
 	);
 }
 
-function OnboardingConnectStep() {
+function OnboardingConnectStep({ onNext }: { onNext: () => void }) {
 	const { t } = useTranslation();
 	const utils = trpc.useUtils();
 	const [waitingForMal, setWaitingForMal] = useState(false);
@@ -236,24 +236,30 @@ function OnboardingConnectStep() {
 			)}
 			<div className='flex w-full max-w-xs flex-col gap-2'>
 				{connected ? (
-					<Button
-						type='button'
-						variant='outline'
-						size='lg'
-						className='w-full justify-start'
-						disabled={disconnect.isPending}
-						onClick={() => {
-							void disconnect.mutateAsync();
-						}}>
-						{service === "myanimelist" ? (
-							<MyAnimeListIcon data-icon='inline-start' />
-						) : service === "kitsu" ? (
-							<KitsuIcon data-icon='inline-start' />
-						) : (
-							<AnilistIcon data-icon='inline-start' />
-						)}
-						{t("onboarding.disconnect")} {serviceLabel(service)}
-					</Button>
+					<>
+						{/* signing in moves on by itself; this is for coming back here */}
+						<Button type='button' size='lg' className='w-full' disabled={disconnect.isPending} onClick={onNext}>
+							{t("onboarding.next")}
+						</Button>
+						<Button
+							type='button'
+							variant='outline'
+							size='lg'
+							className='w-full justify-start'
+							disabled={disconnect.isPending}
+							onClick={() => {
+								void disconnect.mutateAsync();
+							}}>
+							{service === "myanimelist" ? (
+								<MyAnimeListIcon data-icon='inline-start' />
+							) : service === "kitsu" ? (
+								<KitsuIcon data-icon='inline-start' />
+							) : (
+								<AnilistIcon data-icon='inline-start' />
+							)}
+							{t("onboarding.disconnect")} {serviceLabel(service)}
+						</Button>
+					</>
 				) : (
 					<>
 						<Button
