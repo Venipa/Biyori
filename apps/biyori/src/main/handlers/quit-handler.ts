@@ -2,6 +2,7 @@ import { log } from "@biyori/logger";
 import { is, platform } from "@electron-toolkit/utils";
 import { app, type BrowserWindow } from "electron";
 import { autoUpdater } from "electron-updater";
+import { relaunchApp } from "../relaunch";
 import { stopScrollGestures } from "../scroll-gesture";
 import { loadAppSettings, subscribeSettings } from "../settings";
 import { markSkipNextScan } from "../skip-scan";
@@ -67,7 +68,7 @@ export async function requestAppRelaunch(): Promise<void> {
 		if (is.dev) {
 			log.info("restart needed: run `bun dev` again to continue");
 		} else {
-			app.relaunch();
+			relaunchApp();
 		}
 		app.exit(0);
 	});
