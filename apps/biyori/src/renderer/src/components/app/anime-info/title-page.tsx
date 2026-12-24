@@ -2,7 +2,7 @@ import { useTranslation } from "@biyori/translations/react";
 import { useStore } from "@tanstack/react-form";
 import { useBlocker, useNavigate } from "@tanstack/react-router";
 import type { inferRouterOutputs } from "@trpc/server";
-import { CheckIcon, EllipsisIcon, ExternalLinkIcon, FolderOpen, MinusIcon, PencilIcon, PlayIcon, PlusIcon, RefreshCwIcon, XIcon } from "lucide-react";
+import { CheckIcon, EllipsisIcon, ExternalLinkIcon, FolderOpen, LinkIcon, MinusIcon, PencilIcon, PlayIcon, PlusIcon, RefreshCwIcon, XIcon } from "lucide-react";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import AnilistIcon from "@/assets/anilist.svg?react";
 import KitsuIcon from "@/assets/kitsu.svg?react";
@@ -25,7 +25,7 @@ import { AnimeScorePopover } from "@/mainview/components/app/anime-info/score-co
 import { AnimeStatusNotice } from "@/mainview/components/app/anime-info/status-notice";
 import { PanelBoundary } from "@/mainview/components/app/shared/panel-boundary";
 import { SaveBar, SaveBarActions, SaveBarChanges, SaveBarSaveHint, SaveBarStatus } from "@/mainview/components/app/shared/save-bar";
-import { serviceLabel, serviceMangaUrl, useActiveService } from "@/mainview/components/app/shell/account-avatar";
+import { serviceAnimeUrl, serviceLabel, serviceMangaUrl, useActiveService } from "@/mainview/components/app/shell/account-avatar";
 import { AlertDialog, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/mainview/components/ui/alert-dialog";
 import { Badge } from "@/mainview/components/ui/badge";
 import { Button } from "@/mainview/components/ui/button";
@@ -683,6 +683,7 @@ function AnimeInfoBody({
 								<AnimeCover id={anime.id} coverUrl={anime.coverUrl || undefined} alt='' className='size-full scale-125 opacity-40 blur-3xl saturate-150' />
 								<div className='absolute inset-0 bg-linear-to-b from-background/30 via-background/70 to-background' />
 							</div>
+							<CopyLinkButton id={anime.id} book={book != null} />
 							<div className='flex gap-6 @max-[44rem]/title:gap-4'>
 								<div className='flex w-44 shrink-0 flex-col gap-2 @max-[44rem]/title:w-24'>
 									<AnimeInfoPoster id={anime.id} title={anime.title} coverUrl={anime.coverUrl} />
@@ -789,6 +790,66 @@ function AnimeInfoBody({
 				{readOnly ? null : <AnimeInfoLeaveGuard animeId={anime.id} serviceName={serviceLabel(service)} />}
 			</div>
 		</AnimeInfoFormContext>
+	);
+}
+
+/** the icon swap and the hint fade together */
+const SWAP_MS = 200;
+const iconSwap = "size-3.5 transition-[opacity,scale] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:scale-100 motion-reduce:transition-opacity";
+
+/** Copies the title's page on the active service; the check and "Link copied" confirm it. */
+function CopyLinkButton({ id, book }: { id: number; book: boolean }) {
+	const { t } = useTranslation();
+	const service = useActiveService();
+	const [copied, setCopied] = useState(false);
+	const [hintOpen, setHintOpen] = useState(false);
+	// outlasts `copied` by the hint's fade, so its text doesn't change on the way out
+	const [hintCopied, setHintCopied] = useState(false);
+	const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+	useEffect(() => () => clearTimeout(timer.current), []);
+	const copyLabel = t("anime.copyServiceLink", { service: serviceLabel(service) });
+	const copiedLabel = t("anime.linkCopied");
+
+	async function copyLink() {
+		try {
+			await navigator.clipboard.writeText(book ? serviceMangaUrl(service, id) : serviceAnimeUrl(service, id));
+			setCopied(true);
+			setHintCopied(true);
+			clearTimeout(timer.current);
+			timer.current = setTimeout(() => {
+				setCopied(false);
+				setHintOpen(false);
+				timer.current = setTimeout(() => setHintCopied(false), SWAP_MS);
+			}, 1500);
+		} catch {
+			/* ignore clipboard failures */
+		}
+	}
+
+	return (
+		<Hint
+			content={hintCopied ? copiedLabel : copyLabel}
+			className='duration-200 data-ending-style:duration-200'
+			side='left'
+			delay={700}
+			closeOnClick={false}
+			// a click shows it without the hover delay and holds it as long as the check
+			open={hintOpen || copied}
+			onOpenChange={setHintOpen}>
+			<Button
+				type='button'
+				variant='secondary'
+				size='icon-sm'
+				aria-label={copied ? copiedLabel : copyLabel}
+				className='absolute top-4 right-6 z-10 @max-[44rem]/title:right-4'
+				onClick={() => void copyLink()}>
+				{/* both stay mounted, stacked, so they cross-fade */}
+				<span aria-hidden className='grid place-items-center *:col-start-1 *:row-start-1'>
+					<LinkIcon className={cn(iconSwap, copied && "scale-50 opacity-0")} />
+					<CheckIcon className={cn(iconSwap, !copied && "scale-50 opacity-0")} />
+				</span>
+			</Button>
+		</Hint>
 	);
 }
 
