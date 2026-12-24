@@ -21,6 +21,8 @@ export function relationLabel(relationType: string): string {
 			return t("anime.relationAlternative");
 		case "SPIN_OFF":
 			return t("anime.relationSpinOff");
+		case "SAME_UNIVERSE":
+			return t("anime.relationSameUniverse");
 		case "OTHER":
 			return t("anime.relationOther");
 		case "SOURCE":
