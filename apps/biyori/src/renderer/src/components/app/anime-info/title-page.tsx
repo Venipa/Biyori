@@ -795,7 +795,7 @@ function AnimeInfoBody({
 
 /** the icon swap and the hint fade together */
 const SWAP_MS = 200;
-const iconSwap = "size-3.5 transition-[opacity,scale] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-opacity";
+const iconSwap = "size-3.5 transition-[opacity,scale] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:scale-100 motion-reduce:transition-opacity";
 
 /** Copies the title's page on the active service; the check and "Link copied" confirm it. */
 function CopyLinkButton({ id, book }: { id: number; book: boolean }) {
