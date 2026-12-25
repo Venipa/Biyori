@@ -310,7 +310,7 @@ export function AnimeEpisodeRows({
 				aria-rowindex={episode}
 				style={{ height: ROW_HEIGHT, transform: `translateY(${top}px)` }}
 				className={cn(
-					"group/row absolute inset-x-0 top-0 rounded-md text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring",
+					"group/row absolute inset-x-0 top-0 rounded-md text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
 					ROW_GRID,
 					grouped && "pl-6",
 					episode === next ? "bg-muted/70" : "hover:bg-muted/40",
