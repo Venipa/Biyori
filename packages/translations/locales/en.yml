@@ -1829,6 +1829,9 @@ anime:
   playLast: Play last episode (#{{episode}})
   playRandom: Play random episode
   openFolder: Open folder
+  showInFinder: Show in Finder
+  showInExplorer: Show in File Explorer
+  showInFileManager: Show in file manager
   deleteFromListMenu: Delete from list...
   onList: "On list: {{status}}"
   watchTrailer: Watch trailer
