@@ -423,7 +423,7 @@ export function AnimeEpisodeRows({
 					<div
 						key={headerGroup.id}
 						role='row'
-						className={cn(ROW_GRID, grouped && "pl-6", "h-8 border-b border-border/60 text-[0.6875rem] font-medium tracking-wide text-muted-foreground uppercase")}>
+						className={cn(ROW_GRID, "pr-5.5", grouped && "pl-6", "h-8 border-b border-border/60 text-[0.6875rem] font-medium tracking-wide text-muted-foreground uppercase")}>
 						{headerGroup.headers.map((header) => (
 							<span key={header.id} role='columnheader' className='truncate'>
 								{header.isPlaceholder ? null : flexRender(header.column.columnDef.header, header.getContext())}
@@ -521,7 +521,8 @@ function EpisodePane({
 		return () => cancelAnimationFrame(frame);
 	}, [focusRowId, rows, virtualizer, onFocused]);
 	return (
-		<ScrollArea className='h-auto' viewportRef={scrollRef} viewportStyle={{ maxHeight: PANE_HEIGHT }}>
+		// the scrollbar's room is kept even when nothing scrolls: the header's pr-5.5 (px-3 plus these 10 px) counts on it
+		<ScrollArea className='h-auto' viewportClassName='border-r-10' viewportRef={scrollRef} viewportStyle={{ maxHeight: PANE_HEIGHT }}>
 			<div className='relative' style={{ height: virtualizer.getTotalSize() }}>
 				{virtualizer.getVirtualItems().map((item) => {
 					const row = rows[item.index];
