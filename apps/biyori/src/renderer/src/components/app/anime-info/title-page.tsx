@@ -210,6 +210,7 @@ function EditRow({
 	onEdit,
 	onDone,
 	onCancel,
+	action,
 	children,
 }: {
 	label: string;
@@ -226,6 +227,8 @@ function EditRow({
 	onDone: () => void;
 	/** Escape: drop the draft */
 	onCancel: () => void;
+	/** a button beside the read row, outside its edit button */
+	action?: React.ReactNode;
 	children: React.ReactNode;
 }) {
 	const { t } = useTranslation();
@@ -240,17 +243,34 @@ function EditRow({
 	}, [editing]);
 	if (!editing) {
 		return (
-			<button
-				type='button'
-				onClick={onEdit}
-				className='group -mx-2 grid min-h-11 grid-cols-[7.5rem_minmax(0,1fr)_auto] items-center gap-x-3 rounded-md px-2 py-1 text-left text-sm transition-colors hover:bg-muted/60 focus-visible:bg-muted/60 focus-visible:outline-none'>
-				<span className='flex items-center gap-1.5 text-muted-foreground'>
-					{label}
-					{dirty ? <span className='size-1.5 rounded-full bg-primary' aria-hidden /> : null}
-				</span>
-				<span className={cn("min-w-0 truncate", displayClassName)}>{display}</span>
-				<PencilIcon className='size-3.5 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100' />
-			</button>
+			<div className='-mx-2 flex items-center gap-1'>
+				<button
+					type='button'
+					onClick={onEdit}
+					className={cn(
+						"group relative min-w-0 flex-1 grid min-h-11 grid-cols-[7.5rem_minmax(0,1fr)_auto] items-center gap-x-3 rounded-md px-2 py-1 text-left text-sm transition-colors hover:bg-muted/60 focus-visible:bg-muted/60 focus-visible:outline-none",
+						action && "grid-cols-[7.5rem_minmax(0,1fr)]",
+					)}>
+					<span className='flex items-center gap-1.5 text-muted-foreground'>
+						{label}
+						{dirty ? <span className='size-1.5 rounded-full bg-primary' aria-hidden /> : null}
+					</span>
+					{/* beside an action the pencil lies over the end of the text, which a mask slides in to fade: its own column would leave a gap while hidden */}
+					<span
+						className={cn(
+							"min-w-0 truncate",
+							action &&
+								"mask-[linear-gradient(to_left,transparent_1.25rem,black_2.5rem)] mask-size-[calc(100%+2.5rem)_100%] mask-left mask-no-repeat transition-[mask-position] motion-reduce:transition-none group-hover:mask-right group-focus-visible:mask-right",
+							displayClassName,
+						)}>
+						{display}
+					</span>
+					<PencilIcon
+						className={cn("size-3.5 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100", action && "absolute right-2")}
+					/>
+				</button>
+				{action}
+			</div>
 		);
 	}
 	return (
@@ -456,7 +476,21 @@ function MatchingRows({ anime }: { anime: AnimeDetail }) {
 			</form.Field>
 			<form.Field name='folder'>
 				{(field) => (
-					<EditRow {...row("folder")} label={t("anime.folder")} errors={field.state.meta.errors} display={folder.trim() ? <span title={folder}>{folder}</span> : none}>
+					<EditRow
+						{...row("folder")}
+						label={t("anime.folder")}
+						errors={field.state.meta.errors}
+						display={folder.trim() ? <span title={folder}>{folder}</span> : none}
+						action={
+							// the saved folder: an unsaved one isn't known to the app yet
+							anime.folder && !dirty.includes("folder") ? (
+								<Hint content={t("anime.openFolder")}>
+									<Button type='button' variant='ghost' size='icon-sm' aria-label={t("anime.openFolder")} onClick={() => void desktopRpc.request.openPath({ path: anime.folder })}>
+										<FolderOpen />
+									</Button>
+								</Hint>
+							) : null
+						}>
 						<AnimeFolderInput id={`${baseId}-folder`} field={field} />
 					</EditRow>
 				)}

@@ -5,6 +5,7 @@ import { type ColumnDef, type ExpandedState, flexRender, getCoreRowModel, getExp
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { ChevronRightIcon, EllipsisIcon, PlayIcon } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { desktopRpc } from "@/desktop-rpc";
 import { useAnimeInfoForm } from "@/mainview/components/app/anime-info/info-form";
 import { Badge } from "@/mainview/components/ui/badge";
 import { Button } from "@/mainview/components/ui/button";
@@ -27,6 +28,7 @@ import {
 	matchesEpisodeFilter,
 	paneAnchorIndex,
 } from "@/mainview/lib/episode-grid";
+import { isMac, isWindows } from "@/mainview/lib/platform";
 import { cn } from "@/mainview/lib/utils";
 import { trpc } from "@/mainview/trpc";
 
@@ -52,6 +54,8 @@ const STATE_TEXT: Record<EpisodeState, string> = {
 	aired: "text-amber-300",
 	upcoming: "text-muted-foreground",
 };
+
+const SHOW_IN_FOLDER_KEY = isMac ? "anime.showInFinder" : isWindows ? "anime.showInExplorer" : "anime.showInFileManager";
 
 type EpisodeItem = { episode: number };
 type BlockCounts = Record<EpisodeState, number>;
@@ -235,6 +239,7 @@ export function AnimeEpisodeRows({
 										<DropdownMenuGroup>
 											<DropdownMenuLabel>{t("anime.episodeNumber", { episode })}</DropdownMenuLabel>
 											{readOnly ? null : <DropdownMenuItem onClick={() => form.setFieldValue("progress", episode)}>{t("anime.setProgressTo", { episode })}</DropdownMenuItem>}
+											{file ? <DropdownMenuItem onClick={() => void desktopRpc.request.showInFolder({ path: file.path })}>{t(SHOW_IN_FOLDER_KEY)}</DropdownMenuItem> : null}
 											<DropdownMenuItem onClick={findTorrent}>{t("anime.searchTorrents")}</DropdownMenuItem>
 										</DropdownMenuGroup>
 									</DropdownMenuContent>
