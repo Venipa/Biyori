@@ -599,7 +599,7 @@ function AnimeInfoBody({
 		setEdit(null);
 	};
 	const files = trpc.library.episodeFiles.useQuery({ animeId: anime.id });
-	const filesHere = new Set((files.data ?? []).map((file) => file.episode)).size;
+	const filesInLibrary = new Set((files.data ?? []).map((file) => file.episode)).size;
 	const setListStatus = (onChange: (value: ListStatus) => void, value: ListStatus) => {
 		onChange(value);
 		if (value === "Completed" && anime.episodes > 0) {
@@ -758,12 +758,13 @@ function AnimeInfoBody({
 										id='episodes'
 										label={t("anime.episodes")}
 										aside={
-											<p className='flex items-baseline gap-1 tabular-nums'>
-												<span className='text-2xl font-bold'>{filesHere}</span>
-												<span className='text-xs font-semibold text-muted-foreground uppercase'>
-													{t("anime.filesHere", { total: anime.episodes > 0 ? anime.episodes : t("seasons.unknownMark") })}
-												</span>
-											</p>
+											<div>
+												<p className='flex items-baseline gap-1 tabular-nums'>
+													<span className='text-2xl font-bold'>{filesInLibrary}</span>
+													<span className='text-xs font-semibold text-muted-foreground'>/ {anime.episodes > 0 ? anime.episodes : t("seasons.unknownMark")}</span>
+												</p>
+												<p className='text-xs text-muted-foreground'>{t("anime.filesInLibrary")}</p>
+											</div>
 										}>
 										<AnimeEpisodeRows anime={anime} readOnly={readOnly} />
 									</TitleSection>

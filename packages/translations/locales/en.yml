@@ -1894,13 +1894,13 @@ anime:
   blockRange: "{{from}}–{{to}}"
   blockStillAiring: "{{from}}– · still airing"
   blockWatched: "{{count}} watched"
-  blockHere: "{{count}} here"
+  blockHere: "{{count}} in library"
   blockMissing: "{{count}} missing"
   blockUpcoming: "{{count}} upcoming"
   episodeOverview: Episode overview
   episodeFilters: Episode filter
   noEpisodeMatches: No episodes match this filter.
-  filesHere: "/ {{total}} here"
+  filesInLibrary: In library
   episodeActions: Episode {{episode}} actions
   playEpisodeFile: Play episode {{episode}}
 reauth:
