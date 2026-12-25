@@ -247,13 +247,27 @@ function EditRow({
 				<button
 					type='button'
 					onClick={onEdit}
-					className='group min-w-0 flex-1 grid min-h-11 grid-cols-[7.5rem_minmax(0,1fr)_auto] items-center gap-x-3 rounded-md px-2 py-1 text-left text-sm transition-colors hover:bg-muted/60 focus-visible:bg-muted/60 focus-visible:outline-none'>
+					className={cn(
+						"group relative min-w-0 flex-1 grid min-h-11 grid-cols-[7.5rem_minmax(0,1fr)_auto] items-center gap-x-3 rounded-md px-2 py-1 text-left text-sm transition-colors hover:bg-muted/60 focus-visible:bg-muted/60 focus-visible:outline-none",
+						action && "grid-cols-[7.5rem_minmax(0,1fr)]",
+					)}>
 					<span className='flex items-center gap-1.5 text-muted-foreground'>
 						{label}
 						{dirty ? <span className='size-1.5 rounded-full bg-primary' aria-hidden /> : null}
 					</span>
-					<span className={cn("min-w-0 truncate", displayClassName)}>{display}</span>
-					<PencilIcon className='size-3.5 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100' />
+					{/* beside an action the pencil lies over the end of the text, which a mask slides in to fade: its own column would leave a gap while hidden */}
+					<span
+						className={cn(
+							"min-w-0 truncate",
+							action &&
+								"mask-[linear-gradient(to_left,transparent_1.25rem,black_2.5rem)] mask-size-[calc(100%+2.5rem)_100%] mask-left mask-no-repeat transition-[mask-position] motion-reduce:transition-none group-hover:mask-right group-focus-visible:mask-right",
+							displayClassName,
+						)}>
+						{display}
+					</span>
+					<PencilIcon
+						className={cn("size-3.5 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100", action && "absolute right-2")}
+					/>
 				</button>
 				{action}
 			</div>
