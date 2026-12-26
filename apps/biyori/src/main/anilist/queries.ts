@@ -57,6 +57,7 @@ meanScore
 averageScore
 popularity
 isAdult
+countryOfOrigin
 trailer {
   id
   site

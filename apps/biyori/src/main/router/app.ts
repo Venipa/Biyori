@@ -85,7 +85,7 @@ import { desktopRouter } from "./desktop";
 import { recapRouter } from "./recap";
 import { updaterRouter } from "./updater";
 
-type AnimeDetail = Omit<Anime, "durationMinutes" | "genres" | "tags" | "producers" | "titles" | "related"> & {
+type AnimeDetail = Omit<Anime, "durationMinutes" | "genres" | "tags" | "producers" | "titles" | "related" | "country"> & {
 	genres: string[];
 	tags: string[];
 	producers: string[];
@@ -295,6 +295,7 @@ export const appRouter = trpc.router({
 					averageScore: anime.averageScore,
 					popularity: anime.popularity,
 					isAdult: anime.isAdult,
+					country: anime.country,
 					popularRank: anime.popularRank,
 					season: anime.season,
 					airingStatus: anime.airingStatus,

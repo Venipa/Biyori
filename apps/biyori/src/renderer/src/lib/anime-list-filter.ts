@@ -12,6 +12,7 @@ export type ListFilterRow = {
 	tags?: string;
 	notes?: string;
 	type?: string;
+	country?: string | null;
 	season?: string;
 	id?: number | null;
 	episodes?: number;
@@ -19,7 +20,7 @@ export type ListFilterRow = {
 	popularRank?: number | null;
 };
 
-export type SearchField = "none" | "id" | "eps" | "title" | "genre" | "tags" | "note" | "type" | "season" | "year" | "score" | "popular";
+export type SearchField = "none" | "id" | "eps" | "title" | "genre" | "tags" | "note" | "type" | "country" | "season" | "year" | "score" | "popular";
 
 export type SearchOperator = "eq" | "ge" | "gt" | "le" | "lt";
 
@@ -115,6 +116,22 @@ export function animeTypeLabel(name: string): string {
 	}
 }
 
+/** Country codes as AniList sends them. */
+export function countryLabel(code: string): string {
+	switch (code.toUpperCase()) {
+		case "JP":
+			return t("list.countryJapan");
+		case "CN":
+			return t("list.countryChina");
+		case "KR":
+			return t("list.countrySouthKorea");
+		case "TW":
+			return t("list.countryTaiwan");
+		default:
+			return code;
+	}
+}
+
 export function formatSearchOperator(op: SearchOperator): string {
 	switch (op) {
 		case "ge":
@@ -148,6 +165,8 @@ function fieldFromPrefix(prefix: string): SearchField | null {
 			return "note";
 		case "type":
 			return "type";
+		case "country":
+			return "country";
 		case "season":
 			return "season";
 		case "year":
@@ -281,8 +300,8 @@ function matchLabeledList(items: string[], expr: string): boolean {
 }
 
 /** The whole name, not a part of it: "TV" must not match "TV short". */
-function matchType(type: string, expr: string): boolean {
-	const name = type.trim().toLowerCase();
+function matchName(value: string, expr: string): boolean {
+	const name = value.trim().toLowerCase();
 	return expr.split(/[|,]/).some((part) => part.trim().toLowerCase() === name);
 }
 
@@ -353,7 +372,13 @@ export function animeMatchesListFilter(row: ListFilterRow, rawFilter: string | n
 				}
 				break;
 			case "type":
-				if (!matchType(row.type ?? "", term.value)) {
+				if (!matchName(row.type ?? "", term.value)) {
+					return false;
+				}
+				break;
+			case "country":
+				// unknown (not synced yet, or a service without countries) stays: the filter only hides what it knows about
+				if (row.country && !matchName(row.country, term.value)) {
 					return false;
 				}
 				break;

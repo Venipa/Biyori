@@ -1130,6 +1130,7 @@ declare module "i18next" {
 					genres: string;
 					tags: string;
 					popular: string;
+					country: string;
 					year: string;
 					eps: string;
 					id: string;
@@ -1169,6 +1170,10 @@ declare module "i18next" {
 					typeMovie: string;
 					typeOva: string;
 					typeOna: string;
+					countryJapan: string;
+					countryChina: string;
+					countrySouthKorea: string;
+					countryTaiwan: string;
 				};
 				history: {
 					episode: string;

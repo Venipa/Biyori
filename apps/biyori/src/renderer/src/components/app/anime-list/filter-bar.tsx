@@ -17,7 +17,7 @@ import {
 } from "@/mainview/components/ui/dropdown-menu";
 import { Input } from "@/mainview/components/ui/input";
 import { ScrollArea } from "@/mainview/components/ui/scroll-area";
-import { animeTypeLabel, appendFilterClauses, type FilterClause, formatSearchOperator, genreLabel, type SearchOperator } from "@/mainview/lib/anime-list-filter";
+import { animeTypeLabel, appendFilterClauses, countryLabel, type FilterClause, formatSearchOperator, genreLabel, type SearchOperator } from "@/mainview/lib/anime-list-filter";
 import { cn } from "@/mainview/lib/utils";
 
 const ANIME_GENRES = [
@@ -43,6 +43,8 @@ const ANIME_GENRES = [
 
 const ANIME_TYPES = ["TV", "TV short", "Movie", "OVA", "ONA"] as const;
 
+const COUNTRIES = ["JP", "CN", "KR", "TW"] as const;
+
 const NUMERIC_OPS: Array<{ op: SearchOperator; label: string }> = [
 	{ op: "gt", label: ">" },
 	{ op: "ge", label: ">=" },
@@ -57,6 +59,7 @@ const ADDABLE_FIELDS: Array<{ field: FilterClause["field"]; label: () => string 
 	{ field: "score", label: () => t("list.score") },
 	{ field: "popular", label: () => t("list.popular") },
 	{ field: "type", label: () => t("list.type") },
+	{ field: "country", label: () => t("list.country") },
 	{ field: "year", label: () => t("list.year") },
 ];
 
@@ -72,6 +75,8 @@ function clauseLabel(field: FilterClause["field"]): string {
 			return t("list.popular");
 		case "type":
 			return t("list.type");
+		case "country":
+			return t("list.country");
 		case "year":
 			return t("list.year");
 		case "eps":
@@ -98,10 +103,11 @@ function clauseValue(clause: FilterClause): string {
 			.map((name) => genreLabel(name))
 			.join(",");
 	}
-	if (clause.field === "type") {
+	if (clause.field === "type" || clause.field === "country") {
+		const label = clause.field === "type" ? animeTypeLabel : countryLabel;
 		return clause.value
 			.split("|")
-			.map((part) => animeTypeLabel(part.trim()))
+			.map((part) => label(part.trim()))
 			.filter(Boolean)
 			.join("|");
 	}
@@ -245,10 +251,20 @@ function NamedListEditor({
 	);
 }
 
-function TypeEditor({ value, onChange }: { value: string; onChange: (next: string) => void }) {
-	const { t } = useTranslation();
-	// only AniList tells short TV shows apart; MAL and Kitsu call them TV
-	const hasTvShort = useActiveService() === "anilist";
+/** Checklist of a few fixed options; any of the ticked ones matches. */
+function OptionsEditor({
+	label,
+	options,
+	optionLabel,
+	value,
+	onChange,
+}: {
+	label: string;
+	options: readonly string[];
+	optionLabel: (option: string) => string;
+	value: string;
+	onChange: (next: string) => void;
+}) {
 	const selected = new Set(
 		value
 			.split("|")
@@ -259,26 +275,39 @@ function TypeEditor({ value, onChange }: { value: string; onChange: (next: strin
 	return (
 		<div className='p-1'>
 			<DropdownMenuGroup>
-				<DropdownMenuLabel>{t("list.type")}</DropdownMenuLabel>
-				{ANIME_TYPES.filter((type) => hasTvShort || type !== "TV short").map((type) => {
-					const checked = selected.has(type.toLowerCase());
+				<DropdownMenuLabel>{label}</DropdownMenuLabel>
+				{options.map((option) => {
+					const checked = selected.has(option.toLowerCase());
 					return (
 						<DropdownMenuCheckboxItem
-							key={type}
+							key={option}
 							checked={checked}
 							onCheckedChange={(next) => {
 								const current = [...selected];
-								const key = type.toLowerCase();
+								const key = option.toLowerCase();
 								const nextKeys = next ? [...current.filter((item) => item !== key), key] : current.filter((item) => item !== key);
-								onChange(ANIME_TYPES.filter((item) => nextKeys.includes(item.toLowerCase())).join("|"));
+								onChange(options.filter((item) => nextKeys.includes(item.toLowerCase())).join("|"));
 							}}>
-							{animeTypeLabel(type)}
+							{optionLabel(option)}
 						</DropdownMenuCheckboxItem>
 					);
 				})}
 			</DropdownMenuGroup>
 		</div>
 	);
+}
+
+function TypeEditor({ value, onChange }: { value: string; onChange: (next: string) => void }) {
+	const { t } = useTranslation();
+	// only AniList tells short TV shows apart; MAL and Kitsu call them TV
+	const hasTvShort = useActiveService() === "anilist";
+	const options = ANIME_TYPES.filter((type) => hasTvShort || type !== "TV short");
+	return <OptionsEditor label={t("list.type")} options={options} optionLabel={animeTypeLabel} value={value} onChange={onChange} />;
+}
+
+function CountryEditor({ value, onChange }: { value: string; onChange: (next: string) => void }) {
+	const { t } = useTranslation();
+	return <OptionsEditor label={t("list.country")} options={COUNTRIES} optionLabel={countryLabel} value={value} onChange={onChange} />;
 }
 
 function GenreEditor({ value, onChange }: { value: string; onChange: (next: string) => void }) {
@@ -394,6 +423,9 @@ function ClauseEditor({ clause, tagNames, onChange }: { clause: FilterClause; ta
 	if (clause.field === "type") {
 		return <TypeEditor value={clause.value} onChange={(value) => onChange({ ...clause, value })} />;
 	}
+	if (clause.field === "country") {
+		return <CountryEditor value={clause.value} onChange={(value) => onChange({ ...clause, value })} />;
+	}
 	if (clause.field === "tags") {
 		return <TagEditor names={tagNames} value={clause.value} onChange={(value) => onChange({ ...clause, value })} />;
 	}
@@ -470,8 +502,8 @@ export function ListFilterChips({ clauses, tagNames, onClausesChange }: ListFilt
 export function ListFilterMenu({ clauses, onClausesChange, children, extra }: ListFilterProps & { children: ReactElement; extra?: ReactNode }) {
 	const { t } = useTranslation();
 	const usedFields = new Set(clauses.map((clause) => clause.field));
-	// only AniList has tags; MAL and Kitsu keep themes (Isekai, …) in their genres
-	const hasTags = useActiveService() === "anilist";
+	// only AniList has countries and tags; MAL and Kitsu keep themes (Isekai, …) in their genres
+	const isAnilist = useActiveService() === "anilist";
 
 	return (
 		<DropdownMenu>
@@ -479,7 +511,7 @@ export function ListFilterMenu({ clauses, onClausesChange, children, extra }: Li
 			<DropdownMenuContent align='end'>
 				<DropdownMenuGroup>
 					<DropdownMenuLabel>{t("list.addFilter")}</DropdownMenuLabel>
-					{ADDABLE_FIELDS.filter((item) => hasTags || item.field !== "tags").map((item) => (
+					{ADDABLE_FIELDS.filter((item) => isAnilist || (item.field !== "tags" && item.field !== "country")).map((item) => (
 						<DropdownMenuItem
 							key={item.field}
 							disabled={usedFields.has(item.field)}

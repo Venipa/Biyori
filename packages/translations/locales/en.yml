@@ -1054,6 +1054,7 @@ list:
   genres: Genres
   tags: Tags
   popular: Popular
+  country: Country
   year: Year
   eps: Eps
   id: Id
@@ -1093,6 +1094,10 @@ list:
   typeMovie: Movie
   typeOva: OVA
   typeOna: ONA
+  countryJapan: Japan
+  countryChina: China
+  countrySouthKorea: South Korea
+  countryTaiwan: Taiwan
 history:
   episode: "Episode: {{episode}}"
   importTitle: Importing your AniList history

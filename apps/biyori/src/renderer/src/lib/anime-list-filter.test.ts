@@ -14,6 +14,17 @@ const row = {
 };
 
 describe("animeMatchesListFilter", () => {
+	test("country keeps any of the picked ones and hides the rest", () => {
+		const from = (country: string | null) => ({ ...row, country });
+		const filter = (value: string) => serializeFilterQuery({ freeText: "", clauses: [{ field: "country", op: "eq", value }] });
+		expect(["JP", "CN", "KR"].map((code) => animeMatchesListFilter(from(code), filter("JP")))).toEqual([true, false, false]);
+		expect(["JP", "CN", "KR"].map((code) => animeMatchesListFilter(from(code), filter("JP|KR")))).toEqual([true, false, true]);
+	});
+
+	test("a title without a known country is not hidden by the country filter", () => {
+		expect(animeMatchesListFilter({ ...row, country: null }, "country:JP")).toBe(true);
+	});
+
 	test("score greater than", () => {
 		expect(animeMatchesListFilter(row, "score:>30")).toBe(true);
 		expect(animeMatchesListFilter(row, "score:>95")).toBe(false);
