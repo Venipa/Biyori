@@ -14,6 +14,17 @@ const row = {
 };
 
 describe("animeMatchesListFilter", () => {
+	test("country keeps any of the picked ones and hides the rest", () => {
+		const from = (country: string | null) => ({ ...row, country });
+		const filter = (value: string) => serializeFilterQuery({ freeText: "", clauses: [{ field: "country", op: "eq", value }] });
+		expect(["JP", "CN", "KR"].map((code) => animeMatchesListFilter(from(code), filter("JP")))).toEqual([true, false, false]);
+		expect(["JP", "CN", "KR"].map((code) => animeMatchesListFilter(from(code), filter("JP|KR")))).toEqual([true, false, true]);
+	});
+
+	test("a title without a known country is not hidden by the country filter", () => {
+		expect(animeMatchesListFilter({ ...row, country: null }, "country:JP")).toBe(true);
+	});
+
 	test("score greater than", () => {
 		expect(animeMatchesListFilter(row, "score:>30")).toBe(true);
 		expect(animeMatchesListFilter(row, "score:>95")).toBe(false);
@@ -46,6 +57,15 @@ describe("animeMatchesListFilter", () => {
 		expect(animeMatchesListFilter(row, "type:TV|Movie")).toBe(true);
 	});
 
+	test("TV and TV short are separate types", () => {
+		const short = { ...row, type: "TV short" };
+		const filter = (value: string) => serializeFilterQuery({ freeText: "", clauses: [{ field: "type", op: "eq", value }] });
+		expect(animeMatchesListFilter(short, filter("TV"))).toBe(false);
+		expect(animeMatchesListFilter(row, filter("TV short"))).toBe(false);
+		expect(animeMatchesListFilter(short, filter("TV short"))).toBe(true);
+		expect(animeMatchesListFilter(short, filter("TV|TV short"))).toBe(true);
+	});
+
 	test("unknown prefix stays title search, punctuation ignored", () => {
 		expect(animeMatchesListFilter({ title: "Re:Zero" }, "re:zero")).toBe(true);
 		expect(animeMatchesListFilter({ title: "Re:Zero" }, "rezero")).toBe(true);
@@ -62,6 +82,13 @@ describe("parseFilterQuery / serializeFilterQuery", () => {
 			{ field: "genre", op: "eq", value: "Action,Comedy" },
 		]);
 		expect(serializeFilterQuery(parsed)).toBe("score:>30 genre:Action,Comedy frieren");
+	});
+
+	test("a value with spaces stays one value", () => {
+		const query = { freeText: "frieren", clauses: [{ field: "genre" as const, op: "eq" as const, value: "Slice of Life,Drama" }] };
+		expect(parseFilterQuery(serializeFilterQuery(query))).toEqual(query);
+		expect(animeMatchesListFilter({ ...row, genres: '["Slice of Life","Drama"]' }, serializeFilterQuery(query))).toBe(true);
+		expect(animeMatchesListFilter({ ...row, genres: '["Drama"]' }, serializeFilterQuery(query))).toBe(false);
 	});
 
 	test("keeps first clause per field", () => {

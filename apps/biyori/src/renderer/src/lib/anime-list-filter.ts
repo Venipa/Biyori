@@ -12,6 +12,7 @@ export type ListFilterRow = {
 	tags?: string;
 	notes?: string;
 	type?: string;
+	country?: string | null;
 	season?: string;
 	id?: number | null;
 	episodes?: number;
@@ -19,7 +20,7 @@ export type ListFilterRow = {
 	popularRank?: number | null;
 };
 
-export type SearchField = "none" | "id" | "eps" | "title" | "genre" | "tags" | "note" | "type" | "season" | "year" | "score" | "popular";
+export type SearchField = "none" | "id" | "eps" | "title" | "genre" | "tags" | "note" | "type" | "country" | "season" | "year" | "score" | "popular";
 
 export type SearchOperator = "eq" | "ge" | "gt" | "le" | "lt";
 
@@ -102,6 +103,8 @@ export function animeTypeLabel(name: string): string {
 	switch (name) {
 		case "TV":
 			return t("list.typeTv");
+		case "TV short":
+			return t("list.typeTvShort");
 		case "Movie":
 			return t("list.typeMovie");
 		case "OVA":
@@ -110,6 +113,22 @@ export function animeTypeLabel(name: string): string {
 			return t("list.typeOna");
 		default:
 			return name;
+	}
+}
+
+/** Country codes as AniList sends them. */
+export function countryLabel(code: string): string {
+	switch (code.toUpperCase()) {
+		case "JP":
+			return t("list.countryJapan");
+		case "CN":
+			return t("list.countryChina");
+		case "KR":
+			return t("list.countrySouthKorea");
+		case "TW":
+			return t("list.countryTaiwan");
+		default:
+			return code;
 	}
 }
 
@@ -146,6 +165,8 @@ function fieldFromPrefix(prefix: string): SearchField | null {
 			return "note";
 		case "type":
 			return "type";
+		case "country":
+			return "country";
 		case "season":
 			return "season";
 		case "year":
@@ -170,7 +191,7 @@ export function parseTerm(raw: string): SearchTerm {
 	if (!field || (!match[3] && match[2])) {
 		return { field: "none", op: "eq", value: raw };
 	}
-	return { field, op: parseOperator(match[2]), value: match[3] };
+	return { field, op: parseOperator(match[2]), value: match[3].replaceAll("_", " ") };
 }
 
 export function parseFilterQuery(raw: string | null | undefined): ParsedFilterQuery {
@@ -206,7 +227,8 @@ export function appendFilterClauses(current: FilterClause[], extra: FilterClause
 
 export function serializeFilterQuery(query: ParsedFilterQuery): string {
 	// an empty clause is kept ("genre:") so a chip the user just added waits for their pick instead of vanishing
-	const tokens = query.clauses.map((clause) => (clause.value.trim() ? `${clause.field}:${formatSearchOperator(clause.op)}${clause.value.trim()}` : `${clause.field}:`));
+	// words are split on spaces, so a space inside a value ("Slice of Life") is written as "_"
+	const tokens = query.clauses.map((clause) => `${clause.field}:${clause.value.trim() ? formatSearchOperator(clause.op) + clause.value.trim().replace(/\s+/g, "_") : ""}`);
 	const free = query.freeText.trim();
 	if (free) {
 		tokens.push(free);
@@ -277,6 +299,12 @@ function matchLabeledList(items: string[], expr: string): boolean {
 	return groups.some((needles) => needles.every((needle) => items.some((item) => textIncludes(item, needle))));
 }
 
+/** The whole name, not a part of it: "TV" must not match "TV short". */
+function matchName(value: string, expr: string): boolean {
+	const name = value.trim().toLowerCase();
+	return expr.split(/[|,]/).some((part) => part.trim().toLowerCase() === name);
+}
+
 function titleBag(row: ListFilterRow): string[] {
 	return [row.title, ...titleStrings(row.titles), ...splitTitleList(row.userSynonyms)];
 }
@@ -344,7 +372,13 @@ export function animeMatchesListFilter(row: ListFilterRow, rawFilter: string | n
 				}
 				break;
 			case "type":
-				if (!matchLabeledList([row.type ?? ""], term.value)) {
+				if (!matchName(row.type ?? "", term.value)) {
+					return false;
+				}
+				break;
+			case "country":
+				// unknown (not synced yet, or a service without countries) stays: the filter only hides what it knows about
+				if (row.country && !matchName(row.country, term.value)) {
 					return false;
 				}
 				break;

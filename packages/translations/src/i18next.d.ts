@@ -1130,6 +1130,7 @@ declare module "i18next" {
 					genres: string;
 					tags: string;
 					popular: string;
+					country: string;
 					year: string;
 					eps: string;
 					id: string;
@@ -1165,9 +1166,14 @@ declare module "i18next" {
 					genreSupernatural: string;
 					genreThriller: string;
 					typeTv: string;
+					typeTvShort: string;
 					typeMovie: string;
 					typeOva: string;
 					typeOna: string;
+					countryJapan: string;
+					countryChina: string;
+					countrySouthKorea: string;
+					countryTaiwan: string;
 				};
 				history: {
 					episode: string;

@@ -89,6 +89,7 @@ export const anilistMediaSchema = z.object({
 	averageScore: z.number().nullable().optional(),
 	popularity: z.number().nullable().optional(),
 	isAdult: z.boolean().nullable().optional(),
+	countryOfOrigin: z.string().nullable().optional(),
 	startDate: fuzzyDateSchema,
 	endDate: fuzzyDateSchema,
 	trailer: z
@@ -454,6 +455,7 @@ export function toAnimeRow(media: AnilistMedia, titleLanguage: TitleLanguage = "
 		averageScore: media.averageScore ?? media.meanScore ?? 0,
 		popularity: media.popularity ?? 0,
 		isAdult: isAdultMedia(media.isAdult, media.genres) ? 1 : 0,
+		country: media.countryOfOrigin ?? null,
 		ratedRank: allTimeRank(media, "RATED"),
 		popularRank: allTimeRank(media, "POPULAR"),
 		season: formatSeason(media.season, media.seasonYear),
@@ -556,6 +558,7 @@ export function toMediaCardCached(media: AnilistMedia): AnilistMediaCardCached {
 		trailerId: pickTrailerId(media),
 		malId: media.idMal ?? null,
 		isAdult: isAdultMedia(media.isAdult, media.genres),
+		country: media.countryOfOrigin ?? null,
 	};
 }
 

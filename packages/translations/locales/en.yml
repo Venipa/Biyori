@@ -1054,6 +1054,7 @@ list:
   genres: Genres
   tags: Tags
   popular: Popular
+  country: Country
   year: Year
   eps: Eps
   id: Id
@@ -1089,9 +1090,14 @@ list:
   genreSupernatural: Supernatural
   genreThriller: Thriller
   typeTv: TV
+  typeTvShort: TV short
   typeMovie: Movie
   typeOva: OVA
   typeOna: ONA
+  countryJapan: Japan
+  countryChina: China
+  countrySouthKorea: South Korea
+  countryTaiwan: Taiwan
 history:
   episode: "Episode: {{episode}}"
   importTitle: Importing your AniList history

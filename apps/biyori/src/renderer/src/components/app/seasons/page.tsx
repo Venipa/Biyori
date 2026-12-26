@@ -188,6 +188,7 @@ export function SeasonsPage() {
 				{
 					title: item.title ?? "",
 					type: item.format ?? "",
+					country: item.country,
 					season: formatSeasonLabel(item.season, item.seasonYear),
 					id: item.id,
 					episodes: item.episodes,
