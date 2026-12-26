@@ -220,7 +220,7 @@ export function toMalAnimeRow(node: MalAnimeNode, titleLanguage: TitleLanguage, 
 		synonyms: node.alternative_titles?.synonyms ?? [],
 		durationMinutes: Math.round((node.average_episode_duration ?? 0) / 60),
 		// MAL has no air times, only the weekly slot
-		nextAiringAt: card.status === "Currently airing" ? nextBroadcastAt(broadcast, now) : null,
+		nextAiringAt: card.status === "Currently airing" ? nextBroadcastAt(broadcast, card.endDate, now) : null,
 		broadcast,
 		now,
 	});
