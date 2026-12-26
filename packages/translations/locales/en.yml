@@ -1089,6 +1089,7 @@ list:
   genreSupernatural: Supernatural
   genreThriller: Thriller
   typeTv: TV
+  typeTvShort: TV short
   typeMovie: Movie
   typeOva: OVA
   typeOna: ONA

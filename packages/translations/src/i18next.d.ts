@@ -1165,6 +1165,7 @@ declare module "i18next" {
 					genreSupernatural: string;
 					genreThriller: string;
 					typeTv: string;
+					typeTvShort: string;
 					typeMovie: string;
 					typeOva: string;
 					typeOna: string;

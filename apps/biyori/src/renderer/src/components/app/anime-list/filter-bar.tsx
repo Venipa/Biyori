@@ -41,7 +41,7 @@ const ANIME_GENRES = [
 	"Thriller",
 ] as const;
 
-const ANIME_TYPES = ["TV", "Movie", "OVA", "ONA"] as const;
+const ANIME_TYPES = ["TV", "TV short", "Movie", "OVA", "ONA"] as const;
 
 const NUMERIC_OPS: Array<{ op: SearchOperator; label: string }> = [
 	{ op: "gt", label: ">" },
@@ -247,6 +247,8 @@ function NamedListEditor({
 
 function TypeEditor({ value, onChange }: { value: string; onChange: (next: string) => void }) {
 	const { t } = useTranslation();
+	// only AniList tells short TV shows apart; MAL and Kitsu call them TV
+	const hasTvShort = useActiveService() === "anilist";
 	const selected = new Set(
 		value
 			.split("|")
@@ -258,7 +260,7 @@ function TypeEditor({ value, onChange }: { value: string; onChange: (next: strin
 		<div className='p-1'>
 			<DropdownMenuGroup>
 				<DropdownMenuLabel>{t("list.type")}</DropdownMenuLabel>
-				{ANIME_TYPES.map((type) => {
+				{ANIME_TYPES.filter((type) => hasTvShort || type !== "TV short").map((type) => {
 					const checked = selected.has(type.toLowerCase());
 					return (
 						<DropdownMenuCheckboxItem

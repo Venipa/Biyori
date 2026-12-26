@@ -8,7 +8,7 @@ import { Button } from "@/mainview/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/mainview/components/ui/popover";
 import { airingStatusLabel } from "@/mainview/lib/anime-airing-notice";
 import { clearAnimeInfoFromHistory, guardAnimeInfoLeave } from "@/mainview/lib/anime-info-nav";
-import { animeTypeLabel, genreLabel } from "@/mainview/lib/anime-list-filter";
+import { animeTypeLabel, genreLabel, serializeFilterQuery } from "@/mainview/lib/anime-list-filter";
 import { setListFilterText } from "@/mainview/lib/list-filter";
 import { cn } from "@/mainview/lib/utils";
 import { ANIME_LIST_SEARCH_TAB } from "@/shared/list";
@@ -39,9 +39,8 @@ function FacetChip({ field, value, label }: { field: "genre" | "tags"; value: st
 					size='sm'
 					className='self-end'
 					onClick={() => {
-						// filter words split on spaces; the matcher ignores spaces, so "FemaleProtagonist" still meets "Female Protagonist"
 						guardAnimeInfoLeave(() => {
-							setListFilterText(`${field}:${value.replaceAll(" ", "")}`);
+							setListFilterText(serializeFilterQuery({ freeText: "", clauses: [{ field, op: "eq", value }] }));
 							clearAnimeInfoFromHistory();
 							void navigate({ to: "/app/anime-list", search: { tab: ANIME_LIST_SEARCH_TAB } });
 						});
