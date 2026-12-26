@@ -132,8 +132,9 @@ export const myAnimeListProvider: ListProvider = {
 			return { id };
 		}
 		const node = malAnimeNodeSchema.parse(await get(`/anime/${id}?fields=${MAL_ANIME_FIELDS},${MAL_RELATED_FIELDS}`, signal));
-		const related = toMalRelated(node);
-		upsertAnimeRow(db, { ...toMalAnimeRow(node, loadAppSettings().titleLanguage), related: JSON.stringify(related), staleAt: new Date().toISOString() });
+		const { titleLanguage } = loadAppSettings();
+		const related = toMalRelated(node, titleLanguage);
+		upsertAnimeRow(db, { ...toMalAnimeRow(node, titleLanguage), related: JSON.stringify(related), staleAt: new Date().toISOString() });
 		insertRelatedStubs(db, related);
 		return { id };
 	},
