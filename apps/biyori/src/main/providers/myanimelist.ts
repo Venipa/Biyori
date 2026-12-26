@@ -164,8 +164,8 @@ export const myAnimeListProvider: ListProvider = {
 		let wrote = 0;
 		db.transaction((tx) => {
 			for (const row of listedAiringRows(tx)) {
-				const nextAiringAt = row.airingStatus === "Currently airing" ? nextBroadcastAt(row.broadcast, now) : null;
-				const lastAiredEpisode = estimateLastAired({ airingStatus: row.airingStatus, episodes: row.episodes, startDate: row.startDate, nextAiringAt, now });
+				const nextAiringAt = row.airingStatus === "Currently airing" ? nextBroadcastAt(row.broadcast, row.endDate, now) : null;
+				const lastAiredEpisode = estimateLastAired({ airingStatus: row.airingStatus, episodes: row.episodes, startDate: row.startDate, endDate: row.endDate, nextAiringAt, now });
 				tx.update(anime).set({ nextAiringAt, lastAiredEpisode }).where(eq(anime.id, row.id)).run();
 				wrote += 1;
 			}

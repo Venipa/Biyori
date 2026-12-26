@@ -37,7 +37,7 @@ export function insertRelatedStubs(db: Pick<DatabaseClient, "insert">, related: 
 /** Listed shows whose air times can still change: airing, announced, or with a next air time stored. */
 export function listedAiringRows(db: Pick<DatabaseClient, "select">) {
 	return db
-		.select({ id: anime.id, episodes: anime.episodes, airingStatus: anime.airingStatus, startDate: anime.startDate, broadcast: anime.broadcast })
+		.select({ id: anime.id, episodes: anime.episodes, airingStatus: anime.airingStatus, startDate: anime.startDate, endDate: anime.endDate, broadcast: anime.broadcast })
 		.from(anime)
 		.innerJoin(listEntry, eq(listEntry.animeId, anime.id))
 		.where(or(inArray(anime.airingStatus, ["Currently airing", "Not yet released", "Hiatus"]), isNotNull(anime.nextAiringAt)))
