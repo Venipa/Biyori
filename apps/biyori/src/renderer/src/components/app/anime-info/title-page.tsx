@@ -69,6 +69,7 @@ function posterLinkIcon(kind: (typeof POSTER_LINK_KINDS)[number]): React.ReactNo
 			return <KitsuIcon className='size-4' />;
 	}
 }
+const SERVICE_LINK_KIND = { anilist: "anilist", myanimelist: "mal", kitsu: "kitsu" } as const;
 const MORE_LINK_KINDS = externalItems.map((item) => item.kind).filter((kind) => !(POSTER_LINK_KINDS as readonly string[]).includes(kind));
 
 type AnimeDetail = NonNullable<inferRouterOutputs<AppRouter>["anime"]["byId"]>;
@@ -997,6 +998,7 @@ function ScoreButton() {
 function ServiceLinks({ anime }: { anime: AnimeDetail }) {
 	const { t } = useTranslation();
 	const service = useActiveService();
+	const own = SERVICE_LINK_KIND[service];
 	const open = (kind: Parameters<typeof externalUrl>[0]) => {
 		const url = externalUrl(kind, anime.title, anime.id, service, { malId: anime.malId, anilistId: anime.anilistId });
 		if (url) {
@@ -1005,7 +1007,7 @@ function ServiceLinks({ anime }: { anime: AnimeDetail }) {
 	};
 	return (
 		<div className='grid grid-cols-4 gap-1 @max-[44rem]/title:grid-cols-2'>
-			{POSTER_LINK_KINDS.map((kind) => (
+			{[own, ...POSTER_LINK_KINDS.filter((kind) => kind !== own)].map((kind) => (
 				<Button key={kind} type='button' variant='outline' title={externalLabel(kind)} aria-label={externalLabel(kind)} onClick={() => open(kind)}>
 					{posterLinkIcon(kind)}
 				</Button>
