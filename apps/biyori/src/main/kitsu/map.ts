@@ -311,7 +311,7 @@ function mapKitsuAiringStatus(status: string | null | undefined): string {
 	}
 }
 
-function kitsuTitles(anime: KitsuAnime) {
+function kitsuTitles(anime: Pick<KitsuAnime, "titles" | "canonicalTitle">) {
 	const titles = anime.titles ?? {};
 	return { romaji: titles.en_jp ?? anime.canonicalTitle ?? "", english: titles.en ?? titles.en_us ?? "", native: titles.ja_jp ?? "" };
 }
@@ -389,7 +389,7 @@ const RELATION_TYPE: Record<string, string> = {
 };
 
 /** Related titles from side-loaded `mediaRelationships.destination`. */
-export function toKitsuRelated(resource: KitsuResource, included: KitsuResource[] | undefined): RelatedMedia[] {
+export function toKitsuRelated(resource: KitsuResource, included: KitsuResource[] | undefined, titleLanguage: TitleLanguage): RelatedMedia[] {
 	return refs(resource, "mediaRelationships").flatMap((ref) => {
 		const relation = findIncluded(included, ref);
 		const role = relation?.attributes?.role;
@@ -405,7 +405,7 @@ export function toKitsuRelated(resource: KitsuResource, included: KitsuResource[
 				id: Number(target.id),
 				mediaType: target.type === "anime" ? ("ANIME" as const) : ("MANGA" as const),
 				relationType: RELATION_TYPE[role] ?? role.toUpperCase(),
-				title: media.canonicalTitle ?? "",
+				title: pickTitle(kitsuTitles(media), titleLanguage),
 				coverUrl: media.posterImage?.large ?? media.posterImage?.medium ?? media.posterImage?.original ?? "",
 				format: target.type === "anime" ? mapKitsuFormat(media.subtype) : mapKitsuBookFormat(media.subtype),
 				episodes: media.episodeCount ?? 0,
@@ -468,7 +468,7 @@ export function toKitsuBook(resource: KitsuResource, included: KitsuResource[] |
 			coverUrl: posterUrl(manga),
 			bannerUrl: bannerUrl(manga),
 		},
-		related: toKitsuRelated(resource, included),
+		related: toKitsuRelated(resource, included, titleLanguage),
 		chapters: manga.chapterCount ?? 0,
 		volumes: manga.volumeCount ?? 0,
 	};

@@ -111,6 +111,21 @@ describe("malPatchForm", () => {
 	});
 });
 
+test("related titles follow the title language, with the main title when MAL has no translation", () => {
+	const node = malAnimeNodeSchema.parse({
+		id: 60151,
+		title: "Ao no Hako Season 2",
+		related_anime: [
+			{ node: { id: 57181, title: "Ao no Hako", alternative_titles: { synonyms: [], en: "Blue Box", ja: "アオのハコ" } }, relation_type: "prequel" },
+			{ node: { id: 2, title: "Ao no Hako PV", alternative_titles: { synonyms: [], en: "", ja: "" } }, relation_type: "other" },
+		],
+	});
+	const titles = (language: "English" | "Romaji" | "Native") => toMalRelated(node, language).map((item) => item.title);
+	expect(titles("English")).toEqual(["Blue Box", "Ao no Hako PV"]);
+	expect(titles("Native")).toEqual(["アオのハコ", "Ao no Hako PV"]);
+	expect(titles("Romaji")).toEqual(["Ao no Hako", "Ao no Hako PV"]);
+});
+
 describe("toMalBook", () => {
 	test("maps a light novel and lists related manga as books", () => {
 		const node = malMangaNodeSchema.parse({
@@ -126,7 +141,7 @@ describe("toMalBook", () => {
 		const book = toMalBook(node, "Romaji");
 		expect(book.row).toMatchObject({ id: 21479, type: "Novel", airingStatus: "Publishing", season: "2009" });
 		expect(book.volumes).toBe(28);
-		expect(toMalRelated(node)).toMatchObject([
+		expect(toMalRelated(node, "Romaji")).toMatchObject([
 			{ id: 3, mediaType: "ANIME", format: "TV", episodes: 24, chapters: null },
 			{ id: 2, mediaType: "MANGA", relationType: "SIDE_STORY", format: "Novel", chapters: 8 },
 		]);

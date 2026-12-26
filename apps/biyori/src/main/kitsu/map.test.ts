@@ -277,7 +277,7 @@ describe("kitsu anime", () => {
 	});
 
 	test("related keeps anime and manga with mapped roles", () => {
-		expect(toKitsuRelated(data, animeDoc.included)).toEqual([
+		expect(toKitsuRelated(data, animeDoc.included, "Romaji")).toEqual([
 			expect.objectContaining({ id: 2, mediaType: "ANIME", relationType: "SIDE_STORY", format: "Movie" }),
 			expect.objectContaining({ id: 414, mediaType: "MANGA", relationType: "ADAPTATION" }),
 		]);
@@ -320,11 +320,12 @@ describe("toKitsuBook", () => {
 		};
 		const included = [
 			{ id: "1", type: "mediaRelationships", attributes: { role: "adaptation" }, relationships: { destination: { data: { type: "anime", id: "41399" } } } },
-			{ id: "41399", type: "anime", attributes: { canonicalTitle: "Ahiru no Sora", subtype: "TV", episodeCount: 50 } },
+			{ id: "41399", type: "anime", attributes: { canonicalTitle: "Ahiru no Sora", titles: { en: "Sky Ducks", en_jp: "Ahiru no Sora" }, subtype: "TV", episodeCount: 50 } },
 		];
 		const book = toKitsuBook(resource, included, "Romaji");
 		expect(book.row).toMatchObject({ id: 7344, title: "Ahiru no Sora", type: "Manga", airingStatus: "Finished", season: "2004" });
 		expect(book.chapters).toBe(600);
-		expect(book.related[0]).toMatchObject({ id: 41399, mediaType: "ANIME", relationType: "ADAPTATION" });
+		expect(book.related[0]).toMatchObject({ id: 41399, mediaType: "ANIME", relationType: "ADAPTATION", title: "Ahiru no Sora" });
+		expect(toKitsuBook(resource, included, "English").related[0]?.title).toBe("Sky Ducks");
 	});
 });
