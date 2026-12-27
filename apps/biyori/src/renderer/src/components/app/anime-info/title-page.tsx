@@ -1,6 +1,6 @@
 import { useTranslation } from "@biyori/translations/react";
 import { useStore } from "@tanstack/react-form";
-import { useBlocker, useNavigate } from "@tanstack/react-router";
+import { useBlocker } from "@tanstack/react-router";
 import type { inferRouterOutputs } from "@trpc/server";
 import { CheckIcon, EllipsisIcon, ExternalLinkIcon, FolderOpen, MinusIcon, PencilIcon, PlayIcon, PlusIcon, RefreshCwIcon, XIcon } from "lucide-react";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
@@ -30,7 +30,7 @@ import {
 import { AnimeEpisodeRows } from "@/mainview/components/app/anime-info/episode-rows";
 import { AnimeInfoFormContext, committedValues, dirtyFields, type EditField, useAnimeInfoForm, useAnimeInfoFormApi } from "@/mainview/components/app/anime-info/info-form";
 import { externalItems, externalLabel, externalUrl } from "@/mainview/components/app/anime-info/item-commands";
-import { AnimeAltTitles, AnimeOverview } from "@/mainview/components/app/anime-info/overview";
+import { AnimeAltTitles, AnimeOverview, SeasonLink } from "@/mainview/components/app/anime-info/overview";
 import { AnimeInfoPoster } from "@/mainview/components/app/anime-info/poster";
 import { RelatedMediaSection } from "@/mainview/components/app/anime-info/related-media";
 import { AnimeScorePopover } from "@/mainview/components/app/anime-info/score-control";
@@ -53,7 +53,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Spinner } from "@/mainview/components/ui/spinner";
 import { Textarea } from "@/mainview/components/ui/textarea";
 import { airingStatusLabel } from "@/mainview/lib/anime-airing-notice";
-import { addAnimeInfoLeaveGuard, clearAnimeInfoFromHistory, guardAnimeInfoLeave } from "@/mainview/lib/anime-info-nav";
+import { addAnimeInfoLeaveGuard } from "@/mainview/lib/anime-info-nav";
 import type { AnimeInfoFrame } from "@/mainview/lib/anime-info-stack";
 import { animeTypeLabel } from "@/mainview/lib/anime-list-filter";
 import { useTitleScrollReturn } from "@/mainview/lib/entity-nav";
@@ -61,7 +61,6 @@ import { type InputField, numberInputProps, textInputProps } from "@/mainview/li
 import { invalidateAnimeQueries } from "@/mainview/lib/invalidate-anime";
 import { pickLibraryFolderPath } from "@/mainview/lib/library-folder";
 import { isPopupOpen } from "@/mainview/lib/open-popup";
-import { parseSeasonLabel } from "@/mainview/lib/season-view";
 import { getNeighborAnimeId } from "@/mainview/lib/selected-anime";
 import { matchesShortcut, SHORTCUTS } from "@/mainview/lib/shortcut";
 import { holdUnsaved } from "@/mainview/lib/unsaved-forms";
@@ -585,7 +584,6 @@ function AnimeInfoBody({
 }) {
 	const service = useActiveService();
 	const { t } = useTranslation();
-	const navigate = useNavigate();
 	const parsedStatus = listStatusSchema.safeParse(anime.status);
 	// held in state: useForm re-applies its options every render, so a literal would undo reset(saved)
 	const [defaultValues, setDefaultValues] = useState<AnimeInfoFormInput>(() => ({
@@ -621,25 +619,9 @@ function AnimeInfoBody({
 			form.setFieldValue("progress", anime.episodes);
 		}
 	};
-	const seasonLink = parseSeasonLabel(anime.season);
 	const meta: ReactNode[] = [
 		anime.type ? animeTypeLabel(anime.type) : "",
-		seasonLink ? (
-			<button
-				key='season'
-				type='button'
-				className='rounded-xs tracking-[inherit] uppercase underline decoration-muted-foreground/40 underline-offset-4 outline-none hover:text-foreground hover:decoration-foreground focus-visible:ring-2 focus-visible:ring-ring'
-				onClick={() =>
-					guardAnimeInfoLeave(() => {
-						clearAnimeInfoFromHistory();
-						void navigate({ to: "/app/seasons", search: { season: seasonLink.season, year: seasonLink.seasonYear } });
-					})
-				}>
-				{anime.season}
-			</button>
-		) : (
-			anime.season
-		),
+		anime.season ? <SeasonLink key='season' label={anime.season} className='tracking-[inherit] uppercase hover:text-foreground' /> : "",
 		anime.producers[0] ?? "",
 		anime.airingStatus ? airingStatusLabel(anime.airingStatus) : "",
 	]
