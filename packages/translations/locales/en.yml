@@ -619,6 +619,14 @@ settings:
     fontNoneFound: No fonts found.
     fontNotInstalled: (not installed)
     fontListUnavailable: Could not list installed fonts.
+    visibilityTitle: Pages and sections
+    visibilityDescription: Uncheck what you don't want to see. Drag a title page section to move it.
+    visibleTitleSections: On a title's page
+    visibleTitleSectionsHint: Recommended, Following, Cast, Staff, Stats, Reviews and Threads only appear with an AniList account.
+    moveSectionUp: Move {{name}} up
+    moveSectionDown: Move {{name}} down
+    resetSectionOrder: Reset order
+    visibleSidebarPages: In the sidebar
     addToListTitle: Add to list
     addToListDescription: Status used when you add a title to your list.
     defaultStatus: Default status
