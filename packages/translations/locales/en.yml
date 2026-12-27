@@ -634,7 +634,7 @@ settings:
     closeToTray: Close to tray
     closeToTrayHint: Closing the window keeps Biyori running.
     privacyTitle: Privacy
-    privacyDescription: Crash reports go to the Biyori Sentry project. No AniList name or token.
+    privacyDescription: Crash reports go to the Biyori Sentry project. They don't include your account's name, user id or token.
     sendCrashReports: Send crash reports
     externalLinksTitle: External links
     externalLinksDescription: One URL template per line. Used from title details.
@@ -1702,7 +1702,7 @@ onboarding:
   detectPlayers: Detect media players
   askBeforeUpdate: Ask before updating list progress
   crashTitle: Help me fix crashes?
-  crashHelp: If Biyori hits an unexpected error, it can send me a technical report so I can fix it. That includes a stack trace and your AniList user id, not your token, passwords, or files. You can change this later in Settings.
+  crashHelp: If Biyori hits an unexpected error, it can send me a technical report so I can fix it. That includes a stack trace, but not your account's name or user id, your token, passwords, or files. You can change this later in Settings.
   foldersAdded_one: "{{count}} library folder added."
   foldersAdded_other: "{{count}} library folders added."
   noFoldersYet: No library folders yet.
