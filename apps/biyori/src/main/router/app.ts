@@ -80,8 +80,10 @@ import { chooseNowPlayingMatch, confirmPendingUpdate, getNowPlayingSnapshot, now
 import { t as trpc } from "../trpc";
 import { accountRouter } from "./account";
 import { catalogRouter } from "./catalog";
+import { communityRouter } from "./community";
 import { coversRouter } from "./covers";
 import { desktopRouter } from "./desktop";
+import { entityRouter } from "./entity";
 import { recapRouter } from "./recap";
 import { updaterRouter } from "./updater";
 
@@ -943,9 +945,11 @@ export const appRouter = trpc.router({
 	}),
 	account: accountRouter,
 	anilist: catalogRouter,
+	community: communityRouter,
 	covers: coversRouter,
 	updater: updaterRouter,
 	desktop: desktopRouter,
+	entity: entityRouter,
 	recap: recapRouter,
 });
 

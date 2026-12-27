@@ -2,6 +2,7 @@ import { z } from "zod";
 import { markReauthRequired } from "../accounts/reauth";
 import { addTransferBytes, trackedFetch } from "../http-stats";
 import { waitRetryAfter } from "../lib/retry-after";
+import { rejectsToken } from "./rejects-token";
 
 const ANILIST_GRAPHQL_URL = "https://graphql.anilist.co";
 const USER_AGENT = "Biyori/1.0";
@@ -26,16 +27,13 @@ export class AnilistApiError extends Error {
 	}
 }
 
-/** A rejected token (not a rate limit or a missing entry) means the user must sign in again. */
-function rejectsToken(message: string, status: number): boolean {
-	return status === 401 || status === 403 || message === "Invalid token";
-}
-
 export async function anilistGraphql<T>(options: {
 	query: string;
 	variables?: Record<string, unknown>;
 	token?: string;
 	signal?: AbortSignal;
+	/** AniList may refuse the action itself (a locked thread, someone else's comment): 403 then says nothing about the login */
+	refusable?: boolean;
 	/** requests left in the window and when it resets (unix seconds), for callers that pace themselves */
 	onRateLimit?: (remaining: number, resetAt: number | null) => void;
 }): Promise<T> {
@@ -94,14 +92,14 @@ export async function anilistGraphql<T>(options: {
 
 		const firstError = parsed.data.errors?.[0];
 		if (firstError) {
-			if (options.token && rejectsToken(firstError.message, firstError.status ?? response.status)) {
+			if (options.token && rejectsToken(firstError.message, firstError.status ?? response.status, options.refusable)) {
 				markReauthRequired("anilist");
 			}
 			throw new AnilistApiError(firstError.message, firstError.status ?? response.status);
 		}
 
 		if (!response.ok) {
-			if (options.token && rejectsToken("", response.status)) {
+			if (options.token && rejectsToken("", response.status, options.refusable)) {
 				markReauthRequired("anilist");
 			}
 			throw new AnilistApiError(`AniList request failed (${response.status})`, response.status);

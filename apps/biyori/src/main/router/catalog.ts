@@ -10,6 +10,7 @@ import { listStatusSchema } from "../../shared/list";
 import { AnilistApiError } from "../anilist/client";
 import { connectAnilistAccessToken } from "../anilist/connect";
 import { clearAnilistLoginError, getAnilistClientId, getAnilistLoginError, openAnilistLogin, setAnilistLoginError } from "../anilist/oauth";
+import { clearSavedResponses } from "../anilist/saved-responses";
 import { clearAnilistAuth, readAnilistAuth, toPublicStatus } from "../anilist/store";
 import { anime, listEntry } from "../db/schema";
 import { serviceName } from "../lib/service-label";
@@ -24,7 +25,7 @@ import { markQueueOwner } from "../track/queue-owner";
 import { noteManualListUpdate, rematchIfUnrecognized } from "../track/tracker";
 import { t as trpc } from "../trpc";
 
-function mapAnilistError(error: unknown): never {
+export function mapAnilistError(error: unknown): never {
 	if (error instanceof TRPCError) {
 		throw error;
 	}
@@ -94,6 +95,7 @@ export const catalogRouter = trpc.router({
 			// same rule as account.disconnect: another account signing in drops these unsent edits
 			markQueueOwner(ctx.db, accountKey(active));
 		}
+		clearSavedResponses(ctx.db);
 		clearAnilistAuth();
 		return {
 			...toPublicStatus(null),

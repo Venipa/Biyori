@@ -13,6 +13,8 @@ export function invalidateAnimeQueries(utils: TrpcUtils, event: AnimeCacheEvent,
 
 	if (event === "added" || event === "entrySaved" || event === "removed") {
 		tasks.push(utils.statistics.summary.invalidate());
+		// "On my list" on studio and person pages; only marked stale, the change may not have reached AniList yet
+		tasks.push(utils.entity.invalidate(undefined, { refetchType: "none" }));
 	}
 
 	if (event === "watched" || event === "synced") {

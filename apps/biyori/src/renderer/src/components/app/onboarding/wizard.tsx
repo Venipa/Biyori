@@ -19,6 +19,7 @@ import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/mainview/components/ui/field";
 import { Progress, ProgressLabel, ProgressValue } from "@/mainview/components/ui/progress";
 import { ScrollArea } from "@/mainview/components/ui/scroll-area";
+import { useDisconnect } from "@/mainview/lib/hooks/use-disconnect";
 import { useTheme } from "@/mainview/lib/hooks/use-theme";
 import { useAddLibraryFolder } from "@/mainview/lib/library-folder";
 import { THEME_MODES, type ThemeMode } from "@/mainview/lib/theme";
@@ -213,11 +214,7 @@ function OnboardingConnectStep() {
 			setWaitingForMal(true);
 		},
 	});
-	const disconnect = trpc.account.disconnect.useMutation({
-		onSuccess: async () => {
-			await Promise.all([statusQuery.refetch(), utils.anilist.status.invalidate()]);
-		},
-	});
+	const disconnect = useDisconnect(() => Promise.all([statusQuery.refetch(), utils.anilist.status.invalidate()]));
 	const service = statusQuery.data?.service ?? "anilist";
 	const connected = Boolean(statusQuery.data?.connected);
 	const username = statusQuery.data?.username ?? "";

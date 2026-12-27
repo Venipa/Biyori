@@ -15,6 +15,18 @@ import type { AnimeInfoTab } from "@/mainview/components/anime-list-view";
 import { AnimeCover } from "@/mainview/components/app/anime/cover";
 import { AnimeListAction, AnimeListStatusSelect } from "@/mainview/components/app/anime/list-action";
 import { AnimeInfoBackHistory } from "@/mainview/components/app/anime-info/back-history";
+import { LoadError } from "@/mainview/components/app/anime-info/community/comments";
+import { CastSection, StaffSection } from "@/mainview/components/app/anime-info/community/people";
+import { CommunityReader, type ReaderTarget } from "@/mainview/components/app/anime-info/community/reader";
+import {
+	FollowingSection,
+	RecommendedSection,
+	ReviewsSection,
+	STATUS_DOT,
+	StatsSection,
+	ThreadsSection,
+	useCommunityOverview,
+} from "@/mainview/components/app/anime-info/community/sections";
 import { AnimeEpisodeRows } from "@/mainview/components/app/anime-info/episode-rows";
 import { AnimeInfoFormContext, committedValues, dirtyFields, type EditField, useAnimeInfoForm, useAnimeInfoFormApi } from "@/mainview/components/app/anime-info/info-form";
 import { externalItems, externalLabel, externalUrl } from "@/mainview/components/app/anime-info/item-commands";
@@ -23,6 +35,7 @@ import { AnimeInfoPoster } from "@/mainview/components/app/anime-info/poster";
 import { RelatedMediaSection } from "@/mainview/components/app/anime-info/related-media";
 import { AnimeScorePopover } from "@/mainview/components/app/anime-info/score-control";
 import { AnimeStatusNotice } from "@/mainview/components/app/anime-info/status-notice";
+import { ChevronScroller } from "@/mainview/components/app/shared/chevron-scroller";
 import { PanelBoundary } from "@/mainview/components/app/shared/panel-boundary";
 import { SaveBar, SaveBarActions, SaveBarChanges, SaveBarSaveHint, SaveBarStatus } from "@/mainview/components/app/shared/save-bar";
 import { serviceLabel, serviceMangaUrl, useActiveService } from "@/mainview/components/app/shell/account-avatar";
@@ -40,9 +53,10 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Spinner } from "@/mainview/components/ui/spinner";
 import { Textarea } from "@/mainview/components/ui/textarea";
 import { airingStatusLabel } from "@/mainview/lib/anime-airing-notice";
-import { clearAnimeInfoFromHistory, guardAnimeInfoLeave, setAnimeInfoLeaveGuard } from "@/mainview/lib/anime-info-nav";
+import { addAnimeInfoLeaveGuard, clearAnimeInfoFromHistory, guardAnimeInfoLeave } from "@/mainview/lib/anime-info-nav";
 import type { AnimeInfoFrame } from "@/mainview/lib/anime-info-stack";
 import { animeTypeLabel } from "@/mainview/lib/anime-list-filter";
+import { useTitleScrollReturn } from "@/mainview/lib/entity-nav";
 import { type InputField, numberInputProps, textInputProps } from "@/mainview/lib/form-inputs";
 import { invalidateAnimeQueries } from "@/mainview/lib/invalidate-anime";
 import { pickLibraryFolderPath } from "@/mainview/lib/library-folder";
@@ -50,6 +64,7 @@ import { isPopupOpen } from "@/mainview/lib/open-popup";
 import { parseSeasonLabel } from "@/mainview/lib/season-view";
 import { getNeighborAnimeId } from "@/mainview/lib/selected-anime";
 import { matchesShortcut, SHORTCUTS } from "@/mainview/lib/shortcut";
+import { holdUnsaved } from "@/mainview/lib/unsaved-forms";
 import { cn } from "@/mainview/lib/utils";
 import { trpc } from "@/mainview/trpc";
 import type { AppRouter } from "@/shared/app-router";
@@ -639,13 +654,36 @@ function AnimeInfoBody({
 		seen.add(key);
 		return true;
 	});
+	const account = trpc.account.status.useQuery().data;
+	const hasCommunity = !book && account?.service === "anilist" && account.connected;
+	const community = useCommunityOverview(anime.id, hasCommunity);
+	const [readerTarget, setReaderTarget] = useState<ReaderTarget | null>(null);
+	const { overview, social } = community;
+	// a failed load shows once: in Stats, or in Reviews when only the second request failed; its other sections step aside. A failed refresh keeps what is shown
+	const communityFailed = community.overviewError != null && !overview;
+	const showCommunity = hasCommunity && !communityFailed;
+	const socialFailed = community.socialError != null && !social;
+	const showReviews = hasCommunity && !(socialFailed && communityFailed);
+	const showThreads = hasCommunity && !socialFailed;
+	const showCast = showCommunity && (!overview || overview.cast.items.length > 0);
+	const showStaff = showCommunity && (!overview || overview.staff.items.length > 0);
+	const showFollowing = showThreads && (!social || social.following.items.length > 0);
+	const showRecommended = showCommunity && (!overview || overview.recommendations.length > 0);
+	const from = { title: anime.title, coverUrl: anime.coverUrl, season: anime.season };
 	const related = anime.related.length > 0 ? [{ id: "related", label: t("anime.related") }] : [];
 	const sections = book
 		? [{ id: "overview", label: t("anime.overview") }, ...related]
 		: [
 				{ id: "overview", label: t("anime.overview") },
 				{ id: "entry", label: t("anime.myEntry") },
+				...(showRecommended ? [{ id: "recommended", label: t("community.recommended") }] : []),
+				...(showFollowing ? [{ id: "following", label: t("community.following") }] : []),
 				{ id: "episodes", label: t("anime.episodes") },
+				...(showCast ? [{ id: "cast", label: t("community.cast") }] : []),
+				...(showStaff ? [{ id: "staff", label: t("community.staff") }] : []),
+				...(hasCommunity ? [{ id: "stats", label: t("community.stats") }] : []),
+				...(showReviews ? [{ id: "reviews", label: t("community.reviews") }] : []),
+				...(showThreads ? [{ id: "threads", label: t("community.threads") }] : []),
 				...related,
 				{ id: "matching", label: t("anime.matching") },
 			];
@@ -655,6 +693,8 @@ function AnimeInfoBody({
 			document.getElementById("title-episodes")?.scrollIntoView({ block: "start" });
 		}
 	}, [infoTab, viewport]);
+	// after the tab scroll above: coming back from an entity page wins
+	useTitleScrollReturn(viewport);
 
 	return (
 		<AnimeInfoFormContext
@@ -726,11 +766,17 @@ function AnimeInfoBody({
 								</div>
 							</div>
 						</header>
-						<JumpBar title={anime.title} status={readOnly ? null : defaultValues.status} sections={sections} viewport={viewport} />
+						<JumpBar
+							title={anime.title}
+							status={readOnly ? null : defaultValues.status}
+							sections={sections}
+							viewport={viewport}
+							settled={(overview != null || communityFailed) && (social != null || socialFailed)}
+						/>
 						<div className='flex flex-col px-6 pb-24 @max-[44rem]/title:px-4'>
 							<TitleSection id='overview' label={t("anime.overview")}>
 								<div className='flex flex-col gap-4'>
-									<AnimeOverview anime={anime} book={book != null} />
+									<AnimeOverview anime={anime} book={book != null} community={hasCommunity ? { mediaId: anime.id, studios: overview?.studios } : undefined} />
 									{book ? null : (
 										<AnimeStatusNotice
 											anime={{
@@ -754,6 +800,16 @@ function AnimeInfoBody({
 											</div>
 										)}
 									</TitleSection>
+									{showRecommended ? (
+										<TitleSection id='recommended' label={t("community.recommended")}>
+											<RecommendedSection items={overview?.recommendations} from={from} />
+										</TitleSection>
+									) : null}
+									{showFollowing ? (
+										<TitleSection id='following' label={t("community.following")}>
+											<FollowingSection mediaId={anime.id} first={social?.following} episodes={anime.episodes} />
+										</TitleSection>
+									) : null}
 									<TitleSection
 										id='episodes'
 										label={t("anime.episodes")}
@@ -769,9 +825,47 @@ function AnimeInfoBody({
 									</TitleSection>
 								</>
 							)}
+							{showCast ? (
+								<TitleSection id='cast' label={t("community.cast")}>
+									<CastSection mediaId={anime.id} first={overview?.cast} />
+								</TitleSection>
+							) : null}
+							{showStaff ? (
+								<TitleSection id='staff' label={t("community.staff")}>
+									<StaffSection mediaId={anime.id} first={overview?.staff} />
+								</TitleSection>
+							) : null}
+							{hasCommunity ? (
+								<TitleSection id='stats' label={t("community.stats")}>
+									{communityFailed ? (
+										<div role='alert' className='flex flex-wrap items-center gap-3'>
+											<p className='text-sm text-destructive'>{community.overviewError?.message}</p>
+											<Button type='button' variant='outline' size='sm' onClick={community.retry}>
+												{t("common.retry")}
+											</Button>
+										</div>
+									) : (
+										<StatsSection data={overview} />
+									)}
+								</TitleSection>
+							) : null}
+							{showReviews ? (
+								<TitleSection id='reviews' label={t("community.reviews")}>
+									{socialFailed && community.socialError ? (
+										<LoadError error={community.socialError} onRetry={community.retry} />
+									) : (
+										<ReviewsSection mediaId={anime.id} first={social?.reviews} onOpen={setReaderTarget} />
+									)}
+								</TitleSection>
+							) : null}
+							{showThreads ? (
+								<TitleSection id='threads' label={t("community.threads")}>
+									<ThreadsSection mediaId={anime.id} first={social?.threads} onOpen={setReaderTarget} />
+								</TitleSection>
+							) : null}
 							{anime.related.length > 0 ? (
 								<TitleSection id='related' label={t("anime.related")}>
-									<RelatedMediaSection items={anime.related} from={{ title: anime.title, coverUrl: anime.coverUrl, season: anime.season }} />
+									<RelatedMediaSection items={anime.related} from={from} />
 								</TitleSection>
 							) : null}
 							{book ? null : (
@@ -785,6 +879,7 @@ function AnimeInfoBody({
 						</div>
 					</div>
 				</ScrollArea>
+				<CommunityReader target={readerTarget} onClose={() => setReaderTarget(null)} />
 				{readOnly ? null : <AnimeInfoSaveBar animeId={anime.id} serviceName={serviceLabel(service)} />}
 				{readOnly ? null : <AnimeInfoLeaveGuard animeId={anime.id} serviceName={serviceLabel(service)} />}
 			</div>
@@ -836,26 +931,20 @@ function TitleSection({ id, label, aside, children }: { id: string; label: strin
 }
 
 /** Sticky section links; the active one follows the scroll. */
-// same dots as the sidebar's list rows
-const STATUS_DOT = {
-	"Currently watching": { dot: "bg-list-playing-foreground", labelKey: "nav.watching" },
-	Completed: { dot: "bg-list-completed-foreground", labelKey: "nav.completed" },
-	"On hold": { dot: "bg-list-hold-foreground", labelKey: "nav.onHold" },
-	Dropped: { dot: "bg-list-dropped-foreground", labelKey: "nav.dropped" },
-	"Plan to watch": { dot: "bg-list-planned-foreground", labelKey: "nav.planToWatch" },
-} as const satisfies Record<ListStatus, { dot: string; labelKey: string }>;
-
 function JumpBar({
 	title,
 	status,
 	sections,
 	viewport,
+	settled,
 }: {
 	title: string;
 	/** saved list status; null when the title is not on the list */
 	status: ListStatus | null;
 	sections: Array<{ id: string; label: string }>;
 	viewport: HTMLDivElement | null;
+	/** the community data (or its error) is in, so the sections have their real heights */
+	settled: boolean;
 }) {
 	const { t } = useTranslation();
 	const [active, setActive] = useState<string | undefined>(sections[0]?.id);
@@ -869,6 +958,10 @@ function JumpBar({
 			return;
 		}
 		const onScroll = () => {
+			// the clicked section can turn out empty and leave
+			if (!sections.some((section) => section.id === pinnedRef.current)) {
+				pinnedRef.current = null;
+			}
 			const top = viewport.getBoundingClientRect().top + 56;
 			let current: string | undefined = sections[0]?.id;
 			for (const section of viewport.querySelectorAll<HTMLElement>("[data-title-section]")) {
@@ -901,8 +994,26 @@ function JumpBar({
 			}
 		};
 	}, [sections, viewport]);
+	// sections above a clicked one grew or left after the click: land on it again
+	useEffect(() => {
+		if (settled && pinnedRef.current) {
+			document.getElementById(`title-${pinnedRef.current}`)?.scrollIntoView({ block: "start" });
+		}
+	}, [settled]);
+	// keep the active entry visible in a narrow window; sideways only, so the page's own scroll is left alone
+	useEffect(() => {
+		const button = active ? navRef.current?.querySelector('[aria-current="true"]') : null;
+		const scroller = button?.closest('[data-slot="scroll-area-viewport"]');
+		if (!button || !scroller) {
+			return;
+		}
+		const item = button.getBoundingClientRect();
+		const box = scroller.getBoundingClientRect();
+		// 32 px: clear of the chevron button
+		scroller.scrollLeft += Math.min(0, item.left - box.left - 32) + Math.max(0, item.right - box.right + 32);
+	}, [active]);
 	return (
-		<nav ref={navRef} aria-label={t("anime.sections")} className='sticky top-0 z-10 flex flex-col border-y border-border/60 bg-background px-6 py-1.5'>
+		<nav ref={navRef} aria-label={t("anime.sections")} className='sticky top-0 z-10 flex flex-col border-y border-border/60 bg-background px-6 py-[3px]'>
 			{stuck ? (
 				<div className='flex items-start pt-0.5 pb-1'>
 					{/* the dot (6 px + 6 px gap) fills the sm buttons' 12 px start padding, so the title lines up with their labels */}
@@ -917,23 +1028,26 @@ function JumpBar({
 					</p>
 				</div>
 			) : null}
-			<div className='flex gap-1'>
-				{sections.map((section) => (
-					<Button
-						key={section.id}
-						type='button'
-						size='sm'
-						variant={active === section.id ? "secondary" : "ghost"}
-						aria-current={active === section.id ? "true" : undefined}
-						onClick={() => {
-							pinnedRef.current = section.id;
-							setActive(section.id);
-							document.getElementById(`title-${section.id}`)?.scrollIntoView({ block: "start", behavior: "smooth" });
-						}}>
-						{section.label}
-					</Button>
-				))}
-			</div>
+			{/* 3 px of room each side so the scroller does not clip focus rings */}
+			<ChevronScroller className='-mx-[3px]' iconClass='bg-background'>
+				<div className='flex w-max gap-1 p-[3px]'>
+					{sections.map((section) => (
+						<Button
+							key={section.id}
+							type='button'
+							size='sm'
+							variant={active === section.id ? "secondary" : "ghost"}
+							aria-current={active === section.id ? "true" : undefined}
+							onClick={() => {
+								pinnedRef.current = section.id;
+								setActive(section.id);
+								document.getElementById(`title-${section.id}`)?.scrollIntoView({ block: "start", behavior: "smooth" });
+							}}>
+							{section.label}
+						</Button>
+					))}
+				</div>
+			</ChevronScroller>
 		</nav>
 	);
 }
@@ -1252,14 +1366,18 @@ function AnimeInfoLeaveGuard({ animeId, serviceName }: { animeId: number; servic
 		if (!dirty) {
 			return;
 		}
-		setAnimeInfoLeaveGuard((leave) => {
+		const release = holdUnsaved();
+		const remove = addAnimeInfoLeaveGuard((leave) => {
 			if (dirtyRef.current) {
 				setPendingLeave(() => leave);
 			} else {
 				leave();
 			}
 		});
-		return () => setAnimeInfoLeaveGuard(null);
+		return () => {
+			release();
+			remove();
+		};
 	}, [dirty]);
 
 	const cancel = () => {
@@ -1272,7 +1390,6 @@ function AnimeInfoLeaveGuard({ animeId, serviceName }: { animeId: number; servic
 		const go = pendingLeave;
 		// let the navigation through before React re-renders with the clean form
 		dirtyRef.current = false;
-		setAnimeInfoLeaveGuard(null);
 		setPendingLeave(null);
 		if (go) {
 			go();

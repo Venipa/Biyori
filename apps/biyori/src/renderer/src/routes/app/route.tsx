@@ -8,6 +8,7 @@ import { PageLoad } from "@/mainview/components/app/shell/page-load";
 import { AppSidebar } from "@/mainview/components/app/shell/sidebar";
 import { AppStatusBar } from "@/mainview/components/app/shell/status-bar";
 import { TrackpadSwipeNav } from "@/mainview/components/app/shell/trackpad-swipe-nav";
+import { UnsavedGuard } from "@/mainview/components/app/shell/unsaved-guard";
 import { TooltipProvider } from "@/mainview/components/ui/tooltip";
 import { useAnimeInfoOpen } from "@/mainview/lib/anime-info-nav";
 import { stepHistory } from "@/mainview/lib/history-nav";
@@ -55,6 +56,7 @@ function MainLayout(): ReactElement {
 					<AppStatusBar />
 					<AnimeDeleteDialog />
 					<WatchConfirmDialog />
+					<UnsavedGuard />
 				</div>
 			</TooltipProvider>
 		</PageLoad>
