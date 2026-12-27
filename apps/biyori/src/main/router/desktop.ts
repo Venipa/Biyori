@@ -20,6 +20,7 @@ import { onScrollGesture } from "../scroll-gesture";
 import { loadAppSettings } from "../settings";
 import type { ScrollGestureEvent } from "../track/hana-client";
 import { t } from "../trpc";
+import { onAskUnsaved, setUnsaved, unsavedAnswered } from "../unsaved";
 import { downloadAppUpdate, getUpdateState } from "../updater";
 import { windowManager } from "../windows";
 import { setZoomPreview } from "../windows/zoom";
@@ -122,6 +123,9 @@ export const desktopRouter = t.router({
 	}),
 	onAppMenuAction: t.procedure.subscription(() => observable<string>((emit) => onAppMenuAction((id) => emit.next(id)))),
 	onOpenSettings: t.procedure.subscription(() => observable<true>((emit) => onOpenSettings(() => emit.next(true)))),
+	setUnsaved: t.procedure.input(z.boolean()).mutation(({ input }) => setUnsaved(input)),
+	onAskUnsaved: t.procedure.subscription(() => observable<true>((emit) => onAskUnsaved(() => emit.next(true)))),
+	unsavedAnswered: t.procedure.mutation(() => unsavedAnswered()),
 	onScrollGesture: t.procedure.subscription(() => observable<ScrollGestureEvent>((emit) => onScrollGesture((event) => emit.next(event)))),
 	minimizeWindow: t.procedure.mutation(({ ctx }) => {
 		requireWindow(ctx.getBrowserWindow).minimize();
@@ -143,7 +147,10 @@ export const desktopRouter = t.router({
 	}),
 	closeWindow: t.procedure.mutation(({ ctx }) => {
 		const win = requireWindow(ctx.getBrowserWindow);
-		if (win.isClosable()) {
+		if (win === windowManager.get("main")) {
+			// its close handler hides to the tray or quits, and asks about unsaved edits before it hides anything
+			win.close();
+		} else if (win.isClosable()) {
 			windowManager.dismiss(win);
 		}
 		return { ok: true as const };

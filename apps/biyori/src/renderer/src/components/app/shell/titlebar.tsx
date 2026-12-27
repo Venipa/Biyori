@@ -4,7 +4,6 @@ import { useRouter, useRouterState } from "@tanstack/react-router";
 import { ArrowLeftIcon, ArrowRightIcon } from "lucide-react";
 import { useState } from "react";
 import { SearchPalette } from "@/mainview/components/app/search/palette";
-import { requestWindowClose } from "@/mainview/components/app/settings/settings-leave-guard";
 import { PanelBoundary } from "@/mainview/components/app/shared/panel-boundary";
 import Logo from "@/mainview/components/app/shell/logo";
 import { APP_TOOLBAR_HEIGHT, AppToolbar } from "@/mainview/components/app/shell/toolbar";
@@ -111,9 +110,7 @@ function WindowControls({ chrome, inactive }: { chrome: typeof INITIAL_CHROME; i
 				inactive={inactive}
 				disabled={!chrome.closable}
 				onClick={() => {
-					requestWindowClose(() => {
-						closeWindow.mutate();
-					});
+					closeWindow.mutate();
 				}}
 			/>
 		</div>

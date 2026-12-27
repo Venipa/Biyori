@@ -11,6 +11,7 @@ import { Badge } from "@/mainview/components/ui/badge";
 import { Button } from "@/mainview/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/mainview/components/ui/card";
 import { Spinner } from "@/mainview/components/ui/spinner";
+import { useDisconnect } from "@/mainview/lib/hooks/use-disconnect";
 import { cn } from "@/mainview/lib/utils";
 import { trpc } from "@/mainview/trpc";
 
@@ -51,11 +52,7 @@ export function ServicesPanel() {
 	// services with a saved login that still works switch without signing in again
 	const storedLogins = trpc.account.storedLogins.useQuery().data ?? [];
 	const switchToStored = trpc.account.switchToStored.useMutation();
-	const disconnect = trpc.account.disconnect.useMutation({
-		onSuccess: async () => {
-			await Promise.all([utils.account.status.invalidate(), utils.anilist.status.invalidate()]);
-		},
-	});
+	const disconnect = useDisconnect(() => Promise.all([utils.account.status.invalidate(), utils.anilist.status.invalidate()]));
 	const status = statusQuery.data;
 	const connected = Boolean(status?.connected);
 	const service = status?.service ?? "anilist";

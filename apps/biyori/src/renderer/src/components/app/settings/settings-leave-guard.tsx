@@ -9,11 +9,12 @@ import { AlertDialog, AlertDialogContent, AlertDialogDescription, AlertDialogFoo
 import { Button } from "@/mainview/components/ui/button";
 import { guardAnimeInfoLeave } from "@/mainview/lib/anime-info-nav";
 import { settingsLeaveBlocked } from "@/mainview/lib/settings-nav";
+import { holdUnsaved } from "@/mainview/lib/unsaved-forms";
 
 let closeGuard: ((close: () => void) => void) | null = null;
 
-/** The title bar close goes through here, so unsaved settings get the same Save / Discard / Cancel as leaving the page. */
-export function requestWindowClose(close: () => void): void {
+/** Quitting, restarting and reloading go through here, so unsaved forms get the same Save / Discard / Cancel as leaving the page. */
+export function askOpenForms(close: () => void): void {
 	// both can hold edits (a title page over settings): settings asks first, then the title page
 	if (closeGuard) {
 		closeGuard(() => guardAnimeInfoLeave(close));
@@ -40,8 +41,10 @@ export function SettingsLeaveGuard() {
 		if (!dirty) {
 			return;
 		}
+		const release = holdUnsaved();
 		closeGuard = (close) => setPendingClose(() => close);
 		return () => {
+			release();
 			closeGuard = null;
 		};
 	}, [dirty]);

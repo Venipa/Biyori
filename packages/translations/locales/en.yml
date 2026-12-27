@@ -1911,3 +1911,92 @@ reauth:
 errorBoundary:
   message: This part failed to render.
   retry: Retry
+community:
+  cast: Cast
+  staff: Staff
+  studio: Studio
+  voiceLanguage: Voice actor language
+  roleMain: Main
+  roleSupporting: Supporting
+  roleBackground: Background
+  otherVoices: "Also: {{names}}"
+  studioNotFound: Could not find this studio on AniList
+  stats: Stats
+  following: Following
+  reviews: Reviews
+  threads: Threads
+  recommended: Recommended
+  scores: Scores
+  lists: Lists
+  people_one: "{{shown}} person"
+  people_other: "{{shown}} people"
+  progress: "{{progress}}/{{total}}"
+  moreFollowing: Show more
+  moreReviews: More reviews
+  moreThreads: More threads
+  moreComments: More comments
+  noStats: No scores yet
+  noReviews: No reviews yet
+  noThreads: No threads yet
+  noComments: No comments yet
+  couldNotLoad: Could not load this from AniList
+  review: Review
+  threadTitle: "Thread: {{title}}"
+  discardTitle: Discard your unsent text?
+  discardDescription: What you wrote in this thread is not posted yet. Discarding deletes it.
+  discardClosedDescription: A reply you wrote is not posted yet. If you go on, it is deleted.
+  keepWriting: Keep writing
+  backToTop: Back to top
+  openOnAnilist: Open on AniList
+  likedBy: "{{rating}} of {{total}} liked it"
+  rateUp: Like this review
+  rateDown: Dislike this review
+  like: Like
+  unlike: Remove like
+  likes_one: "{{count}} like"
+  likes_other: "{{count}} likes"
+  comments_one: "{{count}} comment"
+  comments_other: "{{count}} comments"
+  views_one: "{{count}} view"
+  views_other: "{{count}} views"
+  votes_one: "{{count}} vote"
+  votes_other: "{{count}} votes"
+  subscribe: Subscribe
+  unsubscribe: Unsubscribe
+  startedBy: "{{name}}, {{when}}"
+  lastReply: "{{name}}, last reply {{when}} by {{replyName}}"
+  reply: Reply
+  writeReply: Write a reply
+  postReply: Post reply
+  postsAs: "Posts publicly on AniList as {{name}}"
+  couldNotPost: Could not post to AniList
+  deleteTitle: Delete this comment?
+  deleteDescription: It is removed from AniList for everyone.
+  locked: This thread is locked
+  showSpoiler: Show spoiler
+  hideSpoiler: Hide spoiler
+  signInAgain: Sign in to AniList again
+  deletedUser: Deleted user
+  animationStudio: Animation studio
+  producer: Producer
+  sortBy: Sort by
+  sortNewest: Newest
+  sortPopular: Most popular
+  sortScore: Best rated
+  onMyList: On my list
+  alsoProducer: Also as producer
+  voiceRoles: Voice roles
+  staffWork: Staff work
+  voicedBy: Voiced by
+  appearsIn: Appears in
+  announced: Announced
+  noTitles: No titles to show
+  age: Age
+  birthday: Birthday
+  died: Died
+  from: From
+  activeSince: Active since
+  active: Active
+  bloodType: Blood type
+  gender: Gender
+  otherNames: Other names

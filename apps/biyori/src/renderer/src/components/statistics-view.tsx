@@ -10,6 +10,7 @@ import { listStatusLabel } from "@/mainview/components/app/anime/list-action";
 import { FAN_KINDS, FanInsightCard } from "@/mainview/components/app/recap/recap-card";
 import { ChevronScroller } from "@/mainview/components/app/shared/chevron-scroller";
 import { PanelBoundary } from "@/mainview/components/app/shared/panel-boundary";
+import { ScoreHistogram, StatusBar } from "@/mainview/components/app/shared/stat-charts";
 import { type AccountService, serviceLabel } from "@/mainview/components/app/shell/account-avatar";
 import { Button } from "@/mainview/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/mainview/components/ui/popover";
@@ -52,9 +53,6 @@ function displayStatLabel(label: string): string {
 	}
 }
 
-// colour follows the status, never its rank (validated: dataviz validate_palette, light + dark)
-const STATUS_ORDER = ["Currently watching", "Completed", "On hold", "Dropped", "Plan to watch"] as const;
-const STATUS_VAR: Record<string, string> = Object.fromEntries(STATUS_ORDER.map((status, index) => [status, `var(--stat-${index + 1})`]));
 const HEAT_VARS = ["var(--muted)", "var(--heat-1)", "var(--heat-2)", "var(--heat-3)", "var(--heat-4)"] as const;
 
 type StatBar = {
@@ -115,78 +113,6 @@ function Chapter({ title, sub, action, className, children }: { title: string; s
 			</div>
 			<PanelBoundary>{children}</PanelBoundary>
 		</section>
-	);
-}
-
-function StatusBar({ items }: { items: StatBar[] }): ReactElement {
-	const { t } = useTranslation();
-	const total = items.reduce((sum, item) => sum + item.count, 0);
-	const shown = items.filter((item) => item.count > 0);
-	if (total <= 0) {
-		return <p className='text-sm text-muted-foreground'>{t("statistics.noListStatuses")}</p>;
-	}
-	const share = (count: number) => Math.round((count / total) * 100);
-	return (
-		<div className='flex flex-col gap-2.5'>
-			<div
-				className='flex h-4 w-full gap-0.5'
-				role='img'
-				aria-label={shown.map((item) => t("statistics.pieSlice", { label: displayStatLabel(item.label), count: item.count })).join(", ")}>
-				{shown.map((item) => (
-					<Tooltip key={item.label}>
-						<TooltipTrigger
-							render={<span />}
-							className='h-full min-w-1 first:rounded-l-sm last:rounded-r-sm hover:brightness-110'
-							style={{ width: `${(item.count / total) * 100}%`, background: STATUS_VAR[item.label] ?? "var(--muted-foreground)" }}
-						/>
-						<TooltipContent>
-							{displayStatLabel(item.label)}: {item.count} ({share(item.count)}%)
-						</TooltipContent>
-					</Tooltip>
-				))}
-			</div>
-			<ul className='flex flex-wrap gap-x-5 gap-y-1 text-xs text-muted-foreground'>
-				{shown.map((item) => (
-					<li key={item.label} className='flex items-center gap-1.5'>
-						<span className='size-2 rounded-[2px]' style={{ background: STATUS_VAR[item.label] ?? "var(--muted-foreground)" }} />
-						{displayStatLabel(item.label)}
-						<span className='font-semibold text-foreground tabular-nums'>{item.count}</span>
-						<span className='tabular-nums'>{share(item.count)}%</span>
-					</li>
-				))}
-			</ul>
-		</div>
-	);
-}
-
-function ScoreHistogram({ buckets, mean }: { buckets: { score: number; count: number; ratio: number }[]; mean: number }): ReactElement {
-	const { t } = useTranslation();
-	const first = buckets[0]?.score ?? 0;
-	const last = buckets.at(-1)?.score ?? 0;
-	// mean sits between column centres; buckets are evenly spaced scores
-	const step = first === last ? 0 : (first - mean) / (first - last);
-	const meanLeft = buckets.length > 1 && mean > 0 && step >= 0 && step <= 1 ? ((step * (buckets.length - 1) + 0.5) / buckets.length) * 100 : null;
-	return (
-		<div className='relative flex min-h-40 flex-1 items-end gap-1.5 pt-5'>
-			{buckets.map((bucket) => (
-				<div key={bucket.score} className='flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1'>
-					<span className='text-[0.625rem] tabular-nums text-muted-foreground'>{bucket.count > 0 ? bucket.count : ""}</span>
-					<div
-						role='img'
-						title={t("statistics.scoreBucket", { score: bucket.score, count: bucket.count })}
-						aria-label={t("statistics.scoreBucket", { score: bucket.score, count: bucket.count })}
-						className={`w-full rounded-t-sm ${bucket.count > 0 ? "bg-(--stat-bar) hover:brightness-110" : "bg-muted"}`}
-						style={{ height: `${Math.max(bucket.ratio * 100, 3)}%` }}
-					/>
-					<span className='text-xs tabular-nums text-muted-foreground'>{bucket.score}</span>
-				</div>
-			))}
-			{meanLeft === null ? null : (
-				<div className='pointer-events-none absolute top-0 bottom-5 border-l border-dashed border-foreground/45' style={{ left: `${meanLeft}%` }}>
-					<span className='absolute top-0 left-1 text-[0.625rem] whitespace-nowrap'>{t("statistics.meanMark", { value: mean.toFixed(2) })}</span>
-				</div>
-			)}
-		</div>
 	);
 }
 
