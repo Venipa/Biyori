@@ -633,6 +633,9 @@ declare module "i18next" {
 						path: string;
 						removeFolder: string;
 						addFolder: string;
+						ignoreTitle: string;
+						ignoreDescription: string;
+						ignoreHint: string;
 						monitorTitle: string;
 						monitorDescription: string;
 						detectNew: string;

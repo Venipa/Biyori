@@ -11,6 +11,7 @@ import { shell } from "electron";
 import { fileMatchEpisode, findFileMatch, withFileMatches } from "../../lib/file-matches";
 import { folderDisplayName, isPathInsideFolder, normalizeFolderPath } from "../../lib/folder-path";
 import { applyFolderRules } from "../../lib/folder-rules";
+import { isIgnoredFile } from "../../lib/ignore-patterns";
 import { isInMoviesFolder, type LibraryKind, libraryKindOf } from "../../lib/library-kind";
 import {
 	classifyLibraryFiles,
@@ -380,7 +381,10 @@ export async function listRootFolders(database: DatabaseClient, rootInput: strin
 	const loose =
 		kind === "movies"
 			? (await videoFilesUnder(root)).filter((path) => !ignored.some((folder) => isPathInsideFolder(path, folder)))
-			: entries.filter((entry) => entry.isFile() && isVideoFile(entry.name)).map((entry) => join(root, entry.name));
+			: withoutIgnoredFiles(
+					entries.filter((entry) => entry.isFile() && isVideoFile(entry.name)).map((entry) => join(root, entry.name)),
+					(path) => path,
+				);
 	const [files, animeFolders] = await Promise.all([
 		database
 			.select({ path: episodeFile.path, animeId: episodeFile.animeId, episode: episodeFile.episode, size: episodeFile.size })
@@ -431,7 +435,17 @@ export function setLibraryKind(database: DatabaseClient, input: { root: string; 
 
 async function videoFilesUnder(folder: string): Promise<string[]> {
 	const entries = await readdir(folder, { withFileTypes: true, recursive: true }).catch(() => []);
-	return entries.filter((entry) => entry.isFile() && isVideoFile(entry.name)).map((entry) => join(entry.parentPath, entry.name));
+	return withoutIgnoredFiles(
+		entries.filter((entry) => entry.isFile() && isVideoFile(entry.name)).map((entry) => join(entry.parentPath, entry.name)),
+		(path) => path,
+	);
+}
+
+/** Drops the files the user's ignore patterns cover. */
+function withoutIgnoredFiles<T>(files: T[], pathOf: (file: T) => string): T[] {
+	const roots = libraryRoots();
+	const patterns = loadAppSettings().ignoredFilePatterns;
+	return files.filter((file) => !isIgnoredFile(pathOf(file), roots, patterns));
 }
 
 function isVideoFile(path: string): boolean {
@@ -677,8 +691,9 @@ async function runScan(database: DatabaseClient, roots: string[], kind: "full" |
 		);
 		// dropped before apply so the scan_keep cleanup also clears stale rows under ignored folders
 		const rules = activeFolderRules(database);
-		const byHand = await fileMatchHits(database, result.scannedRoots, ignoredFolderPaths());
-		const hits = withFileMatches(await applyFolderRulesToHits(rules, dropIgnoredHits(result.hits, ignoredFolderPaths())), byHand);
+		const kept = <T extends { path: string }>(found: T[]) => withoutIgnoredFiles(found, (hit) => hit.path);
+		const byHand = kept(await fileMatchHits(database, result.scannedRoots, ignoredFolderPaths()));
+		const hits = withFileMatches(await applyFolderRulesToHits(rules, kept(dropIgnoredHits(result.hits, ignoredFolderPaths()))), byHand);
 		if (kind === "watch") {
 			announceContinueEpisodes(database, hits);
 		}

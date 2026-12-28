@@ -11,12 +11,13 @@ import { SettingsSectionCard } from "@/mainview/components/app/settings/settings
 import { SettingsSwitch } from "@/mainview/components/app/settings/settings-switch";
 import { Button } from "@/mainview/components/ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/mainview/components/ui/empty";
-import { Field, FieldError, FieldLabel } from "@/mainview/components/ui/field";
+import { Field, FieldDescription, FieldError, FieldLabel } from "@/mainview/components/ui/field";
 import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from "@/mainview/components/ui/input-group";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/mainview/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/mainview/components/ui/table";
+import { Textarea } from "@/mainview/components/ui/textarea";
 import { useAppTable } from "@/mainview/lib/app-table";
-import { numberInputProps } from "@/mainview/lib/form-inputs";
+import { numberInputProps, textInputProps } from "@/mainview/lib/form-inputs";
 import { folderPathExists, pickLibraryFolderPath } from "@/mainview/lib/library-folder";
 
 type LibraryFolderRow = {
@@ -152,12 +153,25 @@ export function LibraryPanel() {
 	const staleItems = Object.fromEntries(staleOptions.map((option) => [option.value, option.label]));
 	const intervalId = useId();
 	const staleDaysId = useId();
+	const patternsId = useId();
 	const { form } = useSettingsForm();
 
 	return (
 		<>
 			<SettingsSectionCard title={t("settings.library.foldersTitle")} description={t("settings.library.foldersDescription")}>
 				<LibraryFoldersField />
+			</SettingsSectionCard>
+			<SettingsSectionCard title={t("settings.library.ignoreTitle")} description={t("settings.library.ignoreDescription")}>
+				<Field>
+					<FieldLabel htmlFor={patternsId} className='sr-only'>
+						{t("settings.library.ignoreTitle")}
+					</FieldLabel>
+					<form.Field name='ignoredFilePatterns'>
+						{(field) => <Textarea id={patternsId} className='max-h-80 min-h-24 font-mono text-xs' spellCheck={false} placeholder={"Extras/\n*NCOP*"} {...textInputProps(field)} />}
+					</form.Field>
+					<FieldDescription>{t("settings.library.ignoreHint")}</FieldDescription>
+					<SettingsFieldError name='ignoredFilePatterns' />
+				</Field>
 			</SettingsSectionCard>
 			<SettingsSectionCard title={t("settings.library.monitorTitle")} description={t("settings.library.monitorDescription")}>
 				<SettingsSwitch name='realtimeMonitor' label={t("settings.library.detectNew")} />

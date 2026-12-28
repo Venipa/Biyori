@@ -582,6 +582,9 @@ settings:
     path: Path
     removeFolder: Remove {{name}} from library
     addFolder: Add library folder
+    ignoreTitle: Ignored files
+    ignoreDescription: Library scans leave out files that match these patterns. One per line, in the same format as a .plexignore file.
+    ignoreHint: "Extras/ ignores folders with that name. *NCOP* ignores files with NCOP in the name. Upper and lower case matter."
     monitorTitle: Real-time monitor
     monitorDescription: Watch library folders for new files without waiting for a scan.
     detectNew: Detect new files and folders under library folders

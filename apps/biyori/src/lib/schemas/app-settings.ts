@@ -68,6 +68,8 @@ export const appSettingsSchema = z.object({
 	),
 	/** series folders the scanner must not match; managed by the library folder editor */
 	ignoredFolders: z.array(z.object({ path: z.string().min(1) })),
+	/** files library scans leave out: .plexignore style patterns, one per line */
+	ignoredFilePatterns: z.string().default(""),
 	/** per-folder episode routing (split cours, specials); managed by the library folder editor */
 	folderRules: z.array(folderRuleSchema),
 	realtimeMonitor: z.boolean(),
@@ -198,6 +200,7 @@ export const appSettingsDefaultValues: AppSettingsInput = {
 	externalLinks: "Hibari|https://hb.wopian.me\nAniChart|http://anichart.net/airing",
 	libraryFolders: [],
 	ignoredFolders: [],
+	ignoredFilePatterns: "",
 	folderRules: [],
 	realtimeMonitor: true,
 	episodeScanEnabled: true,

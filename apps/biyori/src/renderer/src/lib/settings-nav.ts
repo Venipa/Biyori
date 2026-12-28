@@ -114,6 +114,7 @@ export const settingsFieldNav: Record<string, { section: SettingsSectionId; chil
 	sendCrashReports: { section: "application" },
 	externalLinks: { section: "application" },
 	libraryFolders: { section: "library" },
+	ignoredFilePatterns: { section: "library" },
 	realtimeMonitor: { section: "library" },
 	episodeScanEnabled: { section: "library" },
 	episodeScanIntervalMinutes: { section: "library" },
