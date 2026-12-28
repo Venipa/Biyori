@@ -232,6 +232,7 @@ export async function scanLibraryPaths(database: DatabaseClient, roots: string[]
 export async function loadLibrarySummary(database: DatabaseClient): Promise<LibrarySummary> {
 	const folders = loadAppSettings().libraryFolders.map((folder) => ({
 		path: folder.path,
+		kind: folder.kind,
 		missing: !existsSync(folder.path),
 	}));
 	const [files, seriesFolders] = await Promise.all([

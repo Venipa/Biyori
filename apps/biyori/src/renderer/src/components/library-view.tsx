@@ -1,7 +1,7 @@
 import { t, useTranslation } from "@biyori/translations/react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { type ColumnDef, flexRender, getCoreRowModel } from "@tanstack/react-table";
-import { FolderIcon, FolderPlusIcon, FolderSearchIcon, HardDriveIcon } from "lucide-react";
+import { FilmIcon, FolderIcon, FolderPlusIcon, FolderSearchIcon, HardDriveIcon } from "lucide-react";
 import { desktopRpc } from "@/desktop-rpc";
 import { formatBytes } from "@/lib/format-bytes";
 import type { LibraryFolderRow } from "@/lib/library-summary";
@@ -88,7 +88,11 @@ const columns: ColumnDef<LibraryFolderRow>[] = [
 		header: () => t("library.name"),
 		cell: ({ row }) => (
 			<span className='flex min-w-0 items-center gap-2'>
-				<FolderIcon className='size-4 shrink-0 text-muted-foreground' />
+				{row.original.kind === "movies" ? (
+					<FilmIcon className='size-4 shrink-0 text-muted-foreground' aria-label={t("library.kind.movies")} />
+				) : (
+					<FolderIcon className='size-4 shrink-0 text-muted-foreground' />
+				)}
 				<Link to='/app/library/$root' params={{ root: row.original.path }} className='truncate font-medium'>
 					{row.original.name}
 				</Link>

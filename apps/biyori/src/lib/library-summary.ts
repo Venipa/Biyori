@@ -20,6 +20,7 @@ export type LibraryFolderStatus = "missing" | "empty" | "indexed";
 export type LibraryFolderRow = {
 	path: string;
 	name: string;
+	kind: LibraryKind;
 	missing: boolean;
 	series: number;
 	episodes: number;
@@ -61,7 +62,7 @@ function folderStatus(missing: boolean, files: number): LibraryFolderStatus {
 }
 
 export function summarizeLibraryFolders(
-	folders: ReadonlyArray<{ path: string; missing: boolean }>,
+	folders: ReadonlyArray<{ path: string; missing: boolean; kind?: LibraryKind }>,
 	files: readonly LibraryFileStat[],
 	seriesFolders: readonly LibrarySeriesFolder[],
 ): LibrarySummary {
@@ -115,6 +116,7 @@ export function summarizeLibraryFolders(
 		return {
 			path: folder.path,
 			name: folderDisplayName(folder.path),
+			kind: folder.kind ?? "series",
 			missing: folder.missing,
 			series: bucket?.series.size ?? 0,
 			episodes: bucket?.episodes.size ?? 0,
