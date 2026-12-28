@@ -1,9 +1,13 @@
 import { expect, mock, test } from "bun:test";
 
 const calls: string[] = [];
+let lastInput: { candidates: Array<{ id: number; folder: string }> } | null = null;
+let libraryFolders: Array<{ path: string; kind?: "series" | "movies" }> = [];
+mock.module("../settings", () => ({ loadAppSettings: () => ({ libraryFolders }) }));
 mock.module("./hana-client", () => ({
 	hana: {
-		setCandidates: async () => {
+		setCandidates: async (input: typeof lastInput) => {
+			lastInput = input;
 			await new Promise((resolve) => setTimeout(resolve, 10));
 			calls.push("set");
 			return 1;
@@ -41,4 +45,17 @@ test("a rebuild with changed content pushes again", async () => {
 	invalidateCandidateCache();
 	await ensureHanaStore(db);
 	expect(calls).toEqual(["set", "set"]);
+});
+
+test("in a Movies folder no anime claims the subfolder for its other files", async () => {
+	rows = [{ id: 141902, title: "ONE PIECE FILM: RED", titles: null, userSynonyms: null, episodes: 1, folder: "/NAS/Movies/One Piece Movies", type: "Movie", related: null }];
+	const claimed = async () => {
+		invalidateCandidateCache();
+		await ensureHanaStore(db);
+		return lastInput?.candidates.map((candidate) => candidate.folder);
+	};
+	libraryFolders = [{ path: "/NAS/Movies" }];
+	expect(await claimed()).toContain("/NAS/Movies/One Piece Movies");
+	libraryFolders = [{ path: "/NAS/Movies", kind: "movies" }];
+	expect(await claimed()).toEqual([""]);
 });

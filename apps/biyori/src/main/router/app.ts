@@ -7,6 +7,7 @@ import { parseStoredTitles, type StoredAnimeTitles, titlesFromFallback } from ".
 import { folderPathExists, normalizeFolderPath } from "../../lib/folder-path";
 import { formatHistoryStamp, parseHistoryStamp } from "../../lib/history-stamp";
 import { HISTORY_CHANGE_TYPES, type HistoryChangeType } from "../../lib/history-timeline";
+import { LIBRARY_KINDS } from "../../lib/library-kind";
 import { parseJsonArray } from "../../lib/parse-json-array";
 import { settingsFormPatchSchema } from "../../lib/schemas/app-settings";
 import { cacheKindsSchema } from "../../lib/schemas/cache-kind";
@@ -73,6 +74,7 @@ import {
 	scanAvailableEpisodes,
 	scanLibrary,
 	scanLibraryPaths,
+	setLibraryKind,
 	subscribeLibraryIndex,
 	unignoreFolder,
 } from "../track/library";
@@ -798,6 +800,10 @@ export const appRouter = trpc.router({
 				.ensureAnime(ctx.db, input.animeId)
 				.catch(() => undefined);
 			return assignFolder(ctx.db, input);
+		}),
+		setKind: trpc.procedure.input(z.object({ root: z.string().min(1), kind: z.enum(LIBRARY_KINDS) })).mutation(({ ctx, input }) => {
+			setLibraryKind(ctx.db, input);
+			return { ok: true as const };
 		}),
 		folderFiles: trpc.procedure.input(z.object({ path: z.string().min(1) })).query(async ({ ctx, input }) => listFolderFiles(ctx.db, input)),
 		assignFile: trpc.procedure.input(z.object({ path: z.string().min(1), animeId: z.number().int().positive() })).mutation(async ({ ctx, input }) => {

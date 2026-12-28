@@ -11,6 +11,7 @@ import { shell } from "electron";
 import { fileMatchEpisode, findFileMatch, withFileMatches } from "../../lib/file-matches";
 import { folderDisplayName, isPathInsideFolder, normalizeFolderPath } from "../../lib/folder-path";
 import { applyFolderRules } from "../../lib/folder-rules";
+import { isInMoviesFolder, type LibraryKind, libraryKindOf } from "../../lib/library-kind";
 import {
 	classifyLibraryFiles,
 	classifyRootFolders,
@@ -150,9 +151,14 @@ function knownAnimeFolders(database: DatabaseClient): string[] {
 		if (!folderReachable(row.folder, library, reachable)) {
 			continue;
 		}
+		if (isInMoviesFolder(row.folder, loadAppSettings().libraryFolders)) {
+			continue;
+		}
 		folders.push(row.folder);
 	}
-	return collapseRoots(folders);
+	// no title owns a folder in there, so the whole library folder is checked
+	const movies = loadAppSettings().libraryFolders.filter((folder) => folder.kind === "movies" && reachable.has(folder.path));
+	return collapseRoots([...folders, ...movies.map((folder) => folder.path)]);
 }
 
 function samePath(left: string, right: string): boolean {
@@ -173,7 +179,7 @@ function seriesFolderFromFile(filePath: string, library: string[] = libraryRoots
 	if (!parent || library.length === 0 || isLibraryRoot(parent, library)) {
 		return null;
 	}
-	if (!library.some((root) => pathUnderRoot(parent, root))) {
+	if (!library.some((root) => pathUnderRoot(parent, root)) || isInMoviesFolder(parent, loadAppSettings().libraryFolders)) {
 		return null;
 	}
 	return parent;
@@ -363,13 +369,18 @@ export async function listRootFolders(database: DatabaseClient, rootInput: strin
 	if (!root) {
 		throw new TRPCError({ code: "BAD_REQUEST", message: "Not a library root" });
 	}
-	const base = { root, name: folderDisplayName(root) };
+	const kind = libraryKindOf(root, loadAppSettings().libraryFolders);
+	const base = { root, name: folderDisplayName(root), kind };
 	if (!existsSync(root)) {
 		return { ...base, missing: true, folders: [], files: [] };
 	}
 	const entries = await readdir(root, { withFileTypes: true }).catch(() => []);
 	const subdirs = entries.filter((entry) => entry.isDirectory()).map((entry) => join(root, entry.name));
-	const loose = entries.filter((entry) => entry.isFile() && isVideoFile(entry.name)).map((entry) => join(root, entry.name));
+	const ignored = ignoredFolderPaths();
+	const loose =
+		kind === "movies"
+			? (await videoFilesUnder(root)).filter((path) => !ignored.some((folder) => isPathInsideFolder(path, folder)))
+			: entries.filter((entry) => entry.isFile() && isVideoFile(entry.name)).map((entry) => join(root, entry.name));
 	const [files, animeFolders] = await Promise.all([
 		database
 			.select({ path: episodeFile.path, animeId: episodeFile.animeId, episode: episodeFile.episode, size: episodeFile.size })
@@ -378,10 +389,12 @@ export async function listRootFolders(database: DatabaseClient, rootInput: strin
 		database.select({ id: anime.id, folder: anime.folder }).from(anime).where(ne(anime.folder, "")),
 	]);
 	const info = await loadOwnerInfo(database, [...files.map((file) => file.animeId), ...animeFolders.map((row) => row.id)]);
+	const folders = classifyRootFolders(subdirs, files, animeFolders, ignored, info, loadAppSettings().folderRules);
 	return {
 		...base,
 		missing: false,
-		folders: classifyRootFolders(subdirs, files, animeFolders, ignoredFolderPaths(), info, loadAppSettings().folderRules),
+		// a Movies folder has no series folders; ignored ones stay so they can be brought back
+		folders: kind === "movies" ? folders.filter((row) => row.status === "ignored") : folders,
 		files: classifyLibraryFiles(loose, files, readFileMatches(database), info),
 	};
 }
@@ -389,8 +402,7 @@ export async function listRootFolders(database: DatabaseClient, rootInput: strin
 /** Every video file of one series folder with what it is matched to. */
 export async function listFolderFiles(database: DatabaseClient, input: { path: string }): Promise<LibraryFileRow[]> {
 	const folder = requireSeriesFolder(input.path);
-	const entries = await readdir(folder, { withFileTypes: true, recursive: true }).catch(() => []);
-	const paths = entries.filter((entry) => entry.isFile() && isVideoFile(entry.name)).map((entry) => join(entry.parentPath, entry.name));
+	const paths = await videoFilesUnder(folder);
 	const files = await database
 		.select({ path: episodeFile.path, animeId: episodeFile.animeId, episode: episodeFile.episode, size: episodeFile.size })
 		.from(episodeFile)
@@ -400,6 +412,26 @@ export async function listFolderFiles(database: DatabaseClient, input: { path: s
 		files.map((file) => file.animeId),
 	);
 	return classifyLibraryFiles(paths, files, readFileMatches(database), info);
+}
+
+/** Series or Movies: the folder is matched again under the new type in the background. */
+export function setLibraryKind(database: DatabaseClient, input: { root: string; kind: LibraryKind }): void {
+	const folders = loadAppSettings().libraryFolders;
+	const root = folders.find((folder) => samePath(folder.path, input.root))?.path;
+	if (!root) {
+		throw new TRPCError({ code: "BAD_REQUEST", message: "Not a library root" });
+	}
+	patchAppSettings({ libraryFolders: folders.map((folder) => (folder.path === root ? { ...folder, kind: input.kind } : folder)) });
+	invalidateCandidateCache();
+	notifyLibraryIndex();
+	void scanLibraryPaths(database, [root])
+		.then(notifyLibraryIndex)
+		.catch((error) => log.warn("rescan after a library type change failed", error));
+}
+
+async function videoFilesUnder(folder: string): Promise<string[]> {
+	const entries = await readdir(folder, { withFileTypes: true, recursive: true }).catch(() => []);
+	return entries.filter((entry) => entry.isFile() && isVideoFile(entry.name)).map((entry) => join(entry.parentPath, entry.name));
 }
 
 function isVideoFile(path: string): boolean {
@@ -684,7 +716,9 @@ function ownFiles<T extends { path: string }>(database: DatabaseClient, rows: T[
 
 async function seriesFolder(database: DatabaseClient, animeId: number): Promise<string> {
 	const rows = await database.select({ folder: anime.folder }).from(anime).where(eq(anime.id, animeId)).limit(1);
-	return rows[0]?.folder ?? "";
+	const folder = rows[0]?.folder ?? "";
+	// left over from when the library folder was a Series one
+	return folder && isInMoviesFolder(folder, loadAppSettings().libraryFolders) ? "" : folder;
 }
 
 export async function listEpisodes(database: DatabaseClient, animeId: number): Promise<Array<{ episode: number; path: string }>> {

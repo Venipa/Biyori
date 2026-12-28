@@ -1278,6 +1278,13 @@ declare module "i18next" {
 					change: string;
 					addAnother: string;
 					noSeriesFoldersHint: string;
+					kind: {
+						label: string;
+						series: string;
+						movies: string;
+						seriesHint: string;
+						moviesHint: string;
+					};
 					file: {
 						single: string;
 						back: string;

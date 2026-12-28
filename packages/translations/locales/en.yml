@@ -1199,6 +1199,12 @@ library:
   change: Change
   addAnother: Add another anime
   noSeriesFoldersHint: Scan this folder to find series inside it.
+  kind:
+    label: Library type
+    series: Series
+    movies: Movies
+    seriesHint: Each subfolder is one anime.
+    moviesHint: Each file is its own title, also inside subfolders.
   file:
     single: Single file
     back: Back to folder

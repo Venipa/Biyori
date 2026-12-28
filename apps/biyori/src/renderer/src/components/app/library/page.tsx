@@ -4,6 +4,7 @@ import { ArrowUpDownIcon, ChevronDownIcon, ChevronLeftIcon, EllipsisIcon, FilmIc
 import { type ReactNode, useState } from "react";
 import { desktopRpc } from "@/desktop-rpc";
 import { fileSearchText, releaseSearchText } from "@/lib/file-matches";
+import { LIBRARY_KINDS, type LibraryKind } from "@/lib/library-kind";
 import { compareLibraryRows, type LibraryFileRow, type RootFolderRow } from "@/lib/library-summary";
 import { AnimeCover } from "@/mainview/components/app/anime/cover";
 import { ListPicker } from "@/mainview/components/app/library/list-picker";
@@ -82,6 +83,34 @@ function LibraryTile({
 			<span className='mt-1.5 line-clamp-2 text-xs leading-snug wrap-anywhere'>{name}</span>
 			<span className={cn("w-full truncate text-[0.6875rem]", unmatched ? "text-amber-400" : "text-muted-foreground")}>{subtitle}</span>
 		</button>
+	);
+}
+
+/** Series or Movies: decides whether a subfolder is one anime or every file is its own. */
+function KindMenu({ root, kind }: { root: string; kind: LibraryKind }) {
+	const { t } = useTranslation();
+	const utils = trpc.useUtils();
+	const setKind = trpc.library.setKind.useMutation({ onSuccess: () => Promise.all([utils.library.folders.invalidate(), utils.settings.get.invalidate()]) });
+	return (
+		<DropdownMenu>
+			<DropdownMenuTrigger render={<Button type='button' variant='outline' loading={setKind.isPending} aria-label={t("library.kind.label")} />}>
+				{kind === "movies" ? <FilmIcon data-icon='inline-start' /> : <FolderIcon data-icon='inline-start' />}
+				{t(`library.kind.${kind}`)}
+				<ChevronDownIcon data-icon='inline-end' className='text-muted-foreground' />
+			</DropdownMenuTrigger>
+			<DropdownMenuContent align='end' className='w-72'>
+				<DropdownMenuRadioGroup value={kind} onValueChange={(value) => setKind.mutate({ root, kind: value as LibraryKind })}>
+					{LIBRARY_KINDS.map((id) => (
+						<DropdownMenuRadioItem key={id} value={id}>
+							<span className='flex flex-col'>
+								{t(`library.kind.${id}`)}
+								<span className='text-xs text-muted-foreground'>{t(`library.kind.${id}Hint`)}</span>
+							</span>
+						</DropdownMenuRadioItem>
+					))}
+				</DropdownMenuRadioGroup>
+			</DropdownMenuContent>
+		</DropdownMenu>
 	);
 }
 
@@ -584,6 +613,7 @@ export function LibraryRootPage() {
 					</DropdownMenuContent>
 				</DropdownMenu>
 				<div className='flex flex-wrap gap-2'>
+					{data ? <KindMenu root={data.root} kind={data.kind} /> : null}
 					<Button
 						type='button'
 						variant='outline'

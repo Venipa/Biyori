@@ -1,5 +1,6 @@
 import { type FileMatch, findFileMatch } from "./file-matches";
 import { folderDisplayName, isPathInsideFolder, longestContainingFolder, normalizeFolderPath, sameFolderPath } from "./folder-path";
+import type { LibraryKind } from "./library-kind";
 import type { FolderRule } from "./schemas/folder-rule";
 
 export type LibraryFileStat = {
@@ -169,8 +170,9 @@ export type RootFolders = {
 	root: string;
 	name: string;
 	missing: boolean;
+	kind: LibraryKind;
 	folders: RootFolderRow[];
-	/** video files that sit in the root itself */
+	/** video files matched one by one: the ones in the root itself, or every file of a Movies folder */
 	files: LibraryFileRow[];
 };
 

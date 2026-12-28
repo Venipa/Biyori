@@ -3,6 +3,7 @@ import { z } from "zod";
 import { listStatusSchema } from "../../shared/list";
 import { parseUpdateChannel } from "../../shared/updater";
 import { normalizeFolderPath } from "../folder-path";
+import { LIBRARY_KINDS } from "../library-kind";
 import { defaultMediaPlayerIds, defaultStreamingProviderIds } from "../recognition-catalog";
 import { isTorrentFeedUrl } from "../torrent-feeds";
 import { folderRuleSchema } from "./folder-rule";
@@ -61,6 +62,8 @@ export const appSettingsSchema = z.object({
 	libraryFolders: z.array(
 		z.object({
 			path: z.preprocess((value) => (typeof value === "string" ? normalizeFolderPath(value) : value), z.string().min(1, "common.required")),
+			/** unset = series */
+			kind: z.enum(LIBRARY_KINDS).optional().catch(undefined),
 		}),
 	),
 	/** series folders the scanner must not match; managed by the library folder editor */
