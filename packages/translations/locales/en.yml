@@ -1171,7 +1171,7 @@ library:
   notMatched: Not matched
   multipleAnime_one: "{{count}} anime"
   multipleAnime_other: "{{count}} anime"
-  filterFolders: Filter folders
+  filterFolders: Filter by name
   sortBy: Sort by
   tab:
     all: All
@@ -1191,7 +1191,7 @@ library:
   noListMatch: No anime matches.
   showDetails: Show details
   closeDetails: Close details
-  noSeriesFolders: No series folders
+  noSeriesFolders: No series folders or files
   ignoredHint: Scans skip this folder.
   moreActions: More actions
   rescanFolder: Rescan this folder
@@ -1199,6 +1199,13 @@ library:
   change: Change
   addAnother: Add another anime
   noSeriesFoldersHint: Scan this folder to find series inside it.
+  file:
+    single: Single file
+    back: Back to folder
+    play: Play file
+    episode: "Episode {{episodes}}"
+    byHand: matched by hand
+    auto: matched automatically
   rule:
     title: Episode rules
     cancel: Cancel

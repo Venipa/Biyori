@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { classifyRootFolders, dropIgnoredHits, type RootFolderAnimeInfo, summarizeLibraryFolders } from "./library-summary";
+import { classifyLibraryFiles, classifyRootFolders, dropIgnoredHits, type RootFolderAnimeInfo, summarizeLibraryFolders } from "./library-summary";
 
 describe("summarizeLibraryFolders", () => {
 	test("a double-episode file counts as one file with two episodes", () => {
@@ -100,6 +100,23 @@ describe("classifyRootFolders", () => {
 		expect(rows).toHaveLength(1);
 		expect(rows[0]).toMatchObject({ status: "unmatched", files: 0, owners: [] });
 	});
+});
+
+test("lists loose files with their match, unmatched first, a double episode once", () => {
+	const info = new Map<number, RootFolderAnimeInfo>([[1, { title: "Suzume", coverUrl: "c", episodes: 1, onList: false }]]);
+	const file = (name: string, animeId: number, episode: number) => ({ path: `/Movies/${name}`, animeId, episode, size: 1 });
+	const rows = classifyLibraryFiles(
+		["/Movies/A.mkv", "/Movies/B.mkv", "/Movies/C.mkv"],
+		[file("A.mkv", 1, 2), file("A.mkv", 1, 1), file("B.mkv", 1, 1)],
+		[{ path: "/Movies/B.mkv", animeId: 1, episode: 1 }],
+		info,
+	);
+	expect(rows.map((row) => [row.name, row.status, row.episodes, row.byHand])).toEqual([
+		["C.mkv", "unmatched", [], false],
+		["A.mkv", "matched", [1, 2], false],
+		["B.mkv", "matched", [1], true],
+	]);
+	expect(rows[1]?.owner).toEqual({ animeId: 1, title: "Suzume", coverUrl: "c", onList: false });
 });
 
 describe("dropIgnoredHits", () => {

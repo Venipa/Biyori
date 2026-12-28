@@ -55,11 +55,14 @@ import { hanaVersion } from "../track/hana-client";
 import { historyAccount, ownHistory } from "../track/history-account";
 import {
 	addFolderRule,
+	assignFile,
 	assignFolder,
 	changeAnimeFolder,
+	clearFileMatch,
 	clearFolder,
 	listEpisodeFiles,
 	listEpisodes,
+	listFolderFiles,
 	listRootFolders,
 	loadLibrarySummary,
 	playEpisode,
@@ -796,6 +799,14 @@ export const appRouter = trpc.router({
 				.catch(() => undefined);
 			return assignFolder(ctx.db, input);
 		}),
+		folderFiles: trpc.procedure.input(z.object({ path: z.string().min(1) })).query(async ({ ctx, input }) => listFolderFiles(ctx.db, input)),
+		assignFile: trpc.procedure.input(z.object({ path: z.string().min(1), animeId: z.number().int().positive() })).mutation(async ({ ctx, input }) => {
+			await activeProvider()
+				.ensureAnime(ctx.db, input.animeId)
+				.catch(() => undefined);
+			return assignFile(ctx.db, input);
+		}),
+		clearFileMatch: trpc.procedure.input(z.object({ path: z.string().min(1) })).mutation(async ({ ctx, input }) => clearFileMatch(ctx.db, input)),
 		addFolderRule: trpc.procedure.input(folderRuleInputSchema).mutation(async ({ ctx, input }) => {
 			await activeProvider()
 				.ensureAnime(ctx.db, input.animeId)

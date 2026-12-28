@@ -1,3 +1,4 @@
+import { type FileMatch, findFileMatch } from "./file-matches";
 import { folderDisplayName, isPathInsideFolder, longestContainingFolder, normalizeFolderPath, sameFolderPath } from "./folder-path";
 import type { FolderRule } from "./schemas/folder-rule";
 
@@ -169,6 +170,18 @@ export type RootFolders = {
 	name: string;
 	missing: boolean;
 	folders: RootFolderRow[];
+	/** video files that sit in the root itself */
+	files: LibraryFileRow[];
+};
+
+export type LibraryFileRow = {
+	path: string;
+	name: string;
+	status: "matched" | "unmatched";
+	episodes: number[];
+	owner: Omit<RootFolderOwner, "episodes" | "viaFolder"> | null;
+	/** matched by the user, not by the scanner */
+	byHand: boolean;
 };
 
 export type RootFolderAnimeInfo = { title: string; coverUrl: string; episodes: number; onList: boolean };
@@ -243,7 +256,37 @@ export function classifyRootFolders(
 			rules: rules.filter((rule) => sameFolderPath(rule.path, path)),
 		};
 	});
-	return rows.sort((a, b) => STATUS_ORDER[a.status] - STATUS_ORDER[b.status] || a.name.localeCompare(b.name));
+	return rows.sort(compareLibraryRows);
+}
+
+/** What needs a match first, then by name. */
+export function compareLibraryRows(a: { status: RootFolderStatus; name: string }, b: { status: RootFolderStatus; name: string }): number {
+	return STATUS_ORDER[a.status] - STATUS_ORDER[b.status] || a.name.localeCompare(b.name);
+}
+
+/** Single video files, each with the anime it is matched to. */
+export function classifyLibraryFiles(
+	paths: readonly string[],
+	files: readonly LibraryFileStat[],
+	matches: readonly FileMatch[],
+	info: ReadonlyMap<number, RootFolderAnimeInfo>,
+): LibraryFileRow[] {
+	const byPath = Map.groupBy(files, (file) => file.path);
+	return paths
+		.map((path): LibraryFileRow => {
+			const rows = byPath.get(path) ?? [];
+			const animeId = rows[0]?.animeId;
+			const known = animeId == null ? undefined : info.get(animeId);
+			return {
+				path,
+				name: folderDisplayName(path),
+				status: animeId == null ? "unmatched" : "matched",
+				episodes: rows.map((row) => row.episode).sort((a, b) => a - b),
+				owner: animeId == null ? null : { animeId, title: known?.title ?? "", coverUrl: known?.coverUrl ?? "", onList: known?.onList ?? false },
+				byHand: findFileMatch(matches, path) != null,
+			};
+		})
+		.sort(compareLibraryRows);
 }
 
 /** Drops scan hits that sit inside an ignored series folder. */

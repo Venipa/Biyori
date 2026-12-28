@@ -5,6 +5,7 @@ import { t } from "@biyori/translations/i18n";
 import { observable } from "@trpc/server/observable";
 import { eq } from "drizzle-orm";
 import { parseStoredTitles, titleStrings } from "../../lib/anime-titles";
+import { findFileMatch } from "../../lib/file-matches";
 import { libraryAllows } from "../../lib/folder-path";
 import { applyFolderRules } from "../../lib/folder-rules";
 import type { AppSettings } from "../../lib/schemas/app-settings";
@@ -24,6 +25,7 @@ import { accountKey, credentialsStore } from "../stores";
 import { rememberPlaybackApplied, wasPlaybackApplied } from "./applied-playback";
 import { type PlayerLink, type PlayerProgress, playedPercent, readPlayerProgress, samePlaybackFile } from "./connections";
 import { getNowPlayingMedia } from "./detect";
+import { readFileMatches } from "./file-matches";
 import { hana } from "./hana-client";
 import { assignAnimeFolderIfEmpty } from "./library";
 import { type Candidate, ensureHanaStore, invalidateCandidateCache, loadCandidates, matchById, namesFrom, similarParsed } from "./match";
@@ -435,10 +437,12 @@ async function runTick(): Promise<void> {
 					episode: parsed.episode,
 					path: media.filePath ?? undefined,
 				});
-		const routed =
+		const byHand = media.filePath ? findFileMatch(readFileMatches(db), media.filePath) : null;
+		const ruled =
 			media.filePath && parsed.episode != null ? applyFolderRules(settings.folderRules, { path: media.filePath, season: parsed.season, episode: parsed.episode }) : null;
+		const routed = byHand ?? ruled;
 		if (routed) {
-			// an off-list rule target stays unmatched so playback never writes it to the list
+			// an off-list target stays unmatched so playback never writes it to the list
 			match = matchById(routed.animeId, candidates) ?? null;
 			parsed.episode = routed.episode;
 		} else {

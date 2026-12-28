@@ -1,9 +1,10 @@
 import { useTranslation } from "@biyori/translations/react";
 import { getRouteApi, Link } from "@tanstack/react-router";
-import { ArrowUpDownIcon, ChevronDownIcon, ChevronLeftIcon, EllipsisIcon, FolderIcon, FolderSearchIcon, PlusIcon, XIcon } from "lucide-react";
-import { useState } from "react";
+import { ArrowUpDownIcon, ChevronDownIcon, ChevronLeftIcon, EllipsisIcon, FilmIcon, FolderIcon, FolderSearchIcon, PlusIcon, XIcon } from "lucide-react";
+import { type ReactNode, useState } from "react";
 import { desktopRpc } from "@/desktop-rpc";
-import type { RootFolderRow } from "@/lib/library-summary";
+import { fileSearchText, releaseSearchText } from "@/lib/file-matches";
+import { compareLibraryRows, type LibraryFileRow, type RootFolderRow } from "@/lib/library-summary";
 import { AnimeCover } from "@/mainview/components/app/anime/cover";
 import { ListPicker } from "@/mainview/components/app/library/list-picker";
 import { CategoryNav } from "@/mainview/components/app/shared/category-nav";
@@ -33,17 +34,56 @@ type StatusTab = "all" | "unmatched" | "matched" | "ignored" | "rules";
 type SortKey = "name" | "files";
 const STATUS_TABS: StatusTab[] = ["all", "unmatched", "matched", "ignored", "rules"];
 
-function tabMatches(tab: StatusTab, row: RootFolderRow): boolean {
+/** A series folder, or a video file that sits in the root itself. */
+type LibraryRow = RootFolderRow | LibraryFileRow;
+const isFile = (row: LibraryRow): row is LibraryFileRow => "byHand" in row;
+
+function tabMatches(tab: StatusTab, row: LibraryRow): boolean {
 	if (tab === "rules") {
-		return row.rules.length > 0;
+		return !isFile(row) && row.rules.length > 0;
 	}
 	return tab === "all" || (tab === "matched" ? row.status === "matched" || row.status === "multiple" : row.status === tab);
 }
-const EMPTY_ROWS: RootFolderRow[] = [];
 // minimum tile width; tiles stretch to fill the row like the list and seasons grids
 const TILE_WIDTH = 112;
 // cover 2:3 + name (2 lines) + status line + row gap
 const rowHeight = (tileWidth: number) => Math.round(tileWidth * 1.5) + 6 + 32 + 16 + 14;
+
+function LibraryTile({
+	name,
+	path,
+	subtitle,
+	unmatched,
+	ignored = false,
+	cover,
+	badge,
+	onOpen,
+}: {
+	name: string;
+	path: string;
+	subtitle: string;
+	unmatched: boolean;
+	ignored?: boolean;
+	cover: { animeId: number; coverUrl: string } | null;
+	badge: ReactNode;
+	onOpen: () => void;
+}) {
+	return (
+		<button type='button' onClick={onOpen} className='group flex w-full flex-col rounded-lg text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/50' title={path}>
+			<div
+				className={cn(
+					"relative aspect-2/3 w-full overflow-hidden rounded-md ring-1 ring-foreground/10 transition-shadow duration-150 group-hover:ring-foreground/25",
+					cover ? "bg-muted" : "flex items-center justify-center border border-dashed text-muted-foreground",
+					ignored && "opacity-50",
+				)}>
+				{cover ? <AnimeCover id={cover.animeId} coverUrl={cover.coverUrl} alt='' lazy className='size-full' /> : ignored ? null : <PlusIcon className='size-6' />}
+				<span className='absolute right-1.5 bottom-1.5 flex h-4 items-center rounded-full bg-black/60 px-1.5 text-[0.6875rem] text-white tabular-nums'>{badge}</span>
+			</div>
+			<span className='mt-1.5 line-clamp-2 text-xs leading-snug wrap-anywhere'>{name}</span>
+			<span className={cn("w-full truncate text-[0.6875rem]", unmatched ? "text-amber-400" : "text-muted-foreground")}>{subtitle}</span>
+		</button>
+	);
+}
 
 function FolderTile({ row, onOpen }: { row: RootFolderRow; onOpen: () => void }) {
 	const { t } = useTranslation();
@@ -57,23 +97,31 @@ function FolderTile({ row, onOpen }: { row: RootFolderRow; onOpen: () => void })
 					? t("library.multipleAnime", { count: row.owners.length })
 					: (first?.title ?? "");
 	return (
-		<button
-			type='button'
-			onClick={onOpen}
-			className='group flex w-full flex-col rounded-lg text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/50'
-			title={row.path}>
-			<div
-				className={cn(
-					"relative aspect-2/3 w-full overflow-hidden rounded-md ring-1 ring-foreground/10 transition-shadow duration-150 group-hover:ring-foreground/25",
-					first ? "bg-muted" : "flex items-center justify-center border border-dashed text-muted-foreground",
-					row.status === "ignored" && "opacity-50",
-				)}>
-				{first ? <AnimeCover id={first.animeId} coverUrl={first.coverUrl} alt='' lazy className='size-full' /> : row.status === "ignored" ? null : <PlusIcon className='size-6' />}
-				<span className='absolute right-1.5 bottom-1.5 rounded-full bg-black/60 px-1.5 text-[0.6875rem] text-white tabular-nums'>{row.files}</span>
-			</div>
-			<span className='mt-1.5 line-clamp-2 text-xs leading-snug'>{row.name}</span>
-			<span className={cn("w-full truncate text-[0.6875rem]", row.status === "unmatched" ? "text-amber-400" : "text-muted-foreground")}>{subtitle}</span>
-		</button>
+		<LibraryTile
+			name={row.name}
+			path={row.path}
+			subtitle={subtitle}
+			unmatched={row.status === "unmatched"}
+			ignored={row.status === "ignored"}
+			cover={first ?? null}
+			badge={row.files}
+			onOpen={onOpen}
+		/>
+	);
+}
+
+function FileTile({ row, onOpen }: { row: LibraryFileRow; onOpen: () => void }) {
+	const { t } = useTranslation();
+	return (
+		<LibraryTile
+			name={row.name}
+			path={row.path}
+			subtitle={row.owner ? row.owner.title : t("library.notMatched")}
+			unmatched={row.owner == null}
+			cover={row.owner}
+			badge={<FilmIcon className='size-3' aria-label={t("library.file.single")} />}
+			onOpen={onOpen}
+		/>
 	);
 }
 
@@ -88,15 +136,6 @@ function ruleSummary(rule: RootFolderRow["rules"][number], range: string): strin
 	const season = rule.season == null ? "" : `S${String(rule.season).padStart(2, "0")} · `;
 	const offset = rule.offset === 0 ? "" : ` (${rule.offset > 0 ? "+" : ""}${rule.offset})`;
 	return `${season}${range}${offset}`;
-}
-
-/** Folder names carry release tags; the matcher does better without them. */
-function folderQuery(name: string): string {
-	return name
-		.replace(/\[[^\]]*\]|\([^)]*\)/g, " ")
-		.replace(/[._]+/g, " ")
-		.replace(/\s+/g, " ")
-		.trim();
 }
 
 function RuleChip({
@@ -267,6 +306,113 @@ function FolderMenu({ row }: { row: RootFolderRow }) {
 	);
 }
 
+/** Matches one file to an anime. With `onBack` it was opened from its folder's sheet. */
+function FileDrawer({ file, onBack }: { file: LibraryFileRow; onBack?: () => void }) {
+	const { t } = useTranslation();
+	const assign = trpc.library.assignFile.useMutation();
+	const clear = trpc.library.clearFileMatch.useMutation();
+	const [changing, setChanging] = useState(false);
+	const pending = assign.isPending || clear.isPending;
+	const error = assign.error ?? clear.error;
+	const owner = file.owner;
+	return (
+		<>
+			<div className='flex items-start gap-1 pr-8'>
+				{onBack ? (
+					<Button type='button' variant='ghost' size='icon-xs' aria-label={t("library.file.back")} onClick={onBack}>
+						<ChevronLeftIcon />
+					</Button>
+				) : null}
+				<div className='min-w-0 flex-1'>
+					<DialogTitle className='wrap-anywhere'>{file.name}</DialogTitle>
+					<p className='text-muted-foreground'>
+						{owner ? `${t("library.file.episode", { episodes: file.episodes.join(", ") })} · ${file.byHand ? t("library.file.byHand") : t("library.file.auto")} · ` : null}
+						<button type='button' className='underline underline-offset-2' onClick={() => void desktopRpc.request.openPath({ path: file.path })}>
+							{t("library.file.play")}
+						</button>
+					</p>
+				</div>
+			</div>
+			{owner ? (
+				<>
+					<div className='flex items-center gap-3 rounded-lg border bg-card p-2'>
+						<AnimeCover id={owner.animeId} coverUrl={owner.coverUrl} alt='' lazy className='h-16 w-11 shrink-0 overflow-hidden rounded-sm' />
+						<span className='min-w-0 flex-1'>
+							<span className='block truncate font-medium'>{owner.title}</span>
+							{owner.onList ? null : <Badge variant='secondary'>{t("library.notOnList")}</Badge>}
+						</span>
+					</div>
+					<div className='flex items-center gap-1'>
+						<Button type='button' variant='link' size='xs' className='px-0' onClick={() => setChanging(!changing)}>
+							{changing ? t("library.rule.cancel") : t("library.change")}
+						</Button>
+						{file.byHand ? (
+							<>
+								<span className='text-muted-foreground'>·</span>
+								<Button type='button' variant='link' size='xs' className='px-0' disabled={pending} onClick={() => clear.mutate({ path: file.path })}>
+									{t("library.rematchAuto")}
+								</Button>
+							</>
+						) : null}
+					</div>
+				</>
+			) : null}
+			{error ? <p className='text-xs text-destructive'>{error.message}</p> : null}
+			{owner == null || changing ? (
+				<ListPicker
+					path={file.path}
+					excludeIds={owner ? new Set([owner.animeId]) : NO_IDS}
+					initialQuery={fileSearchText(file.name)}
+					pending={pending}
+					onPick={(animeId) => assign.mutate({ path: file.path, animeId }, { onSuccess: () => setChanging(false) })}
+				/>
+			) : null}
+		</>
+	);
+}
+
+/** The folder's files with their matches, for collections where every file is another anime. */
+function FolderFiles({
+	query,
+	open,
+	onToggle,
+	onOpen,
+}: {
+	query: { data?: LibraryFileRow[]; isPending: boolean };
+	open: boolean;
+	onToggle: () => void;
+	onOpen: (path: string) => void;
+}) {
+	const { t } = useTranslation();
+	return (
+		<div className='flex shrink-0 flex-col gap-2 border-t pt-2'>
+			<button type='button' aria-expanded={open} className='flex items-center gap-1 text-left text-sm font-medium' onClick={onToggle}>
+				{t("library.files")}
+				{query.data ? <span className='font-normal text-muted-foreground'>· {query.data.length}</span> : null}
+				<ChevronDownIcon className={cn("ml-auto size-4 text-muted-foreground transition-transform", !open && "-rotate-90")} />
+			</button>
+			{!open ? null : query.isPending ? (
+				<Skeleton className='h-24 w-full' />
+			) : (
+				<ul className='flex max-h-72 flex-col overflow-y-auto'>
+					{(query.data ?? []).map((file) => (
+						<li key={file.path}>
+							<button
+								type='button'
+								title={file.path}
+								className='flex w-full flex-col rounded-md px-1 py-1 text-left text-xs outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring/50'
+								onClick={() => onOpen(file.path)}>
+								<span className='w-full truncate'>{file.name}</span>
+								<span className={cn("w-full truncate", file.owner ? "text-muted-foreground" : "text-amber-400")}>{file.owner ? file.owner.title : t("library.notMatched")}</span>
+							</button>
+						</li>
+					))}
+				</ul>
+			)}
+		</div>
+	);
+}
+
 /** One sheet, three states: ignored (just the way back), unmatched (the picker is the sheet), matched (the match, rules folded away). */
 function FolderDrawer({ row }: { row: RootFolderRow }) {
 	const { t } = useTranslation();
@@ -274,8 +420,12 @@ function FolderDrawer({ row }: { row: RootFolderRow }) {
 	const remove = trpc.library.removeFolderOwner.useMutation();
 	const unignore = trpc.library.unignoreFolder.useMutation();
 	const [mode, setMode] = useState<"change" | "add" | null>(null);
+	const [filesOpen, setFilesOpen] = useState(false);
+	const [filePath, setFilePath] = useState<string | null>(null);
+	const files = trpc.library.folderFiles.useQuery({ path: row.path }, { enabled: filesOpen });
+	const file = files.data?.find((entry) => entry.path === filePath);
 	const ownerIds = new Set(row.owners.map((owner) => owner.animeId));
-	const query = folderQuery(row.name);
+	const query = releaseSearchText(row.name);
 	const change = async (animeId: number) => {
 		await assign.mutateAsync({ path: row.path, animeId });
 		for (const owner of row.owners) {
@@ -285,6 +435,9 @@ function FolderDrawer({ row }: { row: RootFolderRow }) {
 		}
 		setMode(null);
 	};
+	if (file) {
+		return <FileDrawer key={file.path} file={file} onBack={() => setFilePath(null)} />;
+	}
 	return (
 		<>
 			<div className='flex items-start gap-1 pr-8'>
@@ -358,7 +511,12 @@ function FolderDrawer({ row }: { row: RootFolderRow }) {
 					) : null}
 				</>
 			)}
-			{row.status === "ignored" ? null : <FolderRules row={row} />}
+			{row.status === "ignored" ? null : (
+				<>
+					<FolderFiles query={files} open={filesOpen} onToggle={() => setFilesOpen(!filesOpen)} onOpen={setFilePath} />
+					<FolderRules row={row} />
+				</>
+			)}
 		</>
 	);
 }
@@ -374,11 +532,12 @@ export function LibraryRootPage() {
 	const [selected, setSelected] = useState<string | null>(null);
 	const [open, setOpen] = useState(false);
 	const data = query.data;
-	const rows = data?.folders ?? EMPTY_ROWS;
+	const rows: LibraryRow[] = data ? [...data.folders, ...data.files].sort(compareLibraryRows) : [];
 	const needle = filter.trim().toLowerCase();
 	const visible = rows.filter((row) => tabMatches(tab, row) && (!needle || row.name.toLowerCase().includes(needle)));
 	if (sort === "files") {
-		visible.sort((a, b) => b.files - a.files);
+		const count = (row: LibraryRow) => (isFile(row) ? 1 : row.files);
+		visible.sort((a, b) => count(b) - count(a));
 	}
 	const tabs = STATUS_TABS.map((id) => ({ id, label: `${t(`library.tab.${id}`)} ${rows.filter((row) => tabMatches(id, row)).length}` }));
 	const missing = data?.missing ?? false;
@@ -458,21 +617,19 @@ export function LibraryRootPage() {
 						tileWidth={TILE_WIDTH}
 						stretch
 						rowHeight={rowHeight}
-						renderTile={(row) => (
-							<FolderTile
-								row={row}
-								onOpen={() => {
-									setSelected(row.path);
-									setOpen(true);
-								}}
-							/>
-						)}
+						renderTile={(row) => {
+							const onOpen = () => {
+								setSelected(row.path);
+								setOpen(true);
+							};
+							return isFile(row) ? <FileTile row={row} onOpen={onOpen} /> : <FolderTile row={row} onOpen={onOpen} />;
+						}}
 					/>
 				</ScrollArea>
 			)}
 			<Dialog open={open && selectedRow != null} onOpenChange={setOpen}>
 				<DialogContent from='right' className='flex flex-col gap-3 has-data-[slot=folder-peek]:rounded-l-none'>
-					{selectedRow ? <FolderDrawer key={selectedRow.path} row={selectedRow} /> : null}
+					{selectedRow == null ? null : isFile(selectedRow) ? <FileDrawer key={selectedRow.path} file={selectedRow} /> : <FolderDrawer key={selectedRow.path} row={selectedRow} />}
 				</DialogContent>
 			</Dialog>
 		</div>
