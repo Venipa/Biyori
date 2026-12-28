@@ -238,7 +238,10 @@ export async function loadLibrarySummary(database: DatabaseClient): Promise<Libr
 		database.select({ path: episodeFile.path, animeId: episodeFile.animeId, episode: episodeFile.episode, size: episodeFile.size }).from(episodeFile),
 		database.select({ id: anime.id, folder: anime.folder }).from(anime),
 	]);
-	return summarizeLibraryFolders(folders, files, seriesFolders);
+	const settings = loadAppSettings();
+	// in a Movies folder only files count: a subfolder match from before the switch is not a title there
+	const claimed = seriesFolders.filter((row) => row.folder && !isInMoviesFolder(row.folder, settings.libraryFolders));
+	return summarizeLibraryFolders(folders, files, claimed);
 }
 
 function ignoredFolderPaths(): string[] {
@@ -419,11 +422,14 @@ export async function listFolderFiles(database: DatabaseClient, input: { path: s
 }
 
 /** Series or Movies: the folder is matched again under the new type in the background. */
-export function setLibraryKind(database: DatabaseClient, input: { root: string; kind: LibraryKind }): void {
+export async function setLibraryKind(database: DatabaseClient, input: { root: string; kind: LibraryKind }): Promise<void> {
 	const folders = loadAppSettings().libraryFolders;
 	const root = folders.find((folder) => samePath(folder.path, input.root))?.path;
 	if (!root) {
 		throw new TRPCError({ code: "BAD_REQUEST", message: "Not a library root" });
+	}
+	if (input.kind === "movies") {
+		await keepSingleFileFolders(database, root);
 	}
 	patchAppSettings({ libraryFolders: folders.map((folder) => (folder.path === root ? { ...folder, kind: input.kind } : folder)) });
 	invalidateCandidateCache();
@@ -431,6 +437,31 @@ export function setLibraryKind(database: DatabaseClient, input: { root: string; 
 	void scanLibraryPaths(database, [root])
 		.then(notifyLibraryIndex)
 		.catch((error) => log.warn("rescan after a library type change failed", error));
+}
+
+/**
+ * In a Movies folder a subfolder's match no longer counts. Where the subfolder holds just one film the match is about that film,
+ * so it moves to the file; a collection's match is dropped, since it is wrong for all but one of its files.
+ */
+async function keepSingleFileFolders(database: DatabaseClient, root: string): Promise<void> {
+	const owners = database.select({ id: anime.id, folder: anime.folder, episodes: anime.episodes }).from(anime).where(ne(anime.folder, "")).all();
+	const byFolder = Map.groupBy(
+		owners.filter((row) => pathUnderRoot(row.folder, root) && !samePath(row.folder, root)),
+		(row) => normalizeFolderPath(row.folder),
+	);
+	for (const [folder, [owner, ...others]] of byFolder) {
+		const entries = await readdir(folder, { withFileTypes: true }).catch(() => []);
+		const [only, ...rest] = entries.filter((entry) => entry.isFile() && isVideoFile(entry.name));
+		if (!owner || others.length > 0 || !only || rest.length > 0) {
+			continue;
+		}
+		const path = join(folder, only.name);
+		if (findFileMatch(readFileMatches(database), path)) {
+			continue;
+		}
+		const parsed = await hana.parse({ input: path, path: true }).catch(() => null);
+		saveFileMatch(database, { path, animeId: owner.id, episode: fileMatchEpisode(parsed?.episode ?? null, owner.episodes) });
+	}
 }
 
 async function videoFilesUnder(folder: string): Promise<string[]> {

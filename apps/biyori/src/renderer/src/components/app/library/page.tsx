@@ -101,7 +101,7 @@ function KindMenu({ root, kind }: { root: string; kind: LibraryKind }) {
 			<DropdownMenuContent align='end' className='w-72'>
 				<DropdownMenuRadioGroup value={kind} onValueChange={(value) => setKind.mutate({ root, kind: value as LibraryKind })}>
 					{LIBRARY_KINDS.map((id) => (
-						<DropdownMenuRadioItem key={id} value={id}>
+						<DropdownMenuRadioItem key={id} value={id} closeOnClick>
 							<span className='flex flex-col'>
 								{t(`library.kind.${id}`)}
 								<span className='text-xs text-muted-foreground'>{t(`library.kind.${id}Hint`)}</span>

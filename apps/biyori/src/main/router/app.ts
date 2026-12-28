@@ -801,8 +801,8 @@ export const appRouter = trpc.router({
 				.catch(() => undefined);
 			return assignFolder(ctx.db, input);
 		}),
-		setKind: trpc.procedure.input(z.object({ root: z.string().min(1), kind: z.enum(LIBRARY_KINDS) })).mutation(({ ctx, input }) => {
-			setLibraryKind(ctx.db, input);
+		setKind: trpc.procedure.input(z.object({ root: z.string().min(1), kind: z.enum(LIBRARY_KINDS) })).mutation(async ({ ctx, input }) => {
+			await setLibraryKind(ctx.db, input);
 			return { ok: true as const };
 		}),
 		folderFiles: trpc.procedure.input(z.object({ path: z.string().min(1) })).query(async ({ ctx, input }) => listFolderFiles(ctx.db, input)),

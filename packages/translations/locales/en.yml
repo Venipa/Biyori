@@ -1151,7 +1151,7 @@ library:
   openFolder: Open {{name}}
   name: Name
   path: Path
-  series: Series
+  series: Titles
   episodes: Episodes
   files: Files
   size: Size
@@ -1194,14 +1194,14 @@ library:
   noListMatch: No anime matches.
   showDetails: Show details
   closeDetails: Close details
-  noSeriesFolders: No series folders or files
+  noSeriesFolders: No folders or video files
   ignoredHint: Scans skip this folder.
   moreActions: More actions
   rescanFolder: Rescan this folder
   rematchAuto: Rematch automatically
   change: Change
   addAnother: Add another anime
-  noSeriesFoldersHint: Scan this folder to find series inside it.
+  noSeriesFoldersHint: Scan this folder to find anime inside it.
   kind:
     label: Library type
     series: Series
