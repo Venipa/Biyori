@@ -35,10 +35,11 @@ import { loadAppSettings, patchAppSettings } from "../settings";
 import { updateStep } from "../startup-status";
 import { continueReadyEpisodes } from "./continue-ready";
 import { fileMatchHits, readFileMatches, removeFileMatch, saveFileMatch } from "./file-matches";
-import { hana, type LibraryWatchHandle, type ScanHit, type ScanProgress } from "./hana-client";
+import { hana, type LibraryWatchHandle, type ScanHit, type ScanProgress, type ScanResult } from "./hana-client";
 import { filesUnderRootSql, writeScanRows } from "./library-rows";
 import { ensureHanaStore, invalidateCandidateCache } from "./match";
 import { refreshRelations } from "./relations";
+import { withLiveProgress } from "./scan-progress";
 
 let db: DatabaseClient | null = null;
 // fallback poll is top-level only; deeper changes are caught by episode/manual scans
@@ -714,13 +715,14 @@ async function runScan(database: DatabaseClient, roots: string[], kind: "full" |
 		});
 	}
 	try {
-		const result = await hana.scan(
-			{
-				roots: existing,
-				threshold: settings.fileSizeThreshold,
-			},
-			kind === "watch" ? undefined : (progress) => onScanProgress(kind, progress),
-		);
+		const input = { roots: existing, threshold: settings.fileSizeThreshold };
+		const result =
+			kind === "watch"
+				? await hana.scan(input)
+				: await withLiveProgress<ScanProgress, ScanResult>(
+						(report) => hana.scan(input, report),
+						(progress) => onScanProgress(kind, progress),
+					);
 		// dropped before apply so the scan_keep cleanup also clears stale rows under ignored folders
 		const rules = activeFolderRules(database);
 		const kept = <T extends { path: string }>(found: T[]) => withoutIgnoredFiles(found, (hit) => hit.path);
