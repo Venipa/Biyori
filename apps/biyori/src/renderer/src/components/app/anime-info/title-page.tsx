@@ -3,7 +3,7 @@ import { useStore } from "@tanstack/react-form";
 import { useBlocker, useNavigate } from "@tanstack/react-router";
 import type { inferRouterOutputs } from "@trpc/server";
 import { CheckIcon, EllipsisIcon, ExternalLinkIcon, FolderOpen, MinusIcon, PencilIcon, PlayIcon, PlusIcon, RefreshCwIcon, XIcon } from "lucide-react";
-import { type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import AnilistIcon from "@/assets/anilist.svg?react";
 import KitsuIcon from "@/assets/kitsu.svg?react";
 import MyAnimeListIcon from "@/assets/mal.svg?react";
@@ -28,7 +28,15 @@ import {
 	useCommunityOverview,
 } from "@/mainview/components/app/anime-info/community/sections";
 import { AnimeEpisodeRows } from "@/mainview/components/app/anime-info/episode-rows";
-import { AnimeInfoFormContext, committedValues, dirtyFields, type EditField, useAnimeInfoForm, useAnimeInfoFormApi } from "@/mainview/components/app/anime-info/info-form";
+import {
+	AnimeInfoFormContext,
+	committedValues,
+	dirtyFields,
+	type EditField,
+	followSaved,
+	useAnimeInfoForm,
+	useAnimeInfoFormApi,
+} from "@/mainview/components/app/anime-info/info-form";
 import { externalItems, externalLabel, externalUrl } from "@/mainview/components/app/anime-info/item-commands";
 import { AnimeAltTitles, AnimeOverview } from "@/mainview/components/app/anime-info/overview";
 import { AnimeInfoPoster } from "@/mainview/components/app/anime-info/poster";
@@ -94,6 +102,22 @@ function toDateInput(value: string | null | undefined): string {
 		return "";
 	}
 	return value.slice(0, 10);
+}
+
+function savedFormValues(anime: AnimeDetail): AnimeInfoFormInput {
+	return {
+		status: listStatusSchema.catch("Plan to watch").parse(anime.status),
+		progress: anime.episodesWatched ?? 0,
+		notes: anime.notes ?? "",
+		rewatching: Boolean(anime.rewatching),
+		score: anime.score && anime.score > 0 ? anime.score : null,
+		timesRewatched: anime.timesRewatched ?? 0,
+		dateStarted: toDateInput(anime.dateStarted),
+		dateCompleted: toDateInput(anime.dateCompleted),
+		folder: anime.folder ?? "",
+		fansub: anime.fansub ?? "",
+		userSynonyms: anime.userSynonyms ?? "",
+	};
 }
 
 /** Title page over the main content area: the page under it stays mounted, so leaving restores its scroll. */
@@ -586,26 +610,27 @@ function AnimeInfoBody({
 	const service = useActiveService();
 	const { t } = useTranslation();
 	const navigate = useNavigate();
-	const parsedStatus = listStatusSchema.safeParse(anime.status);
 	// held in state: useForm re-applies its options every render, so a literal would undo reset(saved)
-	const [defaultValues, setDefaultValues] = useState<AnimeInfoFormInput>(() => ({
-		status: parsedStatus.success ? parsedStatus.data : "Plan to watch",
-		progress: anime.episodesWatched ?? 0,
-		notes: anime.notes ?? "",
-		rewatching: Boolean(anime.rewatching),
-		score: anime.score && anime.score > 0 ? anime.score : null,
-		timesRewatched: anime.timesRewatched ?? 0,
-		dateStarted: toDateInput(anime.dateStarted),
-		dateCompleted: toDateInput(anime.dateCompleted),
-		folder: anime.folder ?? "",
-		fansub: anime.fansub ?? "",
-		userSynonyms: anime.userSynonyms ?? "",
-	}));
+	const [defaultValues, setDefaultValues] = useState(() => savedFormValues(anime));
 	const [serverError, setServerError] = useState<string | null>(null);
 	const [edit, setEdit] = useState<{ field: EditField; before: unknown } | null>(null);
 	const editing = edit?.field ?? null;
 	const [viewport, setViewport] = useState<HTMLDivElement | null>(null);
 	const form = useAnimeInfoFormApi(defaultValues);
+	const submitting = useStore(form.store, (state) => state.isSubmitting);
+	const followed = useRef(anime);
+	useLayoutEffect(() => {
+		// a running save resets the form to what it sent; follow after it
+		if (submitting || followed.current === anime) {
+			return;
+		}
+		followed.current = anime;
+		const saved = savedFormValues(anime);
+		followSaved(form, defaultValues, saved);
+		setDefaultValues(saved);
+		// cancelling an open editor goes back to the newer value too
+		setEdit((open) => (open && Object.is(open.before, defaultValues[open.field]) ? { ...open, before: saved[open.field] } : open));
+	}, [anime, submitting, form, defaultValues]);
 	const setEditing = (field: EditField | null) => setEdit(field ? { field, before: form.getFieldValue(field) } : null);
 	const cancelEditing = () => {
 		if (edit) {
