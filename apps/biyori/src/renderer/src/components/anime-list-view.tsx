@@ -594,7 +594,9 @@ export function AnimeListView({
 		};
 	}, [statusFallback, scan, playNext, playRandom]);
 
-	const menuAnime = menuRow ? toSelected(menuRow, rowListStatus(menuRow, statusFallback)) : null;
+	// the row as it is now: a sync can finish while the menu is open
+	const menuCurrent = menuRow && (rows.find((row) => row.id === menuRow.id) ?? menuRow);
+	const menuAnime = menuCurrent ? toSelected(menuCurrent, rowListStatus(menuCurrent, statusFallback)) : null;
 	const skeletonHeaders = table.getFlatHeaders().map((header) => flexRender(header.column.columnDef.header, header.getContext()));
 
 	const statusRows = rows;

@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
+import { nextPlayedEpisode } from "../../shared/episode-window";
 import type { DatabaseClient } from "../db";
 import { anime, episodeFile, listEntry } from "../db/schema";
 import type { ScanHit } from "./hana-client";
@@ -34,10 +35,8 @@ export async function pickNextEpisode(database: DatabaseClient, animeId: number,
 		.leftJoin(listEntry, eq(listEntry.animeId, anime.id))
 		.where(eq(anime.id, animeId))
 		.limit(1);
-	const total = rows[0]?.episodes ?? 0;
-	const next = (afterEpisode ?? rows[0]?.watched ?? 0) + 1;
-	// past the last episode it starts over
-	return { episode: next < 1 || (total > 0 && next > total) ? 1 : next, title: rows[0]?.title };
+	const row = rows[0];
+	return { episode: nextPlayedEpisode(afterEpisode ?? row?.watched ?? 0, row?.episodes ?? 0), title: row?.title };
 }
 
 /** Writes a scan's episode rows (one per path and episode) and drops the rows under the scanned roots it no longer found.
