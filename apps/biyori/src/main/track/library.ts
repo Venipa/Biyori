@@ -6,7 +6,7 @@ import { logger as log } from "@biyori/logger";
 import { pathUnderRoot, VIDEO_EXT } from "@biyori/recognition";
 import { t } from "@biyori/translations/i18n";
 import { TRPCError } from "@trpc/server";
-import { and, eq, inArray, ne, sql } from "drizzle-orm";
+import { and, eq, inArray, ne } from "drizzle-orm";
 import { shell } from "electron";
 import { fileMatchEpisode, findFileMatch, inFileMatches, withFileMatches } from "../../lib/file-matches";
 import { folderDisplayName, isPathInsideFolder, normalizeFolderPath } from "../../lib/folder-path";
@@ -36,7 +36,7 @@ import { updateStep } from "../startup-status";
 import { continueReadyEpisodes } from "./continue-ready";
 import { fileMatchHits, readFileMatches, removeFileMatch, saveFileMatch } from "./file-matches";
 import { hana, type LibraryWatchHandle, type ScanHit, type ScanProgress, type ScanResult } from "./hana-client";
-import { filesUnderRootSql, writeScanRows } from "./library-rows";
+import { dropRowsForNewFolder, filesUnderRootSql, writeScanRows } from "./library-rows";
 import { ensureHanaStore, invalidateCandidateCache } from "./match";
 import { refreshRelations } from "./relations";
 import { withLiveProgress } from "./scan-progress";
@@ -282,16 +282,16 @@ function releaseFolder(database: DatabaseClient, path: string, keepAnimeId?: num
 
 /** Makes `animeId` the only owner of `path`. The caller rescans; hana pins files to the single candidate that holds the folder. */
 function moveFolderToAnime(database: DatabaseClient, animeId: number, path: string): void {
+	// these never depended on the anime's folder, and the next scan would only bring them back
+	const byHand = inFileMatches(readFileMatches(database));
+	const { libraryFolders } = loadAppSettings();
 	database.transaction((tx) => {
 		for (const row of tx.select({ id: anime.id, folder: anime.folder }).from(anime).where(ne(anime.folder, "")).all()) {
 			if (row.id !== animeId && samePath(row.folder, path)) {
 				tx.update(anime).set({ folder: "" }).where(eq(anime.id, row.id)).run();
 			}
 		}
-		tx.delete(episodeFile).where(filesUnderRootSql(path)).run();
-		tx.delete(episodeFile)
-			.where(and(eq(episodeFile.animeId, animeId), sql`not (${filesUnderRootSql(path)})`))
-			.run();
+		dropRowsForNewFolder(tx, animeId, path, (file) => byHand(file) || isInMoviesFolder(file, libraryFolders));
 		tx.update(anime).set({ folder: path }).where(eq(anime.id, animeId)).run();
 	});
 	invalidateCandidateCache();

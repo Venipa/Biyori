@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { sql } from "drizzle-orm";
+import { eq, inArray, sql } from "drizzle-orm";
 import type { DatabaseClient } from "../db";
 import { episodeFile } from "../db/schema";
 import type { ScanHit } from "./hana-client";
@@ -24,6 +24,18 @@ export function filesUnderAnyRootSql(roots: string[]) {
 		roots.map((root) => filesUnderRootSql(root)),
 		sql` or `,
 	);
+}
+
+/** A folder assigned by hand replaces the anime's other files, except the ones `keep` holds on to. Rows under `path` go too: the caller rescans it. */
+export function dropRowsForNewFolder(tx: Tx, animeId: number, path: string, keep: (path: string) => boolean): void {
+	tx.delete(episodeFile).where(filesUnderRootSql(path)).run();
+	const others = tx.select({ id: episodeFile.id, path: episodeFile.path }).from(episodeFile).where(eq(episodeFile.animeId, animeId)).all();
+	const dropped = others.filter((row) => !keep(row.path)).map((row) => row.id);
+	for (let index = 0; index < dropped.length; index += KEEP_CHUNK) {
+		tx.delete(episodeFile)
+			.where(inArray(episodeFile.id, dropped.slice(index, index + KEEP_CHUNK)))
+			.run();
+	}
 }
 
 /** Writes a scan's episode rows (one per path and episode) and drops the rows under the scanned roots it no longer found.

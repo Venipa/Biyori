@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { migratedTestDb } from "../db/test-db";
-import { writeScanRows } from "./library-rows";
+import { dropRowsForNewFolder, writeScanRows } from "./library-rows";
 
 const hit = (path: string, episode: number) => ({ path, animeId: 1, episode, size: 100, group: "", resolution: "" });
 
@@ -23,4 +23,18 @@ test("a double-episode file keeps a row per episode, and a rename drops the stal
 		{ path: "D:\\Anime\\Show\\01-02.mkv", episode: 2 },
 		{ path: "D:\\Anime\\Show\\03.mkv", episode: 3 },
 	]);
+});
+
+test("assigning a folder drops the anime's files elsewhere, but not the kept ones or another anime's", () => {
+	const { sqlite, db } = migratedTestDb();
+	for (const id of [1, 2]) {
+		sqlite.run(
+			`insert into anime (id, title, titles, type, episodes, duration_minutes, average_score, popularity, season, airing_status, cover_url, banner_url) values (${id}, 'Show', '{}', 'OVA', 1, 24, 0, 0, '', '', '', '')`,
+		);
+	}
+	const film = "/NAS/Movies/Scramble Wars/film.mkv";
+	const other = { ...hit("/NAS/TV/Other/01.mkv", 1), animeId: 2 };
+	db.transaction((tx) => writeScanRows(tx, ["/NAS"], [hit(film, 1), hit("/NAS/TV/Old/01.mkv", 1), hit("/NAS/TV/Scramble Wars/01.mkv", 1), other], () => 0));
+	db.transaction((tx) => dropRowsForNewFolder(tx, 1, "/NAS/TV/Scramble Wars", (path) => path === film));
+	expect(sqlite.query("select path from episode_file order by path").all()).toEqual([{ path: film }, { path: other.path }]);
 });
