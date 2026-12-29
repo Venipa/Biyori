@@ -8,8 +8,10 @@ import { t } from "@biyori/translations/i18n";
 import { TRPCError } from "@trpc/server";
 import { and, eq, inArray, ne } from "drizzle-orm";
 import { shell } from "electron";
+import { sortEpisodeFiles } from "../../lib/episode-files";
 import { fileMatchEpisode, findFileMatch, inFileMatches, withFileMatches } from "../../lib/file-matches";
 import { folderDisplayName, isPathInsideFolder, normalizeFolderPath } from "../../lib/folder-path";
+import type { RuleFields } from "../../lib/folder-rules";
 import { isIgnoredFile } from "../../lib/ignore-patterns";
 import { isInMoviesFolder, type LibraryKind, libraryKindOf } from "../../lib/library-kind";
 import {
@@ -22,7 +24,7 @@ import {
 	type RootFolders,
 	summarizeLibraryFolders,
 } from "../../lib/library-summary";
-import type { FolderRule, FolderRuleInput } from "../../lib/schemas/folder-rule";
+import type { FolderRuleInput } from "../../lib/schemas/folder-rule";
 import { EPISODE_SCAN_STATUSES, episodeInAirWindow, isMissingAiredEpisode, nextListEpisode } from "../../shared/episode-window";
 import { completeActivity, pushNotice, upsertActivity } from "../activity";
 import { displayTitleFromRow } from "../anilist/map";
@@ -570,21 +572,21 @@ export async function removeFolderRule(database: DatabaseClient, input: { id: st
 }
 
 /** Rules whose anime is cached; a missing row would fail the episode_file foreign key and abort the whole scan. */
-function activeFolderRules(database: DatabaseClient): FolderRule[] {
+export function activeFolderRules(database: DatabaseClient): RuleFields[] {
 	const rules = loadAppSettings().folderRules;
 	if (rules.length === 0) {
 		return [];
 	}
 	const ids = [...new Set(rules.map((rule) => rule.animeId))];
-	const known = new Set(
+	const lengths = new Map(
 		database
-			.select({ id: anime.id })
+			.select({ id: anime.id, episodes: anime.episodes })
 			.from(anime)
 			.where(inArray(anime.id, ids))
 			.all()
-			.map((row) => row.id),
+			.map((row) => [row.id, row.episodes]),
 	);
-	return rules.filter((rule) => known.has(rule.animeId));
+	return rules.filter((rule) => lengths.has(rule.animeId)).map((rule) => ({ ...rule, episodes: lengths.get(rule.animeId) }));
 }
 
 export async function scanAvailableEpisodes(database: DatabaseClient = requiredDb()): Promise<{ files: number; matched: number }> {
@@ -763,15 +765,6 @@ async function runScan(database: DatabaseClient, roots: string[], kind: "full" |
 	}
 }
 
-/** An anime's files are the ones in its folder, plus any file matched to it by hand. */
-function ownFiles<T extends { path: string }>(database: DatabaseClient, rows: T[], folder: string): T[] {
-	if (!folder) {
-		return rows;
-	}
-	const byHand = inFileMatches(readFileMatches(database));
-	return rows.filter((row) => pathUnderRoot(row.path, folder) || byHand(row.path));
-}
-
 async function seriesFolder(database: DatabaseClient, animeId: number): Promise<string> {
 	const rows = await database.select({ folder: anime.folder }).from(anime).where(eq(anime.id, animeId)).limit(1);
 	const folder = rows[0]?.folder ?? "";
@@ -790,7 +783,7 @@ export async function listEpisodes(database: DatabaseClient, animeId: number): P
 			.from(episodeFile)
 			.where(eq(episodeFile.animeId, animeId)),
 	]);
-	return ownFiles(database, rows, folder).sort((a, b) => a.episode - b.episode);
+	return sortEpisodeFiles(rows, folder);
 }
 
 /** Library files of one anime with the release group and resolution stored at scan time. */
@@ -805,21 +798,21 @@ export async function listEpisodeFiles(
 			.from(episodeFile)
 			.where(eq(episodeFile.animeId, animeId)),
 	]);
-	return ownFiles(database, rows, folder)
-		.sort((a, b) => a.episode - b.episode)
-		.map((row) => ({ ...row, name: basename(row.path) }));
+	return sortEpisodeFiles(rows, folder).map((row) => ({ ...row, name: basename(row.path) }));
 }
 
 async function findEpisodePath(database: DatabaseClient, animeId: number, episode: number): Promise<string | null> {
-	const indexed = await database
-		.select({ path: episodeFile.path })
-		.from(episodeFile)
-		.where(and(eq(episodeFile.animeId, animeId), eq(episodeFile.episode, episode)))
-		.limit(1);
-	if (indexed[0]?.path && existsSync(indexed[0].path)) {
-		return indexed[0].path;
+	const [folder, indexed] = await Promise.all([
+		seriesFolder(database, animeId),
+		database
+			.select({ path: episodeFile.path, episode: episodeFile.episode })
+			.from(episodeFile)
+			.where(and(eq(episodeFile.animeId, animeId), eq(episodeFile.episode, episode))),
+	]);
+	const found = sortEpisodeFiles(indexed, folder).find((file) => existsSync(file.path));
+	if (found) {
+		return found.path;
 	}
-	const folder = await seriesFolder(database, animeId);
 	if (!folder || !existsSync(folder)) {
 		return null;
 	}

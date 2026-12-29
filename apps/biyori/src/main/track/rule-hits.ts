@@ -1,15 +1,12 @@
 import { insideAnyFolder } from "../../lib/folder-path";
-import { applyFolderRules } from "../../lib/folder-rules";
-import type { FolderRule } from "../../lib/schemas/folder-rule";
+import { applyFolderRules, type RuleFields } from "../../lib/folder-rules";
 import { hana, type ScanHit } from "./hana-client";
-
-type Rule = Pick<FolderRule, "path" | "season" | "from" | "to" | "animeId" | "offset">;
 
 /**
  * Re-routes hits under rule folders; the raw parse is used so relation redirects from the scan don't shift the rule's range.
  * Files the scanner matched to nothing (`animeId` 0) stay only when a rule covers them.
  */
-export async function applyFolderRulesToHits(rules: readonly Rule[], hits: ScanHit[]): Promise<ScanHit[]> {
+export async function applyFolderRulesToHits(rules: readonly RuleFields[], hits: ScanHit[]): Promise<ScanHit[]> {
 	const hasRule = insideAnyFolder(rules.map((rule) => rule.path));
 	const routed = await Promise.all(
 		hits.map(async (hit) => {
