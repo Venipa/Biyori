@@ -1211,8 +1211,8 @@ library:
     label: Library type
     series: Series
     movies: Movies
-    seriesHint: Each subfolder is one anime.
-    moviesHint: Each file is its own title, also inside subfolders.
+    seriesHint: "Each subfolder is one series or movie. Also for folders with both. Example: Show/Season 1/Show - S01E01.mkv"
+    moviesHint: "Each file is its own title, also inside subfolders. Example: Movie title (2024).mkv"
   file:
     single: Single file
     back: Back to folder
