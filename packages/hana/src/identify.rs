@@ -590,6 +590,18 @@ fn resolve_on_pool<'a>(parsed: &Parsed, pool: &[&'a Candidate], store: &'a Store
 	Some(redirected)
 }
 
+/// A film kept inside its series' folder ("Tamako Market/movie/Tamako Love Story.mkv"): the folder belongs to the series, the name to the film.
+/// Exact names of single-episode titles only, and no numbered files: those are the folder's own, whatever they are called.
+fn film_by_name(parsed: &Parsed, store: &Store) -> Option<(i64, i32)> {
+	if parsed.episode.is_some() {
+		return None;
+	}
+	match store.index.exact(&extend_title(parsed), &store.candidates)[..] {
+		[film] if film.episodes == 1 => Some((film.id, 1)),
+		_ => None,
+	}
+}
+
 pub(crate) fn match_in_store(parsed: &Parsed, store: &Store, path: Option<&str>) -> Option<(i64, i32)> {
 	let candidates = &store.candidates;
 	let all_refs: Vec<&Candidate> = candidates.iter().collect();
@@ -628,8 +640,11 @@ pub(crate) fn match_in_store(parsed: &Parsed, store: &Store, path: Option<&str>)
 			}
 		}
 	}
-	if hit.is_some() || folder_scoped {
+	if hit.is_some() {
 		return hit;
+	}
+	if folder_scoped {
+		return film_by_name(parsed, store);
 	}
 	if pool.len() == all_refs.len() {
 		return hit;
@@ -670,6 +685,25 @@ mod tests {
 		let path = r"D:\Anime\Tensei Shitara Slime Datta Ken 4th Season\05.mkv";
 		let parsed = parse_file_path(path).expect("parse");
 		assert_eq!(match_candidates(&parsed, &[slime, sao], Some(path), &[]).map(|(id, _)| id), Some(10));
+	}
+
+	#[test]
+	fn film_inside_a_series_folder_matches_its_own_title() {
+		let folder = "/anime/Tamako Market";
+		let series = candidate(1, "tamako market", folder);
+		let mut film = candidate(2, "tamako love story", "");
+		film.episodes = 1;
+		let matched = |path: &str, list: &[Candidate]| match_candidates(&parse_file_path(path).expect("parse"), list, Some(path), &[]);
+		let list = [series.clone(), film.clone()];
+		assert_eq!(matched("/anime/Tamako Market/movie/Tamako Love Story.mkv", &list), Some((2, 1)));
+		assert_eq!(matched("/anime/Tamako Market/Tamako Market - 03.mkv", &list), Some((1, 3)));
+		// a close title is a guess, and the folder already says which anime this is
+		assert_eq!(matched("/anime/Tamako Market/movie/Tamako Love Stories.mkv", &list), None);
+		// numbered files are the series' own, even when the folder was matched by hand to another name
+		assert_eq!(matched("/anime/Tamako Market/Tamako Love Story - 01.mkv", &list), None);
+		// two titles with that name: which one is unknown
+		let twin = Candidate { id: 3, ..film.clone() };
+		assert_eq!(matched("/anime/Tamako Market/movie/Tamako Love Story.mkv", &[series, film, twin]), None);
 	}
 
 	#[test]
