@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import type { DatabaseClient } from "../db";
 import { episodeFile } from "../db/schema";
 import type { ScanHit } from "./hana-client";
@@ -91,11 +91,18 @@ export function writeScanRows(tx: Tx, scannedRoots: string[], matched: ScanHit[]
 			);
 		}
 		scratch += totalChanges() - scratchBefore;
-		tx.delete(episodeFile)
-			.where(
-				sql`(${filesUnderAnyRootSql(scannedRoots)}) and not exists (select 1 from scan_keep_episode keep where keep.path = ${episodeFile.path} and keep.episode = ${episodeFile.episode})`,
-			)
-			.run();
+		// first the rows the scan did not find, usually a few: checking all of them against hundreds of folders took two seconds
+		const notFound = tx
+			.select({ id: episodeFile.id })
+			.from(episodeFile)
+			.where(sql`not exists (select 1 from scan_keep_episode keep where keep.path = ${episodeFile.path} and keep.episode = ${episodeFile.episode})`)
+			.all()
+			.map((row) => row.id);
+		for (let index = 0; index < notFound.length; index += KEEP_CHUNK) {
+			tx.delete(episodeFile)
+				.where(and(inArray(episodeFile.id, notFound.slice(index, index + KEEP_CHUNK)), sql`(${filesUnderAnyRootSql(scannedRoots)})`))
+				.run();
+		}
 	}
 	return scratch;
 }

@@ -1,4 +1,4 @@
-import { isPathInsideFolder } from "../../lib/folder-path";
+import { insideAnyFolder } from "../../lib/folder-path";
 import { applyFolderRules } from "../../lib/folder-rules";
 import type { FolderRule } from "../../lib/schemas/folder-rule";
 import { hana, type ScanHit } from "./hana-client";
@@ -10,9 +10,10 @@ type Rule = Pick<FolderRule, "path" | "season" | "from" | "to" | "animeId" | "of
  * Files the scanner matched to nothing (`animeId` 0) stay only when a rule covers them.
  */
 export async function applyFolderRulesToHits(rules: readonly Rule[], hits: ScanHit[]): Promise<ScanHit[]> {
+	const hasRule = insideAnyFolder(rules.map((rule) => rule.path));
 	const routed = await Promise.all(
 		hits.map(async (hit) => {
-			if (!rules.some((rule) => isPathInsideFolder(hit.path, rule.path))) {
+			if (!hasRule(hit.path)) {
 				return hit;
 			}
 			const parsed = await hana.parse({ input: hit.path, path: true }).catch(() => null);

@@ -46,6 +46,23 @@ export function isPathInsideFolder(filePath: string, folderPath: string): boolea
 	return file.startsWith(prefix);
 }
 
+/** Checks many paths against the same folders: looks up each parent instead of comparing with every folder. */
+export function insideAnyFolder(folders: Iterable<string>): (path: string) => boolean {
+	// "D:\\" keeps its separator when folded, a parent cut from a path has none
+	const known = new Set([...folders].map((folder) => foldPath(folder).replace(/\\$/, "")));
+	return (path) => {
+		let folder = foldPath(path);
+		while (!known.has(folder)) {
+			const cut = folder.lastIndexOf("\\");
+			if (known.size === 0 || cut < 0) {
+				return false;
+			}
+			folder = folder.slice(0, cut);
+		}
+		return true;
+	};
+}
+
 /** Longest library root that contains the path. Nested roots win. */
 export function longestContainingFolder(filePath: string, folders: readonly string[]): string | null {
 	let best: string | null = null;

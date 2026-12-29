@@ -1,5 +1,14 @@
 import { describe, expect, test } from "bun:test";
-import { folderDisplayName, folderPathExists, isPathInsideFolder, libraryAllows, longestContainingFolder, normalizeFolderPath, sameFolderPath } from "./folder-path";
+import {
+	folderDisplayName,
+	folderPathExists,
+	insideAnyFolder,
+	isPathInsideFolder,
+	libraryAllows,
+	longestContainingFolder,
+	normalizeFolderPath,
+	sameFolderPath,
+} from "./folder-path";
 
 describe("folder paths", () => {
 	test("strips trailing separators except drive roots", () => {
@@ -16,6 +25,24 @@ describe("folder paths", () => {
 	test("uses the last path segment as the folder name", () => {
 		expect(folderDisplayName("D:\\Anime\\Show")).toBe("Show");
 		expect(folderDisplayName("C:\\")).toBe("C:");
+	});
+
+	test("checking many folders at once agrees with checking each", () => {
+		const folders = ["D:\\Anime\\Show", "/nas/tv/", "E:\\"];
+		const inside = insideAnyFolder(folders);
+		for (const path of [
+			"d:/anime/show/S1/01.mkv",
+			"D:\\Anime\\Show",
+			"D:\\Anime\\Show 2\\01.mkv",
+			"/NAS/TV/a.mkv",
+			"/nas/tvshows/a.mkv",
+			"E:\\a.mkv",
+			"\\\\?\\E:\\x\\a.mkv",
+			"a.mkv",
+		]) {
+			expect([path, inside(path)]).toEqual([path, folders.some((folder) => isPathInsideFolder(path, folder))]);
+		}
+		expect(insideAnyFolder([])("D:\\a.mkv")).toBe(false);
 	});
 
 	test("does not treat a prefix sibling as inside the library folder", () => {
