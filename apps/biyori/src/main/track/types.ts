@@ -67,6 +67,8 @@ export type NowPlayingSnapshot = {
 	/** position from a connected player; targetPercent is set while the percent rule waits on it; sections: found opening and ending */
 	playback: { position: number; duration: number; paused: boolean; targetPercent: number | null; sections: PlaybackSection[] } | null;
 	pendingConfirm: PendingConfirm | null;
+	/** the update is due but held until the player closes (waitUntilPlayerExits) */
+	waitingForExit: boolean;
 	startedAt: number | null;
 	progressRevision: number;
 	user: NowPlayingUser;

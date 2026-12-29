@@ -38,6 +38,7 @@ declare module "i18next" {
 				nowPlaying: {
 					updateCountdown: string;
 					updateAtPercent: string;
+					updateOnExit: string;
 					skipOpening: string;
 					skipEnding: string;
 					openingUntil: string;
