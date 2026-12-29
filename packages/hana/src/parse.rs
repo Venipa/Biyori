@@ -261,6 +261,14 @@ mod tests {
 	use crate::anitomy::parse_path;
 
 	#[test]
+	fn audio_tag_with_a_dash_is_not_an_episode() {
+		for tag in ["EAC-3", "AC-3", "E-AC-3"] {
+			let parsed = parse_filename(&format!("[Group] Title S2 - 01 [WEB 1080p {tag}].mkv")).unwrap();
+			assert_eq!((parsed.season, parsed.episode), (Some(2), Some(1)), "{tag}");
+		}
+	}
+
+	#[test]
 	fn parses_black_torch_erai_filename() {
 		let parsed = parse_filename(
 			"BLACK TORCH (2026) - S01E09 - 009 - ONE [WEBDL-1080p][8bit][x264][AAC 2.0][JA]-Erai-raws.mkv",
