@@ -1,4 +1,4 @@
-use crate::parse::extend_title;
+use crate::parse::{extend_title, parse_filename};
 use crate::store::Store;
 use crate::types::{Candidate, Parsed, RelationRule};
 use std::cell::RefCell;
@@ -602,6 +602,30 @@ fn film_by_name(parsed: &Parsed, store: &Store) -> Option<(i64, i32)> {
 	}
 }
 
+/// A folder assigned by hand to a title its files do not spell out: "Love Get Chu/Love Get Chu - 01.avi" for "Love Get CHU: Miracle Seiyuu Hakusho".
+/// Only files that carry the folder's own name, directly in it or in its "Season 1"; extras and other titles kept there stay out.
+fn owner_by_folder_name(parsed: &Parsed, owners: &[&Candidate], path: &str) -> Option<(i64, i32)> {
+	let [owner] = owners else {
+		return None;
+	};
+	let episode = parsed.episode?;
+	if parsed.season.is_some_and(|season| season != 1) || episode < 1 || (owner.episodes > 0 && episode > owner.episodes) {
+		return None;
+	}
+	let folder = normalize_fs_path(owner.folder.as_deref()?);
+	let file = normalize_fs_path(path);
+	let inside = file.strip_prefix(&folder)?.trim_start_matches('/');
+	if let Some((parent, _)) = inside.rsplit_once('/') {
+		if !matches!(parent, "season 1" | "season 01" | "s1" | "s01") {
+			return None;
+		}
+	}
+	let name = normalize_title(&parse_filename(folder.rsplit('/').next()?)?.title);
+	let title = normalize_title(&parsed.raw_title);
+	let rest = name.strip_prefix(&title)?;
+	(!title.is_empty() && (rest.is_empty() || rest.starts_with(' '))).then_some((owner.id, episode))
+}
+
 pub(crate) fn match_in_store(parsed: &Parsed, store: &Store, path: Option<&str>) -> Option<(i64, i32)> {
 	let candidates = &store.candidates;
 	let all_refs: Vec<&Candidate> = candidates.iter().collect();
@@ -644,7 +668,7 @@ pub(crate) fn match_in_store(parsed: &Parsed, store: &Store, path: Option<&str>)
 		return hit;
 	}
 	if folder_scoped {
-		return film_by_name(parsed, store);
+		return film_by_name(parsed, store).or_else(|| owner_by_folder_name(parsed, &folder_pool, path?));
 	}
 	if pool.len() == all_refs.len() {
 		return hit;
@@ -704,6 +728,29 @@ mod tests {
 		// two titles with that name: which one is unknown
 		let twin = Candidate { id: 3, ..film.clone() };
 		assert_eq!(matched("/anime/Tamako Market/movie/Tamako Love Story.mkv", &[series, film, twin]), None);
+	}
+
+	#[test]
+	fn assigned_folder_keeps_the_files_that_carry_its_name() {
+		let folder = "/anime/[Group] Love Get Chu [DVD]";
+		let mut show = candidate(1, "love get chu: miracle seiyuu hakusho", folder);
+		show.episodes = 25;
+		let matched = |file: &str, list: &[Candidate]| {
+			let path = format!("{folder}/{file}");
+			match_candidates(&parse_file_path(&path).expect("parse"), list, Some(&path), &[])
+		};
+		let list = [show.clone()];
+		assert_eq!(matched("Love Get Chu - 07.avi", &list), Some((1, 7)));
+		assert_eq!(matched("Season 1/Love Get Chu - S01E07.avi", &list), Some((1, 7)));
+		// another title, an extra, another season, a special, or an episode the anime does not have
+		assert_eq!(matched("Love Get Chu Festa - 01.avi", &list), None);
+		assert_eq!(matched("Extras/Love Get Chu - 01.avi", &list), None);
+		assert_eq!(matched("Love Get Chu - S02E01.avi", &list), None);
+		assert_eq!(matched("Love Get Chu - S00E01.avi", &list), None);
+		assert_eq!(matched("Love Get Chu - 26.avi", &list), None);
+		// two anime share the folder: which one is unknown
+		let sequel = candidate(2, "something else", folder);
+		assert_eq!(matched("Love Get Chu - 07.avi", &[show, sequel]), None);
 	}
 
 	#[test]
