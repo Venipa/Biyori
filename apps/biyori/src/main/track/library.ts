@@ -10,7 +10,6 @@ import { and, eq, inArray, ne } from "drizzle-orm";
 import { shell } from "electron";
 import { fileMatchEpisode, findFileMatch, inFileMatches, withFileMatches } from "../../lib/file-matches";
 import { folderDisplayName, isPathInsideFolder, normalizeFolderPath } from "../../lib/folder-path";
-import { applyFolderRules } from "../../lib/folder-rules";
 import { isIgnoredFile } from "../../lib/ignore-patterns";
 import { isInMoviesFolder, type LibraryKind, libraryKindOf } from "../../lib/library-kind";
 import {
@@ -39,6 +38,7 @@ import { hana, type LibraryWatchHandle, type ScanHit, type ScanProgress, type Sc
 import { dropRowsForNewFolder, filesUnderRootSql, writeScanRows } from "./library-rows";
 import { ensureHanaStore, invalidateCandidateCache } from "./match";
 import { refreshRelations } from "./relations";
+import { applyFolderRulesToHits } from "./rule-hits";
 import { withLiveProgress } from "./scan-progress";
 
 let db: DatabaseClient | null = null;
@@ -570,25 +570,6 @@ function activeFolderRules(database: DatabaseClient): FolderRule[] {
 	return rules.filter((rule) => known.has(rule.animeId));
 }
 
-/** Re-routes hits under rule folders; the raw parse is used so relation redirects from the scan don't shift the rule's range. */
-async function applyFolderRulesToHits(rules: readonly FolderRule[], hits: ScanHit[]): Promise<ScanHit[]> {
-	if (rules.length === 0) {
-		return hits;
-	}
-	return Promise.all(
-		hits.map(async (hit) => {
-			if (!rules.some((rule) => isPathInsideFolder(hit.path, rule.path))) {
-				return hit;
-			}
-			const parsed = await hana.parse({ input: hit.path, path: true }).catch(() => null);
-			// a range file has one hit per episode: route that hit's own number, not the range's last
-			const inRange = parsed?.episodeLow != null && parsed.episodeHigh != null && parsed.episodeLow < parsed.episodeHigh;
-			const routed = applyFolderRules(rules, { path: hit.path, season: parsed?.season ?? null, episode: inRange ? hit.episode : (parsed?.episode ?? hit.episode) });
-			return routed ? { ...hit, ...routed } : hit;
-		}),
-	);
-}
-
 export async function scanAvailableEpisodes(database: DatabaseClient = requiredDb()): Promise<{ files: number; matched: number }> {
 	const folders = knownAnimeFolders(database);
 	if (folders.length > 0) {
@@ -727,7 +708,7 @@ async function runScan(database: DatabaseClient, roots: string[], kind: "full" |
 		const rules = activeFolderRules(database);
 		const kept = <T extends { path: string }>(found: T[]) => withoutIgnoredFiles(found, (hit) => hit.path);
 		const byHand = kept(await fileMatchHits(database, result.scannedRoots, ignoredFolderPaths()));
-		const hits = withFileMatches(await applyFolderRulesToHits(rules, kept(dropIgnoredHits(result.hits, ignoredFolderPaths()))), byHand);
+		const hits = withFileMatches(await applyFolderRulesToHits(rules, kept(dropIgnoredHits([...result.hits, ...result.unmatched], ignoredFolderPaths()))), byHand);
 		if (kind === "watch") {
 			announceContinueEpisodes(database, hits);
 		}

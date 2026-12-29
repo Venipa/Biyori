@@ -150,6 +150,7 @@ pub fn scan_library(input: ScanInput, store: &Store, mut report: impl FnMut(Scan
 	);
 	let parsed_files = parse_videos(&files);
 	let mut hits: Vec<ScanHit> = Vec::new();
+	let mut unmatched: Vec<ScanHit> = Vec::new();
 	if total > 0 {
 		report(ScanProgress {
 			phase: "match".into(),
@@ -174,9 +175,11 @@ pub fn scan_library(input: ScanInput, store: &Store, mut report: impl FnMut(Scan
 		}
 		let display = file.path.to_string_lossy().to_string();
 		if let Some(parsed) = parsed.filter(|parsed| !parsed.extra) {
-			if let Some((anime_id, episode)) = match_in_store(&parsed, store, Some(&display)) {
+			let matched = match_in_store(&parsed, store, Some(&display));
+			let out = if matched.is_some() { &mut hits } else { &mut unmatched };
+			if let Some((anime_id, episode)) = matched.or(parsed.episode.map(|episode| (0, episode))) {
 				for episode in hit_episodes(&parsed, episode) {
-					hits.push(ScanHit {
+					out.push(ScanHit {
 						path: display.clone(),
 						anime_id,
 						episode,
@@ -209,6 +212,7 @@ pub fn scan_library(input: ScanInput, store: &Store, mut report: impl FnMut(Scan
 		files: total,
 		scanned_roots,
 		hits,
+		unmatched,
 	}
 }
 
@@ -327,6 +331,38 @@ mod tests {
 		assert_eq!(slime.episode, 5);
 		assert_eq!(sao.anime_id, 20);
 		assert_eq!(sao.episode, 5);
+		let _ = fs::remove_dir_all(root);
+	}
+
+	#[test]
+	fn scan_reports_numbered_files_it_cannot_match() {
+		let root = temp_root("unmatched");
+		let show = root.join("Girls Bravo");
+		write_video(&show.join("Season 1"), "Girls Bravo - S01E01.mkv", 64);
+		// season 2 is not a candidate, and must not land on season 1
+		let second = write_video(&show.join("Season 2"), "Girls Bravo - S02E03.mkv", 64);
+		write_video(&show.join("Season 2"), "Girls Bravo - NCED 01.mkv", 64);
+		write_video(&show.join("Season 2"), "Interview.mkv", 64);
+		let result = scan(
+			ScanInput {
+				roots: vec![root.to_string_lossy().to_string()],
+				threshold: 1,
+				relations: None,
+				candidates: Some(vec![Candidate {
+					id: 241,
+					names: vec!["girls bravo".into()],
+					episodes: 11,
+					folder: Some(show.to_string_lossy().to_string()),
+					series_season: None,
+				}]),
+			},
+			|_| {},
+		);
+		assert_eq!(result.hits.iter().map(|hit| (hit.anime_id, hit.episode)).collect::<Vec<_>>(), [(241, 1)]);
+		assert_eq!(
+			result.unmatched.iter().map(|hit| (Path::new(&hit.path), hit.anime_id, hit.episode)).collect::<Vec<_>>(),
+			[(second.as_path(), 0, 3)]
+		);
 		let _ = fs::remove_dir_all(root);
 	}
 
