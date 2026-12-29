@@ -1,4 +1,4 @@
-import { isPathInsideFolder } from "./folder-path";
+import { isPathInsideFolder, normalizeFolderPath } from "./folder-path";
 
 const SPECIAL = /(?:^|[^a-z0-9])S0+E\d|[\\/](?:specials?|extras?|sp|season 0+)[\\/]/i;
 
@@ -12,4 +12,32 @@ export function sortEpisodeFiles<T extends { path: string; episode: number }>(fi
 		.map((file) => ({ file, rank: rank(file.path) }))
 		.sort((a, b) => a.file.episode - b.file.episode || a.rank - b.rank || a.file.path.localeCompare(b.file.path))
 		.map((entry) => entry.file);
+}
+
+function parentFolder(path: string): string {
+	return path.replace(/[\\/][^\\/]*$/, "");
+}
+
+/** Without a folder, or saved with a specials folder. */
+export function mayImproveSeriesFolder(current: string): boolean {
+	const saved = normalizeFolderPath(current);
+	return !saved || SPECIAL.test(`${saved}/`);
+}
+
+/**
+ * The folder to save for an anime, or null to leave `current`. A scan finds files in no fixed order, so the first one can be a special:
+ * the folder with the most regular episodes wins, and a saved specials folder gives way to it. Any other saved folder stays.
+ */
+export function betterSeriesFolder(current: string, paths: readonly string[]): string | null {
+	if (!mayImproveSeriesFolder(current)) {
+		return null;
+	}
+	const saved = normalizeFolderPath(current);
+	const regular = paths.filter((path) => !SPECIAL.test(path));
+	const counts = new Map<string, number>();
+	for (const path of regular.length > 0 || saved ? regular : paths) {
+		counts.set(parentFolder(path), (counts.get(parentFolder(path)) ?? 0) + 1);
+	}
+	const [best] = [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+	return best?.[0] ?? null;
 }

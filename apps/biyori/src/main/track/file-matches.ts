@@ -9,7 +9,7 @@ import { hana, type ScanHit } from "./hana-client";
 // in the service's own database: anime ids of one service mean nothing in another
 const KEY = "library_file_matches";
 
-export function readFileMatches(db: DatabaseClient): FileMatch[] {
+export function readFileMatches(db: Pick<DatabaseClient, "select">): FileMatch[] {
 	const row = db.select({ value: appSetting.value }).from(appSetting).where(eq(appSetting.key, KEY)).get();
 	if (!row) {
 		return [];

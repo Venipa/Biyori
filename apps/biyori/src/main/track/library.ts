@@ -8,9 +8,9 @@ import { t } from "@biyori/translations/i18n";
 import { TRPCError } from "@trpc/server";
 import { and, eq, inArray, ne } from "drizzle-orm";
 import { shell } from "electron";
-import { sortEpisodeFiles } from "../../lib/episode-files";
+import { betterSeriesFolder, mayImproveSeriesFolder, sortEpisodeFiles } from "../../lib/episode-files";
 import { fileMatchEpisode, findFileMatch, inFileMatches, withFileMatches } from "../../lib/file-matches";
-import { folderDisplayName, isPathInsideFolder, normalizeFolderPath } from "../../lib/folder-path";
+import { folderDisplayName, insideAnyFolder, isPathInsideFolder, normalizeFolderPath } from "../../lib/folder-path";
 import type { RuleFields } from "../../lib/folder-rules";
 import { isIgnoredFile } from "../../lib/ignore-patterns";
 import { isInMoviesFolder, type LibraryKind, libraryKindOf } from "../../lib/library-kind";
@@ -77,31 +77,47 @@ export function initLibrary(database: DatabaseClient): void {
 	db = database;
 }
 
+/** Gives the scanned titles without a folder one, and moves titles saved with a specials folder to the one with their regular episodes. */
+function saveSeriesFolders(tx: Pick<DatabaseClient, "select" | "update">, scanned: ReadonlySet<number>): void {
+	// rule targets must not claim the folder, or hana would title-match the folder's other files to them
+	const ruled = new Set(loadAppSettings().folderRules.map((rule) => rule.animeId));
+	const titles = tx
+		.select({ id: anime.id, folder: anime.folder })
+		.from(anime)
+		.all()
+		.filter((row) => scanned.has(row.id) && !ruled.has(row.id) && mayImproveSeriesFolder(row.folder));
+	if (titles.length === 0) {
+		return;
+	}
+	const library = libraryRoots();
+	// neither may a file matched by hand: its folder is often a collection of other titles
+	const byHand = inFileMatches(readFileMatches(tx));
+	const files = Map.groupBy(
+		tx
+			.select({ animeId: episodeFile.animeId, path: episodeFile.path })
+			.from(episodeFile)
+			.all()
+			.filter((file) => !byHand(file.path) && seriesFolderFromFile(file.path, library)),
+		(file) => file.animeId,
+	);
+	for (const title of titles) {
+		const folder = betterSeriesFolder(
+			title.folder,
+			(files.get(title.id) ?? []).map((file) => file.path),
+		);
+		if (folder) {
+			tx.update(anime).set({ folder }).where(eq(anime.id, title.id)).run();
+		}
+	}
+}
+
 function applyScanHits(database: DatabaseClient, scannedRoots: string[], hits: ScanHit[], byHand: ReadonlySet<ScanHit>): void {
 	const matched = hits.filter((hit) => hit.animeId > 0);
 	const before = totalChanges(database);
 	let scratch = 0;
 	database.transaction((tx) => {
 		scratch += writeScanRows(tx, scannedRoots, matched, () => totalChanges(database));
-		// rule targets must not claim the folder, or hana would title-match the folder's other files to them
-		const assignedFolder = new Set<number>(loadAppSettings().folderRules.map((rule) => rule.animeId));
-		const library = libraryRoots();
-		for (const hit of matched) {
-			// neither may a file matched by hand: its folder is often a collection of other titles
-			if (assignedFolder.has(hit.animeId) || byHand.has(hit)) {
-				continue;
-			}
-			const parent = seriesFolderFromFile(hit.path, library);
-			if (!parent) {
-				assignedFolder.add(hit.animeId);
-				continue;
-			}
-			tx.update(anime)
-				.set({ folder: parent })
-				.where(and(eq(anime.id, hit.animeId), eq(anime.folder, "")))
-				.run();
-			assignedFolder.add(hit.animeId);
-		}
+		saveSeriesFolders(tx, new Set(matched.filter((hit) => !byHand.has(hit)).map((hit) => hit.animeId)));
 	});
 	invalidateCandidateCache();
 	if (totalChanges(database) - before - scratch > 0) {
@@ -159,6 +175,22 @@ function knownAnimeFolders(database: DatabaseClient): string[] {
 			continue;
 		}
 		folders.push(row.folder);
+	}
+	// a title's files can also sit outside its folder: specials next to "Season 1", a second copy, episodes a rule sent there
+	const covered = insideAnyFolder(folders);
+	const outside = new Set(
+		database
+			.selectDistinct({ path: episodeFile.path })
+			.from(episodeFile)
+			.all()
+			.map((file) => file.path)
+			.filter((path) => !covered(path))
+			.map((path) => seriesFolderFromFile(path, library)),
+	);
+	for (const folder of outside) {
+		if (folder && folderReachable(folder, library, reachable)) {
+			folders.push(folder);
+		}
 	}
 	// no title owns a folder in there, so the whole library folder is checked
 	const movies = loadAppSettings().libraryFolders.filter((folder) => folder.kind === "movies" && reachable.has(folder.path));
