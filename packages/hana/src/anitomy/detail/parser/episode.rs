@@ -480,7 +480,15 @@ fn parse_separated_number(tokens: &mut [Token], elements: &mut Vec<Element>) -> 
         .map(|(i, _)| i)
         .collect();
 
-    for &dash_idx in dash_indices.iter().rev() {
+    // Not upstream: in "FLAG - 08 - XR-2 Longku" the spaced dashes separate, the one in "XR-2" is part of a word.
+    let spaced = |idx: usize| {
+        let is_gap = |i: Option<usize>| i.and_then(|i| tokens.get(i)).is_some_and(is_delimiter_token);
+        is_gap(idx.checked_sub(1)) && is_gap(Some(idx + 1))
+    };
+    let (separators, inside_words): (Vec<usize>, Vec<usize>) =
+        dash_indices.into_iter().partition(|&idx| spaced(idx));
+
+    for &dash_idx in separators.iter().rev().chain(inside_words.iter().rev()) {
         let start = dash_idx + 1;
         let Some(after_idx) = tokens
             .get(start..)

@@ -261,6 +261,15 @@ mod tests {
 	use crate::anitomy::parse_path;
 
 	#[test]
+	fn number_after_a_dash_inside_a_word_is_not_the_episode() {
+		let read = |name: &str| parse_filename(name).map(|parsed| (parsed.title, parsed.episode)).unwrap();
+		assert_eq!(read("[Group] FLAG - 08 - XR-2 Longku [480p].mkv"), ("FLAG".into(), Some(8)));
+		assert_eq!(read("[Group]_FLAG_-_08_-_XR-2_Longku_[480p].mkv"), ("FLAG".into(), Some(8)));
+		// without a spaced dash the other kind still counts
+		assert_eq!(read("Title-08.mkv"), ("Title".into(), Some(8)));
+	}
+
+	#[test]
 	fn frame_rate_behind_a_codec_note_is_not_an_ending() {
 		let parsed = parse_filename("[Iriya no Sora, UFO no Natsu][01][BDRIP][1440x1080][H264(ED30fps)_FLAC].mkv").unwrap();
 		assert_eq!((parsed.episode, parsed.extra), (Some(1), false));
