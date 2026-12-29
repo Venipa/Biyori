@@ -46,6 +46,13 @@ export function isPathInsideFolder(filePath: string, folderPath: string): boolea
 	return file.startsWith(prefix);
 }
 
+/** The subfolder of `root` a file is in, however deep; null for a file directly in `root`. */
+export function topSubfolder(root: string, filePath: string): string | null {
+	const base = normalizeFolderPath(root).replace(/[\\/]$/, "");
+	const [name, ...rest] = filePath.slice(base.length + 1).split(/[\\/]/);
+	return isPathInsideFolder(filePath, root) && rest.length > 0 ? filePath.slice(0, base.length + 1 + (name ?? "").length) : null;
+}
+
 /** Checks many paths against the same folders: looks up each parent instead of comparing with every folder. */
 export function insideAnyFolder(folders: Iterable<string>): (path: string) => boolean {
 	// "D:\\" keeps its separator when folded, a parent cut from a path has none

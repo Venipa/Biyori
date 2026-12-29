@@ -4,6 +4,7 @@ import { ArrowUpDownIcon, ChevronDownIcon, ChevronLeftIcon, EllipsisIcon, FilmIc
 import { type ReactNode, useState } from "react";
 import { desktopRpc } from "@/desktop-rpc";
 import { fileSearchText, releaseSearchText } from "@/lib/file-matches";
+import { folderDisplayName, topSubfolder } from "@/lib/folder-path";
 import { LIBRARY_KINDS, type LibraryKind } from "@/lib/library-kind";
 import { compareLibraryRows, type LibraryFileRow, type RootFolderRow } from "@/lib/library-summary";
 import { AnimeCover } from "@/mainview/components/app/anime/cover";
@@ -145,8 +146,9 @@ function FileTile({ row, onOpen }: { row: LibraryFileRow; onOpen: () => void }) 
 		<LibraryTile
 			name={row.name}
 			path={row.path}
-			subtitle={row.owner ? row.owner.title : t("library.notMatched")}
-			unmatched={row.owner == null}
+			subtitle={row.status === "ignored" ? t("library.ignored") : row.owner ? row.owner.title : t("library.notMatched")}
+			unmatched={row.status === "unmatched"}
+			ignored={row.status === "ignored"}
 			cover={row.owner}
 			badge={<FilmIcon className='size-3' aria-label={t("library.file.single")} />}
 			onOpen={onOpen}
@@ -335,11 +337,35 @@ function FolderMenu({ row }: { row: RootFolderRow }) {
 	);
 }
 
-/** Matches one file to an anime. With `onBack` it was opened from its folder's sheet. */
-function FileDrawer({ file, onBack }: { file: LibraryFileRow; onBack?: () => void }) {
+function FileMenu({ file, folder }: { file: LibraryFileRow; folder: string | null }) {
+	const { t } = useTranslation();
+	const setIgnored = trpc.library.setFileIgnored.useMutation();
+	const clearFolder = trpc.library.clearFolder.useMutation();
+	return (
+		<DropdownMenu>
+			<DropdownMenuTrigger render={<Button type='button' variant='ghost' size='icon-sm' className='shrink-0' aria-label={t("library.moreActions")} />}>
+				<EllipsisIcon />
+			</DropdownMenuTrigger>
+			<DropdownMenuContent align='end' className='max-w-72 min-w-48'>
+				<DropdownMenuItem disabled={setIgnored.isPending} onClick={() => setIgnored.mutate({ path: file.path, ignored: file.status !== "ignored" })}>
+					{file.status === "ignored" ? t("library.unignore") : t("library.ignoreFile")}
+				</DropdownMenuItem>
+				{folder ? (
+					<DropdownMenuItem disabled={clearFolder.isPending} onClick={() => clearFolder.mutate({ path: folder, ignore: true })}>
+						<span className='truncate'>{t("library.ignoreNamedFolder", { name: folderDisplayName(folder) })}</span>
+					</DropdownMenuItem>
+				) : null}
+			</DropdownMenuContent>
+		</DropdownMenu>
+	);
+}
+
+/** Matches one file to an anime. With `onBack` it was opened from its folder's sheet; `folder` is the subfolder it can be ignored with. */
+function FileDrawer({ file, folder = null, onBack }: { file: LibraryFileRow; folder?: string | null; onBack?: () => void }) {
 	const { t } = useTranslation();
 	const assign = trpc.library.assignFile.useMutation();
 	const clear = trpc.library.clearFileMatch.useMutation();
+	const unignore = trpc.library.setFileIgnored.useMutation();
 	const [changing, setChanging] = useState(false);
 	const pending = assign.isPending || clear.isPending;
 	const error = assign.error ?? clear.error;
@@ -361,7 +387,19 @@ function FileDrawer({ file, onBack }: { file: LibraryFileRow; onBack?: () => voi
 						</button>
 					</p>
 				</div>
+				<FileMenu file={file} folder={folder} />
 			</div>
+			{file.status === "ignored" ? (
+				<Empty className='border border-dashed p-4'>
+					<EmptyHeader>
+						<EmptyTitle>{t("library.ignored")}</EmptyTitle>
+						<EmptyDescription>{t("library.ignoredFileHint")}</EmptyDescription>
+					</EmptyHeader>
+					<Button type='button' variant='outline' size='sm' loading={unignore.isPending} onClick={() => unignore.mutate({ path: file.path, ignored: false })}>
+						{t("library.unignore")}
+					</Button>
+				</Empty>
+			) : null}
 			{owner ? (
 				<>
 					<div className='flex items-center gap-3 rounded-lg border bg-card p-2'>
@@ -387,7 +425,7 @@ function FileDrawer({ file, onBack }: { file: LibraryFileRow; onBack?: () => voi
 				</>
 			) : null}
 			{error ? <p className='text-xs text-destructive'>{error.message}</p> : null}
-			{owner == null || changing ? (
+			{file.status !== "ignored" && (owner == null || changing) ? (
 				<ListPicker
 					path={file.path}
 					excludeIds={owner ? new Set([owner.animeId]) : NO_IDS}
@@ -432,7 +470,9 @@ function FolderFiles({
 								className='flex w-full flex-col rounded-md px-1 py-1 text-left text-xs outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring/50'
 								onClick={() => onOpen(file.path)}>
 								<span className='w-full truncate'>{file.name}</span>
-								<span className={cn("w-full truncate", file.owner ? "text-muted-foreground" : "text-amber-400")}>{file.owner ? file.owner.title : t("library.notMatched")}</span>
+								<span className={cn("w-full truncate", file.status === "unmatched" ? "text-amber-400" : "text-muted-foreground")}>
+									{file.status === "ignored" ? t("library.ignored") : file.owner ? file.owner.title : t("library.notMatched")}
+								</span>
 							</button>
 						</li>
 					))}
@@ -659,7 +699,11 @@ export function LibraryRootPage() {
 			)}
 			<Dialog open={open && selectedRow != null} onOpenChange={setOpen}>
 				<DialogContent from='right' className='flex flex-col gap-3 has-data-[slot=folder-peek]:rounded-l-none'>
-					{selectedRow == null ? null : isFile(selectedRow) ? <FileDrawer key={selectedRow.path} file={selectedRow} /> : <FolderDrawer key={selectedRow.path} row={selectedRow} />}
+					{selectedRow == null ? null : isFile(selectedRow) ? (
+						<FileDrawer key={selectedRow.path} file={selectedRow} folder={topSubfolder(root, selectedRow.path)} />
+					) : (
+						<FolderDrawer key={selectedRow.path} row={selectedRow} />
+					)}
 				</DialogContent>
 			</Dialog>
 		</div>

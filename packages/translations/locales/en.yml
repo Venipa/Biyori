@@ -1195,6 +1195,8 @@ library:
   ignored: Ignored
   notOnList: Not on list
   ignoreFolder: Ignore folder
+  ignoreNamedFolder: "Ignore folder {{name}}"
+  ignoreFile: Ignore file
   unignore: Unignore
   openRoot: Open folder
   filterList: Search your list or online
@@ -1203,6 +1205,7 @@ library:
   closeDetails: Close details
   noSeriesFolders: No folders or video files
   ignoredHint: Scans skip this folder.
+  ignoredFileHint: Scans skip this file.
   moreActions: More actions
   rescanFolder: Rescan this folder
   rematchAuto: Rematch automatically

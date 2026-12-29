@@ -1274,6 +1274,8 @@ declare module "i18next" {
 					ignored: string;
 					notOnList: string;
 					ignoreFolder: string;
+					ignoreNamedFolder: string;
+					ignoreFile: string;
 					unignore: string;
 					openRoot: string;
 					filterList: string;
@@ -1282,6 +1284,7 @@ declare module "i18next" {
 					closeDetails: string;
 					noSeriesFolders: string;
 					ignoredHint: string;
+					ignoredFileHint: string;
 					moreActions: string;
 					rescanFolder: string;
 					rematchAuto: string;

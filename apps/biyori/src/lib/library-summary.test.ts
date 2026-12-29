@@ -106,15 +106,17 @@ test("lists loose files with their match, unmatched first, a double episode once
 	const info = new Map<number, RootFolderAnimeInfo>([[1, { title: "Suzume", coverUrl: "c", episodes: 1, onList: false }]]);
 	const file = (name: string, animeId: number, episode: number) => ({ path: `/Movies/${name}`, animeId, episode, size: 1 });
 	const rows = classifyLibraryFiles(
-		["/Movies/A.mkv", "/Movies/B.mkv", "/Movies/C.mkv"],
+		["/Movies/A.mkv", "/Movies/B.mkv", "/Movies/C.mkv", "/Movies/D.mkv"],
 		[file("A.mkv", 1, 2), file("A.mkv", 1, 1), file("B.mkv", 1, 1)],
 		[{ path: "/Movies/B.mkv", animeId: 1, episode: 1 }],
 		info,
+		["/movies/D.mkv", "/Movies/Extras"],
 	);
 	expect(rows.map((row) => [row.name, row.status, row.episodes, row.byHand])).toEqual([
 		["C.mkv", "unmatched", [], false],
 		["A.mkv", "matched", [1, 2], false],
 		["B.mkv", "matched", [1], true],
+		["D.mkv", "ignored", [], false],
 	]);
 	expect(rows[1]?.owner).toEqual({ animeId: 1, title: "Suzume", coverUrl: "c", onList: false });
 });
@@ -123,5 +125,6 @@ describe("dropIgnoredHits", () => {
 	test("drops nested paths and keeps siblings", () => {
 		const hits = [{ path: "D:\\Anime\\Show\\S1\\01.mkv" }, { path: "D:\\Anime\\Show 2\\01.mkv" }, { path: "D:\\Anime\\Other\\01.mkv" }];
 		expect(dropIgnoredHits(hits, ["d:/anime/show"])).toEqual([hits[1], hits[2]]);
+		expect(dropIgnoredHits(hits, ["d:/anime/show/s1/01.mkv"])).toEqual([hits[1], hits[2]]);
 	});
 });

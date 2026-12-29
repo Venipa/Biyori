@@ -67,6 +67,7 @@ export const appSettingsSchema = z.object({
 		}),
 	),
 	/** series folders the scanner must not match; managed by the library folder editor */
+	/** folders, and single files the user ignored */
 	ignoredFolders: z.array(z.object({ path: z.string().min(1) })),
 	/** files library scans leave out: .plexignore style patterns, one per line */
 	ignoredFilePatterns: z.string().default(""),

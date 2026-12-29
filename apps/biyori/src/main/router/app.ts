@@ -74,6 +74,7 @@ import {
 	scanAvailableEpisodes,
 	scanLibrary,
 	scanLibraryPaths,
+	setFileIgnored,
 	setLibraryKind,
 	subscribeLibraryIndex,
 	unignoreFolder,
@@ -816,6 +817,10 @@ export const appRouter = trpc.router({
 			return result;
 		}),
 		clearFileMatch: trpc.procedure.input(z.object({ path: z.string().min(1) })).mutation(async ({ ctx, input }) => clearFileMatch(ctx.db, input)),
+		setFileIgnored: trpc.procedure.input(z.object({ path: z.string().min(1), ignored: z.boolean() })).mutation(async ({ ctx, input }) => {
+			await setFileIgnored(ctx.db, input);
+			return { ok: true as const };
+		}),
 		addFolderRule: trpc.procedure.input(folderRuleInputSchema).mutation(async ({ ctx, input }) => {
 			await activeProvider()
 				.ensureAnime(ctx.db, input.animeId)

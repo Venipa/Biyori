@@ -181,7 +181,7 @@ export type RootFolders = {
 export type LibraryFileRow = {
 	path: string;
 	name: string;
-	status: "matched" | "unmatched";
+	status: "matched" | "unmatched" | "ignored";
 	episodes: number[];
 	owner: Omit<RootFolderOwner, "episodes" | "viaFolder"> | null;
 	/** matched by the user, not by the scanner */
@@ -274,9 +274,11 @@ export function classifyLibraryFiles(
 	files: readonly LibraryFileStat[],
 	matches: readonly FileMatch[],
 	info: ReadonlyMap<number, RootFolderAnimeInfo>,
+	ignored: readonly string[],
 ): LibraryFileRow[] {
 	const byPath = Map.groupBy(files, (file) => file.path);
 	const byHand = inFileMatches(matches);
+	const isIgnored = inFileMatches(ignored.map((path) => ({ path })));
 	return paths
 		.map((path): LibraryFileRow => {
 			const rows = byPath.get(path) ?? [];
@@ -285,7 +287,7 @@ export function classifyLibraryFiles(
 			return {
 				path,
 				name: folderDisplayName(path),
-				status: animeId == null ? "unmatched" : "matched",
+				status: isIgnored(path) ? "ignored" : animeId == null ? "unmatched" : "matched",
 				episodes: rows.map((row) => row.episode).sort((a, b) => a - b),
 				owner: animeId == null ? null : { animeId, title: known?.title ?? "", coverUrl: known?.coverUrl ?? "", onList: known?.onList ?? false },
 				byHand: byHand(path),
@@ -294,7 +296,7 @@ export function classifyLibraryFiles(
 		.sort(compareLibraryRows);
 }
 
-/** Drops scan hits that sit inside an ignored series folder. */
+/** Drops scan hits that are ignored themselves or sit inside an ignored folder. */
 export function dropIgnoredHits<T extends { path: string }>(hits: readonly T[], ignored: readonly string[]): T[] {
 	if (ignored.length === 0) {
 		return [...hits];

@@ -8,6 +8,7 @@ import {
 	longestContainingFolder,
 	normalizeFolderPath,
 	sameFolderPath,
+	topSubfolder,
 } from "./folder-path";
 
 describe("folder paths", () => {
@@ -25,6 +26,12 @@ describe("folder paths", () => {
 	test("uses the last path segment as the folder name", () => {
 		expect(folderDisplayName("D:\\Anime\\Show")).toBe("Show");
 		expect(folderDisplayName("C:\\")).toBe("C:");
+	});
+
+	test("finds the subfolder of the library folder a file is in", () => {
+		expect(topSubfolder("/NAS/Movies/", "/NAS/Movies/One Piece/Films/Red.mkv")).toBe("/NAS/Movies/One Piece");
+		expect(topSubfolder("D:\\", "D:\\Films\\Red.mkv")).toBe("D:\\Films");
+		expect(topSubfolder("/NAS/Movies", "/NAS/Movies/Red.mkv")).toBeNull();
 	});
 
 	test("checking many folders at once agrees with checking each", () => {

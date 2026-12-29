@@ -297,6 +297,13 @@ function moveFolderToAnime(database: DatabaseClient, animeId: number, path: stri
 	invalidateCandidateCache();
 }
 
+function ignorePath(path: string): void {
+	const current = ignoredFolderPaths();
+	if (!current.some((entry) => samePath(entry, path))) {
+		setIgnoredFolders([...current, path]);
+	}
+}
+
 function unignorePath(path: string): void {
 	const current = ignoredFolderPaths();
 	if (current.some((entry) => samePath(entry, path))) {
@@ -337,10 +344,7 @@ export async function clearFolder(database: DatabaseClient, input: { path: strin
 	const path = requireSeriesFolder(input.path);
 	releaseFolder(database, path);
 	if (input.ignore) {
-		const current = ignoredFolderPaths();
-		if (!current.some((entry) => samePath(entry, path))) {
-			setIgnoredFolders([...current, path]);
-		}
+		ignorePath(path);
 	} else {
 		await scanLibraryPaths(database, [path]);
 	}
@@ -385,7 +389,7 @@ export async function listRootFolders(database: DatabaseClient, rootInput: strin
 	const ignored = ignoredFolderPaths();
 	const loose =
 		kind === "movies"
-			? (await videoFilesUnder(root)).filter((path) => !ignored.some((folder) => isPathInsideFolder(path, folder)))
+			? (await videoFilesUnder(root)).filter((path) => !ignored.some((folder) => isPathInsideFolder(path, folder) && !samePath(path, folder)))
 			: withoutIgnoredFiles(
 					entries.filter((entry) => entry.isFile() && isVideoFile(entry.name)).map((entry) => join(root, entry.name)),
 					(path) => path,
@@ -404,7 +408,7 @@ export async function listRootFolders(database: DatabaseClient, rootInput: strin
 		missing: false,
 		// a Movies folder has no series folders; ignored ones stay so they can be brought back
 		folders: kind === "movies" ? folders.filter((row) => row.status === "ignored") : folders,
-		files: classifyLibraryFiles(loose, files, readFileMatches(database), info),
+		files: classifyLibraryFiles(loose, files, readFileMatches(database), info, ignored),
 	};
 }
 
@@ -420,7 +424,7 @@ export async function listFolderFiles(database: DatabaseClient, input: { path: s
 		database,
 		files.map((file) => file.animeId),
 	);
-	return classifyLibraryFiles(paths, files, readFileMatches(database), info);
+	return classifyLibraryFiles(paths, files, readFileMatches(database), info, ignoredFolderPaths());
 }
 
 /** Series or Movies: the folder is matched again under the new type in the background. */
@@ -502,7 +506,20 @@ export async function assignFile(database: DatabaseClient, input: { path: string
 	}
 	const parsed = await hana.parse({ input: path, path: true }).catch(() => null);
 	saveFileMatch(database, { path, animeId: input.animeId, episode: fileMatchEpisode(parsed?.episode ?? null, known.episodes) });
+	unignorePath(path);
 	return scanLibraryPaths(database, [path]);
+}
+
+/** Scans leave an ignored file out. A hand match stays saved and counts again once the file is brought back. */
+export async function setFileIgnored(database: DatabaseClient, input: { path: string; ignored: boolean }): Promise<void> {
+	const path = await requireLibraryFile(input.path);
+	if (input.ignored) {
+		ignorePath(path);
+	} else {
+		unignorePath(path);
+	}
+	await scanLibraryPaths(database, [path]);
+	notifyLibraryIndex();
 }
 
 /** Forgets the hand match; the rescan matches the file by its name again. */
