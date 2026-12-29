@@ -1,6 +1,7 @@
 import { revalidateLogic, useForm } from "@tanstack/react-form";
 import { createContext, useContext } from "react";
 import { type AnimeInfoFormInput, type AnimeInfoFormValues, animeInfoFormSchema } from "@/lib/schemas/anime-list-entry";
+import type { EditField } from "@/mainview/lib/entry-form";
 
 type AnimeInfoSubmitMeta = { onValid?: (values: AnimeInfoFormValues) => Promise<void> };
 
@@ -33,8 +34,6 @@ type AnimeInfoFormContextValue = {
 	cancelEditing: () => void;
 };
 
-export type EditField = "rewatching" | "timesRewatched" | "dateStarted" | "dateCompleted" | "notes" | "userSynonyms" | "folder" | "fansub";
-
 export const AnimeInfoFormContext = createContext<AnimeInfoFormContextValue | null>(null);
 
 export function useAnimeInfoForm(): AnimeInfoFormContextValue {
@@ -43,14 +42,4 @@ export function useAnimeInfoForm(): AnimeInfoFormContextValue {
 		throw new Error("useAnimeInfoForm must be used inside AnimeInfoBody");
 	}
 	return value;
-}
-
-/** Form values with the open editor's draft left out (the value it had before editing). */
-export function committedValues(values: AnimeInfoFormInput, editing: EditField | null, editBefore: unknown): AnimeInfoFormInput {
-	return editing ? { ...values, [editing]: editBefore } : values;
-}
-
-/** Fields that differ from the saved baseline. */
-export function dirtyFields(values: AnimeInfoFormInput, defaults: AnimeInfoFormInput): Array<keyof AnimeInfoFormInput> {
-	return (Object.keys(defaults) as Array<keyof AnimeInfoFormInput>).filter((key) => !Object.is(values[key], defaults[key]));
 }

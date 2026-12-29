@@ -28,7 +28,7 @@ import {
 	useCommunityOverview,
 } from "@/mainview/components/app/anime-info/community/sections";
 import { AnimeEpisodeRows } from "@/mainview/components/app/anime-info/episode-rows";
-import { AnimeInfoFormContext, committedValues, dirtyFields, type EditField, useAnimeInfoForm, useAnimeInfoFormApi } from "@/mainview/components/app/anime-info/info-form";
+import { AnimeInfoFormContext, useAnimeInfoForm, useAnimeInfoFormApi } from "@/mainview/components/app/anime-info/info-form";
 import { externalItems, externalLabel, externalUrl } from "@/mainview/components/app/anime-info/item-commands";
 import { AnimeAltTitles, AnimeOverview } from "@/mainview/components/app/anime-info/overview";
 import { AnimeInfoPoster } from "@/mainview/components/app/anime-info/poster";
@@ -57,6 +57,7 @@ import { addAnimeInfoLeaveGuard, clearAnimeInfoFromHistory, guardAnimeInfoLeave 
 import type { AnimeInfoFrame } from "@/mainview/lib/anime-info-stack";
 import { animeTypeLabel } from "@/mainview/lib/anime-list-filter";
 import { useTitleScrollReturn } from "@/mainview/lib/entity-nav";
+import { adoptSaved, committedValues, dirtyFields, type EditField } from "@/mainview/lib/entry-form";
 import { type InputField, numberInputProps, textInputProps } from "@/mainview/lib/form-inputs";
 import { invalidateAnimeQueries } from "@/mainview/lib/invalidate-anime";
 import { pickLibraryFolderPath } from "@/mainview/lib/library-folder";
@@ -564,6 +565,24 @@ function AnimeFolderInput({ id, field }: { id: string; field: InputField<string>
 	);
 }
 
+/** The saved entry as the form holds it. */
+function savedFormValues(anime: AnimeDetail): AnimeInfoFormInput {
+	const status = listStatusSchema.safeParse(anime.status);
+	return {
+		status: status.success ? status.data : "Plan to watch",
+		progress: anime.episodesWatched ?? 0,
+		notes: anime.notes ?? "",
+		rewatching: Boolean(anime.rewatching),
+		score: anime.score && anime.score > 0 ? anime.score : null,
+		timesRewatched: anime.timesRewatched ?? 0,
+		dateStarted: toDateInput(anime.dateStarted),
+		dateCompleted: toDateInput(anime.dateCompleted),
+		folder: anime.folder ?? "",
+		fansub: anime.fansub ?? "",
+		userSynonyms: anime.userSynonyms ?? "",
+	};
+}
+
 function AnimeInfoBody({
 	anime,
 	infoTab,
@@ -586,21 +605,8 @@ function AnimeInfoBody({
 	const service = useActiveService();
 	const { t } = useTranslation();
 	const navigate = useNavigate();
-	const parsedStatus = listStatusSchema.safeParse(anime.status);
 	// held in state: useForm re-applies its options every render, so a literal would undo reset(saved)
-	const [defaultValues, setDefaultValues] = useState<AnimeInfoFormInput>(() => ({
-		status: parsedStatus.success ? parsedStatus.data : "Plan to watch",
-		progress: anime.episodesWatched ?? 0,
-		notes: anime.notes ?? "",
-		rewatching: Boolean(anime.rewatching),
-		score: anime.score && anime.score > 0 ? anime.score : null,
-		timesRewatched: anime.timesRewatched ?? 0,
-		dateStarted: toDateInput(anime.dateStarted),
-		dateCompleted: toDateInput(anime.dateCompleted),
-		folder: anime.folder ?? "",
-		fansub: anime.fansub ?? "",
-		userSynonyms: anime.userSynonyms ?? "",
-	}));
+	const [defaultValues, setDefaultValues] = useState<AnimeInfoFormInput>(() => savedFormValues(anime));
 	const [serverError, setServerError] = useState<string | null>(null);
 	const [edit, setEdit] = useState<{ field: EditField; before: unknown } | null>(null);
 	const editing = edit?.field ?? null;
@@ -613,6 +619,28 @@ function AnimeInfoBody({
 		}
 		setEdit(null);
 	};
+	const adopt = (saved: AnimeInfoFormInput) => {
+		const next = adoptSaved({ values: form.state.values, defaults: defaultValues, editing, editBefore: edit?.before }, saved);
+		setDefaultValues(saved);
+		form.reset(saved);
+		for (const field of dirtyFields(next.values, saved)) {
+			form.setFieldValue(field, next.values[field] as never);
+		}
+		setEdit(edit && { ...edit, before: next.editBefore });
+	};
+	const adoptRef = useRef(adopt);
+	adoptRef.current = adopt;
+	const savedRef = useRef(defaultValues);
+	// the tracker or a sync can change the entry while the page is open, or just after it opened with a cached one
+	useEffect(() => {
+		const saved = savedFormValues(anime);
+		// while saving, the save sets the new baseline and its refetch lands here again
+		if (form.state.isSubmitting || dirtyFields(saved, savedRef.current).length === 0) {
+			return;
+		}
+		savedRef.current = saved;
+		adoptRef.current(saved);
+	}, [anime, form]);
 	const files = trpc.library.episodeFiles.useQuery({ animeId: anime.id });
 	const filesHere = new Set((files.data ?? []).map((file) => file.episode)).size;
 	const setListStatus = (onChange: (value: ListStatus) => void, value: ListStatus) => {

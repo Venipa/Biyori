@@ -26,7 +26,8 @@ export function invalidateAnimeQueries(utils: TrpcUtils, event: AnimeCacheEvent,
 	}
 
 	if (id != null && (event === "added" || event === "entrySaved" || event === "watched")) {
-		tasks.push(utils.anime.byId.invalidate({ id }));
+		// also while its page is closed, so opening it does not show the old entry first
+		tasks.push(utils.anime.byId.invalidate({ id }, { refetchType: "all" }));
 	}
 
 	return Promise.all(tasks).then(() => undefined);

@@ -313,9 +313,13 @@ async function flushPendingExit(settings: ReturnType<typeof loadAppSettings>): P
 		pendingExit = pendingExit === exit ? null : pendingExit;
 		return null;
 	}
-	await applyProgress(match, exit.episode);
+	const updated = await applyProgress(match, exit.episode);
 	// cleared only after the write: a failed one is tried again next tick
 	pendingExit = pendingExit === exit ? null : pendingExit;
+	if (snapshot.match?.id === match.id) {
+		// the next snapshot is idle or the next file: without this one the window would not know which title changed
+		emit({ ...snapshot, match: updated, progressRevision });
+	}
 	return match.id;
 }
 
