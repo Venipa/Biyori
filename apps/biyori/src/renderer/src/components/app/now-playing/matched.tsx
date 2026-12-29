@@ -128,7 +128,7 @@ export function MatchedPlayback({ snapshot }: { snapshot: NowPlayingSnapshot }) 
 								onClick={() => {
 									void playNext.mutateAsync({
 										animeId: match.id,
-										episodesWatched: currentEpisode,
+										afterEpisode: currentEpisode,
 									});
 								}}>
 								{t("nowPlaying.watchNext")}

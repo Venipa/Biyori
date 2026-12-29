@@ -504,7 +504,7 @@ export function AnimeListView({
 				rowHandlers.current.prefetch(row.id);
 			},
 			play: (row: AnimeRow) => {
-				rowHandlers.current.playNext({ animeId: row.id, episodesWatched: row.episodesWatched });
+				rowHandlers.current.playNext({ animeId: row.id });
 			},
 		}),
 		[],
@@ -581,10 +581,7 @@ export function AnimeListView({
 			}
 			if (matchesShortcut(event, SHORTCUTS.playNext)) {
 				event.preventDefault();
-				void playNext.mutateAsync({
-					animeId: row.id,
-					episodesWatched: row.episodesWatched,
-				});
+				void playNext.mutateAsync({ animeId: row.id });
 			}
 			if (matchesShortcut(event, SHORTCUTS.playRandom)) {
 				event.preventDefault();

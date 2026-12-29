@@ -831,11 +831,11 @@ export const appRouter = trpc.router({
 			.input(
 				z.object({
 					animeId: z.number().int(),
-					episodesWatched: z.number().int(),
+					afterEpisode: z.number().int().optional(),
 				}),
 			)
 			.mutation(async ({ ctx, input }) => {
-				return playNext(ctx.db, input.animeId, input.episodesWatched);
+				return playNext(ctx.db, input.animeId, input.afterEpisode);
 			}),
 		playRandom: trpc.procedure.input(z.object({ animeId: z.number().int() })).mutation(async ({ ctx, input }) => {
 			return playRandom(ctx.db, input.animeId);

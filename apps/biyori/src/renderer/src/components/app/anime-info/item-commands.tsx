@@ -256,10 +256,7 @@ export function AnimeItemCommands({
 							if (!anime) {
 								return;
 							}
-							void playNext.mutateAsync({
-								animeId: anime.id,
-								episodesWatched: anime.episodesWatched,
-							});
+							void playNext.mutateAsync({ animeId: anime.id });
 						}}>
 						{t("anime.playNext", { episode: nextEpisode })}
 						<Shortcut>{formatShortcut(SHORTCUTS.playNext)}</Shortcut>
@@ -520,10 +517,7 @@ export function AnimeItemCommands({
 							if (!anime) {
 								return;
 							}
-							void playNext.mutateAsync({
-								animeId: anime.id,
-								episodesWatched: anime.episodesWatched,
-							});
+							void playNext.mutateAsync({ animeId: anime.id });
 						}}>
 						{t("anime.playNext", { episode: nextEpisode })}
 						<Shortcut>{formatShortcut(SHORTCUTS.playNext)}</Shortcut>
