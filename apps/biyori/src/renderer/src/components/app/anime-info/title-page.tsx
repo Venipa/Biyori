@@ -9,7 +9,7 @@ import KitsuIcon from "@/assets/kitsu.svg?react";
 import MyAnimeListIcon from "@/assets/mal.svg?react";
 import { desktopRpc } from "@/desktop-rpc";
 import { titleStrings } from "@/lib/anime-titles";
-import { betterSeriesFolder } from "@/lib/episode-files";
+import { shownFolder } from "@/lib/episode-files";
 import type { AnimeInfoFormInput } from "@/lib/schemas/anime-list-entry";
 import { joinTitleList, splitTitleList } from "@/lib/split-title-list";
 import type { AnimeInfoTab } from "@/mainview/components/anime-list-view";
@@ -425,12 +425,7 @@ function MatchingRows({ anime }: { anime: AnimeDetail }) {
 	const dirty = dirtyFields(values, defaultValues);
 	const savedFolder = String(values.folder ?? "").trim();
 	const files = trpc.library.episodeFiles.useQuery({ animeId: anime.id });
-	// movies, and titles a rule or a hand match fills, have files but never save a folder
-	const filesFolder =
-		betterSeriesFolder(
-			"",
-			(files.data ?? []).map((file) => file.path),
-		) ?? "";
+	const filesFolder = shownFolder("", files.data ?? []);
 	const folder = savedFolder || (dirty.includes("folder") ? "" : filesFolder);
 	const fansub = String(values.fansub ?? "");
 	const baseId = useId();

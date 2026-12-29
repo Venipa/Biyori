@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { betterSeriesFolder, sortEpisodeFiles } from "./episode-files";
+import { betterSeriesFolder, shownFolder, sortEpisodeFiles } from "./episode-files";
 
 test("keeps files outside the saved folder and puts the regular episode before a special of the same number", () => {
 	const show = "/NAS/TV/Birdy";
@@ -25,4 +25,11 @@ test("a title's folder is the one with its regular episodes, and only a specials
 	expect(betterSeriesFolder("", [special])).toBe(`${show}/Specials`);
 	expect(betterSeriesFolder(`${show}/Specials`, [special])).toBeNull();
 	expect(betterSeriesFolder("", [])).toBeNull();
+});
+
+test("a title without a saved folder shows the one its files are in", () => {
+	const movie = [{ path: "/NAS/Anime Movies/You're Under Arrest.mkv" }];
+	expect(shownFolder("", movie)).toBe("/NAS/Anime Movies");
+	expect(shownFolder("/NAS/TV/Birdy", movie)).toBe("/NAS/TV/Birdy");
+	expect(shownFolder("", [])).toBe("");
 });

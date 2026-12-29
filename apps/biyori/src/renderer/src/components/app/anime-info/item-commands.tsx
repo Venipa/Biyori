@@ -2,6 +2,7 @@ import { t, useTranslation } from "@biyori/translations/react";
 import { useNavigate } from "@tanstack/react-router";
 import type { ComponentType, ReactNode } from "react";
 import { desktopRpc } from "@/desktop-rpc";
+import { shownFolder } from "@/lib/episode-files";
 import { listStatusLabel } from "@/mainview/components/app/anime/list-action";
 import { type AccountService, serviceAnimeUrl, serviceLabel, useActiveService } from "@/mainview/components/app/shell/account-avatar";
 import { invalidateAnimeQueries } from "@/mainview/lib/invalidate-anime";
@@ -185,7 +186,6 @@ export function AnimeItemCommands({
 	const disabled = isList || isNowPlaying ? anime == null : discover == null;
 	const nextEpisode = anime ? Math.min(anime.episodesWatched + 1, anime.episodes || anime.episodesWatched + 1) : 1;
 	const lastEpisode = anime?.episodesWatched ?? 0;
-	const hasFolder = Boolean(anime?.folder);
 	const episodesQuery = trpc.library.episodes.useQuery({ animeId: anime?.id ?? 0 }, { enabled: Boolean(useLibrary && anime?.id) });
 	const scan = trpc.library.scan.useMutation();
 	const playEpisode = trpc.library.playEpisode.useMutation();
@@ -207,6 +207,7 @@ export function AnimeItemCommands({
 		},
 	});
 	const localEpisodes = episodesQuery.data ?? [];
+	const folder = shownFolder(anime?.folder ?? "", localEpisodes);
 	const listLookup = trpc.anime.listed.useQuery(undefined, {
 		enabled: Boolean(!isList && discover?.id != null),
 	});
@@ -458,12 +459,9 @@ export function AnimeItemCommands({
 			{isList ? (
 				<>
 					<Item
-						disabled={disabled || !hasFolder}
+						disabled={disabled || !folder}
 						onClick={() => {
-							if (!anime?.folder) {
-								return;
-							}
-							void desktopRpc.request.openPath({ path: anime.folder });
+							void desktopRpc.request.openPath({ path: folder });
 						}}>
 						{t("anime.openFolder")}
 						<Shortcut>{formatShortcut(SHORTCUTS.openFolder)}</Shortcut>

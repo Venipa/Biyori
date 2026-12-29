@@ -9,6 +9,7 @@ import { z } from "zod";
 import { AiringStatusMark } from "@/components/app/anime/airing-status";
 import { desktopRpc } from "@/desktop-rpc";
 import { formatScore } from "@/lib/anilist-score";
+import { shownFolder } from "@/lib/episode-files";
 import type { AnimeListViewAs } from "@/lib/schemas/app-settings";
 import { listStatusLabel } from "@/mainview/components/app/anime/list-action";
 import { AnimeListProgress, AnimeListProgressLegend } from "@/mainview/components/app/anime/list-progress";
@@ -571,9 +572,14 @@ export function AnimeListView({
 				event.preventDefault();
 				requestAnimeDelete(toSelected(row, rowListStatus(row, statusFallback)));
 			}
-			if (matchesShortcut(event, SHORTCUTS.openFolder) && row.folder) {
+			if (matchesShortcut(event, SHORTCUTS.openFolder)) {
 				event.preventDefault();
-				void desktopRpc.request.openPath({ path: row.folder });
+				void utils.library.episodes.fetch({ animeId: row.id }).then((files) => {
+					const folder = shownFolder(row.folder, files);
+					if (folder) {
+						void desktopRpc.request.openPath({ path: folder });
+					}
+				});
 			}
 			if (event.key === "F5") {
 				event.preventDefault();
@@ -595,7 +601,7 @@ export function AnimeListView({
 		return () => {
 			window.removeEventListener("keydown", onKeyDown);
 		};
-	}, [statusFallback, scan, playNext, playRandom]);
+	}, [statusFallback, scan, playNext, playRandom, utils]);
 
 	const menuAnime = menuRow ? toSelected(menuRow, rowListStatus(menuRow, statusFallback)) : null;
 	const skeletonHeaders = table.getFlatHeaders().map((header) => flexRender(header.column.columnDef.header, header.getContext()));

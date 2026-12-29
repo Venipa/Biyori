@@ -18,6 +18,12 @@ function parentFolder(path: string): string {
 	return path.replace(/[\\/][^\\/]*$/, "");
 }
 
+/** The folder to show and open for an anime. Movies, and titles filled by a rule or a hand match, have files but never save a folder. */
+export function shownFolder(saved: string, files: readonly { path: string }[]): string {
+	const paths = files.map((file) => file.path);
+	return saved.trim() || (betterSeriesFolder("", paths) ?? "");
+}
+
 /** Without a folder, or saved with a specials folder. */
 export function mayImproveSeriesFolder(current: string): boolean {
 	const saved = normalizeFolderPath(current);
