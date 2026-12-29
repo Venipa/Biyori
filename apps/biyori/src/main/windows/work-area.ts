@@ -41,3 +41,22 @@ export function fitWindowSize(size: WindowSize, workArea: WorkAreaRect): WindowS
 		...(size.minHeight === undefined ? {} : { minHeight }),
 	};
 }
+
+type Maximizable = { isVisible(): boolean; maximize(): void; once(event: "show", listener: () => void): unknown };
+
+/**
+ * `maximize()` also shows a hidden window, so the main window used to appear behind the splash as soon as it was created.
+ * Returns whether the window still waits to be maximized.
+ */
+export function maximizeOnceShown(win: Maximizable): () => boolean {
+	if (win.isVisible()) {
+		win.maximize();
+		return () => false;
+	}
+	let waiting = true;
+	win.once("show", () => {
+		waiting = false;
+		win.maximize();
+	});
+	return () => waiting;
+}

@@ -2,7 +2,7 @@ import { logger } from "@biyori/logger";
 import { type BrowserWindow, type Rectangle, screen } from "electron";
 import { z } from "zod";
 import { createYmlStore } from "../lib/store/createYmlStore";
-import { clampRectToWorkArea } from "./work-area";
+import { clampRectToWorkArea, maximizeOnceShown } from "./work-area";
 
 const windowStateSchema = (defaults: { width: number; height: number }) =>
 	z.object({
@@ -52,10 +52,11 @@ export function attachWindowState(win: BrowserWindow, name: string, defaults: { 
 		clampWindowToWorkArea(win);
 	}
 
+	let waitsToMaximize = (): boolean => false;
 	// A window as tall as the screen does not fit under the panel: Wayland reports the whole screen as the
 	// work area, so clamping leaves the title bar (or the bottom edge) under it. Maximize works it out.
 	if (restored.maximized || restored.height >= display.workArea.height) {
-		win.maximize();
+		waitsToMaximize = maximizeOnceShown(win);
 	}
 
 	const save = (): void => {
@@ -64,7 +65,7 @@ export function attachWindowState(win: BrowserWindow, name: string, defaults: { 
 		}
 		const next: SavedWindowState = {
 			...restored,
-			maximized: win.isMaximized(),
+			maximized: waitsToMaximize() || win.isMaximized(),
 		};
 		// the size it un-maximizes to, also while maximized or minimized
 		const bounds = win.getNormalBounds();
