@@ -264,6 +264,17 @@ export async function scanLibraryPaths(database: DatabaseClient, roots: string[]
 	return enqueueScan(() => runScan(database, existing, "full"));
 }
 
+/** The anime left the list, so it may no longer be matched by name. Rules, hand matches and its own folder still count: a rescan of its files decides. */
+export function rescanFilesOf(database: DatabaseClient, animeId: number): void {
+	invalidateCandidateCache();
+	const library = libraryRoots();
+	const files = database.select({ path: episodeFile.path }).from(episodeFile).where(eq(episodeFile.animeId, animeId)).all();
+	const roots = [...new Set(files.map((file) => seriesFolderFromFile(file.path, library) ?? file.path))];
+	if (roots.length > 0) {
+		void scanLibraryPaths(database, roots).catch(() => undefined);
+	}
+}
+
 export async function loadLibrarySummary(database: DatabaseClient): Promise<LibrarySummary> {
 	const folders = loadAppSettings().libraryFolders.map((folder) => ({
 		path: folder.path,

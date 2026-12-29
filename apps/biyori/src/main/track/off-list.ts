@@ -1,7 +1,7 @@
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { displayTitleFromRow } from "../anilist/map";
 import type { DatabaseClient } from "../db";
-import { anime, listEntry } from "../db/schema";
+import { anime, history, listEntry, syncQueue } from "../db/schema";
 import { loadAppSettings } from "../settings";
 import type { OffListTitle } from "./types";
 
@@ -17,4 +17,15 @@ export function offListTitle(db: DatabaseClient, animeId: number): OffListTitle 
 		return null;
 	}
 	return { id: row.id, title: displayTitleFromRow(row.title, row.titles, loadAppSettings().titleLanguage), coverUrl: row.coverUrl, type: row.type };
+}
+
+/** Takes the anime off the list with its unsent changes. Its library files stay: a rule or a hand match can hold them without a list entry. */
+export function removeListEntry(db: DatabaseClient, animeId: number): void {
+	db.transaction((tx) => {
+		tx.delete(syncQueue).where(eq(syncQueue.animeId, animeId)).run();
+		tx.delete(history)
+			.where(and(eq(history.animeId, animeId), eq(history.kind, "queued")))
+			.run();
+		tx.delete(listEntry).where(eq(listEntry.animeId, animeId)).run();
+	});
 }

@@ -71,6 +71,7 @@ import {
 	playRandom,
 	removeFolderOwner,
 	removeFolderRule,
+	rescanFilesOf,
 	scanAvailableEpisodes,
 	scanLibrary,
 	scanLibraryPaths,
@@ -81,6 +82,7 @@ import {
 	updateFolderRule,
 } from "../track/library";
 import { ensureHanaStore, loadCandidates, suggestTitles } from "../track/match";
+import { removeListEntry } from "../track/off-list";
 import { countQueued, subscribeHistoryFlush } from "../track/queue";
 import { skipCurrentSection, skipStatus } from "../track/skip";
 import { chooseNowPlayingMatch, confirmPendingUpdate, getNowPlayingSnapshot, nowPlayingObservable, rematchIfUnrecognized, skipPendingUpdate } from "../track/tracker";
@@ -488,14 +490,8 @@ export const appRouter = trpc.router({
 				const entry = await ctx.db.select({ remoteEntryId: listEntry.remoteEntryId }).from(listEntry).where(eq(listEntry.animeId, input.id)).limit(1);
 				await provider.deleteEntry(input.id, entry[0]?.remoteEntryId ?? null);
 			}
-			ctx.db.transaction((tx) => {
-				tx.delete(episodeFile).where(eq(episodeFile.animeId, input.id)).run();
-				tx.delete(syncQueue).where(eq(syncQueue.animeId, input.id)).run();
-				tx.delete(history)
-					.where(and(eq(history.animeId, input.id), eq(history.kind, "queued")))
-					.run();
-				tx.delete(listEntry).where(eq(listEntry.animeId, input.id)).run();
-			});
+			removeListEntry(ctx.db, input.id);
+			rescanFilesOf(ctx.db, input.id);
 			return { ok: true as const };
 		}),
 	}),
