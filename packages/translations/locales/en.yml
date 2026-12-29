@@ -329,6 +329,7 @@ main:
     services: Starting services
     window: Opening window
     matching: matching
+    saving: saving
     failed: Biyori failed to start
     ready: Ready
     comment: Anime library tracker
@@ -369,6 +370,7 @@ main:
     files_other: "{{count}} files"
     matchingProgress: Matching titles... ({{seen}}/{{total}})
     matchingTitles: Matching titles
+    savingMatches: Saving matches
     matchBody: "{{seen}}/{{total}}, {{hits}} matched"
     checkingKnownFolders: Checking known folders...
     scanningLibraryDots: Scanning library...

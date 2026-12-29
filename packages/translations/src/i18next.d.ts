@@ -346,6 +346,7 @@ declare module "i18next" {
 						services: string;
 						window: string;
 						matching: string;
+						saving: string;
 						failed: string;
 						ready: string;
 						comment: string;
@@ -391,6 +392,7 @@ declare module "i18next" {
 						files_other: string;
 						matchingProgress: string;
 						matchingTitles: string;
+						savingMatches: string;
 						matchBody: string;
 						checkingKnownFolders: string;
 						scanningLibraryDots: string;

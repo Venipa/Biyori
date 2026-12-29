@@ -603,6 +603,14 @@ export async function runStartupScan(): Promise<void> {
 	}
 }
 
+/** The scanner is done; its last progress may have been dropped, so this also completes the count. */
+function showSaving(files: number): void {
+	const title = t("main.library.savingMatches");
+	setAppNotice(title, { toast: false, busy: true });
+	upsertActivity({ source: "library-scan", title, body: t("main.library.files", { count: files }) });
+	updateStep("library", { label: `${t("main.startup.checkingLibrary")} · ${t("main.startup.saving")}`, detail: `${files} / ${files}`, progress: 1 });
+}
+
 function onScanProgress(kind: "full" | "quick", progress: ScanProgress): void {
 	const prefix = kind === "quick" ? t("main.library.checkingFolders") : t("main.library.scanningLibrary");
 	if (progress.phase === "walk") {
@@ -704,6 +712,9 @@ async function runScan(database: DatabaseClient, roots: string[], kind: "full" |
 						(report) => hana.scan(input, report),
 						(progress) => onScanProgress(kind, progress),
 					);
+		if (kind !== "watch") {
+			showSaving(result.files);
+		}
 		// dropped before apply so the scan_keep cleanup also clears stale rows under ignored folders
 		const rules = activeFolderRules(database);
 		const kept = <T extends { path: string }>(found: T[]) => withoutIgnoredFiles(found, (hit) => hit.path);
