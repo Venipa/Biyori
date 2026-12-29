@@ -9,6 +9,7 @@ import KitsuIcon from "@/assets/kitsu.svg?react";
 import MyAnimeListIcon from "@/assets/mal.svg?react";
 import { desktopRpc } from "@/desktop-rpc";
 import { titleStrings } from "@/lib/anime-titles";
+import { betterSeriesFolder } from "@/lib/episode-files";
 import type { AnimeInfoFormInput } from "@/lib/schemas/anime-list-entry";
 import { joinTitleList, splitTitleList } from "@/lib/split-title-list";
 import type { AnimeInfoTab } from "@/mainview/components/anime-list-view";
@@ -422,7 +423,15 @@ function MatchingRows({ anime }: { anime: AnimeDetail }) {
 	const { form, defaultValues, editing, setEditing, cancelEditing } = useAnimeInfoForm();
 	const values = useStore(form.store, (state) => state.values);
 	const dirty = dirtyFields(values, defaultValues);
-	const folder = String(values.folder ?? "");
+	const savedFolder = String(values.folder ?? "").trim();
+	const files = trpc.library.episodeFiles.useQuery({ animeId: anime.id });
+	// movies, and titles a rule or a hand match fills, have files but never save a folder
+	const filesFolder =
+		betterSeriesFolder(
+			"",
+			(files.data ?? []).map((file) => file.path),
+		) ?? "";
+	const folder = savedFolder || (dirty.includes("folder") ? "" : filesFolder);
 	const fansub = String(values.fansub ?? "");
 	const baseId = useId();
 	const none = <span className='text-muted-foreground'>-</span>;
@@ -471,8 +480,8 @@ function MatchingRows({ anime }: { anime: AnimeDetail }) {
 			</form.Field>
 			<form.Field name='folder'>
 				{(field) => (
-					<EditRow {...row("folder")} label={t("anime.folder")} errors={field.state.meta.errors} display={folder.trim() ? <span title={folder}>{folder}</span> : none}>
-						<AnimeFolderInput id={`${baseId}-folder`} field={field} />
+					<EditRow {...row("folder")} label={t("anime.folder")} errors={field.state.meta.errors} display={folder ? <span title={folder}>{folder}</span> : none}>
+						<AnimeFolderInput id={`${baseId}-folder`} field={field} placeholder={filesFolder} />
 					</EditRow>
 				)}
 			</form.Field>
@@ -516,7 +525,7 @@ function ListEditRow({
 	);
 }
 
-function AnimeFolderInput({ id, field }: { id: string; field: InputField<string> }) {
+function AnimeFolderInput({ id, field, placeholder }: { id: string; field: InputField<string>; placeholder: string }) {
 	const { t } = useTranslation();
 	const scanFolder = trpc.library.scanFolder.useMutation();
 	const path = String(field.state.value).trim();
@@ -531,7 +540,7 @@ function AnimeFolderInput({ id, field }: { id: string; field: InputField<string>
 
 	return (
 		<InputGroup>
-			<InputGroupInput id={id} {...textInputProps(field)} />
+			<InputGroupInput id={id} placeholder={placeholder} {...textInputProps(field)} />
 			<InputGroupAddon align='inline-end' className='gap-1'>
 				<Hint content={t("anime.scanFolderHint")}>
 					<InputGroupButton
