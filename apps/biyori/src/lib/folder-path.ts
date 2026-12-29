@@ -17,7 +17,8 @@ function withoutLongPathPrefix(path: string): string {
 	return path.replace(/^[\\/]{2}[?.][\\/]/, "");
 }
 
-function foldPath(path: string): string {
+/** One spelling per path, for comparing many paths through a Set or Map; `sameFolderPath` compares two. */
+export function foldPath(path: string): string {
 	return normalizeFolderPath(withoutLongPathPrefix(path.trim())).replaceAll("/", "\\").toLowerCase();
 }
 

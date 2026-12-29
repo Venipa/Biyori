@@ -1,4 +1,4 @@
-import { type FileMatch, findFileMatch } from "./file-matches";
+import { type FileMatch, inFileMatches } from "./file-matches";
 import { folderDisplayName, isPathInsideFolder, longestContainingFolder, normalizeFolderPath, sameFolderPath } from "./folder-path";
 import type { LibraryKind } from "./library-kind";
 import type { FolderRule } from "./schemas/folder-rule";
@@ -276,6 +276,7 @@ export function classifyLibraryFiles(
 	info: ReadonlyMap<number, RootFolderAnimeInfo>,
 ): LibraryFileRow[] {
 	const byPath = Map.groupBy(files, (file) => file.path);
+	const byHand = inFileMatches(matches);
 	return paths
 		.map((path): LibraryFileRow => {
 			const rows = byPath.get(path) ?? [];
@@ -287,7 +288,7 @@ export function classifyLibraryFiles(
 				status: animeId == null ? "unmatched" : "matched",
 				episodes: rows.map((row) => row.episode).sort((a, b) => a - b),
 				owner: animeId == null ? null : { animeId, title: known?.title ?? "", coverUrl: known?.coverUrl ?? "", onList: known?.onList ?? false },
-				byHand: findFileMatch(matches, path) != null,
+				byHand: byHand(path),
 			};
 		})
 		.sort(compareLibraryRows);

@@ -13,6 +13,11 @@ describe("withFileMatches", () => {
 			match("Paprika.mkv", 1943),
 		]);
 	});
+
+	test("recognizes the file when Windows spells its path differently", () => {
+		const byHand = { path: "z:/anime/Paprika.mkv", animeId: 1943 };
+		expect(withFileMatches([{ path: "Z:\\Anime\\Paprika.mkv", animeId: 5 }], [byHand])).toEqual([byHand]);
+	});
 });
 
 test("only hand matches of the scanned folders count, and ignored folders stay out", () => {

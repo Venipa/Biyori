@@ -8,7 +8,7 @@ import { t } from "@biyori/translations/i18n";
 import { TRPCError } from "@trpc/server";
 import { and, eq, inArray, ne, sql } from "drizzle-orm";
 import { shell } from "electron";
-import { fileMatchEpisode, findFileMatch, withFileMatches } from "../../lib/file-matches";
+import { fileMatchEpisode, findFileMatch, inFileMatches, withFileMatches } from "../../lib/file-matches";
 import { folderDisplayName, isPathInsideFolder, normalizeFolderPath } from "../../lib/folder-path";
 import { applyFolderRules } from "../../lib/folder-rules";
 import { isIgnoredFile } from "../../lib/ignore-patterns";
@@ -759,8 +759,8 @@ function ownFiles<T extends { path: string }>(database: DatabaseClient, rows: T[
 	if (!folder) {
 		return rows;
 	}
-	const matches = readFileMatches(database);
-	return rows.filter((row) => pathUnderRoot(row.path, folder) || findFileMatch(matches, row.path) != null);
+	const byHand = inFileMatches(readFileMatches(database));
+	return rows.filter((row) => pathUnderRoot(row.path, folder) || byHand(row.path));
 }
 
 async function seriesFolder(database: DatabaseClient, animeId: number): Promise<string> {
