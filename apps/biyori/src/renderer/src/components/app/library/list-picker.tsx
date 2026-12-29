@@ -86,7 +86,7 @@ export function ListPicker({
 	});
 
 	return (
-		<div ref={rootRef} className='flex min-h-0 flex-1 flex-col gap-2'>
+		<div ref={rootRef} className='flex min-h-10 flex-1 flex-col gap-2'>
 			<Input value={filter} placeholder={t("library.filterList")} onChange={(event) => setFilter(event.target.value)} />
 			{assign.error ? <p className='text-sm text-destructive'>{assign.error.message}</p> : null}
 			<ScrollArea className='min-h-0 flex-1'>

@@ -266,20 +266,28 @@ function RuleForm({ path, rule, onDone }: { path: string; rule?: RootFolderRow["
 				<RuleChip id={`${id}-from`} label={t("library.rule.fromShort")} hint={t("library.rule.fromTip")} value={from} placeholder='1' min={0} onChange={setFrom} />
 				<RuleChip id={`${id}-to`} label={t("library.rule.toShort")} hint={t("library.rule.toTip")} value={to} placeholder={t("library.rule.last")} min={0} onChange={setTo} />
 				<RuleChip id={`${id}-offset`} label={t("library.rule.offsetShort")} hint={t("library.rule.offsetTip")} value={offset} placeholder='0' onChange={setOffset} />
-				{rule ? (
-					<Button type='submit' size='xs' loading={update.isPending} disabled={invalidRange}>
-						{t("common.save")}
-					</Button>
-				) : null}
-				<Button type='button' variant='link' size='xs' disabled={invalidRange} onClick={() => setPicking(!picking)}>
-					{picking ? t("library.rule.cancel") : rule ? t("library.rule.changeAnime") : t("library.rule.pickAnime")}
-				</Button>
-				{rule && !picking ? (
-					<Button type='button' variant='link' size='xs' onClick={onDone}>
-						{t("library.rule.cancel")}
-					</Button>
-				) : null}
+				<div className='ml-auto flex items-center gap-2.5'>
+					{rule ? (
+						<>
+							<Button type='submit' size='xs' loading={update.isPending} disabled={invalidRange}>
+								{t("common.save")}
+							</Button>
+							<Button type='button' variant='link' size='xs' className='px-0' onClick={onDone}>
+								{t("library.rule.cancel")}
+							</Button>
+						</>
+					) : (
+						<Button type='button' variant='link' size='xs' className='px-0' disabled={invalidRange} onClick={() => setPicking(!picking)}>
+							{picking ? t("library.rule.cancel") : t("library.rule.pickAnime")}
+						</Button>
+					)}
+				</div>
 			</form>
+			{rule && !picking ? (
+				<Button type='button' variant='link' size='xs' className='self-start px-0' disabled={invalidRange} onClick={() => setPicking(true)}>
+					{t("library.rule.changeAnime")}
+				</Button>
+			) : null}
 			{invalidRange ? <p className='text-xs text-destructive'>{t("library.rule.invalidRange")}</p> : null}
 			{error ? <p className='text-xs text-destructive'>{error.message}</p> : null}
 			{picking ? <ListPicker path={path} excludeIds={NO_IDS} pending={pending || invalidRange} onPick={save} /> : null}
