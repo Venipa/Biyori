@@ -11,7 +11,7 @@ import { LIBRARY_KINDS } from "../../lib/library-kind";
 import { parseJsonArray } from "../../lib/parse-json-array";
 import { settingsFormPatchSchema } from "../../lib/schemas/app-settings";
 import { cacheKindsSchema } from "../../lib/schemas/cache-kind";
-import { folderRuleInputSchema } from "../../lib/schemas/folder-rule";
+import { folderRuleInputSchema, folderRuleUpdateSchema } from "../../lib/schemas/folder-rule";
 import { parseHistoryChanges } from "../../lib/schemas/history-changes";
 import { parseRelatedMedia, type RelatedMedia } from "../../lib/schemas/related-media";
 import { listStatusSchema } from "../../shared/list";
@@ -78,6 +78,7 @@ import {
 	setLibraryKind,
 	subscribeLibraryIndex,
 	unignoreFolder,
+	updateFolderRule,
 } from "../track/library";
 import { ensureHanaStore, loadCandidates, suggestTitles } from "../track/match";
 import { countQueued, subscribeHistoryFlush } from "../track/queue";
@@ -826,6 +827,13 @@ export const appRouter = trpc.router({
 				.ensureAnime(ctx.db, input.animeId)
 				.catch(() => undefined);
 			return addFolderRule(ctx.db, input);
+		}),
+		updateFolderRule: trpc.procedure.input(folderRuleUpdateSchema).mutation(async ({ ctx, input }) => {
+			await activeProvider()
+				.ensureAnime(ctx.db, input.animeId)
+				.catch(() => undefined);
+			await updateFolderRule(ctx.db, input);
+			return { ok: true as const };
 		}),
 		removeFolderRule: trpc.procedure.input(z.object({ id: z.string().min(1) })).mutation(async ({ ctx, input }) => {
 			await removeFolderRule(ctx.db, input);

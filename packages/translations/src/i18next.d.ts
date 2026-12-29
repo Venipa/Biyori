@@ -1316,6 +1316,8 @@ declare module "i18next" {
 						any: string;
 						last: string;
 						pickAnime: string;
+						changeAnime: string;
+						edit: string;
 						seasonShort: string;
 						fromShort: string;
 						toShort: string;

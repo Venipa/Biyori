@@ -1,7 +1,7 @@
 import { useTranslation } from "@biyori/translations/react";
 import { getRouteApi, Link } from "@tanstack/react-router";
-import { ArrowUpDownIcon, ChevronDownIcon, ChevronLeftIcon, EllipsisIcon, FilmIcon, FolderIcon, FolderSearchIcon, PlusIcon, XIcon } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { ArrowUpDownIcon, ChevronDownIcon, ChevronLeftIcon, EllipsisIcon, FilmIcon, FolderIcon, FolderSearchIcon, PencilIcon, PlusIcon, XIcon } from "lucide-react";
+import { type ReactNode, useId, useState } from "react";
 import { desktopRpc } from "@/desktop-rpc";
 import { fileSearchText, releaseSearchText } from "@/lib/file-matches";
 import { folderDisplayName, topSubfolder } from "@/lib/folder-path";
@@ -212,22 +212,50 @@ function RuleChip({
 	);
 }
 
-function RuleForm({ path }: { path: string }) {
+/** Adds a rule, or with `rule` changes that one in its place. */
+function RuleForm({ path, rule, onDone }: { path: string; rule?: RootFolderRow["rules"][number]; onDone?: () => void }) {
 	const { t } = useTranslation();
+	const id = useId();
 	const add = trpc.library.addFolderRule.useMutation();
-	const [season, setSeason] = useState("");
-	const [from, setFrom] = useState("1");
-	const [to, setTo] = useState("");
-	const [offset, setOffset] = useState("0");
+	const update = trpc.library.updateFolderRule.useMutation();
+	const [season, setSeason] = useState(rule?.season?.toString() ?? "");
+	const [from, setFrom] = useState(rule?.from.toString() ?? "1");
+	const [to, setTo] = useState(rule?.to?.toString() ?? "");
+	const [offset, setOffset] = useState(rule?.offset.toString() ?? "0");
 	const [picking, setPicking] = useState(false);
 	const fromValue = optionalInt(from) ?? 1;
 	const toValue = optionalInt(to);
 	const invalidRange = toValue != null && toValue < fromValue;
+	const pending = add.isPending || update.isPending;
+	const error = add.error ?? update.error;
+	const save = (animeId: number) => {
+		const input = { path, season: optionalInt(season), from: fromValue, to: toValue, offset: optionalInt(offset) ?? 0, animeId };
+		if (rule) {
+			update.mutate({ ...input, id: rule.id }, { onSuccess: onDone });
+			return;
+		}
+		add.mutate(input, {
+			onSuccess: () => {
+				setPicking(false);
+				setFrom("1");
+				setTo("");
+				setOffset("0");
+				setSeason("");
+			},
+		});
+	};
 	return (
 		<div className='flex min-h-0 flex-col gap-2'>
-			<div className='flex flex-wrap items-center gap-1.5'>
+			<form
+				className='flex flex-wrap items-center gap-1.5'
+				onSubmit={(event) => {
+					event.preventDefault();
+					if (rule && !invalidRange && !pending) {
+						save(rule.animeId);
+					}
+				}}>
 				<RuleChip
-					id='rule-season'
+					id={`${id}-season`}
 					label={t("library.rule.seasonShort")}
 					hint={t("library.rule.seasonTip")}
 					value={season}
@@ -235,36 +263,26 @@ function RuleForm({ path }: { path: string }) {
 					min={0}
 					onChange={setSeason}
 				/>
-				<RuleChip id='rule-from' label={t("library.rule.fromShort")} hint={t("library.rule.fromTip")} value={from} placeholder='1' min={0} onChange={setFrom} />
-				<RuleChip id='rule-to' label={t("library.rule.toShort")} hint={t("library.rule.toTip")} value={to} placeholder={t("library.rule.last")} min={0} onChange={setTo} />
-				<RuleChip id='rule-offset' label={t("library.rule.offsetShort")} hint={t("library.rule.offsetTip")} value={offset} placeholder='0' onChange={setOffset} />
+				<RuleChip id={`${id}-from`} label={t("library.rule.fromShort")} hint={t("library.rule.fromTip")} value={from} placeholder='1' min={0} onChange={setFrom} />
+				<RuleChip id={`${id}-to`} label={t("library.rule.toShort")} hint={t("library.rule.toTip")} value={to} placeholder={t("library.rule.last")} min={0} onChange={setTo} />
+				<RuleChip id={`${id}-offset`} label={t("library.rule.offsetShort")} hint={t("library.rule.offsetTip")} value={offset} placeholder='0' onChange={setOffset} />
+				{rule ? (
+					<Button type='submit' size='xs' loading={update.isPending} disabled={invalidRange}>
+						{t("common.save")}
+					</Button>
+				) : null}
 				<Button type='button' variant='link' size='xs' disabled={invalidRange} onClick={() => setPicking(!picking)}>
-					{picking ? t("library.rule.cancel") : t("library.rule.pickAnime")}
+					{picking ? t("library.rule.cancel") : rule ? t("library.rule.changeAnime") : t("library.rule.pickAnime")}
 				</Button>
-			</div>
+				{rule && !picking ? (
+					<Button type='button' variant='link' size='xs' onClick={onDone}>
+						{t("library.rule.cancel")}
+					</Button>
+				) : null}
+			</form>
 			{invalidRange ? <p className='text-xs text-destructive'>{t("library.rule.invalidRange")}</p> : null}
-			{add.error ? <p className='text-xs text-destructive'>{add.error.message}</p> : null}
-			{picking ? (
-				<ListPicker
-					path={path}
-					excludeIds={NO_IDS}
-					pending={add.isPending || invalidRange}
-					onPick={(animeId) => {
-						add.mutate(
-							{ path, season: optionalInt(season), from: fromValue, to: toValue, offset: optionalInt(offset) ?? 0, animeId },
-							{
-								onSuccess: () => {
-									setPicking(false);
-									setFrom("1");
-									setTo("");
-									setOffset("0");
-									setSeason("");
-								},
-							},
-						);
-					}}
-				/>
-			) : null}
+			{error ? <p className='text-xs text-destructive'>{error.message}</p> : null}
+			{picking ? <ListPicker path={path} excludeIds={NO_IDS} pending={pending || invalidRange} onPick={save} /> : null}
 		</div>
 	);
 }
@@ -273,6 +291,8 @@ function FolderRules({ row }: { row: RootFolderRow }) {
 	const { t } = useTranslation();
 	const remove = trpc.library.removeFolderRule.useMutation();
 	const [open, setOpen] = useState(row.rules.length > 0);
+	const [editing, setEditing] = useState<string | null>(null);
+	const edited = row.rules.find((rule) => rule.id === editing);
 	return (
 		<div className='flex min-h-0 flex-col gap-2 border-t pt-2'>
 			<button type='button' aria-expanded={open} className='flex items-center gap-1 text-left text-sm font-medium' onClick={() => setOpen(!open)}>
@@ -285,9 +305,18 @@ function FolderRules({ row }: { row: RootFolderRow }) {
 					{row.rules.length > 0 ? (
 						<ul className='flex flex-col gap-1'>
 							{row.rules.map((rule) => (
-								<li key={rule.id} className='flex items-center gap-2 text-xs'>
+								<li key={rule.id} className={cn("-mx-1 flex items-center gap-1 rounded-md px-1 text-xs", rule.id === editing && "bg-muted")}>
 									<span className='shrink-0 text-muted-foreground tabular-nums'>{ruleSummary(rule, t("library.rule.range", { from: rule.from, to: rule.to ?? "…" }))}</span>
-									<span className='min-w-0 flex-1 truncate'>→ {rule.title}</span>
+									<span className='min-w-0 flex-1 truncate pl-1'>→ {rule.title}</span>
+									<Button
+										type='button'
+										variant='ghost'
+										size='icon-xs'
+										aria-label={t("library.rule.edit")}
+										aria-pressed={rule.id === editing}
+										onClick={() => setEditing(rule.id === editing ? null : rule.id)}>
+										<PencilIcon />
+									</Button>
 									<Button type='button' variant='ghost' size='icon-xs' aria-label={t("library.remove")} disabled={remove.isPending} onClick={() => remove.mutate({ id: rule.id })}>
 										<XIcon />
 									</Button>
@@ -295,7 +324,7 @@ function FolderRules({ row }: { row: RootFolderRow }) {
 							))}
 						</ul>
 					) : null}
-					<RuleForm path={row.path} />
+					{edited ? <RuleForm key={edited.id} path={row.path} rule={edited} onDone={() => setEditing(null)} /> : <RuleForm key='new' path={row.path} />}
 				</>
 			) : null}
 		</div>

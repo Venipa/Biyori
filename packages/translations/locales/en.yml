@@ -1235,6 +1235,8 @@ library:
     any: any
     last: last
     pickAnime: "Pick anime…"
+    changeAnime: "Change anime…"
+    edit: Edit rule
     seasonShort: S
     fromShort: Ep
     toShort: to

@@ -24,7 +24,7 @@ import {
 	type RootFolders,
 	summarizeLibraryFolders,
 } from "../../lib/library-summary";
-import type { FolderRuleInput } from "../../lib/schemas/folder-rule";
+import type { FolderRuleInput, FolderRuleUpdate } from "../../lib/schemas/folder-rule";
 import { EPISODE_SCAN_STATUSES, episodeInAirWindow, isMissingAiredEpisode, nextListEpisode } from "../../shared/episode-window";
 import { completeActivity, pushNotice, upsertActivity } from "../activity";
 import { displayTitleFromRow } from "../anilist/map";
@@ -579,13 +579,30 @@ async function loadOwnerInfo(database: DatabaseClient, animeIds: number[]): Prom
 	);
 }
 
-export async function addFolderRule(database: DatabaseClient, input: FolderRuleInput): Promise<{ files: number; matched: number }> {
-	const path = requireSeriesFolder(input.path);
-	const row = database.select({ title: anime.title, titles: anime.titles }).from(anime).where(eq(anime.id, input.animeId)).get();
+function ruleTitle(database: DatabaseClient, animeId: number): string {
+	const row = database.select({ title: anime.title, titles: anime.titles }).from(anime).where(eq(anime.id, animeId)).get();
 	if (!row) {
 		throw new TRPCError({ code: "BAD_REQUEST", message: "Anime is not cached" });
 	}
-	const title = displayTitleFromRow(row.title, row.titles, loadAppSettings().titleLanguage);
+	return displayTitleFromRow(row.title, row.titles, loadAppSettings().titleLanguage);
+}
+
+/** Changes a rule in its place: the first rule that covers a file wins, so the order has to stay. */
+export async function updateFolderRule(database: DatabaseClient, input: FolderRuleUpdate): Promise<void> {
+	const title = ruleTitle(database, input.animeId);
+	const rules = loadAppSettings().folderRules;
+	const rule = rules.find((entry) => entry.id === input.id);
+	if (!rule) {
+		throw new TRPCError({ code: "NOT_FOUND", message: "The rule was removed" });
+	}
+	patchAppSettings({ folderRules: rules.map((entry) => (entry.id === input.id ? { ...entry, ...input, title } : entry)) });
+	await scanLibraryPaths(database, [rule.path]);
+	notifyLibraryIndex();
+}
+
+export async function addFolderRule(database: DatabaseClient, input: FolderRuleInput): Promise<{ files: number; matched: number }> {
+	const path = requireSeriesFolder(input.path);
+	const title = ruleTitle(database, input.animeId);
 	patchAppSettings({ folderRules: [...loadAppSettings().folderRules, { ...input, path, id: randomUUID(), title }] });
 	const result = await scanLibraryPaths(database, [path]);
 	notifyLibraryIndex();
