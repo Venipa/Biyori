@@ -2088,6 +2088,7 @@ declare module "i18next" {
 					announced: string;
 					noTitles: string;
 					age: string;
+					initialAge: string;
 					birthday: string;
 					died: string;
 					from: string;

@@ -1992,6 +1992,7 @@ community:
   announced: Announced
   noTitles: No titles to show
   age: Age
+  initialAge: Initial age
   birthday: Birthday
   died: Died
   from: From
