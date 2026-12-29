@@ -169,8 +169,24 @@ fn take_keyword<'a>(
     if keyword.prefix_for_number && is_checksum_run(chars, *pos) {
         return None;
     }
+    // Not upstream: "H264(ED30fps)" is a frame rate note, not ending 30.
+    if keyword.prefix_for_number && is_frame_rate_run(chars, *pos + n) {
+        return None;
+    }
 
     Some((take(input, offsets, pos, n), keyword))
+}
+
+/// Is the maximal text run at `start` a frame rate such as `30fps`?
+fn is_frame_rate_run(chars: &[char], start: usize) -> bool {
+    let run: String = chars
+        .iter()
+        .skip(start)
+        .take_while(|&&c| is_text_char(c))
+        .collect::<String>()
+        .to_ascii_lowercase();
+    run.strip_suffix("fps")
+        .is_some_and(|n| !n.is_empty() && n.chars().all(|c| c.is_ascii_digit()))
 }
 
 /// Is the maximal text run at `start` shaped exactly like a CRC-32 checksum?

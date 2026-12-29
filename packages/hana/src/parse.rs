@@ -261,6 +261,14 @@ mod tests {
 	use crate::anitomy::parse_path;
 
 	#[test]
+	fn frame_rate_behind_a_codec_note_is_not_an_ending() {
+		let parsed = parse_filename("[Iriya no Sora, UFO no Natsu][01][BDRIP][1440x1080][H264(ED30fps)_FLAC].mkv").unwrap();
+		assert_eq!((parsed.episode, parsed.extra), (Some(1), false));
+		assert!(parse_filename("[Group] Title - NCED1 [1080p].mkv").unwrap().extra);
+		assert!(parse_filename("[Group] Title - ED1 [1080p].mkv").unwrap().extra);
+	}
+
+	#[test]
 	fn episode_number_in_the_title_does_not_make_a_range() {
 		let read = |name: &str| parse_filename(name).map(|parsed| (parsed.season, parsed.episode_low, parsed.episode_high)).unwrap();
 		assert_eq!(read("Solty Rei - S00E01 - Episode 25.mkv"), (Some(0), Some(1), Some(1)));
