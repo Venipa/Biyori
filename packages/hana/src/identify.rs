@@ -196,6 +196,12 @@ pub(crate) fn normalize_fs_path(value: &str) -> String {
 	path
 }
 
+/// Whether the path lies in the folder that belongs to this anime.
+pub(crate) fn owns_path(store: &Store, id: i64, path: &str) -> bool {
+	let (owners, scoped) = pool_for_path(path, store);
+	scoped && owners.iter().any(|owner| owner.id == id)
+}
+
 fn pool_for_path<'a>(path: &str, store: &'a Store) -> (Vec<&'a Candidate>, bool) {
 	let file = normalize_fs_path(path);
 	let mut hits: Vec<usize> = (0..store.candidates.len())

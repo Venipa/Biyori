@@ -28,6 +28,7 @@ import { getNowPlayingMedia } from "./detect";
 import { readFileMatches } from "./file-matches";
 import { hana } from "./hana-client";
 import { assignAnimeFolderIfEmpty, assignFile } from "./library";
+import { storedEpisode } from "./library-rows";
 import { type Candidate, ensureHanaStore, invalidateCandidateCache, loadCandidates, matchById, namesFrom, similarParsed } from "./match";
 import { offListTitle } from "./off-list";
 import { parsePlayback } from "./parse";
@@ -444,7 +445,8 @@ async function runTick(): Promise<void> {
 		const byHand = media.filePath ? findFileMatch(readFileMatches(db), media.filePath) : null;
 		const ruled =
 			media.filePath && parsed.episode != null ? applyFolderRules(settings.folderRules, { path: media.filePath, season: parsed.season, episode: parsed.episode }) : null;
-		const routed = byHand ?? ruled;
+		const stored = media.filePath && parsed.episode == null && !parsed.extra ? storedEpisode(db, media.filePath) : null;
+		const routed = byHand ?? ruled ?? stored;
 		if (routed) {
 			// an off-list target stays unmatched so playback never writes it to the list
 			match = matchById(routed.animeId, candidates) ?? null;

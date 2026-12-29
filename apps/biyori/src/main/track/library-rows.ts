@@ -26,6 +26,12 @@ export function filesUnderAnyRootSql(roots: string[]) {
 	);
 }
 
+/** What the last scan stored for a file. The scan compares a file with its neighbours, so it can know a number the name alone does not give. */
+export function storedEpisode(db: DatabaseClient, path: string): { animeId: number; episode: number } | null {
+	const [row, ...others] = db.select({ animeId: episodeFile.animeId, episode: episodeFile.episode }).from(episodeFile).where(filesUnderRootSql(path)).limit(2).all();
+	return row && others.length === 0 ? row : null;
+}
+
 /** A folder assigned by hand replaces the anime's other files, except the ones `keep` holds on to. Rows under `path` go too: the caller rescans it. */
 export function dropRowsForNewFolder(tx: Tx, animeId: number, path: string, keep: (path: string) => boolean): void {
 	tx.delete(episodeFile).where(filesUnderRootSql(path)).run();
