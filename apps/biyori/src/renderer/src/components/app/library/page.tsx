@@ -383,7 +383,7 @@ function FileMenu({ file, folder }: { file: LibraryFileRow; folder: string | nul
 			<DropdownMenuTrigger render={<Button type='button' variant='ghost' size='icon-sm' className='shrink-0' aria-label={t("library.moreActions")} />}>
 				<EllipsisIcon />
 			</DropdownMenuTrigger>
-			<DropdownMenuContent align='end' className='max-w-72 min-w-48'>
+			<DropdownMenuContent align='end' className='w-max max-w-72 min-w-48'>
 				<DropdownMenuItem disabled={setIgnored.isPending} onClick={() => setIgnored.mutate({ path: file.path, ignored: file.status !== "ignored" })}>
 					{file.status === "ignored" ? t("library.unignore") : t("library.ignoreFile")}
 				</DropdownMenuItem>
@@ -573,9 +573,10 @@ function FolderDrawer({ row }: { row: RootFolderRow }) {
 				<ListPicker path={row.path} excludeIds={NO_IDS} initialQuery={query} />
 			) : (
 				<>
-					<ul className='flex flex-col gap-2'>
+					{/* scrolls before anything else gets squeezed, so files and rules stay reachable with many titles */}
+					<ul className={cn("flex min-h-20 shrink-[999] flex-col gap-2 overflow-y-auto", mode ? "max-h-1/4" : "max-h-1/2")}>
 						{row.owners.map((owner) => (
-							<li key={owner.animeId} className='flex items-center gap-3 rounded-lg border bg-card p-2'>
+							<li key={owner.animeId} className='flex shrink-0 items-center gap-3 rounded-lg border bg-card p-2'>
 								<AnimeCover id={owner.animeId} coverUrl={owner.coverUrl} alt='' lazy className='h-16 w-11 shrink-0 overflow-hidden rounded-sm' />
 								<span className='min-w-0 flex-1'>
 									<span className='block truncate font-medium'>{owner.title}</span>
