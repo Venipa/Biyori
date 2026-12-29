@@ -34,12 +34,14 @@ export function MatchedPlayback({ snapshot }: { snapshot: NowPlayingSnapshot }) 
 		return null;
 	}
 	const detail = detailQuery.data;
+	// the snapshot keeps the list entry from when the file was matched; the detail also follows a sync
+	const entry = detail?.id === match.id ? detail : match;
 
 	const episode = snapshot.parsed?.episode;
 	const group = snapshot.parsed?.group;
 	const totalEpisodes = detail?.episodes ?? match.episodes;
 	const total = totalEpisodes > 0 ? totalEpisodes : null;
-	const watched = match.episodesWatched;
+	const watched = entry.episodesWatched;
 	const isMovie = detail?.type === "Movie";
 	const currentEpisode = episode ?? watched;
 	const nextEpisode = currentEpisode + 1;
@@ -55,8 +57,7 @@ export function MatchedPlayback({ snapshot }: { snapshot: NowPlayingSnapshot }) 
 	const progressValue = total != null && total > 0 ? Math.min(100, Math.round((watched / total) * 100)) : null;
 	const nowPlayingLine = formatNowPlayingLine(episode, group, isMovie);
 	const title = detail?.title ?? match.title;
-	const status = match.status;
-	const rewatching = match.rewatching;
+	const { status, rewatching } = entry;
 
 	return (
 		<div className='pb-10'>
@@ -134,17 +135,7 @@ export function MatchedPlayback({ snapshot }: { snapshot: NowPlayingSnapshot }) 
 								{t("nowPlaying.watchNext")}
 							</Button>
 						) : null}
-						<AnimeScoreControl
-							animeId={match.id}
-							score={detail?.score ?? match.score}
-							status={status ?? ""}
-							progress={watched}
-							notes={match.notes}
-							rewatching={rewatching}
-							timesRewatched={match.timesRewatched}
-							dateStarted={match.dateStarted}
-							dateCompleted={match.dateCompleted}
-						/>
+						<AnimeScoreControl animeId={match.id} score={detail?.score ?? match.score} status={status ?? ""} />
 						<Button
 							type='button'
 							variant='ghost'
