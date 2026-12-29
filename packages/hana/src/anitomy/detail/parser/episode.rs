@@ -206,6 +206,13 @@ fn parse_episode_token_strategy(
         is_free_token(t) && match_episode_token(t.value).is_some() && is_marked_episode(tokens, i)
     });
 
+    // Not upstream: "S00E01 - Episode 25" names one episode and its title, not a range of 25.
+    let has_season_episode = tokens.iter().any(|t| {
+        is_free_token(t)
+            && match_episode_token(t.value)
+                .is_some_and(|m| m.season_s.is_some() || m.season_x.is_some())
+    });
+
     for idx in free_indices {
         if !tokens.get(idx).is_some_and(is_free_token) {
             continue;
@@ -216,6 +223,9 @@ fn parse_episode_token_strategy(
         let Some(m1) = match_episode_token(value) else {
             continue;
         };
+        if has_season_episode && tokens.get(idx).is_some_and(is_numeric_token) {
+            continue;
+        }
 
         // x1/x2: an explicit `E##`/`#`/`SxxExx` token or a keyword-prefixed one.
         let is_marked = is_marked_episode(tokens, idx);

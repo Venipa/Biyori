@@ -261,6 +261,17 @@ mod tests {
 	use crate::anitomy::parse_path;
 
 	#[test]
+	fn episode_number_in_the_title_does_not_make_a_range() {
+		let read = |name: &str| parse_filename(name).map(|parsed| (parsed.season, parsed.episode_low, parsed.episode_high)).unwrap();
+		assert_eq!(read("Solty Rei - S00E01 - Episode 25.mkv"), (Some(0), Some(1), Some(1)));
+		assert_eq!(read("Hyouka - S00E01 - Episode 11.5.mkv"), (Some(0), Some(1), Some(1)));
+		assert_eq!(read("Title - 2x05 - Episode 17.mkv"), (Some(2), Some(5), Some(5)));
+		assert_eq!(read("Title - S01E01-E04.mkv"), (Some(1), Some(1), Some(4)));
+		assert_eq!(read("Title - S00E01-02.mkv"), (Some(0), Some(1), Some(2)));
+		assert_eq!(read("Title - Episode 17.mkv"), (None, Some(17), Some(17)));
+	}
+
+	#[test]
 	fn audio_tag_with_a_dash_is_not_an_episode() {
 		for tag in ["EAC-3", "AC-3", "E-AC-3"] {
 			let parsed = parse_filename(&format!("[Group] Title S2 - 01 [WEB 1080p {tag}].mkv")).unwrap();
