@@ -50,6 +50,9 @@ declare module "i18next" {
 					searchService: string;
 					listMatches: string;
 					noListMatches: string;
+					offList: string;
+					showDetails: string;
+					chooseAnother: string;
 					link: string;
 					linkTitle: string;
 					airing: string;
@@ -352,6 +355,8 @@ declare module "i18next" {
 						nowPlayingBody: string;
 						unrecognized: string;
 						unrecognizedBody: string;
+						notOnList: string;
+						notOnListBody: string;
 						updateTitle: string;
 						updatedToEpisode: string;
 					};

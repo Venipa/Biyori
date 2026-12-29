@@ -81,7 +81,7 @@ import {
 import { ensureHanaStore, loadCandidates, suggestTitles } from "../track/match";
 import { countQueued, subscribeHistoryFlush } from "../track/queue";
 import { skipCurrentSection, skipStatus } from "../track/skip";
-import { chooseNowPlayingMatch, confirmPendingUpdate, getNowPlayingSnapshot, nowPlayingObservable, skipPendingUpdate } from "../track/tracker";
+import { chooseNowPlayingMatch, confirmPendingUpdate, getNowPlayingSnapshot, nowPlayingObservable, rematchIfUnrecognized, skipPendingUpdate } from "../track/tracker";
 import { t as trpc } from "../trpc";
 import { accountRouter } from "./account";
 import { catalogRouter } from "./catalog";
@@ -810,7 +810,10 @@ export const appRouter = trpc.router({
 			await activeProvider()
 				.ensureAnime(ctx.db, input.animeId)
 				.catch(() => undefined);
-			return assignFile(ctx.db, input);
+			const result = await assignFile(ctx.db, input);
+			// the file may be playing right now
+			await rematchIfUnrecognized();
+			return result;
 		}),
 		clearFileMatch: trpc.procedure.input(z.object({ path: z.string().min(1) })).mutation(async ({ ctx, input }) => clearFileMatch(ctx.db, input)),
 		addFolderRule: trpc.procedure.input(folderRuleInputSchema).mutation(async ({ ctx, input }) => {

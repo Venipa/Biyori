@@ -46,6 +46,14 @@ export type SimilarTitle = {
 	score: number;
 };
 
+/** An anime the playing file belongs to that is not on the list. */
+export type OffListTitle = {
+	id: number;
+	title: string;
+	coverUrl: string;
+	type: string;
+};
+
 export type PendingConfirm = {
 	animeId: number;
 	title: string;
@@ -62,6 +70,8 @@ export type NowPlayingSnapshot = {
 	parsed: ParsedPlayback | null;
 	match: MatchedAnime | null;
 	unrecognized: boolean;
+	/** set with `unrecognized` when the title is known but not on the list; playback never writes it */
+	offList: OffListTitle | null;
 	similar: SimilarTitle[];
 	delayRemainingSeconds: number;
 	/** position from a connected player; targetPercent is set while the percent rule waits on it; sections: found opening and ending */

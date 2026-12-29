@@ -43,6 +43,9 @@ nowPlaying:
   searchService: "Search {{service}}"
   listMatches: On your list
   noListMatches: "Nothing on your list matches \"{{query}}\"."
+  offList: This title isn't on your list, so watching it isn't tracked.
+  showDetails: Show details
+  chooseAnother: Choose another title
   link: Link
   linkTitle: "Link this file to {{title}}"
   airing: Airing
@@ -334,6 +337,8 @@ main:
     nowPlayingBody: Now playing
     unrecognized: "Unrecognized: {{title}}"
     unrecognizedBody: Unrecognized
+    notOnList: "Not on your list: {{title}}"
+    notOnListBody: Not on your list
     updateTitle: "Update {{title}}"
     updatedToEpisode: Updated to episode {{episode}}
   skip:

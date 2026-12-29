@@ -5,6 +5,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { AnimeCover } from "@/mainview/components/app/anime/cover";
 import { ContinueHero, ContinueRow, ContinueWatchingEmpty } from "@/mainview/components/app/now-playing/continue-card";
 import { MatchedPlayback } from "@/mainview/components/app/now-playing/matched";
+import { OffListPlayback } from "@/mainview/components/app/now-playing/off-list";
 import { NowPlayingSkeleton } from "@/mainview/components/app/now-playing/skeleton";
 import { UnrecognizedPlayback } from "@/mainview/components/app/now-playing/unrecognized";
 import { airingCaption } from "@/mainview/components/app/now-playing/utils";
@@ -30,7 +31,11 @@ export function NowPlayingPage() {
 		<ScrollArea gutter={false} className='h-full'>
 			{snapshot.unrecognized || !snapshot.match ? (
 				<div className='flex w-full max-w-6xl flex-col gap-6 px-6 py-5 pb-10'>
-					<UnrecognizedPlayback snapshot={snapshot} />
+					{snapshot.offList ? (
+						<OffListPlayback key={`${snapshot.media.filePath ?? snapshot.media.title}|${snapshot.offList.id}`} snapshot={snapshot} offList={snapshot.offList} />
+					) : (
+						<UnrecognizedPlayback snapshot={snapshot} />
+					)}
 				</div>
 			) : (
 				<MatchedPlayback snapshot={snapshot} />
