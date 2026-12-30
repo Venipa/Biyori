@@ -1947,6 +1947,8 @@ declare module "i18next" {
 					viewOnAnilist: string;
 					torrents: string;
 					copy: string;
+					copyServiceLink: string;
+					linkCopied: string;
 					viewPoster: string;
 					savePosterAs: string;
 					zoomIn: string;
