@@ -16,6 +16,7 @@ import {
 	type CommunityThread,
 	type CommunityThreadDetail,
 	type CommunityUser,
+	recommendationRatingSchema,
 	reviewRatingSchema,
 } from "../../lib/schemas/community";
 import { isAdultMedia, mapAnilistStatus, mapFormat } from "./map";
@@ -162,7 +163,8 @@ export function toCommentPage(raw: RawComments | null | undefined, page: number,
 }
 
 const recommendationSchema = z.object({
-	rating: z.number().positive(),
+	rating: z.number(),
+	userRating: recommendationRatingSchema.catch("NO_RATING"),
 	mediaRecommendation: z.object({
 		id: z.number(),
 		type: z.enum(["ANIME", "MANGA"]),
@@ -175,8 +177,10 @@ const recommendationSchema = z.object({
 });
 
 function toRecommendations(nodes: unknown, titleLanguage: TitleLanguage, showAdult: boolean): CommunityRecommendation[] {
-	return keepValid(nodes, recommendationSchema).flatMap(({ rating, mediaRecommendation: media }) => {
-		if (!showAdult && isAdultMedia(media.isAdult, media.genres)) {
+	return keepValid(nodes, recommendationSchema).flatMap(({ rating, userRating, mediaRecommendation: media }) => {
+		// one the viewer voted on stays, or their dislike could hide it and never be taken back
+		const disliked = rating <= 0 && userRating === "NO_RATING";
+		if (disliked || (!showAdult && isAdultMedia(media.isAdult, media.genres))) {
 			return [];
 		}
 		return {
@@ -186,6 +190,7 @@ function toRecommendations(nodes: unknown, titleLanguage: TitleLanguage, showAdu
 			coverUrl: media.coverImage?.extraLarge || media.coverImage?.large || "",
 			format: mapFormat(media.format),
 			votes: rating,
+			userRating,
 		};
 	});
 }
@@ -242,22 +247,26 @@ export type RawOverview = {
 			scoreDistribution?: ({ score?: number | null; amount?: number | null } | null)[] | null;
 			statusDistribution?: ({ status?: string | null; amount?: number | null } | null)[] | null;
 		} | null;
-		recommendations?: { nodes?: unknown } | null;
 		characters?: RawEdges | null;
 		staff?: RawEdges | null;
 		studios?: { edges?: unknown } | null;
 	} | null;
 };
 
-export type RawSocial = { Media?: { reviews?: RawReviews | null } | null; threads?: RawThreads | null; following?: RawFollowing | null };
+export type RawSocial = {
+	Media?: { reviews?: RawReviews | null; recommendations?: { nodes?: unknown } | null } | null;
+	threads?: RawThreads | null;
+	following?: RawFollowing | null;
+};
 
-export const toSocial = (raw: RawSocial, viewerId: number): CommunitySocial => ({
+export const toSocial = (raw: RawSocial, viewerId: number, titleLanguage: TitleLanguage, showAdult: boolean): CommunitySocial => ({
 	reviews: toReviewPage(raw.Media?.reviews, 1),
 	threads: toThreadPage(raw.threads, 1),
 	following: toFollowingPage(raw.following, 1, viewerId),
+	recommendations: toRecommendations(raw.Media?.recommendations?.nodes, titleLanguage, showAdult),
 });
 
-export function toOverview(raw: RawOverview, titleLanguage: TitleLanguage, showAdult: boolean): CommunityOverview {
+export function toOverview(raw: RawOverview): CommunityOverview {
 	const stats = raw.Media?.stats;
 	const scores = Array.from({ length: 10 }, (_, index) => ({ score: (index + 1) * 10, count: 0 }));
 	for (const entry of stats?.scoreDistribution ?? []) {
@@ -280,6 +289,5 @@ export function toOverview(raw: RawOverview, titleLanguage: TitleLanguage, showA
 		studios: toStudios(raw.Media?.studios?.edges),
 		scores,
 		statuses,
-		recommendations: toRecommendations(raw.Media?.recommendations?.nodes, titleLanguage, showAdult),
 	};
 }

@@ -639,6 +639,8 @@ settings:
     moveSectionDown: Move {{name}} down
     resetSectionOrder: Reset order
     visibleSidebarPages: In the sidebar
+    dimWatchedRecommendations: Darken recommendations you completed
+    dimWatchedRecommendationsHint: Makes the ones you have not seen yet stand out under Recommended.
     addToListTitle: Add to list
     addToListDescription: Status used when you add a title to your list.
     defaultStatus: Default status
@@ -2011,6 +2013,8 @@ community:
   comments_other: "{{count}} comments"
   views_one: "{{count}} view"
   views_other: "{{count}} views"
+  likeRecommendation: Like this recommendation
+  dislikeRecommendation: Dislike this recommendation
   votes_one: "{{count}} vote"
   votes_other: "{{count}} votes"
   subscribe: Subscribe

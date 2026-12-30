@@ -691,6 +691,8 @@ declare module "i18next" {
 						moveSectionDown: string;
 						resetSectionOrder: string;
 						visibleSidebarPages: string;
+						dimWatchedRecommendations: string;
+						dimWatchedRecommendationsHint: string;
 						addToListTitle: string;
 						addToListDescription: string;
 						defaultStatus: string;
@@ -2109,6 +2111,8 @@ declare module "i18next" {
 					comments_other: string;
 					views_one: string;
 					views_other: string;
+					likeRecommendation: string;
+					dislikeRecommendation: string;
 					votes_one: string;
 					votes_other: string;
 					subscribe: string;

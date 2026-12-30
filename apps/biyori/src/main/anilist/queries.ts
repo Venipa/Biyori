@@ -435,7 +435,7 @@ query ($mediaId: Int, $page: Int, $perPage: Int) {
 `;
 
 export const COMMUNITY_OVERVIEW = `
-query ($mediaId: Int, $cast: Int, $staff: Int, $recommendations: Int) {
+query ($mediaId: Int, $cast: Int, $staff: Int) {
   Media(id: $mediaId) {
     characters(page: 1, perPage: $cast, sort: [ROLE, RELEVANCE, ID]) {
       ${CAST_PAGE}
@@ -450,9 +450,20 @@ query ($mediaId: Int, $cast: Int, $staff: Int, $recommendations: Int) {
       scoreDistribution { score amount }
       statusDistribution { status amount }
     }
+  }
+}
+`;
+
+export const COMMUNITY_SOCIAL = `
+query ($mediaId: Int, $following: Int, $reviews: Int, $threads: Int, $recommendations: Int) {
+  Media(id: $mediaId) {
+    reviews(page: 1, perPage: $reviews, sort: RATING_DESC) {
+      ${REVIEW_PAGE}
+    }
     recommendations(page: 1, perPage: $recommendations, sort: RATING_DESC) {
       nodes {
         rating
+        userRating
         mediaRecommendation {
           id
           type
@@ -463,16 +474,6 @@ query ($mediaId: Int, $cast: Int, $staff: Int, $recommendations: Int) {
           coverImage { extraLarge large }
         }
       }
-    }
-  }
-}
-`;
-
-export const COMMUNITY_SOCIAL = `
-query ($mediaId: Int, $following: Int, $reviews: Int, $threads: Int) {
-  Media(id: $mediaId) {
-    reviews(page: 1, perPage: $reviews, sort: RATING_DESC) {
-      ${REVIEW_PAGE}
     }
   }
   threads: Page(page: 1, perPage: $threads) {
@@ -577,6 +578,16 @@ export const DELETE_THREAD_COMMENT = `
 mutation ($id: Int) {
   DeleteThreadComment(id: $id) {
     deleted
+  }
+}
+`;
+
+export const RATE_RECOMMENDATION = `
+mutation ($mediaId: Int, $id: Int, $rating: RecommendationRating) {
+  SaveRecommendation(mediaId: $mediaId, mediaRecommendationId: $id, rating: $rating) {
+    id
+    rating
+    userRating
   }
 }
 `;
