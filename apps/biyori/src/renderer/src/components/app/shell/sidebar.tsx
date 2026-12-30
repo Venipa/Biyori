@@ -203,15 +203,17 @@ function nowPlayingSubLines(
 			group: string | null;
 		} | null;
 		match: { title: string; type: string | null } | null;
+		offList: { title: string; type: string } | null;
 	},
 	labels: { movie: string; episode: (episode: number) => string },
 ): string[] {
-	const title = snapshot.match?.title ?? snapshot.parsed?.title;
+	const known = snapshot.match ?? snapshot.offList;
+	const title = known?.title ?? snapshot.parsed?.title;
 	if (!snapshot.media || !title) {
 		return [];
 	}
 	const lines = [title];
-	if (snapshot.match?.type === "Movie") {
+	if (known?.type === "Movie") {
 		lines.push(labels.movie);
 	} else if (snapshot.parsed?.episode != null) {
 		lines.push(labels.episode(snapshot.parsed.episode));
@@ -235,12 +237,13 @@ function NowPlayingNavLink({ active }: { active: boolean }) {
 					episode: (episode) => t("nowPlaying.episodeNumber", { episode }),
 				})
 			: [latest.data?.title];
-	const coverId = playing ? snapshot?.match?.id : latest.data?.animeId;
+	const known = snapshot?.match ?? snapshot?.offList;
+	const coverId = playing ? known?.id : latest.data?.animeId;
 	if (playing && snapshot?.match && snapshot.playback) {
 		lastPlayback = { animeId: snapshot.match.id, position: snapshot.playback.position, duration: snapshot.playback.duration };
 	}
 	const stopped = !playing && lastPlayback?.animeId === latest.data?.animeId ? lastPlayback : null;
-	const coverUrl = playing ? snapshot?.match?.coverUrl : latest.data?.coverUrl;
+	const coverUrl = playing ? known?.coverUrl : latest.data?.coverUrl;
 	const rowClass = "flex w-full items-center gap-2.5 rounded-md px-2 py-1.5 text-left hover:bg-sidebar-accent/60 focus-visible:bg-foreground/20 active:bg-sidebar-accent";
 	const media = title ? (
 		<>

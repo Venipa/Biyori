@@ -206,6 +206,13 @@ fn parse_episode_token_strategy(
         is_free_token(t) && match_episode_token(t.value).is_some() && is_marked_episode(tokens, i)
     });
 
+    // Not upstream: "S00E01 - Episode 25" names one episode and its title, not a range of 25.
+    let has_season_episode = tokens.iter().any(|t| {
+        is_free_token(t)
+            && match_episode_token(t.value)
+                .is_some_and(|m| m.season_s.is_some() || m.season_x.is_some())
+    });
+
     for idx in free_indices {
         if !tokens.get(idx).is_some_and(is_free_token) {
             continue;
@@ -216,6 +223,9 @@ fn parse_episode_token_strategy(
         let Some(m1) = match_episode_token(value) else {
             continue;
         };
+        if has_season_episode && tokens.get(idx).is_some_and(is_numeric_token) {
+            continue;
+        }
 
         // x1/x2: an explicit `E##`/`#`/`SxxExx` token or a keyword-prefixed one.
         let is_marked = is_marked_episode(tokens, idx);
@@ -470,7 +480,15 @@ fn parse_separated_number(tokens: &mut [Token], elements: &mut Vec<Element>) -> 
         .map(|(i, _)| i)
         .collect();
 
-    for &dash_idx in dash_indices.iter().rev() {
+    // Not upstream: in "FLAG - 08 - XR-2 Longku" the spaced dashes separate, the one in "XR-2" is part of a word.
+    let spaced = |idx: usize| {
+        let is_gap = |i: Option<usize>| i.and_then(|i| tokens.get(i)).is_some_and(is_delimiter_token);
+        is_gap(idx.checked_sub(1)) && is_gap(Some(idx + 1))
+    };
+    let (separators, inside_words): (Vec<usize>, Vec<usize>) =
+        dash_indices.into_iter().partition(|&idx| spaced(idx));
+
+    for &dash_idx in separators.iter().rev().chain(inside_words.iter().rev()) {
         let start = dash_idx + 1;
         let Some(after_idx) = tokens
             .get(start..)

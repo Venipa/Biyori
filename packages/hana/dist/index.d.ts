@@ -64,6 +64,8 @@ export type ScanResult = {
 	files: number;
 	scannedRoots: string[];
 	hits: ScanHit[];
+	/** Numbered episodes that matched no candidate, with `animeId` 0. */
+	unmatched: ScanHit[];
 };
 
 export type ScanProgress = {

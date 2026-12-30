@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { eq, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { nextPlayedEpisode } from "../../shared/episode-window";
 import type { DatabaseClient } from "../db";
 import { anime, episodeFile, listEntry } from "../db/schema";
@@ -25,6 +25,24 @@ export function filesUnderAnyRootSql(roots: string[]) {
 		roots.map((root) => filesUnderRootSql(root)),
 		sql` or `,
 	);
+}
+
+/** What the last scan stored for a file. The scan compares a file with its neighbours, so it can know a number the name alone does not give. */
+export function storedEpisode(db: DatabaseClient, path: string): { animeId: number; episode: number } | null {
+	const [row, ...others] = db.select({ animeId: episodeFile.animeId, episode: episodeFile.episode }).from(episodeFile).where(filesUnderRootSql(path)).limit(2).all();
+	return row && others.length === 0 ? row : null;
+}
+
+/** A folder assigned by hand replaces the anime's other files, except the ones `keep` holds on to. Rows under `path` go too: the caller rescans it. */
+export function dropRowsForNewFolder(tx: Tx, animeId: number, path: string, keep: (path: string) => boolean): void {
+	tx.delete(episodeFile).where(filesUnderRootSql(path)).run();
+	const others = tx.select({ id: episodeFile.id, path: episodeFile.path }).from(episodeFile).where(eq(episodeFile.animeId, animeId)).all();
+	const dropped = others.filter((row) => !keep(row.path)).map((row) => row.id);
+	for (let index = 0; index < dropped.length; index += KEEP_CHUNK) {
+		tx.delete(episodeFile)
+			.where(inArray(episodeFile.id, dropped.slice(index, index + KEEP_CHUNK)))
+			.run();
+	}
 }
 
 /** The episode after `afterEpisode`, else after the saved progress; read from the DB because a window's copy can predate the last sync. */
@@ -86,11 +104,18 @@ export function writeScanRows(tx: Tx, scannedRoots: string[], matched: ScanHit[]
 			);
 		}
 		scratch += totalChanges() - scratchBefore;
-		tx.delete(episodeFile)
-			.where(
-				sql`(${filesUnderAnyRootSql(scannedRoots)}) and not exists (select 1 from scan_keep_episode keep where keep.path = ${episodeFile.path} and keep.episode = ${episodeFile.episode})`,
-			)
-			.run();
+		// first the rows the scan did not find, usually a few: checking all of them against hundreds of folders took two seconds
+		const notFound = tx
+			.select({ id: episodeFile.id })
+			.from(episodeFile)
+			.where(sql`not exists (select 1 from scan_keep_episode keep where keep.path = ${episodeFile.path} and keep.episode = ${episodeFile.episode})`)
+			.all()
+			.map((row) => row.id);
+		for (let index = 0; index < notFound.length; index += KEEP_CHUNK) {
+			tx.delete(episodeFile)
+				.where(and(inArray(episodeFile.id, notFound.slice(index, index + KEEP_CHUNK)), sql`(${filesUnderAnyRootSql(scannedRoots)})`))
+				.run();
+		}
 	}
 	return scratch;
 }

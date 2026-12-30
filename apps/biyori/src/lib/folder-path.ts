@@ -17,7 +17,8 @@ function withoutLongPathPrefix(path: string): string {
 	return path.replace(/^[\\/]{2}[?.][\\/]/, "");
 }
 
-function foldPath(path: string): string {
+/** One spelling per path, for comparing many paths through a Set or Map; `sameFolderPath` compares two. */
+export function foldPath(path: string): string {
 	return normalizeFolderPath(withoutLongPathPrefix(path.trim())).replaceAll("/", "\\").toLowerCase();
 }
 
@@ -43,6 +44,30 @@ export function isPathInsideFolder(filePath: string, folderPath: string): boolea
 	}
 	const prefix = folder.endsWith("\\") ? folder : `${folder}\\`;
 	return file.startsWith(prefix);
+}
+
+/** The subfolder of `root` a file is in, however deep; null for a file directly in `root`. */
+export function topSubfolder(root: string, filePath: string): string | null {
+	const base = normalizeFolderPath(root).replace(/[\\/]$/, "");
+	const [name, ...rest] = filePath.slice(base.length + 1).split(/[\\/]/);
+	return isPathInsideFolder(filePath, root) && rest.length > 0 ? filePath.slice(0, base.length + 1 + (name ?? "").length) : null;
+}
+
+/** Checks many paths against the same folders: looks up each parent instead of comparing with every folder. */
+export function insideAnyFolder(folders: Iterable<string>): (path: string) => boolean {
+	// "D:\\" keeps its separator when folded, a parent cut from a path has none
+	const known = new Set([...folders].map((folder) => foldPath(folder).replace(/\\$/, "")));
+	return (path) => {
+		let folder = foldPath(path);
+		while (!known.has(folder)) {
+			const cut = folder.lastIndexOf("\\");
+			if (known.size === 0 || cut < 0) {
+				return false;
+			}
+			folder = folder.slice(0, cut);
+		}
+		return true;
+	};
 }
 
 /** Longest library root that contains the path. Nested roots win. */

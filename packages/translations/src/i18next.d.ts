@@ -51,6 +51,9 @@ declare module "i18next" {
 					searchService: string;
 					listMatches: string;
 					noListMatches: string;
+					offList: string;
+					showDetails: string;
+					chooseAnother: string;
 					link: string;
 					linkTitle: string;
 					airing: string;
@@ -344,6 +347,7 @@ declare module "i18next" {
 						services: string;
 						window: string;
 						matching: string;
+						saving: string;
 						failed: string;
 						ready: string;
 						comment: string;
@@ -353,6 +357,8 @@ declare module "i18next" {
 						nowPlayingBody: string;
 						unrecognized: string;
 						unrecognizedBody: string;
+						notOnList: string;
+						notOnListBody: string;
 						updateTitle: string;
 						updatedToEpisode: string;
 					};
@@ -387,6 +393,7 @@ declare module "i18next" {
 						files_other: string;
 						matchingProgress: string;
 						matchingTitles: string;
+						savingMatches: string;
 						matchBody: string;
 						checkingKnownFolders: string;
 						scanningLibraryDots: string;
@@ -634,6 +641,9 @@ declare module "i18next" {
 						path: string;
 						removeFolder: string;
 						addFolder: string;
+						ignoreTitle: string;
+						ignoreDescription: string;
+						ignoreHint: string;
 						monitorTitle: string;
 						monitorDescription: string;
 						detectNew: string;
@@ -1279,6 +1289,8 @@ declare module "i18next" {
 					ignored: string;
 					notOnList: string;
 					ignoreFolder: string;
+					ignoreNamedFolder: string;
+					ignoreFile: string;
 					unignore: string;
 					openRoot: string;
 					filterList: string;
@@ -1287,12 +1299,28 @@ declare module "i18next" {
 					closeDetails: string;
 					noSeriesFolders: string;
 					ignoredHint: string;
+					ignoredFileHint: string;
 					moreActions: string;
 					rescanFolder: string;
 					rematchAuto: string;
 					change: string;
 					addAnother: string;
 					noSeriesFoldersHint: string;
+					kind: {
+						label: string;
+						series: string;
+						movies: string;
+						seriesHint: string;
+						moviesHint: string;
+					};
+					file: {
+						single: string;
+						back: string;
+						play: string;
+						episode: string;
+						byHand: string;
+						auto: string;
+					};
 					rule: {
 						title: string;
 						cancel: string;
@@ -1303,6 +1331,8 @@ declare module "i18next" {
 						any: string;
 						last: string;
 						pickAnime: string;
+						changeAnime: string;
+						edit: string;
 						seasonShort: string;
 						fromShort: string;
 						toShort: string;

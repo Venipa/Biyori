@@ -149,6 +149,11 @@ export function isWaitingForExit(held: { animeId: number; episode: number } | nu
 	return held != null && !playing.applied && held.animeId === playing.animeId && held.episode === playing.episode;
 }
 
+/** A held or asked-for update, or null when the user has matched the playing file to another anime or episode since. */
+export function updateStillFor<T extends { animeId: number; episode: number }>(update: T | null, playing: { animeId: number | undefined; episode: number | null }): T | null {
+	return update?.animeId === playing.animeId && update?.episode === playing.episode ? update : null;
+}
+
 /** Seconds to add to the watch delay since the last tick; capped so sleep or a stalled timer is not counted as watching. */
 export function watchGapSeconds(now: number, lastTickAt: number, pollSeconds: number): number {
 	return Math.min(Math.max(0, (now - lastTickAt) / 1000), Math.max(1, pollSeconds) * 3);

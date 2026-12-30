@@ -86,6 +86,8 @@ pub struct ScanResult {
 	#[napi(js_name = "scannedRoots")]
 	pub scanned_roots: Vec<String>,
 	pub hits: Vec<ScanHit>,
+	/// Numbered episodes that matched no candidate, with `anime_id` 0: a folder rule may still know where they belong.
+	pub unmatched: Vec<ScanHit>,
 }
 
 #[napi(object)]

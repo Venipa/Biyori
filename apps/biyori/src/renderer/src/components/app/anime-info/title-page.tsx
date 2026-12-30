@@ -9,6 +9,7 @@ import KitsuIcon from "@/assets/kitsu.svg?react";
 import MyAnimeListIcon from "@/assets/mal.svg?react";
 import { desktopRpc } from "@/desktop-rpc";
 import { titleStrings } from "@/lib/anime-titles";
+import { shownFolder } from "@/lib/episode-files";
 import type { AnimeInfoFormInput } from "@/lib/schemas/anime-list-entry";
 import { joinTitleList, splitTitleList } from "@/lib/split-title-list";
 import { orderTitleSections, type TitleSectionId } from "@/lib/title-sections";
@@ -467,7 +468,10 @@ function MatchingRows({ anime }: { anime: AnimeDetail }) {
 	const { form, defaultValues, editing, setEditing, cancelEditing } = useAnimeInfoForm();
 	const values = useStore(form.store, (state) => state.values);
 	const dirty = dirtyFields(values, defaultValues);
-	const folder = String(values.folder ?? "");
+	const savedFolder = String(values.folder ?? "").trim();
+	const files = trpc.library.episodeFiles.useQuery({ animeId: anime.id });
+	const filesFolder = shownFolder("", files.data ?? []);
+	const folder = savedFolder || (dirty.includes("folder") ? "" : filesFolder);
 	const fansub = String(values.fansub ?? "");
 	const baseId = useId();
 	const none = <span className='text-muted-foreground'>-</span>;
@@ -520,18 +524,18 @@ function MatchingRows({ anime }: { anime: AnimeDetail }) {
 						{...row("folder")}
 						label={t("anime.folder")}
 						errors={field.state.meta.errors}
-						display={folder.trim() ? <span title={folder}>{folder}</span> : none}
+						display={folder ? <span title={folder}>{folder}</span> : none}
 						action={
-							// the saved folder: an unsaved one isn't known to the app yet
-							anime.folder && !dirty.includes("folder") ? (
+							// an unsaved folder isn't known to the app yet
+							folder && !dirty.includes("folder") ? (
 								<Hint content={t("anime.openFolder")}>
-									<Button type='button' variant='ghost' size='icon-sm' aria-label={t("anime.openFolder")} onClick={() => void desktopRpc.request.openPath({ path: anime.folder })}>
+									<Button type='button' variant='ghost' size='icon-sm' aria-label={t("anime.openFolder")} onClick={() => void desktopRpc.request.openPath({ path: folder })}>
 										<FolderOpen />
 									</Button>
 								</Hint>
 							) : null
 						}>
-						<AnimeFolderInput id={`${baseId}-folder`} field={field} />
+						<AnimeFolderInput id={`${baseId}-folder`} field={field} placeholder={filesFolder} />
 					</EditRow>
 				)}
 			</form.Field>
@@ -575,7 +579,7 @@ function ListEditRow({
 	);
 }
 
-function AnimeFolderInput({ id, field }: { id: string; field: InputField<string> }) {
+function AnimeFolderInput({ id, field, placeholder }: { id: string; field: InputField<string>; placeholder: string }) {
 	const { t } = useTranslation();
 	const scanFolder = trpc.library.scanFolder.useMutation();
 	const path = String(field.state.value).trim();
@@ -590,7 +594,7 @@ function AnimeFolderInput({ id, field }: { id: string; field: InputField<string>
 
 	return (
 		<InputGroup>
-			<InputGroupInput id={id} {...textInputProps(field)} />
+			<InputGroupInput id={id} placeholder={placeholder} {...textInputProps(field)} />
 			<InputGroupAddon align='inline-end' className='gap-1'>
 				<Hint content={t("anime.scanFolderHint")}>
 					<InputGroupButton

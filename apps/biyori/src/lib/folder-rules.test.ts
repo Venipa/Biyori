@@ -17,6 +17,12 @@ describe("applyFolderRules", () => {
 		expect(applyFolderRules([specials], { path: `${folder}\\02.mkv`, season: null, episode: 2 })).toBeNull();
 	});
 
+	test("a title with one episode gets episode 1 without a shift", () => {
+		const file = { path: `${folder}\\S00E04.mkv`, season: 0, episode: 4 };
+		expect(applyFolderRules([{ ...specials, episodes: 1 }], file)).toEqual({ animeId: 3, episode: 1 });
+		expect(applyFolderRules([{ ...specials, episodes: 6 }], file)).toEqual({ animeId: 3, episode: 4 });
+	});
+
 	test("ignores files outside the rule folder", () => {
 		expect(applyFolderRules([split], { path: "D:\\Anime\\Other\\30.mkv", season: null, episode: 30 })).toBeNull();
 	});

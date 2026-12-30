@@ -9,11 +9,18 @@ import { Button } from "@/mainview/components/ui/button";
 import { Input } from "@/mainview/components/ui/input";
 import { ScrollArea } from "@/mainview/components/ui/scroll-area";
 import { Skeleton } from "@/mainview/components/ui/skeleton";
+import { animeTypeLabel } from "@/mainview/lib/anime-list-filter";
 import { cn } from "@/mainview/lib/utils";
 import { trpc } from "@/mainview/trpc";
 import { type PeekItem, SearchPeek } from "./search-peek";
 
 const ITEM_HEIGHT = 52;
+
+const plainTitle = (title: string) =>
+	title
+		.toLowerCase()
+		.replace(/[^\p{L}\p{N}]+/gu, " ")
+		.trim();
 
 /** Inline picker: list matches first, then provider search results so folders can be linked to anime not on the list. */
 export function ListPicker({
@@ -51,12 +58,16 @@ export function ListPicker({
 	const substring = (listed.data ?? []).filter((item) => item.title.toLowerCase().includes(needle));
 	const ranked = query.length >= 2 ? (suggest.data ?? []).map((hit) => listedById.get(hit.id)).filter((item) => item != null) : [];
 	const listItems = [...new Map([...ranked, ...substring].map((item) => [item.id, item])).values()].filter((item) => !excludeIds.has(item.id));
-	const items: Array<PeekItem & { folder: string }> = [
+	const found: Array<PeekItem & { folder: string }> = [
 		...listItems.map((item) => ({ id: item.id, title: item.title, coverUrl: item.coverUrl, folder: item.folder ?? "", card: null })),
 		...(query.length >= 2 ? (search.data?.items ?? []) : [])
 			.filter((item) => !excludeIds.has(item.id) && !listedById.has(item.id))
 			.map((item) => ({ id: item.id, title: item.title, coverUrl: item.coverUrl, folder: "", card: item as AnilistMediaCard })),
 	];
+	// a title that is exactly the search text goes first, also when it is not on the list
+	const wanted = plainTitle(query);
+	const isExact = (item: PeekItem) => [item.title, item.card?.titles.romaji, item.card?.titles.english].some((title) => title != null && plainTitle(title) === wanted);
+	const items = wanted ? [...found.filter(isExact), ...found.filter((item) => !isExact(item))] : found;
 	const choose = (animeId: number) => {
 		setPeek(null);
 		if (onPick) {
@@ -75,7 +86,7 @@ export function ListPicker({
 	});
 
 	return (
-		<div ref={rootRef} className='flex min-h-0 flex-1 flex-col gap-2'>
+		<div ref={rootRef} className='flex min-h-10 flex-1 flex-col gap-2'>
 			<Input value={filter} placeholder={t("library.filterList")} onChange={(event) => setFilter(event.target.value)} />
 			{assign.error ? <p className='text-sm text-destructive'>{assign.error.message}</p> : null}
 			<ScrollArea className='min-h-0 flex-1'>
@@ -97,7 +108,12 @@ export function ListPicker({
 									<span className='min-w-0 flex-1'>
 										<span className='block truncate'>{item.title}</span>
 										{item.folder ? <span className='block truncate text-xs text-muted-foreground'>{folderDisplayName(item.folder)}</span> : null}
-										{card ? <Badge variant='secondary'>{t("library.notOnList")}</Badge> : null}
+										{card ? (
+											<span className='flex items-center gap-1.5 text-xs text-muted-foreground'>
+												<Badge variant='secondary'>{t("library.notOnList")}</Badge>
+												<span className='truncate'>{[card.format ? animeTypeLabel(card.format) : null, card.seasonYear].filter(Boolean).join(" · ")}</span>
+											</span>
+										) : null}
 									</span>
 								</>
 							);

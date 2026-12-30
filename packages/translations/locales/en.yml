@@ -44,6 +44,9 @@ nowPlaying:
   searchService: "Search {{service}}"
   listMatches: On your list
   noListMatches: "Nothing on your list matches \"{{query}}\"."
+  offList: This title isn't on your list, so watching it isn't tracked.
+  showDetails: Show details
+  chooseAnother: Choose another title
   link: Link
   linkTitle: "Link this file to {{title}}"
   airing: Airing
@@ -327,6 +330,7 @@ main:
     services: Starting services
     window: Opening window
     matching: matching
+    saving: saving
     failed: Biyori failed to start
     ready: Ready
     comment: Anime library tracker
@@ -335,6 +339,8 @@ main:
     nowPlayingBody: Now playing
     unrecognized: "Unrecognized: {{title}}"
     unrecognizedBody: Unrecognized
+    notOnList: "Not on your list: {{title}}"
+    notOnListBody: Not on your list
     updateTitle: "Update {{title}}"
     updatedToEpisode: Updated to episode {{episode}}
   skip:
@@ -365,6 +371,7 @@ main:
     files_other: "{{count}} files"
     matchingProgress: Matching titles... ({{seen}}/{{total}})
     matchingTitles: Matching titles
+    savingMatches: Saving matches
     matchBody: "{{seen}}/{{total}}, {{hits}} matched"
     checkingKnownFolders: Checking known folders...
     scanningLibraryDots: Scanning library...
@@ -583,6 +590,9 @@ settings:
     path: Path
     removeFolder: Remove {{name}} from library
     addFolder: Add library folder
+    ignoreTitle: Ignored files
+    ignoreDescription: Library scans leave out files that match these patterns. One per line, in the same format as a .plexignore file.
+    ignoreHint: "Extras/ ignores folders with that name. *NCOP* ignores files with NCOP in the name. Upper and lower case matter."
     monitorTitle: Real-time monitor
     monitorDescription: Watch library folders for new files without waiting for a scan.
     detectNew: Detect new files and folders under library folders
@@ -1163,7 +1173,7 @@ library:
   openFolder: Open {{name}}
   name: Name
   path: Path
-  series: Series
+  series: Titles
   episodes: Episodes
   files: Files
   size: Size
@@ -1186,7 +1196,7 @@ library:
   notMatched: Not matched
   multipleAnime_one: "{{count}} anime"
   multipleAnime_other: "{{count}} anime"
-  filterFolders: Filter folders
+  filterFolders: Filter by name
   sortBy: Sort by
   tab:
     all: All
@@ -1200,20 +1210,36 @@ library:
   ignored: Ignored
   notOnList: Not on list
   ignoreFolder: Ignore folder
+  ignoreNamedFolder: "Ignore folder {{name}}"
+  ignoreFile: Ignore file
   unignore: Unignore
   openRoot: Open folder
   filterList: Search your list or online
   noListMatch: No anime matches.
   showDetails: Show details
   closeDetails: Close details
-  noSeriesFolders: No series folders
+  noSeriesFolders: No folders or video files
   ignoredHint: Scans skip this folder.
+  ignoredFileHint: Scans skip this file.
   moreActions: More actions
   rescanFolder: Rescan this folder
   rematchAuto: Rematch automatically
   change: Change
   addAnother: Add another anime
-  noSeriesFoldersHint: Scan this folder to find series inside it.
+  noSeriesFoldersHint: Scan this folder to find anime inside it.
+  kind:
+    label: Library type
+    series: Series
+    movies: Movies
+    seriesHint: "Each subfolder is one series or movie. Also for folders with both. Example: Show/Season 1/Show - S01E01.mkv"
+    moviesHint: "Each file is its own title, also inside subfolders. Example: Movie title (2024).mkv"
+  file:
+    single: Single file
+    back: Back to folder
+    play: Play file
+    episode: "Episode {{episodes}}"
+    byHand: matched by hand
+    auto: matched automatically
   rule:
     title: Episode rules
     cancel: Cancel
@@ -1224,6 +1250,8 @@ library:
     any: any
     last: last
     pickAnime: "Pick anime…"
+    changeAnime: "Change anime…"
+    edit: Edit rule
     seasonShort: S
     fromShort: Ep
     toShort: to

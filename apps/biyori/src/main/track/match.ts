@@ -1,9 +1,11 @@
 import { eq, isNull } from "drizzle-orm";
 import { parseStoredTitles, titleStrings, titlesFromFallback } from "../../lib/anime-titles";
+import { isInMoviesFolder } from "../../lib/library-kind";
 import { parseJsonArray } from "../../lib/parse-json-array";
 import { parseRelatedMedia } from "../../lib/schemas/related-media";
 import type { DatabaseClient } from "../db";
 import { anime, listEntry } from "../db/schema";
+import { loadAppSettings } from "../settings";
 import { hana } from "./hana-client";
 import { type Candidate, namesFrom } from "./match-core";
 import { relationRules, toHanaRelations } from "./relations";
@@ -107,6 +109,9 @@ export async function loadCandidates(db: DatabaseClient): Promise<Candidate[]> {
  * so linked NAS folders and split cours index correctly. The tracker uses `loadCandidates` only, so playback never writes these to the list.
  */
 async function loadLibraryHanaCandidates(db: DatabaseClient, listed: Candidate[]): Promise<ReturnType<typeof toHanaCandidates>> {
+	const folders = loadAppSettings().libraryFolders;
+	// hana matches the files of a claimed folder only to the anime that claims it; in a Movies folder that would swallow the other titles
+	const claimed = (folder: string) => (folder && isInMoviesFolder(folder, folders) ? "" : folder);
 	const listedIds = new Set(listed.map((candidate) => candidate.id));
 	const targets = new Set(
 		relationRules()
@@ -119,15 +124,15 @@ async function loadLibraryHanaCandidates(db: DatabaseClient, listed: Candidate[]
 		.leftJoin(listEntry, eq(listEntry.animeId, anime.id))
 		.where(isNull(listEntry.animeId));
 	const extra = offList
-		.filter((row) => row.folder !== "" || targets.has(row.id))
+		.filter((row) => claimed(row.folder) !== "" || targets.has(row.id))
 		.map((row) => ({
 			id: row.id,
 			names: namesFrom(row.title, titleStrings(parseStoredTitles(row.titles) ?? titlesFromFallback(row.title)), row.userSynonyms),
 			episodes: row.episodes,
-			folder: row.folder,
+			folder: claimed(row.folder),
 			seriesSeason: undefined,
 		}));
-	return [...toHanaCandidates(listed), ...extra];
+	return [...toHanaCandidates(listed.map((candidate) => ({ ...candidate, folder: claimed(candidate.folder ?? "") }))), ...extra];
 }
 
 let pushed: { rows: Candidate[]; rules: ReturnType<typeof relationRules>; key: string } | null = null;

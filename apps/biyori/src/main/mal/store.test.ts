@@ -1,5 +1,6 @@
 import { describe, expect, mock, test } from "bun:test";
 
+mock.module("electron", () => ({ app: {}, shell: {} }));
 const file: Record<string, unknown> = {};
 mock.module("../stores", () => ({
 	accountKey: (ref: { service: string; id: number }) => `${ref.service}:${ref.id}`,

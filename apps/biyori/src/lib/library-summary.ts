@@ -1,4 +1,6 @@
+import { type FileMatch, inFileMatches } from "./file-matches";
 import { folderDisplayName, isPathInsideFolder, longestContainingFolder, normalizeFolderPath, sameFolderPath } from "./folder-path";
+import type { LibraryKind } from "./library-kind";
 import type { FolderRule } from "./schemas/folder-rule";
 
 export type LibraryFileStat = {
@@ -18,6 +20,7 @@ export type LibraryFolderStatus = "missing" | "empty" | "indexed";
 export type LibraryFolderRow = {
 	path: string;
 	name: string;
+	kind: LibraryKind;
 	missing: boolean;
 	series: number;
 	episodes: number;
@@ -59,7 +62,7 @@ function folderStatus(missing: boolean, files: number): LibraryFolderStatus {
 }
 
 export function summarizeLibraryFolders(
-	folders: ReadonlyArray<{ path: string; missing: boolean }>,
+	folders: ReadonlyArray<{ path: string; missing: boolean; kind?: LibraryKind }>,
 	files: readonly LibraryFileStat[],
 	seriesFolders: readonly LibrarySeriesFolder[],
 ): LibrarySummary {
@@ -113,6 +116,7 @@ export function summarizeLibraryFolders(
 		return {
 			path: folder.path,
 			name: folderDisplayName(folder.path),
+			kind: folder.kind ?? "series",
 			missing: folder.missing,
 			series: bucket?.series.size ?? 0,
 			episodes: bucket?.episodes.size ?? 0,
@@ -168,7 +172,20 @@ export type RootFolders = {
 	root: string;
 	name: string;
 	missing: boolean;
+	kind: LibraryKind;
 	folders: RootFolderRow[];
+	/** video files matched one by one: the ones in the root itself, or every file of a Movies folder */
+	files: LibraryFileRow[];
+};
+
+export type LibraryFileRow = {
+	path: string;
+	name: string;
+	status: "matched" | "unmatched" | "ignored";
+	episodes: number[];
+	owner: Omit<RootFolderOwner, "episodes" | "viaFolder"> | null;
+	/** matched by the user, not by the scanner */
+	byHand: boolean;
 };
 
 export type RootFolderAnimeInfo = { title: string; coverUrl: string; episodes: number; onList: boolean };
@@ -243,10 +260,43 @@ export function classifyRootFolders(
 			rules: rules.filter((rule) => sameFolderPath(rule.path, path)),
 		};
 	});
-	return rows.sort((a, b) => STATUS_ORDER[a.status] - STATUS_ORDER[b.status] || a.name.localeCompare(b.name));
+	return rows.sort(compareLibraryRows);
 }
 
-/** Drops scan hits that sit inside an ignored series folder. */
+/** What needs a match first, then by name. */
+export function compareLibraryRows(a: { status: RootFolderStatus; name: string }, b: { status: RootFolderStatus; name: string }): number {
+	return STATUS_ORDER[a.status] - STATUS_ORDER[b.status] || a.name.localeCompare(b.name);
+}
+
+/** Single video files, each with the anime it is matched to. */
+export function classifyLibraryFiles(
+	paths: readonly string[],
+	files: readonly LibraryFileStat[],
+	matches: readonly FileMatch[],
+	info: ReadonlyMap<number, RootFolderAnimeInfo>,
+	ignored: readonly string[],
+): LibraryFileRow[] {
+	const byPath = Map.groupBy(files, (file) => file.path);
+	const byHand = inFileMatches(matches);
+	const isIgnored = inFileMatches(ignored.map((path) => ({ path })));
+	return paths
+		.map((path): LibraryFileRow => {
+			const rows = byPath.get(path) ?? [];
+			const animeId = rows[0]?.animeId;
+			const known = animeId == null ? undefined : info.get(animeId);
+			return {
+				path,
+				name: folderDisplayName(path),
+				status: isIgnored(path) ? "ignored" : animeId == null ? "unmatched" : "matched",
+				episodes: rows.map((row) => row.episode).sort((a, b) => a - b),
+				owner: animeId == null ? null : { animeId, title: known?.title ?? "", coverUrl: known?.coverUrl ?? "", onList: known?.onList ?? false },
+				byHand: byHand(path),
+			};
+		})
+		.sort(compareLibraryRows);
+}
+
+/** Drops scan hits that are ignored themselves or sit inside an ignored folder. */
 export function dropIgnoredHits<T extends { path: string }>(hits: readonly T[], ignored: readonly string[]): T[] {
 	if (ignored.length === 0) {
 		return [...hits];

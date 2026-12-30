@@ -261,6 +261,42 @@ mod tests {
 	use crate::anitomy::parse_path;
 
 	#[test]
+	fn number_after_a_dash_inside_a_word_is_not_the_episode() {
+		let read = |name: &str| parse_filename(name).map(|parsed| (parsed.title, parsed.episode)).unwrap();
+		assert_eq!(read("[Group] FLAG - 08 - XR-2 Longku [480p].mkv"), ("FLAG".into(), Some(8)));
+		assert_eq!(read("[Group]_FLAG_-_08_-_XR-2_Longku_[480p].mkv"), ("FLAG".into(), Some(8)));
+		// without a spaced dash the other kind still counts
+		assert_eq!(read("Title-08.mkv"), ("Title".into(), Some(8)));
+	}
+
+	#[test]
+	fn frame_rate_behind_a_codec_note_is_not_an_ending() {
+		let parsed = parse_filename("[Iriya no Sora, UFO no Natsu][01][BDRIP][1440x1080][H264(ED30fps)_FLAC].mkv").unwrap();
+		assert_eq!((parsed.episode, parsed.extra), (Some(1), false));
+		assert!(parse_filename("[Group] Title - NCED1 [1080p].mkv").unwrap().extra);
+		assert!(parse_filename("[Group] Title - ED1 [1080p].mkv").unwrap().extra);
+	}
+
+	#[test]
+	fn episode_number_in_the_title_does_not_make_a_range() {
+		let read = |name: &str| parse_filename(name).map(|parsed| (parsed.season, parsed.episode_low, parsed.episode_high)).unwrap();
+		assert_eq!(read("Solty Rei - S00E01 - Episode 25.mkv"), (Some(0), Some(1), Some(1)));
+		assert_eq!(read("Hyouka - S00E01 - Episode 11.5.mkv"), (Some(0), Some(1), Some(1)));
+		assert_eq!(read("Title - 2x05 - Episode 17.mkv"), (Some(2), Some(5), Some(5)));
+		assert_eq!(read("Title - S01E01-E04.mkv"), (Some(1), Some(1), Some(4)));
+		assert_eq!(read("Title - S00E01-02.mkv"), (Some(0), Some(1), Some(2)));
+		assert_eq!(read("Title - Episode 17.mkv"), (None, Some(17), Some(17)));
+	}
+
+	#[test]
+	fn audio_tag_with_a_dash_is_not_an_episode() {
+		for tag in ["EAC-3", "AC-3", "E-AC-3"] {
+			let parsed = parse_filename(&format!("[Group] Title S2 - 01 [WEB 1080p {tag}].mkv")).unwrap();
+			assert_eq!((parsed.season, parsed.episode), (Some(2), Some(1)), "{tag}");
+		}
+	}
+
+	#[test]
 	fn parses_black_torch_erai_filename() {
 		let parsed = parse_filename(
 			"BLACK TORCH (2026) - S01E09 - 009 - ONE [WEBDL-1080p][8bit][x264][AAC 2.0][JA]-Erai-raws.mkv",

@@ -31,7 +31,10 @@ export function formatCountdown(seconds: number): string {
 	return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`;
 }
 
-function nowPlayingItems({ pendingConfirm, match, parsed, media, unrecognized, delayRemainingSeconds }: NowPlayingSnapshot, actions: TrayActions): MenuItemConstructorOptions[] {
+function nowPlayingItems(
+	{ pendingConfirm, match, parsed, media, unrecognized, offList, delayRemainingSeconds }: NowPlayingSnapshot,
+	actions: TrayActions,
+): MenuItemConstructorOptions[] {
 	if (pendingConfirm) {
 		return [
 			{ label: t("main.tray.nowPlaying", { title: pendingConfirm.title, episode: pendingConfirm.episode }), enabled: false },
@@ -47,7 +50,8 @@ function nowPlayingItems({ pendingConfirm, match, parsed, media, unrecognized, d
 		return [{ label: header, enabled: false }, ...countdown, { type: "separator" }];
 	}
 	if (unrecognized && media) {
-		return [{ label: t("main.playback.unrecognized", { title: parsed?.title ?? media.title ?? media.player }), enabled: false }, { type: "separator" }];
+		const label = offList ? t("main.playback.notOnList", { title: offList.title }) : t("main.playback.unrecognized", { title: parsed?.title ?? media.title ?? media.player });
+		return [{ label, enabled: false }, { type: "separator" }];
 	}
 	return [];
 }

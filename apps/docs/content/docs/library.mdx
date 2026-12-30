@@ -11,6 +11,7 @@ Under **Settings -> Library** press **Add library folder** and pick a folder. Re
 
 Other options on that page:
 
+- **Ignored files.** Patterns for files that scans leave out, one per line, in the same format as a `.plexignore`: `*NCOP*` checks the file name, `Extras/` skips every folder with that name, and lines that start with `#` are comments. Upper and lower case matter. Saving rescans the library.
 - **Real-time monitor.** **Detect new files and folders under library folders** without waiting for a scan.
 - **Episode scan.** On a timer (**Interval**, in minutes), check series that are missing the next episode. Watching, completed and plan to watch titles qualify when that episode has aired or airs within 7 days.
 - **Continue watching.** A next episode indexed longer ago than **Age** (days), or a list update older than that, moves into the older list. **Show Plan to watch titles** adds those to the row.
@@ -19,14 +20,64 @@ Other options on that page:
 
 **Storage** lists your folders. **Scan folders** rescans all of them; each row also has its own scan. Progress shows in the title bar and in the activity center. A folder whose path is missing shows **Folder is missing**. Recreate or reconnect it, then scan again.
 
+## Series or Movies
+
+Each library folder has a type. Change it at the top of the folder's page in **Storage**.
+
+- **Series** (the default): each subfolder is one series or movie, so one match decides for every file in it. Also use it for a folder that holds both series and movies.
+- **Movies**: each file is its own title, whatever subfolder it is in. Use it for a folder of movies or shorts, above all when one subfolder holds several of them, like `One Piece Movies`.
+
+### Names that match
+
+Biyori reads the title from the file name, and from the folders above it when the file name has none. In a **Series** folder:
+
+```text
+Anime/
+  Tamako Market/
+    Season 1/
+      Tamako Market - S01E01.mkv
+    Movie/
+      Tamako Love Story.mkv
+  Frieren - Beyond Journey's End/
+    Season 1/
+      S01E01.mkv
+    Season 2/
+      S02E01.mkv
+  The Colors Within/
+    The Colors Within (2024).mkv
+```
+
+In a **Movies** folder:
+
+```text
+Anime Movies/
+  Your Name (2016).mkv
+  One Piece Movies/
+    One Piece Film Red.mkv
+    One Piece Film Gold (2016).mkv
+```
+
+- **Use a full title.** The English title, the romaji title and synonyms all work. A shortened one may not: `Frieren - S01E01.mkv` is not enough for *Frieren: Beyond Journey's End*.
+- **Keep extra words out of movie names.** `The Colors Within.mkv` matches, `The Colors Within Movie.mkv` and `movie.mkv` don't. The year, the resolution and the release group are fine.
+- **Number episodes** as `S01E01`, `- 01` or `01`, and give each season its own `Season 1`, `Season 2` folder.
+- **Give a movie its own subfolder** when you keep it inside its series' folder.
+
+Only anime on your list match by themselves. Match anything else by hand, see below.
+
 ## Fix matches
 
-Open a folder from **Storage** to see its series folders. Tabs filter them: **All**, **Needs a match**, **Matched**, **Ignored**. For a series folder you can:
+Open a folder from **Storage** to see its series folders, and the video files that sit next to them. Tabs filter them: **All**, **Needs a match**, **Matched**, **Ignored**. For a series folder you can:
 
 - **Assign anime** (search your list, or search online for a title that is not on your list; **Show details** previews a result),
 - **Rematch**,
 - **Ignore folder** (**Unignore** brings it back),
 - **Open folder**.
+
+Files work the same way: open one, search for the anime, and press **Assign**. It does not have to be on your list. A file you matched by hand keeps its match on every scan, and Biyori also uses it when you play the file. A title that is not on your list is shown in [Now playing](/docs/now-playing) but not tracked until you add it. **Rematch automatically** goes back to matching by file name.
+
+For a file that has no entry on your list service, open its menu and choose **Ignore file**. It moves to the **Ignored** tab, and **Unignore** brings it back. In a **Movies** folder the same menu can ignore the whole subfolder the file is in.
+
+If a series folder is a collection where every file is another anime (movies, shorts), open the folder and expand **Files** to match them one by one.
 
 When one folder holds episodes of more than one anime (split cours, absolute numbering, `S00` specials), add an [episode rule](/docs/library-rules).
 

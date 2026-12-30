@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { clampRectToWorkArea, fitWindowSize } from "./work-area";
+import { clampRectToWorkArea, fitWindowSize, maximizeOnceShown } from "./work-area";
 
 describe("clampRectToWorkArea", () => {
 	const workArea = { x: 100, y: 50, width: 800, height: 600 };
@@ -54,4 +54,13 @@ describe("fitWindowSize", () => {
 			minHeight: 800,
 		});
 	});
+});
+
+test("a hidden window is maximized when it is shown, not before", () => {
+	const calls: string[] = [];
+	let onShow = () => {};
+	const waits = maximizeOnceShown({ isVisible: () => false, maximize: () => calls.push("maximize"), once: (_, listener) => (onShow = listener) });
+	expect([calls.length, waits()]).toEqual([0, true]);
+	onShow();
+	expect([calls.length, waits()]).toEqual([1, false]);
 });

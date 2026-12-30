@@ -9,6 +9,7 @@ import {
 	progressPayload,
 	unrecognizedNotice,
 	updateDue,
+	updateStillFor,
 	watchGapSeconds,
 	withAppliedProgress,
 } from "./tracker-progress";
@@ -27,6 +28,15 @@ const completedRewatch = {
 	dateStarted: "2026-01-01",
 	dateCompleted: "2026-01-15",
 };
+
+test("an update waiting to be written is dropped once the playing file is matched to another anime or episode", () => {
+	const held = { animeId: 1, episode: 5 };
+	expect(updateStillFor(held, { animeId: 1, episode: 5 })).toBe(held);
+	expect(updateStillFor(held, { animeId: 2, episode: 5 })).toBeNull();
+	expect(updateStillFor(held, { animeId: 1, episode: 6 })).toBeNull();
+	expect(updateStillFor(held, { animeId: undefined, episode: 5 })).toBeNull();
+	expect(updateStillFor(null, { animeId: 1, episode: 5 })).toBeNull();
+});
 
 describe("marksEpisodeAdvanced", () => {
 	test("counts a higher episode that is not a rewatch", () => {

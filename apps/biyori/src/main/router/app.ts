@@ -7,10 +7,11 @@ import { parseStoredTitles, type StoredAnimeTitles, titlesFromFallback } from ".
 import { folderPathExists, normalizeFolderPath } from "../../lib/folder-path";
 import { formatHistoryStamp, parseHistoryStamp } from "../../lib/history-stamp";
 import { HISTORY_CHANGE_TYPES, type HistoryChangeType } from "../../lib/history-timeline";
+import { LIBRARY_KINDS } from "../../lib/library-kind";
 import { parseJsonArray } from "../../lib/parse-json-array";
 import { settingsFormPatchSchema } from "../../lib/schemas/app-settings";
 import { cacheKindsSchema } from "../../lib/schemas/cache-kind";
-import { folderRuleInputSchema } from "../../lib/schemas/folder-rule";
+import { folderRuleInputSchema, folderRuleUpdateSchema } from "../../lib/schemas/folder-rule";
 import { parseHistoryChanges } from "../../lib/schemas/history-changes";
 import { parseRelatedMedia, type RelatedMedia } from "../../lib/schemas/related-media";
 import { listStatusSchema } from "../../shared/list";
@@ -55,11 +56,14 @@ import { hanaVersion } from "../track/hana-client";
 import { historyAccount, ownHistory } from "../track/history-account";
 import {
 	addFolderRule,
+	assignFile,
 	assignFolder,
 	changeAnimeFolder,
+	clearFileMatch,
 	clearFolder,
 	listEpisodeFiles,
 	listEpisodes,
+	listFolderFiles,
 	listRootFolders,
 	loadLibrarySummary,
 	playEpisode,
@@ -67,16 +71,21 @@ import {
 	playRandom,
 	removeFolderOwner,
 	removeFolderRule,
+	rescanFilesOf,
 	scanAvailableEpisodes,
 	scanLibrary,
 	scanLibraryPaths,
+	setFileIgnored,
+	setLibraryKind,
 	subscribeLibraryIndex,
 	unignoreFolder,
+	updateFolderRule,
 } from "../track/library";
 import { ensureHanaStore, loadCandidates, suggestTitles } from "../track/match";
+import { removeListEntry } from "../track/off-list";
 import { countQueued, subscribeHistoryFlush } from "../track/queue";
 import { skipCurrentSection, skipStatus } from "../track/skip";
-import { chooseNowPlayingMatch, confirmPendingUpdate, getNowPlayingSnapshot, nowPlayingObservable, skipPendingUpdate } from "../track/tracker";
+import { chooseNowPlayingMatch, confirmPendingUpdate, getNowPlayingSnapshot, nowPlayingObservable, rematchPlaying, skipPendingUpdate } from "../track/tracker";
 import { t as trpc } from "../trpc";
 import { accountRouter } from "./account";
 import { catalogRouter } from "./catalog";
@@ -482,14 +491,8 @@ export const appRouter = trpc.router({
 				const entry = await ctx.db.select({ remoteEntryId: listEntry.remoteEntryId }).from(listEntry).where(eq(listEntry.animeId, input.id)).limit(1);
 				await provider.deleteEntry(input.id, entry[0]?.remoteEntryId ?? null);
 			}
-			ctx.db.transaction((tx) => {
-				tx.delete(episodeFile).where(eq(episodeFile.animeId, input.id)).run();
-				tx.delete(syncQueue).where(eq(syncQueue.animeId, input.id)).run();
-				tx.delete(history)
-					.where(and(eq(history.animeId, input.id), eq(history.kind, "queued")))
-					.run();
-				tx.delete(listEntry).where(eq(listEntry.animeId, input.id)).run();
-			});
+			removeListEntry(ctx.db, input.id);
+			rescanFilesOf(ctx.db, input.id);
 			return { ok: true as const };
 		}),
 	}),
@@ -797,11 +800,41 @@ export const appRouter = trpc.router({
 				.catch(() => undefined);
 			return assignFolder(ctx.db, input);
 		}),
+		setKind: trpc.procedure.input(z.object({ root: z.string().min(1), kind: z.enum(LIBRARY_KINDS) })).mutation(async ({ ctx, input }) => {
+			await setLibraryKind(ctx.db, input);
+			return { ok: true as const };
+		}),
+		folderFiles: trpc.procedure.input(z.object({ path: z.string().min(1) })).query(async ({ ctx, input }) => listFolderFiles(ctx.db, input)),
+		assignFile: trpc.procedure.input(z.object({ path: z.string().min(1), animeId: z.number().int().positive() })).mutation(async ({ ctx, input }) => {
+			await activeProvider()
+				.ensureAnime(ctx.db, input.animeId)
+				.catch(() => undefined);
+			const result = await assignFile(ctx.db, input);
+			// the file may be playing right now
+			await rematchPlaying(input.path);
+			return result;
+		}),
+		clearFileMatch: trpc.procedure.input(z.object({ path: z.string().min(1) })).mutation(async ({ ctx, input }) => {
+			const result = await clearFileMatch(ctx.db, input);
+			await rematchPlaying(input.path);
+			return result;
+		}),
+		setFileIgnored: trpc.procedure.input(z.object({ path: z.string().min(1), ignored: z.boolean() })).mutation(async ({ ctx, input }) => {
+			await setFileIgnored(ctx.db, input);
+			return { ok: true as const };
+		}),
 		addFolderRule: trpc.procedure.input(folderRuleInputSchema).mutation(async ({ ctx, input }) => {
 			await activeProvider()
 				.ensureAnime(ctx.db, input.animeId)
 				.catch(() => undefined);
 			return addFolderRule(ctx.db, input);
+		}),
+		updateFolderRule: trpc.procedure.input(folderRuleUpdateSchema).mutation(async ({ ctx, input }) => {
+			await activeProvider()
+				.ensureAnime(ctx.db, input.animeId)
+				.catch(() => undefined);
+			await updateFolderRule(ctx.db, input);
+			return { ok: true as const };
 		}),
 		removeFolderRule: trpc.procedure.input(z.object({ id: z.string().min(1) })).mutation(async ({ ctx, input }) => {
 			await removeFolderRule(ctx.db, input);

@@ -42,6 +42,7 @@ export function useAppLiveSync(): void {
 				utils.library.episodes.invalidate(),
 				utils.library.episodeFiles.invalidate(),
 				utils.library.folders.invalidate(),
+				utils.library.folderFiles.invalidate(),
 			]);
 		},
 	});

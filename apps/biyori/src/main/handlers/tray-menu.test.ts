@@ -10,6 +10,7 @@ const nothing: NowPlayingSnapshot = {
 	parsed: null,
 	match: null,
 	unrecognized: false,
+	offList: null,
 	similar: [],
 	delayRemainingSeconds: 0,
 	playback: null,
@@ -25,6 +26,13 @@ const actions = new Proxy({} as TrayActions, { get: (_, key) => (arg?: unknown) 
 const labels = (state: TrayState) => trayMenuTemplate(state, actions).map((item) => item.label ?? item.type);
 
 describe("tray menu", () => {
+	test("a known title that is not on the list is named, not called unrecognized", () => {
+		const media = { player: "mpv", windowId: "1", title: "lwa.mkv", filePath: null, url: null, foreground: true };
+		const offList = { id: 14349, title: "Little Witch Academia", coverUrl: "", type: "Movie" };
+		expect(labels({ ...base, nowPlaying: { ...nothing, media, unrecognized: true, offList } })[0]).toBe(t("main.playback.notOnList", { title: "Little Witch Academia" }));
+		expect(labels({ ...base, nowPlaying: { ...nothing, media, unrecognized: true } })[0]).toBe(t("main.playback.unrecognized", { title: "lwa.mkv" }));
+	});
+
 	test("nothing playing: no header, no update row", () => {
 		const items = labels(base);
 		expect(items[0]).toBe(t("main.tray.show"));

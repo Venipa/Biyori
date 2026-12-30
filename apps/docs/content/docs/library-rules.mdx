@@ -18,7 +18,7 @@ An **episode rule** fixes this for one folder. It takes the episodes in a range 
 3. Fill in the fields (see below).
 4. Pick the anime the episodes belong to. Your list comes first. Type at least two letters to also search your list service (AniList, MyAnimeList or Kitsu); results marked **Not on list** can be used too. Click a result to see its details before you pick it.
 
-Biyori rescans the folder right away. Remove a rule with **Remove**; the folder is rescanned again.
+Biyori rescans the folder right away. Change a rule with the pencil next to it: it keeps its place in the list. Remove one with **Remove**. The folder is rescanned both times.
 
 ## Fields
 
@@ -31,7 +31,7 @@ Biyori rescans the folder right away. Remove a rule with **Remove**; the folder 
 
 The episode number is the one in the file name, before Biyori's own sequel detection. A rule covers every file inside the folder, including subfolders.
 
-If several rules cover the same file, the first one you added wins. Add narrow rules (one episode, one season) before broad ones; to change the order, remove a rule and add it again.
+If several rules cover the same file, the first one you added wins. Add narrow rules (one episode, one season) before broad ones; to move a rule to the end, remove it and add it again.
 
 ## Examples
 
@@ -68,9 +68,9 @@ Files `Show - S00E01.mkv` and `Show - S00E02.mkv` are an OVA with its own AniLis
 | Season | From | To | Shift by | Anime |
 | --- | --- | --- | --- | --- |
 | 0 | 1 | 1 | 0 | Show OVA |
-| 0 | 2 | 2 | -1 | Show Movie |
+| 0 | 2 | 2 | 0 | Show Movie |
 
-The movie gets episode 1, since it is the only episode of its entry.
+The movie needs no shift: a title with a single episode always gets episode 1.
 
 ### One folder, several seasons
 
@@ -87,6 +87,8 @@ A rule can point at an anime that isn't on your list. Its episodes show up in th
 ## When you don't need a rule
 
 Biyori already moves episodes past the end of a season to the sequel when the [anime-relations](https://github.com/erengy/anime-relations) data knows the pair and the sequel is on your list. Check the folder first; add a rule only when the files still land on the wrong anime.
+
+A movie kept inside its series' folder (`Tamako Market/Movie/Tamako Love Story.mkv`) needs no rule either, as long as it is on your list, the file name is its exact title and there is no episode number in it.
 
 ## Troubleshooting
 

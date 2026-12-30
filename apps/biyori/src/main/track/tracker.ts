@@ -5,7 +5,8 @@ import { t } from "@biyori/translations/i18n";
 import { observable } from "@trpc/server/observable";
 import { eq } from "drizzle-orm";
 import { parseStoredTitles, titleStrings } from "../../lib/anime-titles";
-import { libraryAllows } from "../../lib/folder-path";
+import { findFileMatch } from "../../lib/file-matches";
+import { libraryAllows, sameFolderPath } from "../../lib/folder-path";
 import { applyFolderRules } from "../../lib/folder-rules";
 import type { AppSettings } from "../../lib/schemas/app-settings";
 import { joinTitleList, splitTitleList } from "../../lib/split-title-list";
@@ -24,9 +25,12 @@ import { accountKey, credentialsStore } from "../stores";
 import { rememberPlaybackApplied, wasPlaybackApplied } from "./applied-playback";
 import { type PlayerLink, type PlayerProgress, playedPercent, readPlayerProgress, samePlaybackFile } from "./connections";
 import { getNowPlayingMedia } from "./detect";
+import { readFileMatches } from "./file-matches";
 import { hana } from "./hana-client";
-import { assignAnimeFolderIfEmpty } from "./library";
+import { activeFolderRules, assignAnimeFolderIfEmpty, assignFile } from "./library";
+import { storedEpisode } from "./library-rows";
 import { type Candidate, ensureHanaStore, invalidateCandidateCache, loadCandidates, matchById, namesFrom, similarParsed } from "./match";
+import { offListTitle } from "./off-list";
 import { parsePlayback } from "./parse";
 import { enqueueUpdate, initQueueFlush } from "./queue";
 import { redirectEpisode, refreshRelations } from "./relations";
@@ -39,6 +43,7 @@ import {
 	progressPayload,
 	unrecognizedNotice,
 	updateDue,
+	updateStillFor,
 	watchGapSeconds,
 	withAppliedProgress,
 } from "./tracker-progress";
@@ -52,6 +57,7 @@ const IDLE: NowPlayingSnapshot = {
 	parsed: null,
 	match: null,
 	unrecognized: false,
+	offList: null,
 	similar: [],
 	delayRemainingSeconds: 0,
 	playback: null,
@@ -409,6 +415,7 @@ async function runTick(): Promise<void> {
 	let parsed = snapshot.parsed;
 	let match = snapshot.match;
 	let similar = snapshot.similar;
+	let offList = snapshot.offList;
 	if (!reuse) {
 		parsed = await parsePlayback(media, {
 			ignoredStrings: settings.ignoredStrings,
@@ -420,6 +427,7 @@ async function runTick(): Promise<void> {
 				parsed: null,
 				match: null,
 				unrecognized: true,
+				offList: null,
 				similar: [],
 				delayRemainingSeconds: 0,
 				playback: null,
@@ -451,10 +459,13 @@ async function runTick(): Promise<void> {
 					episode: parsed.episode,
 					path: media.filePath ?? undefined,
 				});
-		const routed =
-			media.filePath && parsed.episode != null ? applyFolderRules(settings.folderRules, { path: media.filePath, season: parsed.season, episode: parsed.episode }) : null;
+		const byHand = media.filePath ? findFileMatch(readFileMatches(db), media.filePath) : null;
+		const ruled =
+			media.filePath && parsed.episode != null ? applyFolderRules(activeFolderRules(db), { path: media.filePath, season: parsed.season, episode: parsed.episode }) : null;
+		const stored = media.filePath && parsed.episode == null && !parsed.extra ? storedEpisode(db, media.filePath) : null;
+		const routed = byHand ?? ruled ?? stored;
 		if (routed) {
-			// an off-list rule target stays unmatched so playback never writes it to the list
+			// an off-list target stays unmatched so playback never writes it to the list
 			match = matchById(routed.animeId, candidates) ?? null;
 			parsed.episode = routed.episode;
 		} else {
@@ -463,6 +474,8 @@ async function runTick(): Promise<void> {
 				parsed.episode = hit.episode;
 			}
 		}
+		const targetId = routed?.animeId ?? hit?.animeId;
+		offList = match || targetId == null ? null : offListTitle(db, targetId);
 		similar = match ? [] : await similarParsed(parts, candidates);
 	}
 	if (!parsed) {
@@ -471,6 +484,7 @@ async function runTick(): Promise<void> {
 			parsed: null,
 			match: null,
 			unrecognized: true,
+			offList: null,
 			similar: [],
 			delayRemainingSeconds: 0,
 			playback: null,
@@ -504,9 +518,13 @@ async function runTick(): Promise<void> {
 			setAppNotice(title);
 			pushNotice({ source: "playback", title: match.title, body: t("main.playback.nowPlayingBody"), target: { action: "openTitle", animeId: match.id } });
 		} else if (unrecognizedNotice(match, parsed, settings)) {
-			const title = t("main.playback.unrecognized", { title: parsed.title });
-			setAppNotice(title);
-			pushNotice({ source: "playback", title: parsed.title, body: t("main.playback.unrecognizedBody"), target: { action: "pickTitle" } });
+			setAppNotice(offList ? t("main.playback.notOnList", { title: offList.title }) : t("main.playback.unrecognized", { title: parsed.title }));
+			pushNotice({
+				source: "playback",
+				title: offList?.title ?? parsed.title,
+				body: offList ? t("main.playback.notOnListBody") : t("main.playback.unrecognizedBody"),
+				target: { action: "pickTitle" },
+			});
 		}
 	}
 
@@ -520,6 +538,10 @@ async function runTick(): Promise<void> {
 			parsed.episode = redirected.episode;
 		}
 	}
+
+	const playing = { animeId: match?.id, episode: parsed.episode };
+	pending = updateStillFor(pending, playing);
+	pendingExit = updateStillFor(pendingExit, playing);
 
 	const hit = await readPlayerProgress(media, settings);
 	polledProgress = hit?.progress ?? null;
@@ -587,6 +609,7 @@ async function runTick(): Promise<void> {
 		parsed,
 		match,
 		unrecognized: !match,
+		offList: match ? null : offList,
 		similar: match ? [] : similar,
 		delayRemainingSeconds: remaining,
 		playback,
@@ -698,8 +721,11 @@ async function flushRematch(): Promise<void> {
 	await tick();
 }
 
-export async function rematchIfUnrecognized(): Promise<void> {
-	if (!db || !snapshot.media || snapshot.match) {
+/** Matches the playing file again when it is still unrecognized, or when it is `changedPath`, whose match the user just changed. */
+export async function rematchPlaying(changedPath?: string): Promise<void> {
+	const playing = snapshot.media;
+	const changed = playing?.filePath != null && changedPath != null && sameFolderPath(playing.filePath, changedPath);
+	if (!db || !playing || (snapshot.match && !changed)) {
 		return;
 	}
 	invalidateCandidateCache();
@@ -708,6 +734,14 @@ export async function rematchIfUnrecognized(): Promise<void> {
 
 export async function chooseNowPlayingMatch(animeId: number): Promise<void> {
 	if (!db || !lastMediaIdentity) {
+		return;
+	}
+	const playing = snapshot.media?.filePath;
+	if (playing && findFileMatch(readFileMatches(db), playing)) {
+		// the file has a hand match, and that would win again: change it instead of teaching the anime this file's name
+		await assignFile(db, { path: playing, animeId });
+		invalidateCandidateCache();
+		await flushRematch();
 		return;
 	}
 	const playingTitle = snapshot.parsed?.title ?? snapshot.parsed?.rawTitle ?? "";

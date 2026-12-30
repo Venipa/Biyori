@@ -1,9 +1,9 @@
-use crate::identify::match_in_store;
+use crate::identify::{match_in_store, owns_path};
 use crate::store::Store;
-use crate::parse::parse_file_paths;
+use crate::parse::{parse_file_paths, parse_filename};
 use crate::types::{FindEpisodeInput, Parsed, ScanHit, ScanInput, ScanProgress, ScanResult, VIDEO_EXT};
 use dua_core::{walk, Entry, Options, Order};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
@@ -87,6 +87,85 @@ fn parse_videos(files: &[VideoFile]) -> Vec<Option<Parsed>> {
 	out
 }
 
+/// The number right after the part all names share, when it counts up: "[Group] 01 - Vastness", "Show_01_Awakening".
+/// On its own such a name could mean anything, so it takes at least three files that all follow the pattern.
+fn counted_numbers(names: &[&str]) -> Option<(String, Vec<i32>)> {
+	let first: Vec<char> = names.first()?.chars().collect();
+	if names.len() < 3 {
+		return None;
+	}
+	let mut shared = names.iter().skip(1).fold(first.len(), |len, name| first.iter().take(len).zip(name.chars()).take_while(|(left, right)| **left == *right).count());
+	while shared > 0 && first[shared - 1].is_ascii_digit() {
+		shared -= 1;
+	}
+	if shared > 0 && first[shared - 1].is_alphanumeric() {
+		return None;
+	}
+	let mut numbers = Vec::with_capacity(names.len());
+	for name in names {
+		let rest: String = name.chars().skip(shared).collect();
+		let digits = rest.chars().take_while(char::is_ascii_digit).count();
+		if !(1..=3).contains(&digits) || rest.chars().nth(digits).is_some_and(char::is_alphanumeric) {
+			return None;
+		}
+		numbers.push(rest[..digits].parse().ok()?);
+	}
+	let mut sorted = numbers.clone();
+	sorted.sort_unstable();
+	sorted.dedup();
+	let span = sorted.last()? - sorted.first()?;
+	// gaps are fine, scattered numbers are not a count
+	(sorted.len() == names.len() && (span as usize) < names.len() * 2).then(|| (first[..shared].iter().collect(), numbers))
+}
+
+/// Second reading for the files of a folder whose names gave no episode, by index.
+fn count_episodes(files: &[VideoFile], parsed: &[Option<Parsed>]) -> HashMap<usize, Parsed> {
+	let mut groups: BTreeMap<PathBuf, Vec<(usize, &Parsed)>> = BTreeMap::new();
+	for (index, item) in parsed.iter().enumerate() {
+		if let Some(item) = item.as_ref().filter(|item| !item.extra && item.episode.is_none()) {
+			groups.entry(parent_dir(&files[index].path)).or_default().push((index, item));
+		}
+	}
+	let mut out = HashMap::new();
+	for (dir, members) in groups {
+		let stems: Vec<_> = members.iter().map(|(index, _)| files[*index].path.file_stem().unwrap_or_default().to_string_lossy()).collect();
+		let names: Vec<&str> = stems.iter().map(|stem| stem.as_ref()).collect();
+		let Some((shared, numbers)) = counted_numbers(&names) else {
+			continue;
+		};
+		let title = shared_title(&shared).or_else(|| parse_filename(&dir.file_name()?.to_string_lossy()).map(|folder| folder.title));
+		for ((index, item), number) in members.into_iter().zip(numbers) {
+			let mut counted = item.clone();
+			if let Some(title) = &title {
+				counted.title = title.clone();
+				counted.raw_title = title.clone();
+			}
+			counted.episode = Some(number);
+			counted.episode_low = Some(number);
+			counted.episode_high = Some(number);
+			out.insert(index, counted);
+		}
+	}
+	out
+}
+
+/// "[Group] Show_" -> "Show"; None when only the group is shared.
+fn shared_title(shared: &str) -> Option<String> {
+	let mut depth = 0i32;
+	let mut text = String::new();
+	for ch in shared.chars() {
+		match ch {
+			'[' | '(' => depth += 1,
+			']' | ')' => depth -= 1,
+			'_' | '.' if depth == 0 => text.push(' '),
+			_ if depth == 0 => text.push(ch),
+			_ => {}
+		}
+	}
+	let text = text.trim_matches(|ch: char| ch.is_whitespace() || ch == '-');
+	(!text.is_empty()).then(|| text.to_string())
+}
+
 struct ProgressGate {
 	last: Instant,
 	files: u32,
@@ -149,7 +228,9 @@ pub fn scan_library(input: ScanInput, store: &Store, mut report: impl FnMut(Scan
 		true,
 	);
 	let parsed_files = parse_videos(&files);
+	let mut counted_files = count_episodes(&files, &parsed_files);
 	let mut hits: Vec<ScanHit> = Vec::new();
+	let mut unmatched: Vec<ScanHit> = Vec::new();
 	if total > 0 {
 		report(ScanProgress {
 			phase: "match".into(),
@@ -173,10 +254,20 @@ pub fn scan_library(input: ScanInput, store: &Store, mut report: impl FnMut(Scan
 			);
 		}
 		let display = file.path.to_string_lossy().to_string();
-		if let Some(parsed) = parsed.filter(|parsed| !parsed.extra) {
-			if let Some((anime_id, episode)) = match_in_store(&parsed, store, Some(&display)) {
+		if let Some(mut parsed) = parsed.filter(|parsed| !parsed.extra) {
+			let mut matched = match_in_store(&parsed, store, Some(&display));
+			if let Some(counted) = counted_files.remove(&index_i) {
+				// "Patlabor 1", "Patlabor 2" are films: the count only decides in a folder that belongs to the anime
+				let by_count = match_in_store(&counted, store, Some(&display)).filter(|(id, _)| owns_path(store, *id, &display));
+				if matched.is_none() || matched.map(|hit| hit.0) == by_count.map(|hit| hit.0) {
+					matched = by_count;
+					parsed = counted;
+				}
+			}
+			let out = if matched.is_some() { &mut hits } else { &mut unmatched };
+			if let Some((anime_id, episode)) = matched.or(parsed.episode.map(|episode| (0, episode))) {
 				for episode in hit_episodes(&parsed, episode) {
-					hits.push(ScanHit {
+					out.push(ScanHit {
 						path: display.clone(),
 						anime_id,
 						episode,
@@ -209,6 +300,7 @@ pub fn scan_library(input: ScanInput, store: &Store, mut report: impl FnMut(Scan
 		files: total,
 		scanned_roots,
 		hits,
+		unmatched,
 	}
 }
 
@@ -328,6 +420,84 @@ mod tests {
 		assert_eq!(sao.anime_id, 20);
 		assert_eq!(sao.episode, 5);
 		let _ = fs::remove_dir_all(root);
+	}
+
+	#[test]
+	fn scan_reports_numbered_files_it_cannot_match() {
+		let root = temp_root("unmatched");
+		let show = root.join("Girls Bravo");
+		write_video(&show.join("Season 1"), "Girls Bravo - S01E01.mkv", 64);
+		// season 2 is not a candidate, and must not land on season 1
+		let second = write_video(&show.join("Season 2"), "Girls Bravo - S02E03.mkv", 64);
+		write_video(&show.join("Season 2"), "Girls Bravo - NCED 01.mkv", 64);
+		write_video(&show.join("Season 2"), "Interview.mkv", 64);
+		let result = scan(
+			ScanInput {
+				roots: vec![root.to_string_lossy().to_string()],
+				threshold: 1,
+				relations: None,
+				candidates: Some(vec![Candidate {
+					id: 241,
+					names: vec!["girls bravo".into()],
+					episodes: 11,
+					folder: Some(show.to_string_lossy().to_string()),
+					series_season: None,
+				}]),
+			},
+			|_| {},
+		);
+		assert_eq!(result.hits.iter().map(|hit| (hit.anime_id, hit.episode)).collect::<Vec<_>>(), [(241, 1)]);
+		assert_eq!(
+			result.unmatched.iter().map(|hit| (Path::new(&hit.path), hit.anime_id, hit.episode)).collect::<Vec<_>>(),
+			[(second.as_path(), 0, 3)]
+		);
+		let _ = fs::remove_dir_all(root);
+	}
+
+	fn scan_folder(folder: &str, files: &[&str], owned: bool) -> Vec<(String, i64, i32)> {
+		let root = temp_root("counted");
+		let dir = root.join(folder);
+		for file in files {
+			write_video(&dir, file, 64);
+		}
+		let result = scan(
+			ScanInput {
+				roots: vec![root.to_string_lossy().to_string()],
+				threshold: 1,
+				relations: None,
+				candidates: Some(vec![Candidate {
+					id: 7,
+					names: vec!["the great passage".into()],
+					episodes: 11,
+					folder: owned.then(|| dir.to_string_lossy().to_string()),
+					series_season: None,
+				}]),
+			},
+			|_| {},
+		);
+		let _ = fs::remove_dir_all(root);
+		let mut out: Vec<_> = result
+			.hits
+			.iter()
+			.chain(&result.unmatched)
+			.map(|hit| (Path::new(&hit.path).file_name().unwrap().to_string_lossy().into_owned(), hit.anime_id, hit.episode))
+			.collect();
+		out.sort();
+		out
+	}
+
+	#[test]
+	fn scan_takes_the_number_that_counts_up_across_a_folder() {
+		let numbers = |folder: &str, files: &[&str], owned: bool| scan_folder(folder, files, owned).into_iter().map(|(_, id, episode)| (id, episode)).collect::<Vec<_>>();
+		let folder = "[WBDP] The Great Passage [BD][1080p]";
+		let leading = ["[WBDP] 01 - Vastness [BD][1080p] [36374825].mkv", "[WBDP] 02 - Encounter [BD][1080p] [88F08919].mkv", "[WBDP] 03 - Love [BD][1080p] [3408ADBE].mkv"];
+		assert_eq!(numbers(folder, &leading, true), [(7, 1), (7, 2), (7, 3)]);
+		let middle = ["The_Great_Passage_09_Course_R2DVDrip.mkv", "The_Great_Passage_10_Pride_R2DVDrip.mkv", "The_Great_Passage_11_Light_R2DVDrip.mkv"];
+		assert_eq!(numbers(folder, &middle, true), [(7, 9), (7, 10), (7, 11)]);
+		// nobody owns the folder: reported for the rules, never matched by a guess
+		assert_eq!(numbers(folder, &leading, false), [(0, 1), (0, 2), (0, 3)]);
+		// names that do not count
+		assert_eq!(numbers(folder, &["Vastness 1998.mkv", "Encounter 2004.mkv", "Love 2010.mkv"], true), []);
 	}
 
 	#[test]
