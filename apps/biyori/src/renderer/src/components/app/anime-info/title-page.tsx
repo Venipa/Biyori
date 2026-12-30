@@ -11,6 +11,7 @@ import { desktopRpc } from "@/desktop-rpc";
 import { titleStrings } from "@/lib/anime-titles";
 import type { AnimeInfoFormInput } from "@/lib/schemas/anime-list-entry";
 import { joinTitleList, splitTitleList } from "@/lib/split-title-list";
+import { orderTitleSections, type TitleSectionId } from "@/lib/title-sections";
 import type { AnimeInfoTab } from "@/mainview/components/anime-list-view";
 import { AnimeCover } from "@/mainview/components/app/anime/cover";
 import { AnimeListAction, AnimeListStatusSelect } from "@/mainview/components/app/anime/list-action";
@@ -716,37 +717,107 @@ function AnimeInfoBody({
 	});
 	const account = trpc.account.status.useQuery().data;
 	const hasCommunity = !book && account?.service === "anilist" && account.connected;
-	const community = useCommunityOverview(anime.id, hasCommunity);
+	const settings = trpc.settings.get.useQuery().data;
+	const shown = (id: TitleSectionId) => !settings?.hiddenTitleSections.includes(id);
+	// AniList's rate limit is low: nothing is requested for sections that are all hidden. The first request goes out anyway: the Overview's studios come from it
+	const wantOverview = hasCommunity && (shown("recommended") || shown("cast") || shown("staff") || shown("stats"));
+	const wantSocial = hasCommunity && (shown("following") || shown("reviews") || shown("threads"));
+	const community = useCommunityOverview(anime.id, { overview: hasCommunity, social: wantSocial });
 	const [readerTarget, setReaderTarget] = useState<ReaderTarget | null>(null);
 	const { overview, social } = community;
-	// a failed load shows once: in Stats, or in Reviews when only the second request failed; its other sections step aside. A failed refresh keeps what is shown
-	const communityFailed = community.overviewError != null && !overview;
-	const showCommunity = hasCommunity && !communityFailed;
-	const socialFailed = community.socialError != null && !social;
-	const showReviews = hasCommunity && !(socialFailed && communityFailed);
-	const showThreads = hasCommunity && !socialFailed;
-	const showCast = showCommunity && (!overview || overview.cast.items.length > 0);
-	const showStaff = showCommunity && (!overview || overview.staff.items.length > 0);
-	const showFollowing = showThreads && (!social || social.following.items.length > 0);
-	const showRecommended = showCommunity && (!overview || overview.recommendations.length > 0);
+	// a failed load shows once: in Stats, or in Reviews when only the second request failed; its other sections step aside. Those two show the error even when hidden. A failed refresh keeps what is shown
+	const communityFailed = wantOverview && community.overviewError != null && !overview;
+	const showCommunity = wantOverview && !communityFailed;
+	const socialFailed = wantSocial && community.socialError != null && !social;
+	const showStats = communityFailed || (hasCommunity && shown("stats"));
+	const showReviews = socialFailed ? !communityFailed : hasCommunity && shown("reviews");
+	const showThreads = hasCommunity && !socialFailed && shown("threads");
+	const showCast = showCommunity && shown("cast") && (!overview || overview.cast.items.length > 0);
+	const showStaff = showCommunity && shown("staff") && (!overview || overview.staff.items.length > 0);
+	const showFollowing = hasCommunity && !socialFailed && shown("following") && (!social || social.following.items.length > 0);
+	const showRecommended = showCommunity && shown("recommended") && (!overview || overview.recommendations.length > 0);
 	const from = { title: anime.title, coverUrl: anime.coverUrl, season: anime.season };
-	const related = anime.related.length > 0 ? [{ id: "related", label: t("anime.related") }] : [];
-	const sections = book
-		? [{ id: "overview", label: t("anime.overview") }, ...related]
-		: [
-				{ id: "overview", label: t("anime.overview") },
-				{ id: "entry", label: t("anime.myEntry") },
-				...(showRecommended ? [{ id: "recommended", label: t("community.recommended") }] : []),
-				...(showFollowing ? [{ id: "following", label: t("community.following") }] : []),
-				{ id: "episodes", label: t("anime.episodes") },
-				...(showCast ? [{ id: "cast", label: t("community.cast") }] : []),
-				...(showStaff ? [{ id: "staff", label: t("community.staff") }] : []),
-				...(hasCommunity ? [{ id: "stats", label: t("community.stats") }] : []),
-				...(showReviews ? [{ id: "reviews", label: t("community.reviews") }] : []),
-				...(showThreads ? [{ id: "threads", label: t("community.threads") }] : []),
-				...related,
-				{ id: "matching", label: t("anime.matching") },
-			];
+	const showRelated = anime.related.length > 0 && shown("related");
+	const parts: Record<TitleSectionId, TitlePart | null> = {
+		entry: book
+			? null
+			: {
+					label: t("anime.myEntry"),
+					aside: <span className='text-xs text-muted-foreground'>{serviceLabel(service)}</span>,
+					body: readOnly ? (
+						<p className='text-sm text-muted-foreground'>{t("anime.notInList")}</p>
+					) : (
+						<div className='max-w-xl'>
+							<MyListRows anime={anime} />
+						</div>
+					),
+				},
+		recommended: showRecommended ? { label: t("community.recommended"), body: <RecommendedSection items={overview?.recommendations} from={from} /> } : null,
+		following: showFollowing ? { label: t("community.following"), body: <FollowingSection mediaId={anime.id} first={social?.following} episodes={anime.episodes} /> } : null,
+		episodes:
+			book || !shown("episodes")
+				? null
+				: {
+						label: t("anime.episodes"),
+						aside: (
+							<div>
+								<p className='flex items-baseline gap-1 tabular-nums'>
+									<span className='text-2xl font-bold'>{filesInLibrary}</span>
+									<span className='text-xs font-semibold text-muted-foreground'>/ {anime.episodes > 0 ? anime.episodes : t("seasons.unknownMark")}</span>
+								</p>
+								<p className='text-xs text-muted-foreground'>{t("anime.filesInLibrary")}</p>
+							</div>
+						),
+						body: <AnimeEpisodeRows anime={anime} readOnly={readOnly} />,
+					},
+		cast: showCast ? { label: t("community.cast"), body: <CastSection mediaId={anime.id} first={overview?.cast} /> } : null,
+		staff: showStaff ? { label: t("community.staff"), body: <StaffSection mediaId={anime.id} first={overview?.staff} /> } : null,
+		stats: showStats
+			? {
+					label: t("community.stats"),
+					body: communityFailed ? (
+						<div role='alert' className='flex flex-wrap items-center gap-3'>
+							<p className='text-sm text-destructive'>{community.overviewError?.message}</p>
+							<Button type='button' variant='outline' size='sm' onClick={community.retry}>
+								{t("common.retry")}
+							</Button>
+						</div>
+					) : (
+						<StatsSection data={overview} />
+					),
+				}
+			: null,
+		reviews: showReviews
+			? {
+					label: t("community.reviews"),
+					body:
+						socialFailed && community.socialError ? (
+							<LoadError error={community.socialError} onRetry={community.retry} />
+						) : (
+							<ReviewsSection mediaId={anime.id} first={social?.reviews} onOpen={setReaderTarget} />
+						),
+				}
+			: null,
+		threads: showThreads ? { label: t("community.threads"), body: <ThreadsSection mediaId={anime.id} first={social?.threads} onOpen={setReaderTarget} /> } : null,
+		related: showRelated ? { label: t("anime.related"), body: <RelatedMediaSection items={anime.related} from={from} /> } : null,
+		matching:
+			book || !shown("matching")
+				? null
+				: {
+						label: t("anime.matching"),
+						body: (
+							<div className='flex flex-col gap-4'>
+								<AnimeAltTitles anime={anime} />
+								{readOnly ? null : <MatchingRows anime={anime} />}
+							</div>
+						),
+					},
+	};
+	const shownParts = orderTitleSections(settings?.titleSectionOrder ?? []).flatMap((id) => {
+		const part = parts[id];
+		return part ? [{ id, ...part }] : [];
+	});
+	const sections = [{ id: "overview", label: t("anime.overview") }, ...shownParts.map(({ id, label }) => ({ id, label }))];
 
 	useEffect(() => {
 		if (infoTab === "episodes" && viewport) {
@@ -831,7 +902,7 @@ function AnimeInfoBody({
 							status={readOnly ? null : defaultValues.status}
 							sections={sections}
 							viewport={viewport}
-							settled={(overview != null || communityFailed) && (social != null || socialFailed)}
+							settled={(!wantOverview || overview != null || communityFailed) && (!wantSocial || social != null || socialFailed)}
 						/>
 						<div className='flex flex-col px-6 pb-24 @max-[44rem]/title:px-4'>
 							<TitleSection id='overview' label={t("anime.overview")}>
@@ -849,94 +920,11 @@ function AnimeInfoBody({
 									)}
 								</div>
 							</TitleSection>
-							{book ? null : (
-								<>
-									<TitleSection id='entry' label={t("anime.myEntry")} aside={<span className='text-xs text-muted-foreground'>{serviceLabel(service)}</span>}>
-										{readOnly ? (
-											<p className='text-sm text-muted-foreground'>{t("anime.notInList")}</p>
-										) : (
-											<div className='max-w-xl'>
-												<MyListRows anime={anime} />
-											</div>
-										)}
-									</TitleSection>
-									{showRecommended ? (
-										<TitleSection id='recommended' label={t("community.recommended")}>
-											<RecommendedSection items={overview?.recommendations} from={from} />
-										</TitleSection>
-									) : null}
-									{showFollowing ? (
-										<TitleSection id='following' label={t("community.following")}>
-											<FollowingSection mediaId={anime.id} first={social?.following} episodes={anime.episodes} />
-										</TitleSection>
-									) : null}
-									<TitleSection
-										id='episodes'
-										label={t("anime.episodes")}
-										aside={
-											<div>
-												<p className='flex items-baseline gap-1 tabular-nums'>
-													<span className='text-2xl font-bold'>{filesInLibrary}</span>
-													<span className='text-xs font-semibold text-muted-foreground'>/ {anime.episodes > 0 ? anime.episodes : t("seasons.unknownMark")}</span>
-												</p>
-												<p className='text-xs text-muted-foreground'>{t("anime.filesInLibrary")}</p>
-											</div>
-										}>
-										<AnimeEpisodeRows anime={anime} readOnly={readOnly} />
-									</TitleSection>
-								</>
-							)}
-							{showCast ? (
-								<TitleSection id='cast' label={t("community.cast")}>
-									<CastSection mediaId={anime.id} first={overview?.cast} />
+							{shownParts.map(({ id, label, aside, body }) => (
+								<TitleSection key={id} id={id} label={label} aside={aside}>
+									{body}
 								</TitleSection>
-							) : null}
-							{showStaff ? (
-								<TitleSection id='staff' label={t("community.staff")}>
-									<StaffSection mediaId={anime.id} first={overview?.staff} />
-								</TitleSection>
-							) : null}
-							{hasCommunity ? (
-								<TitleSection id='stats' label={t("community.stats")}>
-									{communityFailed ? (
-										<div role='alert' className='flex flex-wrap items-center gap-3'>
-											<p className='text-sm text-destructive'>{community.overviewError?.message}</p>
-											<Button type='button' variant='outline' size='sm' onClick={community.retry}>
-												{t("common.retry")}
-											</Button>
-										</div>
-									) : (
-										<StatsSection data={overview} />
-									)}
-								</TitleSection>
-							) : null}
-							{showReviews ? (
-								<TitleSection id='reviews' label={t("community.reviews")}>
-									{socialFailed && community.socialError ? (
-										<LoadError error={community.socialError} onRetry={community.retry} />
-									) : (
-										<ReviewsSection mediaId={anime.id} first={social?.reviews} onOpen={setReaderTarget} />
-									)}
-								</TitleSection>
-							) : null}
-							{showThreads ? (
-								<TitleSection id='threads' label={t("community.threads")}>
-									<ThreadsSection mediaId={anime.id} first={social?.threads} onOpen={setReaderTarget} />
-								</TitleSection>
-							) : null}
-							{anime.related.length > 0 ? (
-								<TitleSection id='related' label={t("anime.related")}>
-									<RelatedMediaSection items={anime.related} from={from} />
-								</TitleSection>
-							) : null}
-							{book ? null : (
-								<TitleSection id='matching' label={t("anime.matching")}>
-									<div className='flex flex-col gap-4'>
-										<AnimeAltTitles anime={anime} />
-										{readOnly ? null : <MatchingRows anime={anime} />}
-									</div>
-								</TitleSection>
-							)}
+							))}
 						</div>
 					</div>
 				</ScrollArea>
@@ -947,6 +935,8 @@ function AnimeInfoBody({
 		</AnimeInfoFormContext>
 	);
 }
+
+type TitlePart = { label: string; aside?: ReactNode; body: ReactNode };
 
 type BookCounts = { chapters: number; volumes: number };
 

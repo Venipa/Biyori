@@ -672,6 +672,14 @@ declare module "i18next" {
 						fontNoneFound: string;
 						fontNotInstalled: string;
 						fontListUnavailable: string;
+						visibilityTitle: string;
+						visibilityDescription: string;
+						visibleTitleSections: string;
+						visibleTitleSectionsHint: string;
+						moveSectionUp: string;
+						moveSectionDown: string;
+						resetSectionOrder: string;
+						visibleSidebarPages: string;
 						addToListTitle: string;
 						addToListDescription: string;
 						defaultStatus: string;

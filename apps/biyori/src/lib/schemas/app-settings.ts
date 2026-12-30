@@ -46,6 +46,9 @@ export function isWebhookUrl(value: string): boolean {
 	}
 }
 
+/** Sidebar pages the user can hide. Home, the lists and Settings always stay. */
+export type HideableSidebarPage = "storage" | "history" | "statistics" | "seasons" | "torrents";
+
 export const linuxDisplayServerSchema = z.enum(["auto", "x11", "wayland"]);
 export type LinuxDisplayServer = z.infer<typeof linuxDisplayServerSchema>;
 
@@ -56,6 +59,10 @@ export const appSettingsSchema = z.object({
 	autostart: z.boolean().default(false),
 	autostartTray: z.boolean().default(false),
 	closeToTray: z.boolean().default(true),
+	hiddenTitleSections: z.array(z.string()).default([]),
+	/** read through `orderTitleSections`; empty = default order */
+	titleSectionOrder: z.array(z.string()).default([]),
+	hiddenSidebarPages: z.array(z.string()).default([]),
 	sendCrashReports: z.boolean().default(true),
 	externalLinks: z.preprocess((value) => (typeof value === "string" ? value : ""), z.string()),
 	libraryFolders: z.array(
@@ -191,6 +198,9 @@ export const appSettingsDefaultValues: AppSettingsInput = {
 	autostart: false,
 	autostartTray: false,
 	closeToTray: true,
+	hiddenTitleSections: [],
+	titleSectionOrder: [],
+	hiddenSidebarPages: [],
 	sendCrashReports: true,
 	externalLinks: "Hibari|https://hb.wopian.me\nAniChart|http://anichart.net/airing",
 	libraryFolders: [],
