@@ -2,7 +2,7 @@ import { t } from "@biyori/translations/react";
 import { type StoredAnimeTitles, titleStrings } from "../../../lib/anime-titles";
 import { parseJsonArray } from "../../../lib/parse-json-array";
 import { splitTitleList } from "../../../lib/split-title-list";
-import { textIncludes } from "../../../lib/title-search";
+import { compactText, textIncludes } from "../../../lib/title-search";
 
 export type ListFilterRow = {
 	title: string;
@@ -301,8 +301,8 @@ function matchLabeledList(items: string[], expr: string): boolean {
 
 /** The whole name, not a part of it: "TV" must not match "TV short". */
 function matchName(value: string, expr: string): boolean {
-	const name = value.trim().toLowerCase();
-	return expr.split(/[|,]/).some((part) => part.trim().toLowerCase() === name);
+	const name = compactText(value);
+	return expr.split(/[|,]/).some((part) => compactText(part) === name);
 }
 
 function titleBag(row: ListFilterRow): string[] {

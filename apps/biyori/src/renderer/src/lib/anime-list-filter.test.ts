@@ -64,6 +64,7 @@ describe("animeMatchesListFilter", () => {
 		expect(animeMatchesListFilter(row, filter("TV short"))).toBe(false);
 		expect(animeMatchesListFilter(short, filter("TV short"))).toBe(true);
 		expect(animeMatchesListFilter(short, filter("TV|TV short"))).toBe(true);
+		expect(animeMatchesListFilter(short, "type:tvshort")).toBe(true);
 	});
 
 	test("unknown prefix stays title search, punctuation ignored", () => {
