@@ -8,6 +8,7 @@ import type { HideableSidebarPage } from "@/lib/schemas/app-settings";
 import { AnimeCover } from "@/mainview/components/app/anime/cover";
 import { PlaybackBar } from "@/mainview/components/app/now-playing/playback-bar";
 import { childCopy, sectionCopy } from "@/mainview/components/app/settings/chrome";
+import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from "@/mainview/components/ui/context-menu";
 import { Popover, PopoverContent, PopoverTrigger } from "@/mainview/components/ui/popover";
 import { ScrollArea } from "@/mainview/components/ui/scroll-area";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/mainview/components/ui/tooltip";
@@ -106,6 +107,13 @@ export function AppSidebar() {
 	});
 	const queuedCount = historyQuery.data ?? 0;
 	const hiddenPages = trpc.settings.get.useQuery(undefined, { select: (settings) => settings.hiddenSidebarPages }).data ?? [];
+	const utils = trpc.useUtils();
+	const setSettings = trpc.settings.set.useMutation({
+		onSuccess: (settings) => {
+			utils.settings.get.setData(undefined, settings);
+		},
+	});
+	const hidePage = (id: HideableSidebarPage) => setSettings.mutate({ hiddenSidebarPages: [...hiddenPages, id].toSorted() });
 	const shownTools = toolItems.filter((item) => !hiddenPages.includes(item.id));
 	const update = useUpdateStatus();
 	const href = useRouterState({ select: (state) => state.location.href });
@@ -150,13 +158,13 @@ export function AppSidebar() {
 										{listItems
 											.filter((item) => !hiddenPages.includes(item.id))
 											.map(({ id, ...item }) => (
-												<NavLink key={id} {...item} active={pathname === item.to} badge={id === "history" ? queuedCount : undefined} />
+												<NavLink key={id} {...item} active={pathname === item.to} badge={id === "history" ? queuedCount : undefined} onHide={() => hidePage(id)} />
 											))}
 									</NavGroup>
 									{shownTools.length > 0 ? (
 										<NavGroup label={t("nav.discover")}>
 											{shownTools.map(({ id, ...item }) => (
-												<NavLink key={id} {...item} active={pathname === item.to} />
+												<NavLink key={id} {...item} active={pathname === item.to} onHide={() => hidePage(id)} />
 											))}
 										</NavGroup>
 									) : null}
@@ -436,21 +444,30 @@ function NavLink({
 	icon: Icon,
 	badge,
 	active,
+	onHide,
 }: {
 	to: string;
 	labelKey: (typeof listItems)[number]["labelKey"] | (typeof toolItems)[number]["labelKey"];
 	icon: typeof PlayIcon;
 	badge?: number;
 	active: boolean;
+	onHide: () => void;
 }) {
 	const { t } = useTranslation();
 	return (
-		<RailTip label={t(labelKey)}>
-			<Link to={to} {...navItemProps(active)}>
-				<Icon />
-				<span className='flex-1 truncate'>{t(labelKey)}</span>
-				<NavCount value={badge} />
-			</Link>
-		</RailTip>
+		<ContextMenu>
+			<ContextMenuTrigger>
+				<RailTip label={t(labelKey)}>
+					<Link to={to} {...navItemProps(active)}>
+						<Icon />
+						<span className='flex-1 truncate'>{t(labelKey)}</span>
+						<NavCount value={badge} />
+					</Link>
+				</RailTip>
+			</ContextMenuTrigger>
+			<ContextMenuContent>
+				<ContextMenuItem onClick={onHide}>{t("nav.hideFromSidebar")}</ContextMenuItem>
+			</ContextMenuContent>
+		</ContextMenu>
 	);
 }

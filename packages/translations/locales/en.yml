@@ -221,6 +221,7 @@ nav:
   discover: Discover
   downloaded: (downloaded)
   dropped: Dropped
+  hideFromSidebar: Hide from sidebar
   history: History
   home: Home
   lastPlayed: Last played
@@ -1664,6 +1665,7 @@ search:
   season: Season
   recent: Recent {{service}} searches
   closeRecent: Close search "{{query}}"
+  closeOthers: Close others
   searchAnilist: "Search {{service}}"
   searchHint: Press {{keys}} or / to search.
   failed: Search failed

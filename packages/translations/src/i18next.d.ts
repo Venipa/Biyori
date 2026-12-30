@@ -230,6 +230,7 @@ declare module "i18next" {
 					discover: string;
 					downloaded: string;
 					dropped: string;
+					hideFromSidebar: string;
 					history: string;
 					home: string;
 					lastPlayed: string;
@@ -1755,6 +1756,7 @@ declare module "i18next" {
 					season: string;
 					recent: string;
 					closeRecent: string;
+					closeOthers: string;
 					searchAnilist: string;
 					searchHint: string;
 					failed: string;

@@ -176,12 +176,12 @@ export function SearchPage() {
 		}
 	}, [currentQuery]);
 
-	const closeSearch = async (closed: string) => {
-		if (closed.toLowerCase() === currentQuery.toLowerCase()) {
+	const closeSearches = async (closed: string[]) => {
+		if (closed.some((item) => item.toLowerCase() === currentQuery.toLowerCase())) {
 			// leave the search first: while it is open its tab is always shown. Replaced, so Back does not bring it back
-			await navigate({ search: { q: searchTabs.find((item) => item !== closed) }, replace: true });
+			await navigate({ search: { q: searchTabs.find((item) => !closed.includes(item)) }, replace: true });
 		}
-		forgetAnilistSearch(closed);
+		closed.forEach(forgetAnilistSearch);
 	};
 
 	return (
@@ -192,32 +192,40 @@ export function SearchPage() {
 						{searchTabs.map((query) => {
 							const selected = currentQuery.toLowerCase() === query.toLowerCase();
 							return (
-								<div key={query} role='presentation' className='group/search-tab relative flex shrink-0 items-center'>
-									<Link
-										to='/app/search'
-										search={{ q: query }}
-										role='tab'
-										aria-selected={selected}
-										className={cn(
-											"max-w-45 truncate rounded-md py-1 pr-7 pl-2 text-sm transition-colors",
-											selected
-												? "bg-accent font-medium text-accent-foreground"
-												: "bg-muted/80 text-muted-foreground group-hover/search-tab:bg-foreground/10 group-hover/search-tab:text-foreground dark:bg-muted/40 dark:group-hover/search-tab:bg-muted/75",
-										)}>
-										{query}
-									</Link>
-									<Button
-										variant='quiet'
-										size='icon-xs'
-										className={cn(
-											"absolute right-1 size-5 hover:bg-foreground/10",
-											!selected && "opacity-0 focus-visible:opacity-100 group-focus-within/search-tab:opacity-100 group-hover/search-tab:opacity-100",
-										)}
-										aria-label={t("search.closeRecent", { query })}
-										onClick={() => void closeSearch(query)}>
-										<XIcon />
-									</Button>
-								</div>
+								<ContextMenu key={query}>
+									<ContextMenuTrigger render={<div role='presentation' className='group/search-tab relative flex shrink-0 items-center' />}>
+										<Link
+											to='/app/search'
+											search={{ q: query }}
+											role='tab'
+											aria-selected={selected}
+											className={cn(
+												"max-w-45 truncate rounded-md py-1 pr-7 pl-2 text-sm transition-colors",
+												selected
+													? "bg-accent font-medium text-accent-foreground"
+													: "bg-muted/80 text-muted-foreground group-hover/search-tab:bg-foreground/10 group-hover/search-tab:text-foreground dark:bg-muted/40 dark:group-hover/search-tab:bg-muted/75",
+											)}>
+											{query}
+										</Link>
+										<Button
+											variant='quiet'
+											size='icon-xs'
+											className={cn(
+												"absolute right-1 size-5 hover:bg-foreground/10",
+												!selected && "opacity-0 focus-visible:opacity-100 group-focus-within/search-tab:opacity-100 group-hover/search-tab:opacity-100",
+											)}
+											aria-label={t("search.closeRecent", { query })}
+											onClick={() => void closeSearches([query])}>
+											<XIcon />
+										</Button>
+									</ContextMenuTrigger>
+									<ContextMenuContent>
+										<ContextMenuItem onClick={() => void closeSearches([query])}>{t("common.close")}</ContextMenuItem>
+										<ContextMenuItem disabled={searchTabs.length === 1} onClick={() => void closeSearches(searchTabs.filter((item) => item !== query))}>
+											{t("search.closeOthers")}
+										</ContextMenuItem>
+									</ContextMenuContent>
+								</ContextMenu>
 							);
 						})}
 					</div>
