@@ -8,7 +8,7 @@ import type { ListStatus } from "../../shared/list";
 import { isAdultMedia, pickTitle } from "../anilist/map";
 import type { AnimeInsert, ListEntryInsert } from "../db/types";
 import { rowFromCard } from "../providers/card-row";
-import type { BookResult, EntryPatch } from "../providers/types";
+import type { BookResult, EntryChanges } from "../providers/types";
 
 export const malListStatusSchema = z.object({
 	status: z.enum(["watching", "completed", "on_hold", "dropped", "plan_to_watch"]).nullable().optional(),
@@ -65,19 +65,19 @@ export function toMalStatus(status: ListStatus): NonNullable<MalListStatus["stat
 	}
 }
 
-/** PATCH my_list_status form; patch.score is 0-100, MAL takes 0-10. */
-export function malPatchForm(patch: EntryPatch): Record<string, string> {
+/** PATCH my_list_status form; MAL keeps what is left out. changes.score is 0-100, MAL takes 0-10. */
+export function malPatchForm(changes: EntryChanges): Record<string, string> {
 	return {
-		status: toMalStatus(patch.status),
-		is_rewatching: String(patch.rewatching),
-		num_watched_episodes: String(patch.progress),
+		...(changes.status !== undefined ? { status: toMalStatus(changes.status) } : {}),
+		...(changes.rewatching !== undefined ? { is_rewatching: String(changes.rewatching) } : {}),
+		...(changes.progress !== undefined ? { num_watched_episodes: String(changes.progress) } : {}),
 		// 1-4 must not round to 0, which clears the score on MAL
-		score: String(patch.score ? Math.max(1, Math.round(patch.score / 10)) : 0),
-		num_times_rewatched: String(patch.timesRewatched),
-		comments: patch.notes,
+		...(changes.score !== undefined ? { score: String(changes.score ? Math.max(1, Math.round(changes.score / 10)) : 0) } : {}),
+		...(changes.timesRewatched !== undefined ? { num_times_rewatched: String(changes.timesRewatched) } : {}),
+		...(changes.notes !== undefined ? { comments: changes.notes } : {}),
 		// shortcut: a cleared date is not sent (MAL's clear value is unverified), so the old one comes back; send it once checked against the live API
-		...(patch.dateStarted ? { start_date: patch.dateStarted } : {}),
-		...(patch.dateCompleted ? { finish_date: patch.dateCompleted } : {}),
+		...(changes.dateStarted ? { start_date: changes.dateStarted } : {}),
+		...(changes.dateCompleted ? { finish_date: changes.dateCompleted } : {}),
 	};
 }
 

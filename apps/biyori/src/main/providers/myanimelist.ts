@@ -32,7 +32,8 @@ import { insertRelatedStubs, listedAiringRows, upsertAnimeRow } from "./anime-ro
 import { cachedBookBody } from "./book-cache";
 import type { ListProvider } from "./types";
 
-const LIST_FIELDS = `${MAL_ANIME_FIELDS},list_status{status,score,num_episodes_watched,is_rewatching,start_date,finish_date,num_times_rewatched,comments,updated_at}`;
+const STATUS_FIELDS = "{status,score,num_episodes_watched,is_rewatching,start_date,finish_date,num_times_rewatched,comments,updated_at}";
+const LIST_FIELDS = `${MAL_ANIME_FIELDS},list_status${STATUS_FIELDS}`;
 const SEARCH_LIMIT = 30;
 const SEASON_LIMIT = 100;
 const MAL_SEASON: Record<string, string> = { WINTER: "winter", SPRING: "spring", SUMMER: "summer", FALL: "fall" };
@@ -111,7 +112,15 @@ export const myAnimeListProvider: ListProvider = {
 		await importPages(db, `/users/@me/animelist?fields=${encodeURIComponent(LIST_FIELDS)}&limit=100&nsfw=true&sort=list_updated_at`, Date.parse(since) / 1000, options);
 		return db.select({ total: count() }).from(listEntry).get()?.total ?? 0;
 	},
-	saveEntry: (animeId, patch) => saveStatus(animeId, malPatchForm(patch)),
+	async saveEntry(animeId, changes, entry) {
+		const form = malPatchForm(changes);
+		if (Object.keys(form).length > 0) {
+			return saveStatus(animeId, form);
+		}
+		// only a cleared date, which malPatchForm leaves out: read the entry instead of writing local values over it
+		const node = (await get(`/anime/${animeId}?fields=${encodeURIComponent(`my_list_status${STATUS_FIELDS}`)}`)) as { my_list_status?: unknown };
+		return node.my_list_status ? malListEntryRow(animeId, malListStatusSchema.parse(node.my_list_status)) : saveStatus(animeId, malPatchForm(entry));
+	},
 	async addEntry(db, animeId, status) {
 		await myAnimeListProvider.ensureAnime(db, animeId);
 		const entry = await saveStatus(animeId, { status: toMalStatus(status) });

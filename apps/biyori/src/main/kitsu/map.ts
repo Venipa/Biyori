@@ -9,7 +9,7 @@ import type { ListStatus } from "../../shared/list";
 import { isAdultMedia, pickTitle } from "../anilist/map";
 import type { AnimeInsert, ListEntryInsert } from "../db/types";
 import { rowFromCard } from "../providers/card-row";
-import type { BookResult, EntryPatch } from "../providers/types";
+import type { BookResult, EntryChanges } from "../providers/types";
 
 /** Every anime attribute the unified anime row and discover cards use. */
 export const KITSU_ANIME_FIELDS =
@@ -255,17 +255,18 @@ export function kitsuEntryAnimeId(resource: KitsuResource): number | null {
 	return ref ? Number(ref.id) : null;
 }
 
-/** PATCH/POST attributes; patch.score is 0-100. */
-export function kitsuEntryAttributes(patch: EntryPatch) {
+/** PATCH/POST attributes; Kitsu keeps what is left out. changes.score is 0-100. */
+export function kitsuEntryAttributes(changes: EntryChanges) {
 	return {
-		status: toKitsuStatus(patch.status, patch.rewatching),
-		progress: patch.progress,
-		reconsuming: patch.rewatching,
-		reconsumeCount: patch.timesRewatched,
-		notes: patch.notes,
-		ratingTwenty: toRatingTwenty(patch.score),
-		startedAt: toKitsuDate(patch.dateStarted),
-		finishedAt: toKitsuDate(patch.dateCompleted),
+		status: changes.status && toKitsuStatus(changes.status, changes.rewatching ?? false),
+		progress: changes.progress,
+		reconsuming: changes.rewatching,
+		reconsumeCount: changes.timesRewatched,
+		notes: changes.notes,
+		// null clears the value, undefined leaves it alone
+		ratingTwenty: changes.score === undefined ? undefined : toRatingTwenty(changes.score),
+		startedAt: changes.dateStarted === undefined ? undefined : toKitsuDate(changes.dateStarted),
+		finishedAt: changes.dateCompleted === undefined ? undefined : toKitsuDate(changes.dateCompleted),
 	};
 }
 

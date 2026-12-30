@@ -202,7 +202,7 @@ export async function deleteMediaListEntry(options: { token: string; userId: num
 export async function saveMediaListEntry(options: {
 	token: string;
 	mediaId: number;
-	status: AnilistMediaStatus;
+	status?: AnilistMediaStatus;
 	progress?: number;
 	score?: number | null;
 	repeat?: number;

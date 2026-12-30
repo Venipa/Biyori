@@ -5,6 +5,7 @@ import type { TitleLanguage } from "../../lib/schemas/app-settings";
 import type { RelatedMedia } from "../../lib/schemas/related-media";
 import type { ListStatus } from "../../shared/list";
 import type { AnimeInsert, ListEntryInsert } from "../db/types";
+import type { EntryChanges } from "../providers/types";
 
 export const anilistMediaStatusSchema = z.enum(["CURRENT", "PLANNING", "COMPLETED", "DROPPED", "PAUSED", "REPEATING"]);
 
@@ -351,6 +352,20 @@ export function toFuzzyDateInput(iso: string | null | undefined): { year: number
 		year: Number(match[1]),
 		month: Number(match[2]),
 		day: Number(match[3]),
+	};
+}
+
+/** SaveMediaListEntry fields of an edit; AniList keeps what is left out. */
+export function anilistEntryFields(changes: EntryChanges) {
+	return {
+		status: changes.status && toAnilistStatus(changes.status, changes.rewatching ?? false),
+		progress: changes.progress,
+		score: changes.score,
+		repeat: changes.timesRewatched,
+		notes: changes.notes,
+		// null clears the date, undefined leaves it alone
+		startedAt: changes.dateStarted === undefined ? undefined : toFuzzyDateInput(changes.dateStarted),
+		completedAt: changes.dateCompleted === undefined ? undefined : toFuzzyDateInput(changes.dateCompleted),
 	};
 }
 

@@ -87,7 +87,7 @@ async function patchEntry(animeId: number, entryId: string, attributes: EntryAtt
 	return entryRow(animeId, await send(`/library-entries/${entryId}`, "PATCH", { data: { id: entryId, type: "libraryEntries", attributes } }));
 }
 
-async function createEntry(animeId: number, attributes: EntryAttributes) {
+async function createEntry(animeId: number, attributes: EntryAttributes, changes: EntryAttributes) {
 	const user = { data: { type: "users", id: String(requireUserId()) } };
 	try {
 		return entryRow(
@@ -102,15 +102,15 @@ async function createEntry(animeId: number, attributes: EntryAttributes) {
 		if (!entryId) {
 			throw error;
 		}
-		return patchEntry(animeId, entryId, attributes);
+		return patchEntry(animeId, entryId, changes);
 	}
 }
 
-/** PATCH the known entry; when it is gone or unknown, look it up, else create it. */
-async function saveAttributes(animeId: number, remoteEntryId: number | null, attributes: EntryAttributes) {
+/** PATCH the known entry with the changes; when it is gone or unknown, look it up, else create it whole. */
+async function saveAttributes(animeId: number, remoteEntryId: number | null, attributes: EntryAttributes, changes = attributes) {
 	if (remoteEntryId != null) {
 		try {
-			return await patchEntry(animeId, String(remoteEntryId), attributes);
+			return await patchEntry(animeId, String(remoteEntryId), changes);
 		} catch (error) {
 			if (!(error instanceof KitsuApiError && error.status === 404)) {
 				throw error;
@@ -118,7 +118,7 @@ async function saveAttributes(animeId: number, remoteEntryId: number | null, att
 		}
 	}
 	const entryId = await findEntryId(animeId);
-	return entryId ? patchEntry(animeId, entryId, attributes) : createEntry(animeId, attributes);
+	return entryId ? patchEntry(animeId, entryId, changes) : createEntry(animeId, attributes, changes);
 }
 
 function listPath(): string {
@@ -187,7 +187,7 @@ export const kitsuProvider: ListProvider = {
 		await importPages(db, `${listPath()}&filter[since]=${encodeURIComponent(since)}`, options);
 		return db.select({ total: count() }).from(listEntry).get()?.total ?? 0;
 	},
-	saveEntry: (animeId, patch) => saveAttributes(animeId, patch.remoteEntryId, kitsuEntryAttributes(patch)),
+	saveEntry: (animeId, changes, entry) => saveAttributes(animeId, entry.remoteEntryId, kitsuEntryAttributes(entry), kitsuEntryAttributes(changes)),
 	async addEntry(db, animeId, status) {
 		await kitsuProvider.ensureAnime(db, animeId);
 		const entry = await saveAttributes(animeId, null, { status: toKitsuStatus(status, false) });

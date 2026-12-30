@@ -202,10 +202,14 @@ describe("kitsu status", () => {
 			notes: "",
 			dateStarted: null,
 			dateCompleted: null,
-			remoteEntryId: 5,
 		});
 		expect(body).toEqual({ status: "current", progress: 3, reconsuming: true, reconsumeCount: 1, notes: "", ratingTwenty: null, startedAt: null, finishedAt: null });
 	});
+});
+
+test("kitsu sends only edited fields", () => {
+	expect(JSON.parse(JSON.stringify(kitsuEntryAttributes({ score: 85 })))).toEqual({ ratingTwenty: 17 });
+	expect(JSON.parse(JSON.stringify(kitsuEntryAttributes({ dateCompleted: null })))).toEqual({ finishedAt: null });
 });
 
 describe("kitsu rating", () => {

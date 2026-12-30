@@ -103,6 +103,11 @@ describe("malPatchForm", () => {
 		expect(malPatchForm({ ...patch, score: 4 }).score).toBe("1");
 	});
 
+	test("sends only edited fields", () => {
+		expect(malPatchForm({ score: 80 })).toEqual({ score: "8" });
+		expect(malPatchForm({ notes: "" })).toEqual({ comments: "" });
+	});
+
 	test("sends dates only when set", () => {
 		const form = malPatchForm(patch);
 		expect(form.start_date).toBe("2024-03-01");
