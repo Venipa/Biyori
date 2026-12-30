@@ -256,6 +256,7 @@ export function toMalCard(node: MalAnimeNode): AnilistMediaCardCached {
 			node.nsfw === "black",
 			(node.genres ?? []).map((genre) => genre.name),
 		),
+		country: null,
 	};
 }
 

@@ -378,6 +378,7 @@ export function toKitsuCard(anime: KitsuAnime): AnilistMediaCardCached {
 		malId: anime.malId ?? null,
 		anilistId: anime.anilistId ?? null,
 		isAdult: isAdult(anime),
+		country: null,
 	};
 }
 
