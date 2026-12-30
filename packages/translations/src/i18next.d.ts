@@ -1996,7 +1996,7 @@ declare module "i18next" {
 					episodeOverview: string;
 					episodeFilters: string;
 					noEpisodeMatches: string;
-					filesHere: string;
+					filesInLibrary: string;
 					episodeActions: string;
 					playEpisodeFile: string;
 				};
