@@ -2,7 +2,6 @@ import * as Sentry from "@sentry/electron/main";
 import { app } from "electron";
 import { formatSentryRelease, sentryClientEnabled } from "../shared/sentry-release";
 import { scrubSentryEvent } from "../shared/sentry-scrub";
-import { readAnilistAuth } from "./anilist/store";
 import { loadAppSettings, subscribeSettings } from "./settings";
 
 function applySentryEnabled(sendCrashReports: boolean): void {
@@ -10,14 +9,6 @@ function applySentryEnabled(sendCrashReports: boolean): void {
 	if (options) {
 		options.enabled = sentryClientEnabled(app.isPackaged, sendCrashReports);
 	}
-}
-
-function applySentryUser(userId: number | null | undefined): void {
-	if (userId == null) {
-		Sentry.setUser(null);
-		return;
-	}
-	Sentry.setUser({ id: String(userId) });
 }
 
 Sentry.init({
@@ -29,7 +20,6 @@ Sentry.init({
 	beforeBreadcrumb: scrubSentryEvent,
 });
 
-applySentryUser(readAnilistAuth()?.userId);
 subscribeSettings((settings) => {
 	applySentryEnabled(settings.sendCrashReports);
 });
