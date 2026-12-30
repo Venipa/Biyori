@@ -1949,6 +1949,7 @@ declare module "i18next" {
 					relationSummary: string;
 					relationAlternative: string;
 					relationSpinOff: string;
+					relationSameUniverse: string;
 					relationOther: string;
 					relationSource: string;
 					relationCompilation: string;
