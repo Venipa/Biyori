@@ -13,6 +13,7 @@ import { CategoryNav } from "@/mainview/components/app/shared/category-nav";
 import { PosterWall } from "@/mainview/components/app/shared/poster-wall";
 import { Badge } from "@/mainview/components/ui/badge";
 import { Button } from "@/mainview/components/ui/button";
+import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger } from "@/mainview/components/ui/context-menu";
 import { Dialog, DialogContent, DialogTitle } from "@/mainview/components/ui/dialog";
 import {
 	DropdownMenu,
@@ -28,6 +29,7 @@ import { Input } from "@/mainview/components/ui/input";
 import { ScrollArea } from "@/mainview/components/ui/scroll-area";
 import { Skeleton } from "@/mainview/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/mainview/components/ui/tooltip";
+import { SHOW_IN_FOLDER_KEY } from "@/mainview/lib/platform";
 import { cn } from "@/mainview/lib/utils";
 import { trpc } from "@/mainview/trpc";
 
@@ -59,6 +61,7 @@ function LibraryTile({
 	ignored = false,
 	cover,
 	badge,
+	menu,
 	onOpen,
 }: {
 	name: string;
@@ -68,22 +71,35 @@ function LibraryTile({
 	ignored?: boolean;
 	cover: { animeId: number; coverUrl: string } | null;
 	badge: ReactNode;
+	/** the right-click menu */
+	menu: ReactNode;
 	onOpen: () => void;
 }) {
 	return (
-		<button type='button' onClick={onOpen} className='group flex w-full flex-col rounded-lg text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/50' title={path}>
-			<div
-				className={cn(
-					"relative aspect-2/3 w-full overflow-hidden rounded-md ring-1 ring-foreground/10 transition-shadow duration-150 group-hover:ring-foreground/25",
-					cover ? "bg-muted" : "flex items-center justify-center border border-dashed text-muted-foreground",
-					ignored && "opacity-50",
-				)}>
-				{cover ? <AnimeCover id={cover.animeId} coverUrl={cover.coverUrl} alt='' lazy className='size-full' /> : ignored ? null : <PlusIcon className='size-6' />}
-				<span className='absolute right-1.5 bottom-1.5 flex h-4 items-center rounded-full bg-black/60 px-1.5 text-[0.6875rem] text-white tabular-nums'>{badge}</span>
-			</div>
-			<span className='mt-1.5 line-clamp-2 text-xs leading-snug wrap-anywhere'>{name}</span>
-			<span className={cn("w-full truncate text-[0.6875rem]", unmatched ? "text-amber-400" : "text-muted-foreground")}>{subtitle}</span>
-		</button>
+		<ContextMenu>
+			<ContextMenuTrigger
+				render={
+					<button
+						type='button'
+						onClick={onOpen}
+						className='group flex w-full flex-col rounded-lg text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/50'
+						title={path}
+					/>
+				}>
+				<div
+					className={cn(
+						"relative aspect-2/3 w-full overflow-hidden rounded-md ring-1 ring-foreground/10 transition-shadow duration-150 group-hover:ring-foreground/25",
+						cover ? "bg-muted" : "flex items-center justify-center border border-dashed text-muted-foreground",
+						ignored && "opacity-50",
+					)}>
+					{cover ? <AnimeCover id={cover.animeId} coverUrl={cover.coverUrl} alt='' lazy className='size-full' /> : ignored ? null : <PlusIcon className='size-6' />}
+					<span className='absolute right-1.5 bottom-1.5 flex h-4 items-center rounded-full bg-black/60 px-1.5 text-[0.6875rem] text-white tabular-nums'>{badge}</span>
+				</div>
+				<span className='mt-1.5 line-clamp-2 text-xs leading-snug wrap-anywhere'>{name}</span>
+				<span className={cn("w-full truncate text-[0.6875rem]", unmatched ? "text-amber-400" : "text-muted-foreground")}>{subtitle}</span>
+			</ContextMenuTrigger>
+			<ContextMenuContent className='w-max max-w-72 min-w-48'>{menu}</ContextMenuContent>
+		</ContextMenu>
 	);
 }
 
@@ -135,12 +151,13 @@ function FolderTile({ row, onOpen }: { row: RootFolderRow; onOpen: () => void })
 			ignored={row.status === "ignored"}
 			cover={first ?? null}
 			badge={row.files}
+			menu={<FolderContextItems row={row} />}
 			onOpen={onOpen}
 		/>
 	);
 }
 
-function FileTile({ row, onOpen }: { row: LibraryFileRow; onOpen: () => void }) {
+function FileTile({ row, folder, onOpen }: { row: LibraryFileRow; folder: string | null; onOpen: () => void }) {
 	const { t } = useTranslation();
 	return (
 		<LibraryTile
@@ -151,6 +168,7 @@ function FileTile({ row, onOpen }: { row: LibraryFileRow; onOpen: () => void }) 
 			ignored={row.status === "ignored"}
 			cover={row.owner}
 			badge={<FilmIcon className='size-3' aria-label={t("library.file.single")} />}
+			menu={<FileContextItems file={row} folder={folder} />}
 			onOpen={onOpen}
 		/>
 	);
@@ -339,59 +357,116 @@ function FolderRules({ row }: { row: RootFolderRow }) {
 	);
 }
 
-function FolderMenu({ row }: { row: RootFolderRow }) {
+const openRulesGuide = () => void desktopRpc.request.openExternal({ url: RULES_DOCS_URL });
+
+/** One list for the sheet's ⋯ button and the tile's right-click menu. */
+function useFolderCommands(row: RootFolderRow) {
 	const { t } = useTranslation();
 	const scan = trpc.library.scanFolder.useMutation();
 	const clear = trpc.library.clearFolder.useMutation();
 	const unignore = trpc.library.unignoreFolder.useMutation();
+	return [
+		{ key: "rescan", label: t("library.rescanFolder"), disabled: scan.isPending, run: () => scan.mutate({ path: row.path }) },
+		...(row.owners.length > 0 ? [{ key: "rematch", label: t("library.rematchAuto"), disabled: clear.isPending, run: () => clear.mutate({ path: row.path, ignore: false }) }] : []),
+		row.status === "ignored"
+			? { key: "unignore", label: t("library.unignore"), disabled: unignore.isPending, run: () => unignore.mutate({ path: row.path }) }
+			: { key: "ignore", label: t("library.ignoreFolder"), disabled: clear.isPending, run: () => clear.mutate({ path: row.path, ignore: true }) },
+	];
+}
+
+function FolderContextItems({ row }: { row: RootFolderRow }) {
+	const { t } = useTranslation();
+	return (
+		<>
+			<ContextMenuItem onClick={() => void desktopRpc.request.openPath({ path: row.path })}>{t("library.openRoot")}</ContextMenuItem>
+			<ContextMenuSeparator />
+			{useFolderCommands(row).map((item) => (
+				<ContextMenuItem key={item.key} disabled={item.disabled} onClick={item.run}>
+					{item.label}
+				</ContextMenuItem>
+			))}
+			<ContextMenuSeparator />
+			<ContextMenuItem onClick={openRulesGuide}>{t("library.rule.guide")}</ContextMenuItem>
+		</>
+	);
+}
+
+function FolderMenu({ row }: { row: RootFolderRow }) {
+	const { t } = useTranslation();
+	const commands = useFolderCommands(row);
 	return (
 		<DropdownMenu>
 			<DropdownMenuTrigger render={<Button type='button' variant='ghost' size='icon-sm' className='shrink-0' aria-label={t("library.moreActions")} />}>
 				<EllipsisIcon />
 			</DropdownMenuTrigger>
 			<DropdownMenuContent align='end' className='min-w-48'>
-				<DropdownMenuItem disabled={scan.isPending} onClick={() => scan.mutate({ path: row.path })}>
-					{t("library.rescanFolder")}
-				</DropdownMenuItem>
-				{row.owners.length > 0 ? (
-					<DropdownMenuItem disabled={clear.isPending} onClick={() => clear.mutate({ path: row.path, ignore: false })}>
-						{t("library.rematchAuto")}
+				{commands.map((item) => (
+					<DropdownMenuItem key={item.key} disabled={item.disabled} onClick={item.run}>
+						{item.label}
 					</DropdownMenuItem>
-				) : null}
-				{row.status === "ignored" ? (
-					<DropdownMenuItem disabled={unignore.isPending} onClick={() => unignore.mutate({ path: row.path })}>
-						{t("library.unignore")}
-					</DropdownMenuItem>
-				) : (
-					<DropdownMenuItem disabled={clear.isPending} onClick={() => clear.mutate({ path: row.path, ignore: true })}>
-						{t("library.ignoreFolder")}
-					</DropdownMenuItem>
-				)}
+				))}
 				<DropdownMenuSeparator />
-				<DropdownMenuItem onClick={() => void desktopRpc.request.openExternal({ url: RULES_DOCS_URL })}>{t("library.rule.guide")}</DropdownMenuItem>
+				<DropdownMenuItem onClick={openRulesGuide}>{t("library.rule.guide")}</DropdownMenuItem>
 			</DropdownMenuContent>
 		</DropdownMenu>
 	);
 }
 
-function FileMenu({ file, folder }: { file: LibraryFileRow; folder: string | null }) {
+/** One list for the sheet's ⋯ button and the right-click menu. */
+function useFileCommands(file: LibraryFileRow, folder: string | null) {
 	const { t } = useTranslation();
 	const setIgnored = trpc.library.setFileIgnored.useMutation();
 	const clearFolder = trpc.library.clearFolder.useMutation();
+	const ignored = file.status === "ignored";
+	return [
+		{
+			key: "ignore",
+			label: ignored ? t("library.unignore") : t("library.ignoreFile"),
+			disabled: setIgnored.isPending,
+			run: () => setIgnored.mutate({ path: file.path, ignored: !ignored }),
+		},
+		...(folder
+			? [
+					{
+						key: "ignoreFolder",
+						label: t("library.ignoreNamedFolder", { name: folderDisplayName(folder) }),
+						disabled: clearFolder.isPending,
+						run: () => clearFolder.mutate({ path: folder, ignore: true }),
+					},
+				]
+			: []),
+	];
+}
+
+function FileContextItems({ file, folder }: { file: LibraryFileRow; folder: string | null }) {
+	const { t } = useTranslation();
+	return (
+		<>
+			<ContextMenuItem onClick={() => void desktopRpc.request.showInFolder({ path: file.path })}>{t(SHOW_IN_FOLDER_KEY)}</ContextMenuItem>
+			<ContextMenuSeparator />
+			{useFileCommands(file, folder).map((item) => (
+				<ContextMenuItem key={item.key} disabled={item.disabled} onClick={item.run}>
+					<span className='truncate'>{item.label}</span>
+				</ContextMenuItem>
+			))}
+		</>
+	);
+}
+
+function FileMenu({ file, folder }: { file: LibraryFileRow; folder: string | null }) {
+	const { t } = useTranslation();
+	const commands = useFileCommands(file, folder);
 	return (
 		<DropdownMenu>
 			<DropdownMenuTrigger render={<Button type='button' variant='ghost' size='icon-sm' className='shrink-0' aria-label={t("library.moreActions")} />}>
 				<EllipsisIcon />
 			</DropdownMenuTrigger>
 			<DropdownMenuContent align='end' className='w-max max-w-72 min-w-48'>
-				<DropdownMenuItem disabled={setIgnored.isPending} onClick={() => setIgnored.mutate({ path: file.path, ignored: file.status !== "ignored" })}>
-					{file.status === "ignored" ? t("library.unignore") : t("library.ignoreFile")}
-				</DropdownMenuItem>
-				{folder ? (
-					<DropdownMenuItem disabled={clearFolder.isPending} onClick={() => clearFolder.mutate({ path: folder, ignore: true })}>
-						<span className='truncate'>{t("library.ignoreNamedFolder", { name: folderDisplayName(folder) })}</span>
+				{commands.map((item) => (
+					<DropdownMenuItem key={item.key} disabled={item.disabled} onClick={item.run}>
+						<span className='truncate'>{item.label}</span>
 					</DropdownMenuItem>
-				) : null}
+				))}
 			</DropdownMenuContent>
 		</DropdownMenu>
 	);
@@ -501,16 +576,25 @@ function FolderFiles({
 				<ul className='flex max-h-72 flex-col overflow-y-auto'>
 					{(query.data ?? []).map((file) => (
 						<li key={file.path}>
-							<button
-								type='button'
-								title={file.path}
-								className='flex w-full flex-col rounded-md px-1 py-1 text-left text-xs outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring/50'
-								onClick={() => onOpen(file.path)}>
-								<span className='w-full truncate'>{file.name}</span>
-								<span className={cn("w-full truncate", file.status === "unmatched" ? "text-amber-400" : "text-muted-foreground")}>
-									{file.status === "ignored" ? t("library.ignored") : file.owner ? file.owner.title : t("library.notMatched")}
-								</span>
-							</button>
+							<ContextMenu>
+								<ContextMenuTrigger
+									render={
+										<button
+											type='button'
+											title={file.path}
+											className='flex w-full flex-col rounded-md px-1 py-1 text-left text-xs outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring/50 data-popup-open:bg-muted'
+											onClick={() => onOpen(file.path)}
+										/>
+									}>
+									<span className='w-full truncate'>{file.name}</span>
+									<span className={cn("w-full truncate", file.status === "unmatched" ? "text-amber-400" : "text-muted-foreground")}>
+										{file.status === "ignored" ? t("library.ignored") : file.owner ? file.owner.title : t("library.notMatched")}
+									</span>
+								</ContextMenuTrigger>
+								<ContextMenuContent className='min-w-48'>
+									<FileContextItems file={file} folder={null} />
+								</ContextMenuContent>
+							</ContextMenu>
 						</li>
 					))}
 				</ul>
@@ -730,7 +814,7 @@ export function LibraryRootPage() {
 								setSelected(row.path);
 								setOpen(true);
 							};
-							return isFile(row) ? <FileTile row={row} onOpen={onOpen} /> : <FolderTile row={row} onOpen={onOpen} />;
+							return isFile(row) ? <FileTile row={row} folder={topSubfolder(root, row.path)} onOpen={onOpen} /> : <FolderTile row={row} onOpen={onOpen} />;
 						}}
 					/>
 				</ScrollArea>
