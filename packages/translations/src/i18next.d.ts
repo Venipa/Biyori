@@ -1924,6 +1924,9 @@ declare module "i18next" {
 					playLast: string;
 					playRandom: string;
 					openFolder: string;
+					showInFinder: string;
+					showInExplorer: string;
+					showInFileManager: string;
 					deleteFromListMenu: string;
 					onList: string;
 					watchTrailer: string;
