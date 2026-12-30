@@ -5,6 +5,7 @@ import { type ColumnDef, type ExpandedState, flexRender, getCoreRowModel, getExp
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { ChevronRightIcon, EllipsisIcon, PlayIcon } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { desktopRpc } from "@/desktop-rpc";
 import { useAnimeInfoForm } from "@/mainview/components/app/anime-info/info-form";
 import { Badge } from "@/mainview/components/ui/badge";
 import { Button } from "@/mainview/components/ui/button";
@@ -27,6 +28,7 @@ import {
 	matchesEpisodeFilter,
 	paneAnchorIndex,
 } from "@/mainview/lib/episode-grid";
+import { isMac, isWindows } from "@/mainview/lib/platform";
 import { cn } from "@/mainview/lib/utils";
 import { trpc } from "@/mainview/trpc";
 
@@ -52,6 +54,8 @@ const STATE_TEXT: Record<EpisodeState, string> = {
 	aired: "text-amber-300",
 	upcoming: "text-muted-foreground",
 };
+
+const SHOW_IN_FOLDER_KEY = isMac ? "anime.showInFinder" : isWindows ? "anime.showInExplorer" : "anime.showInFileManager";
 
 type EpisodeItem = { episode: number };
 type BlockCounts = Record<EpisodeState, number>;
@@ -235,6 +239,7 @@ export function AnimeEpisodeRows({
 										<DropdownMenuGroup>
 											<DropdownMenuLabel>{t("anime.episodeNumber", { episode })}</DropdownMenuLabel>
 											{readOnly ? null : <DropdownMenuItem onClick={() => form.setFieldValue("progress", episode)}>{t("anime.setProgressTo", { episode })}</DropdownMenuItem>}
+											{file ? <DropdownMenuItem onClick={() => void desktopRpc.request.showInFolder({ path: file.path })}>{t(SHOW_IN_FOLDER_KEY)}</DropdownMenuItem> : null}
 											<DropdownMenuItem onClick={findTorrent}>{t("anime.searchTorrents")}</DropdownMenuItem>
 										</DropdownMenuGroup>
 									</DropdownMenuContent>
@@ -310,7 +315,7 @@ export function AnimeEpisodeRows({
 				aria-rowindex={episode}
 				style={{ height: ROW_HEIGHT, transform: `translateY(${top}px)` }}
 				className={cn(
-					"group/row absolute inset-x-0 top-0 rounded-md text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring",
+					"group/row absolute inset-x-0 top-0 rounded-md text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
 					ROW_GRID,
 					grouped && "pl-6",
 					episode === next ? "bg-muted/70" : "hover:bg-muted/40",
@@ -423,7 +428,7 @@ export function AnimeEpisodeRows({
 					<div
 						key={headerGroup.id}
 						role='row'
-						className={cn(ROW_GRID, grouped && "pl-6", "h-8 border-b border-border/60 text-[0.6875rem] font-medium tracking-wide text-muted-foreground uppercase")}>
+						className={cn(ROW_GRID, "pr-5.5", grouped && "pl-6", "h-8 border-b border-border/60 text-[0.6875rem] font-medium tracking-wide text-muted-foreground uppercase")}>
 						{headerGroup.headers.map((header) => (
 							<span key={header.id} role='columnheader' className='truncate'>
 								{header.isPlaceholder ? null : flexRender(header.column.columnDef.header, header.getContext())}
@@ -521,7 +526,8 @@ function EpisodePane({
 		return () => cancelAnimationFrame(frame);
 	}, [focusRowId, rows, virtualizer, onFocused]);
 	return (
-		<ScrollArea className='h-auto' viewportRef={scrollRef} viewportStyle={{ maxHeight: PANE_HEIGHT }}>
+		// the scrollbar's room is kept even when nothing scrolls: the header's pr-5.5 (px-3 plus these 10 px) counts on it
+		<ScrollArea className='h-auto' viewportClassName='border-r-10' viewportRef={scrollRef} viewportStyle={{ maxHeight: PANE_HEIGHT }}>
 			<div className='relative' style={{ height: virtualizer.getTotalSize() }}>
 				{virtualizer.getVirtualItems().map((item) => {
 					const row = rows[item.index];

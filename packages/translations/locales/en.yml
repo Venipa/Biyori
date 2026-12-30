@@ -31,6 +31,7 @@ common:
 nowPlaying:
   updateCountdown: "List updates to episode {{episode}} in {{seconds}}s"
   updateAtPercent: "List updates to episode {{episode}} at {{percent}}%"
+  updateOnExit: "List updates to episode {{episode}} when you close the player"
   skipOpening: Skip opening
   skipEnding: Skip ending
   openingUntil: "Opening until {{time}}"
@@ -619,6 +620,14 @@ settings:
     fontNoneFound: No fonts found.
     fontNotInstalled: (not installed)
     fontListUnavailable: Could not list installed fonts.
+    visibilityTitle: Pages and sections
+    visibilityDescription: Uncheck what you don't want to see. Drag a title page section to move it.
+    visibleTitleSections: On a title's page
+    visibleTitleSectionsHint: Recommended, Following, Cast, Staff, Stats, Reviews and Threads only appear with an AniList account.
+    moveSectionUp: Move {{name}} up
+    moveSectionDown: Move {{name}} down
+    resetSectionOrder: Reset order
+    visibleSidebarPages: In the sidebar
     addToListTitle: Add to list
     addToListDescription: Status used when you add a title to your list.
     defaultStatus: Default status
@@ -634,7 +643,7 @@ settings:
     closeToTray: Close to tray
     closeToTrayHint: Closing the window keeps Biyori running.
     privacyTitle: Privacy
-    privacyDescription: Crash reports go to the Biyori Sentry project. No AniList name or token.
+    privacyDescription: Crash reports go to the Biyori Sentry project. They don't include your account's name, user id or token.
     sendCrashReports: Send crash reports
     externalLinksTitle: External links
     externalLinksDescription: One URL template per line. Used from title details.
@@ -1054,6 +1063,7 @@ list:
   genres: Genres
   tags: Tags
   popular: Popular
+  country: Country
   year: Year
   eps: Eps
   id: Id
@@ -1089,9 +1099,14 @@ list:
   genreSupernatural: Supernatural
   genreThriller: Thriller
   typeTv: TV
+  typeTvShort: TV short
   typeMovie: Movie
   typeOva: OVA
   typeOna: ONA
+  countryJapan: Japan
+  countryChina: China
+  countrySouthKorea: South Korea
+  countryTaiwan: Taiwan
 history:
   episode: "Episode: {{episode}}"
   importTitle: Importing your AniList history
@@ -1620,6 +1635,7 @@ search:
   score: Score
   season: Season
   recent: Recent {{service}} searches
+  closeRecent: Close search "{{query}}"
   searchAnilist: "Search {{service}}"
   searchHint: Press {{keys}} or / to search.
   failed: Search failed
@@ -1702,7 +1718,7 @@ onboarding:
   detectPlayers: Detect media players
   askBeforeUpdate: Ask before updating list progress
   crashTitle: Help me fix crashes?
-  crashHelp: If Biyori hits an unexpected error, it can send me a technical report so I can fix it. That includes a stack trace and your AniList user id, not your token, passwords, or files. You can change this later in Settings.
+  crashHelp: If Biyori hits an unexpected error, it can send me a technical report so I can fix it. That includes a stack trace, but not your account's name or user id, your token, passwords, or files. You can change this later in Settings.
   foldersAdded_one: "{{count}} library folder added."
   foldersAdded_other: "{{count}} library folders added."
   noFoldersYet: No library folders yet.
@@ -1829,12 +1845,17 @@ anime:
   playLast: Play last episode (#{{episode}})
   playRandom: Play random episode
   openFolder: Open folder
+  showInFinder: Show in Finder
+  showInExplorer: Show in File Explorer
+  showInFileManager: Show in file manager
   deleteFromListMenu: Delete from list...
   onList: "On list: {{status}}"
   watchTrailer: Watch trailer
   viewOnAnilist: View on {{service}}
   torrents: Torrents
   copy: Copy
+  copyServiceLink: Copy {{service}} link
+  linkCopied: Link copied
   viewPoster: View poster
   savePosterAs: Save poster as...
   zoomIn: Zoom in
@@ -1856,6 +1877,7 @@ anime:
   relationSummary: Summary
   relationAlternative: Alternative
   relationSpinOff: Spin off
+  relationSameUniverse: Same universe
   relationOther: Other
   relationSource: Source
   relationCompilation: Compilation
@@ -1894,13 +1916,13 @@ anime:
   blockRange: "{{from}}–{{to}}"
   blockStillAiring: "{{from}}– · still airing"
   blockWatched: "{{count}} watched"
-  blockHere: "{{count}} here"
+  blockHere: "{{count}} in library"
   blockMissing: "{{count}} missing"
   blockUpcoming: "{{count}} upcoming"
   episodeOverview: Episode overview
   episodeFilters: Episode filter
   noEpisodeMatches: No episodes match this filter.
-  filesHere: "/ {{total}} here"
+  filesInLibrary: In library
   episodeActions: Episode {{episode}} actions
   playEpisodeFile: Play episode {{episode}}
 reauth:
@@ -1992,6 +2014,7 @@ community:
   announced: Announced
   noTitles: No titles to show
   age: Age
+  initialAge: Initial age
   birthday: Birthday
   died: Died
   from: From

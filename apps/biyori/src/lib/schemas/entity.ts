@@ -83,3 +83,9 @@ export function mergeCharacterMedia(items: CharacterMedia[]): { media: EntityMed
 	const rank = (actor: VoiceActor) => (actor.language === "Japanese" ? 0 : 1);
 	return { media: [...media.values()], actors: [...actors.values()].sort((a, b) => rank(a) - rank(b) || a.language.localeCompare(b.language)) };
 }
+
+/** AniList writes "17-" for a character who is 17 when the story starts. */
+export function characterAge(age: string): { value: string; initial: boolean } {
+	const start = /^(\d+)\s*-$/.exec(age.trim())?.[1];
+	return { value: start ?? age, initial: start != null };
+}

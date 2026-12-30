@@ -17,6 +17,7 @@ export const desktopRpc = {
 		quit: (input?: { force?: boolean }) => ipcTrpc.desktop.quit.mutate(input),
 		windowState: (_input?: Record<string, never>) => ipcTrpc.desktop.windowState.query(),
 		openPath: (input: { path: string }) => ipcTrpc.desktop.openPath.mutate(input),
+		showInFolder: (input: { path: string }) => ipcTrpc.desktop.showInFolder.mutate(input),
 		openExternal: (input: { url: string }) => ipcTrpc.desktop.openExternal.mutate(input),
 		previewZoom: (input: { percent: number | null }) => ipcTrpc.desktop.previewZoom.mutate(input),
 		pickFolder: (_input?: Record<string, never>) => ipcTrpc.desktop.pickFolder.mutate(),

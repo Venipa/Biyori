@@ -1,9 +1,9 @@
 import { useTranslation } from "@biyori/translations/react";
 import { useStore } from "@tanstack/react-form";
-import { useBlocker, useNavigate } from "@tanstack/react-router";
+import { useBlocker } from "@tanstack/react-router";
 import type { inferRouterOutputs } from "@trpc/server";
-import { CheckIcon, EllipsisIcon, ExternalLinkIcon, FolderOpen, MinusIcon, PencilIcon, PlayIcon, PlusIcon, RefreshCwIcon, XIcon } from "lucide-react";
-import { type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { CheckIcon, EllipsisIcon, ExternalLinkIcon, FolderOpen, LinkIcon, MinusIcon, PencilIcon, PlayIcon, PlusIcon, RefreshCwIcon, XIcon } from "lucide-react";
+import { type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import AnilistIcon from "@/assets/anilist.svg?react";
 import KitsuIcon from "@/assets/kitsu.svg?react";
 import MyAnimeListIcon from "@/assets/mal.svg?react";
@@ -11,6 +11,7 @@ import { desktopRpc } from "@/desktop-rpc";
 import { titleStrings } from "@/lib/anime-titles";
 import type { AnimeInfoFormInput } from "@/lib/schemas/anime-list-entry";
 import { joinTitleList, splitTitleList } from "@/lib/split-title-list";
+import { orderTitleSections, type TitleSectionId } from "@/lib/title-sections";
 import type { AnimeInfoTab } from "@/mainview/components/anime-list-view";
 import { AnimeCover } from "@/mainview/components/app/anime/cover";
 import { AnimeListAction, AnimeListStatusSelect } from "@/mainview/components/app/anime/list-action";
@@ -28,9 +29,17 @@ import {
 	useCommunityOverview,
 } from "@/mainview/components/app/anime-info/community/sections";
 import { AnimeEpisodeRows } from "@/mainview/components/app/anime-info/episode-rows";
-import { AnimeInfoFormContext, useAnimeInfoForm, useAnimeInfoFormApi } from "@/mainview/components/app/anime-info/info-form";
+import {
+	AnimeInfoFormContext,
+	committedValues,
+	dirtyFields,
+	type EditField,
+	followSaved,
+	useAnimeInfoForm,
+	useAnimeInfoFormApi,
+} from "@/mainview/components/app/anime-info/info-form";
 import { externalItems, externalLabel, externalUrl } from "@/mainview/components/app/anime-info/item-commands";
-import { AnimeAltTitles, AnimeOverview } from "@/mainview/components/app/anime-info/overview";
+import { AnimeAltTitles, AnimeOverview, SeasonLink } from "@/mainview/components/app/anime-info/overview";
 import { AnimeInfoPoster } from "@/mainview/components/app/anime-info/poster";
 import { RelatedMediaSection } from "@/mainview/components/app/anime-info/related-media";
 import { AnimeScorePopover } from "@/mainview/components/app/anime-info/score-control";
@@ -38,7 +47,7 @@ import { AnimeStatusNotice } from "@/mainview/components/app/anime-info/status-n
 import { ChevronScroller } from "@/mainview/components/app/shared/chevron-scroller";
 import { PanelBoundary } from "@/mainview/components/app/shared/panel-boundary";
 import { SaveBar, SaveBarActions, SaveBarChanges, SaveBarSaveHint, SaveBarStatus } from "@/mainview/components/app/shared/save-bar";
-import { serviceLabel, serviceMangaUrl, useActiveService } from "@/mainview/components/app/shell/account-avatar";
+import { serviceAnimeUrl, serviceLabel, serviceMangaUrl, useActiveService } from "@/mainview/components/app/shell/account-avatar";
 import { AlertDialog, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/mainview/components/ui/alert-dialog";
 import { Badge } from "@/mainview/components/ui/badge";
 import { Button } from "@/mainview/components/ui/button";
@@ -53,16 +62,14 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Spinner } from "@/mainview/components/ui/spinner";
 import { Textarea } from "@/mainview/components/ui/textarea";
 import { airingStatusLabel } from "@/mainview/lib/anime-airing-notice";
-import { addAnimeInfoLeaveGuard, clearAnimeInfoFromHistory, guardAnimeInfoLeave } from "@/mainview/lib/anime-info-nav";
+import { addAnimeInfoLeaveGuard } from "@/mainview/lib/anime-info-nav";
 import type { AnimeInfoFrame } from "@/mainview/lib/anime-info-stack";
 import { animeTypeLabel } from "@/mainview/lib/anime-list-filter";
 import { useTitleScrollReturn } from "@/mainview/lib/entity-nav";
-import { adoptSaved, committedValues, dirtyFields, type EditField } from "@/mainview/lib/entry-form";
 import { type InputField, numberInputProps, textInputProps } from "@/mainview/lib/form-inputs";
 import { invalidateAnimeQueries } from "@/mainview/lib/invalidate-anime";
 import { pickLibraryFolderPath } from "@/mainview/lib/library-folder";
 import { isPopupOpen } from "@/mainview/lib/open-popup";
-import { parseSeasonLabel } from "@/mainview/lib/season-view";
 import { getNeighborAnimeId } from "@/mainview/lib/selected-anime";
 import { matchesShortcut, SHORTCUTS } from "@/mainview/lib/shortcut";
 import { holdUnsaved } from "@/mainview/lib/unsaved-forms";
@@ -85,6 +92,7 @@ function posterLinkIcon(kind: (typeof POSTER_LINK_KINDS)[number]): React.ReactNo
 			return <KitsuIcon className='size-4' />;
 	}
 }
+const SERVICE_LINK_KIND = { anilist: "anilist", myanimelist: "mal", kitsu: "kitsu" } as const;
 const MORE_LINK_KINDS = externalItems.map((item) => item.kind).filter((kind) => !(POSTER_LINK_KINDS as readonly string[]).includes(kind));
 
 type AnimeDetail = NonNullable<inferRouterOutputs<AppRouter>["anime"]["byId"]>;
@@ -95,6 +103,22 @@ function toDateInput(value: string | null | undefined): string {
 		return "";
 	}
 	return value.slice(0, 10);
+}
+
+function savedFormValues(anime: AnimeDetail): AnimeInfoFormInput {
+	return {
+		status: listStatusSchema.catch("Plan to watch").parse(anime.status),
+		progress: anime.episodesWatched ?? 0,
+		notes: anime.notes ?? "",
+		rewatching: Boolean(anime.rewatching),
+		score: anime.score && anime.score > 0 ? anime.score : null,
+		timesRewatched: anime.timesRewatched ?? 0,
+		dateStarted: toDateInput(anime.dateStarted),
+		dateCompleted: toDateInput(anime.dateCompleted),
+		folder: anime.folder ?? "",
+		fansub: anime.fansub ?? "",
+		userSynonyms: anime.userSynonyms ?? "",
+	};
 }
 
 /** Title page over the main content area: the page under it stays mounted, so leaving restores its scroll. */
@@ -226,6 +250,7 @@ function EditRow({
 	onEdit,
 	onDone,
 	onCancel,
+	action,
 	children,
 }: {
 	label: string;
@@ -242,6 +267,8 @@ function EditRow({
 	onDone: () => void;
 	/** Escape: drop the draft */
 	onCancel: () => void;
+	/** a button beside the read row, outside its edit button */
+	action?: React.ReactNode;
 	children: React.ReactNode;
 }) {
 	const { t } = useTranslation();
@@ -256,17 +283,34 @@ function EditRow({
 	}, [editing]);
 	if (!editing) {
 		return (
-			<button
-				type='button'
-				onClick={onEdit}
-				className='group -mx-2 grid min-h-11 grid-cols-[7.5rem_minmax(0,1fr)_auto] items-center gap-x-3 rounded-md px-2 py-1 text-left text-sm transition-colors hover:bg-muted/60 focus-visible:bg-muted/60 focus-visible:outline-none'>
-				<span className='flex items-center gap-1.5 text-muted-foreground'>
-					{label}
-					{dirty ? <span className='size-1.5 rounded-full bg-primary' aria-hidden /> : null}
-				</span>
-				<span className={cn("min-w-0 truncate", displayClassName)}>{display}</span>
-				<PencilIcon className='size-3.5 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100' />
-			</button>
+			<div className='-mx-2 flex items-center gap-1'>
+				<button
+					type='button'
+					onClick={onEdit}
+					className={cn(
+						"group relative min-w-0 flex-1 grid min-h-11 grid-cols-[7.5rem_minmax(0,1fr)_auto] items-center gap-x-3 rounded-md px-2 py-1 text-left text-sm transition-colors hover:bg-muted/60 focus-visible:bg-muted/60 focus-visible:outline-none",
+						action && "grid-cols-[7.5rem_minmax(0,1fr)]",
+					)}>
+					<span className='flex items-center gap-1.5 text-muted-foreground'>
+						{label}
+						{dirty ? <span className='size-1.5 rounded-full bg-primary' aria-hidden /> : null}
+					</span>
+					{/* beside an action the pencil lies over the end of the text, which a mask slides in to fade: its own column would leave a gap while hidden */}
+					<span
+						className={cn(
+							"min-w-0 truncate",
+							action &&
+								"mask-[linear-gradient(to_left,transparent_1.25rem,black_2.5rem)] mask-size-[calc(100%+2.5rem)_100%] mask-left mask-no-repeat transition-[mask-position] motion-reduce:transition-none group-hover:mask-right group-focus-visible:mask-right",
+							displayClassName,
+						)}>
+						{display}
+					</span>
+					<PencilIcon
+						className={cn("size-3.5 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100", action && "absolute right-2")}
+					/>
+				</button>
+				{action}
+			</div>
 		);
 	}
 	return (
@@ -472,7 +516,21 @@ function MatchingRows({ anime }: { anime: AnimeDetail }) {
 			</form.Field>
 			<form.Field name='folder'>
 				{(field) => (
-					<EditRow {...row("folder")} label={t("anime.folder")} errors={field.state.meta.errors} display={folder.trim() ? <span title={folder}>{folder}</span> : none}>
+					<EditRow
+						{...row("folder")}
+						label={t("anime.folder")}
+						errors={field.state.meta.errors}
+						display={folder.trim() ? <span title={folder}>{folder}</span> : none}
+						action={
+							// the saved folder: an unsaved one isn't known to the app yet
+							anime.folder && !dirty.includes("folder") ? (
+								<Hint content={t("anime.openFolder")}>
+									<Button type='button' variant='ghost' size='icon-sm' aria-label={t("anime.openFolder")} onClick={() => void desktopRpc.request.openPath({ path: anime.folder })}>
+										<FolderOpen />
+									</Button>
+								</Hint>
+							) : null
+						}>
 						<AnimeFolderInput id={`${baseId}-folder`} field={field} />
 					</EditRow>
 				)}
@@ -565,24 +623,6 @@ function AnimeFolderInput({ id, field }: { id: string; field: InputField<string>
 	);
 }
 
-/** The saved entry as the form holds it. */
-function savedFormValues(anime: AnimeDetail): AnimeInfoFormInput {
-	const status = listStatusSchema.safeParse(anime.status);
-	return {
-		status: status.success ? status.data : "Plan to watch",
-		progress: anime.episodesWatched ?? 0,
-		notes: anime.notes ?? "",
-		rewatching: Boolean(anime.rewatching),
-		score: anime.score && anime.score > 0 ? anime.score : null,
-		timesRewatched: anime.timesRewatched ?? 0,
-		dateStarted: toDateInput(anime.dateStarted),
-		dateCompleted: toDateInput(anime.dateCompleted),
-		folder: anime.folder ?? "",
-		fansub: anime.fansub ?? "",
-		userSynonyms: anime.userSynonyms ?? "",
-	};
-}
-
 function AnimeInfoBody({
 	anime,
 	infoTab,
@@ -604,14 +644,27 @@ function AnimeInfoBody({
 }) {
 	const service = useActiveService();
 	const { t } = useTranslation();
-	const navigate = useNavigate();
 	// held in state: useForm re-applies its options every render, so a literal would undo reset(saved)
-	const [defaultValues, setDefaultValues] = useState<AnimeInfoFormInput>(() => savedFormValues(anime));
+	const [defaultValues, setDefaultValues] = useState(() => savedFormValues(anime));
 	const [serverError, setServerError] = useState<string | null>(null);
 	const [edit, setEdit] = useState<{ field: EditField; before: unknown } | null>(null);
 	const editing = edit?.field ?? null;
 	const [viewport, setViewport] = useState<HTMLDivElement | null>(null);
 	const form = useAnimeInfoFormApi(defaultValues);
+	const submitting = useStore(form.store, (state) => state.isSubmitting);
+	const followed = useRef(anime);
+	useLayoutEffect(() => {
+		// a running save resets the form to what it sent; follow after it
+		if (submitting || followed.current === anime) {
+			return;
+		}
+		followed.current = anime;
+		const saved = savedFormValues(anime);
+		followSaved(form, defaultValues, saved);
+		setDefaultValues(saved);
+		// cancelling an open editor goes back to the newer value too
+		setEdit((open) => (open && Object.is(open.before, defaultValues[open.field]) ? { ...open, before: saved[open.field] } : open));
+	}, [anime, submitting, form, defaultValues]);
 	const setEditing = (field: EditField | null) => setEdit(field ? { field, before: form.getFieldValue(field) } : null);
 	const cancelEditing = () => {
 		if (edit) {
@@ -619,55 +672,17 @@ function AnimeInfoBody({
 		}
 		setEdit(null);
 	};
-	const adopt = (saved: AnimeInfoFormInput) => {
-		const next = adoptSaved({ values: form.state.values, defaults: defaultValues, editing, editBefore: edit?.before }, saved);
-		setDefaultValues(saved);
-		form.reset(saved);
-		for (const field of dirtyFields(next.values, saved)) {
-			form.setFieldValue(field, next.values[field] as never);
-		}
-		setEdit(edit && { ...edit, before: next.editBefore });
-	};
-	const adoptRef = useRef(adopt);
-	adoptRef.current = adopt;
-	const savedRef = useRef(defaultValues);
-	// the tracker or a sync can change the entry while the page is open, or just after it opened with a cached one
-	useEffect(() => {
-		const saved = savedFormValues(anime);
-		// while saving, the save sets the new baseline and its refetch lands here again
-		if (form.state.isSubmitting || dirtyFields(saved, savedRef.current).length === 0) {
-			return;
-		}
-		savedRef.current = saved;
-		adoptRef.current(saved);
-	}, [anime, form]);
 	const files = trpc.library.episodeFiles.useQuery({ animeId: anime.id });
-	const filesHere = new Set((files.data ?? []).map((file) => file.episode)).size;
+	const filesInLibrary = new Set((files.data ?? []).map((file) => file.episode)).size;
 	const setListStatus = (onChange: (value: ListStatus) => void, value: ListStatus) => {
 		onChange(value);
 		if (value === "Completed" && anime.episodes > 0) {
 			form.setFieldValue("progress", anime.episodes);
 		}
 	};
-	const seasonLink = parseSeasonLabel(anime.season);
 	const meta: ReactNode[] = [
 		anime.type ? animeTypeLabel(anime.type) : "",
-		seasonLink ? (
-			<button
-				key='season'
-				type='button'
-				className='rounded-xs tracking-[inherit] uppercase underline decoration-muted-foreground/40 underline-offset-4 outline-none hover:text-foreground hover:decoration-foreground focus-visible:ring-2 focus-visible:ring-ring'
-				onClick={() =>
-					guardAnimeInfoLeave(() => {
-						clearAnimeInfoFromHistory();
-						void navigate({ to: "/app/seasons", search: { season: seasonLink.season, year: seasonLink.seasonYear } });
-					})
-				}>
-				{anime.season}
-			</button>
-		) : (
-			anime.season
-		),
+		anime.season ? <SeasonLink key='season' label={anime.season} className='tracking-[inherit] uppercase hover:text-foreground' /> : "",
 		anime.producers[0] ?? "",
 		anime.airingStatus ? airingStatusLabel(anime.airingStatus) : "",
 	]
@@ -684,37 +699,107 @@ function AnimeInfoBody({
 	});
 	const account = trpc.account.status.useQuery().data;
 	const hasCommunity = !book && account?.service === "anilist" && account.connected;
-	const community = useCommunityOverview(anime.id, hasCommunity);
+	const settings = trpc.settings.get.useQuery().data;
+	const shown = (id: TitleSectionId) => !settings?.hiddenTitleSections.includes(id);
+	// AniList's rate limit is low: nothing is requested for sections that are all hidden. The first request goes out anyway: the Overview's studios come from it
+	const wantOverview = hasCommunity && (shown("recommended") || shown("cast") || shown("staff") || shown("stats"));
+	const wantSocial = hasCommunity && (shown("following") || shown("reviews") || shown("threads"));
+	const community = useCommunityOverview(anime.id, { overview: hasCommunity, social: wantSocial });
 	const [readerTarget, setReaderTarget] = useState<ReaderTarget | null>(null);
 	const { overview, social } = community;
-	// a failed load shows once: in Stats, or in Reviews when only the second request failed; its other sections step aside. A failed refresh keeps what is shown
-	const communityFailed = community.overviewError != null && !overview;
-	const showCommunity = hasCommunity && !communityFailed;
-	const socialFailed = community.socialError != null && !social;
-	const showReviews = hasCommunity && !(socialFailed && communityFailed);
-	const showThreads = hasCommunity && !socialFailed;
-	const showCast = showCommunity && (!overview || overview.cast.items.length > 0);
-	const showStaff = showCommunity && (!overview || overview.staff.items.length > 0);
-	const showFollowing = showThreads && (!social || social.following.items.length > 0);
-	const showRecommended = showCommunity && (!overview || overview.recommendations.length > 0);
+	// a failed load shows once: in Stats, or in Reviews when only the second request failed; its other sections step aside. Those two show the error even when hidden. A failed refresh keeps what is shown
+	const communityFailed = wantOverview && community.overviewError != null && !overview;
+	const showCommunity = wantOverview && !communityFailed;
+	const socialFailed = wantSocial && community.socialError != null && !social;
+	const showStats = communityFailed || (hasCommunity && shown("stats"));
+	const showReviews = socialFailed ? !communityFailed : hasCommunity && shown("reviews");
+	const showThreads = hasCommunity && !socialFailed && shown("threads");
+	const showCast = showCommunity && shown("cast") && (!overview || overview.cast.items.length > 0);
+	const showStaff = showCommunity && shown("staff") && (!overview || overview.staff.items.length > 0);
+	const showFollowing = hasCommunity && !socialFailed && shown("following") && (!social || social.following.items.length > 0);
+	const showRecommended = showCommunity && shown("recommended") && (!overview || overview.recommendations.length > 0);
 	const from = { title: anime.title, coverUrl: anime.coverUrl, season: anime.season };
-	const related = anime.related.length > 0 ? [{ id: "related", label: t("anime.related") }] : [];
-	const sections = book
-		? [{ id: "overview", label: t("anime.overview") }, ...related]
-		: [
-				{ id: "overview", label: t("anime.overview") },
-				{ id: "entry", label: t("anime.myEntry") },
-				...(showRecommended ? [{ id: "recommended", label: t("community.recommended") }] : []),
-				...(showFollowing ? [{ id: "following", label: t("community.following") }] : []),
-				{ id: "episodes", label: t("anime.episodes") },
-				...(showCast ? [{ id: "cast", label: t("community.cast") }] : []),
-				...(showStaff ? [{ id: "staff", label: t("community.staff") }] : []),
-				...(hasCommunity ? [{ id: "stats", label: t("community.stats") }] : []),
-				...(showReviews ? [{ id: "reviews", label: t("community.reviews") }] : []),
-				...(showThreads ? [{ id: "threads", label: t("community.threads") }] : []),
-				...related,
-				{ id: "matching", label: t("anime.matching") },
-			];
+	const showRelated = anime.related.length > 0 && shown("related");
+	const parts: Record<TitleSectionId, TitlePart | null> = {
+		entry: book
+			? null
+			: {
+					label: t("anime.myEntry"),
+					aside: <span className='text-xs text-muted-foreground'>{serviceLabel(service)}</span>,
+					body: readOnly ? (
+						<p className='text-sm text-muted-foreground'>{t("anime.notInList")}</p>
+					) : (
+						<div className='max-w-xl'>
+							<MyListRows anime={anime} />
+						</div>
+					),
+				},
+		recommended: showRecommended ? { label: t("community.recommended"), body: <RecommendedSection items={overview?.recommendations} from={from} /> } : null,
+		following: showFollowing ? { label: t("community.following"), body: <FollowingSection mediaId={anime.id} first={social?.following} episodes={anime.episodes} /> } : null,
+		episodes:
+			book || !shown("episodes")
+				? null
+				: {
+						label: t("anime.episodes"),
+						aside: (
+							<div>
+								<p className='flex items-baseline gap-1 tabular-nums'>
+									<span className='text-2xl font-bold'>{filesInLibrary}</span>
+									<span className='text-xs font-semibold text-muted-foreground'>/ {anime.episodes > 0 ? anime.episodes : t("seasons.unknownMark")}</span>
+								</p>
+								<p className='text-xs text-muted-foreground'>{t("anime.filesInLibrary")}</p>
+							</div>
+						),
+						body: <AnimeEpisodeRows anime={anime} readOnly={readOnly} />,
+					},
+		cast: showCast ? { label: t("community.cast"), body: <CastSection mediaId={anime.id} first={overview?.cast} /> } : null,
+		staff: showStaff ? { label: t("community.staff"), body: <StaffSection mediaId={anime.id} first={overview?.staff} /> } : null,
+		stats: showStats
+			? {
+					label: t("community.stats"),
+					body: communityFailed ? (
+						<div role='alert' className='flex flex-wrap items-center gap-3'>
+							<p className='text-sm text-destructive'>{community.overviewError?.message}</p>
+							<Button type='button' variant='outline' size='sm' onClick={community.retry}>
+								{t("common.retry")}
+							</Button>
+						</div>
+					) : (
+						<StatsSection data={overview} />
+					),
+				}
+			: null,
+		reviews: showReviews
+			? {
+					label: t("community.reviews"),
+					body:
+						socialFailed && community.socialError ? (
+							<LoadError error={community.socialError} onRetry={community.retry} />
+						) : (
+							<ReviewsSection mediaId={anime.id} first={social?.reviews} onOpen={setReaderTarget} />
+						),
+				}
+			: null,
+		threads: showThreads ? { label: t("community.threads"), body: <ThreadsSection mediaId={anime.id} first={social?.threads} onOpen={setReaderTarget} /> } : null,
+		related: showRelated ? { label: t("anime.related"), body: <RelatedMediaSection items={anime.related} from={from} /> } : null,
+		matching:
+			book || !shown("matching")
+				? null
+				: {
+						label: t("anime.matching"),
+						body: (
+							<div className='flex flex-col gap-4'>
+								<AnimeAltTitles anime={anime} />
+								{readOnly ? null : <MatchingRows anime={anime} />}
+							</div>
+						),
+					},
+	};
+	const shownParts = orderTitleSections(settings?.titleSectionOrder ?? []).flatMap((id) => {
+		const part = parts[id];
+		return part ? [{ id, ...part }] : [];
+	});
+	const sections = [{ id: "overview", label: t("anime.overview") }, ...shownParts.map(({ id, label }) => ({ id, label }))];
 
 	useEffect(() => {
 		if (infoTab === "episodes" && viewport) {
@@ -751,6 +836,7 @@ function AnimeInfoBody({
 								<AnimeCover id={anime.id} coverUrl={anime.coverUrl || undefined} alt='' className='size-full scale-125 opacity-40 blur-3xl saturate-150' />
 								<div className='absolute inset-0 bg-linear-to-b from-background/30 via-background/70 to-background' />
 							</div>
+							<CopyLinkButton id={anime.id} book={book != null} />
 							<div className='flex gap-6 @max-[44rem]/title:gap-4'>
 								<div className='flex w-44 shrink-0 flex-col gap-2 @max-[44rem]/title:w-24'>
 									<AnimeInfoPoster id={anime.id} title={anime.title} coverUrl={anime.coverUrl} />
@@ -799,7 +885,7 @@ function AnimeInfoBody({
 							status={readOnly ? null : defaultValues.status}
 							sections={sections}
 							viewport={viewport}
-							settled={(overview != null || communityFailed) && (social != null || socialFailed)}
+							settled={(!wantOverview || overview != null || communityFailed) && (!wantSocial || social != null || socialFailed)}
 						/>
 						<div className='flex flex-col px-6 pb-24 @max-[44rem]/title:px-4'>
 							<TitleSection id='overview' label={t("anime.overview")}>
@@ -817,93 +903,11 @@ function AnimeInfoBody({
 									)}
 								</div>
 							</TitleSection>
-							{book ? null : (
-								<>
-									<TitleSection id='entry' label={t("anime.myEntry")} aside={<span className='text-xs text-muted-foreground'>{serviceLabel(service)}</span>}>
-										{readOnly ? (
-											<p className='text-sm text-muted-foreground'>{t("anime.notInList")}</p>
-										) : (
-											<div className='max-w-xl'>
-												<MyListRows anime={anime} />
-											</div>
-										)}
-									</TitleSection>
-									{showRecommended ? (
-										<TitleSection id='recommended' label={t("community.recommended")}>
-											<RecommendedSection items={overview?.recommendations} from={from} />
-										</TitleSection>
-									) : null}
-									{showFollowing ? (
-										<TitleSection id='following' label={t("community.following")}>
-											<FollowingSection mediaId={anime.id} first={social?.following} episodes={anime.episodes} />
-										</TitleSection>
-									) : null}
-									<TitleSection
-										id='episodes'
-										label={t("anime.episodes")}
-										aside={
-											<p className='flex items-baseline gap-1 tabular-nums'>
-												<span className='text-2xl font-bold'>{filesHere}</span>
-												<span className='text-xs font-semibold text-muted-foreground uppercase'>
-													{t("anime.filesHere", { total: anime.episodes > 0 ? anime.episodes : t("seasons.unknownMark") })}
-												</span>
-											</p>
-										}>
-										<AnimeEpisodeRows anime={anime} readOnly={readOnly} />
-									</TitleSection>
-								</>
-							)}
-							{showCast ? (
-								<TitleSection id='cast' label={t("community.cast")}>
-									<CastSection mediaId={anime.id} first={overview?.cast} />
+							{shownParts.map(({ id, label, aside, body }) => (
+								<TitleSection key={id} id={id} label={label} aside={aside}>
+									{body}
 								</TitleSection>
-							) : null}
-							{showStaff ? (
-								<TitleSection id='staff' label={t("community.staff")}>
-									<StaffSection mediaId={anime.id} first={overview?.staff} />
-								</TitleSection>
-							) : null}
-							{hasCommunity ? (
-								<TitleSection id='stats' label={t("community.stats")}>
-									{communityFailed ? (
-										<div role='alert' className='flex flex-wrap items-center gap-3'>
-											<p className='text-sm text-destructive'>{community.overviewError?.message}</p>
-											<Button type='button' variant='outline' size='sm' onClick={community.retry}>
-												{t("common.retry")}
-											</Button>
-										</div>
-									) : (
-										<StatsSection data={overview} />
-									)}
-								</TitleSection>
-							) : null}
-							{showReviews ? (
-								<TitleSection id='reviews' label={t("community.reviews")}>
-									{socialFailed && community.socialError ? (
-										<LoadError error={community.socialError} onRetry={community.retry} />
-									) : (
-										<ReviewsSection mediaId={anime.id} first={social?.reviews} onOpen={setReaderTarget} />
-									)}
-								</TitleSection>
-							) : null}
-							{showThreads ? (
-								<TitleSection id='threads' label={t("community.threads")}>
-									<ThreadsSection mediaId={anime.id} first={social?.threads} onOpen={setReaderTarget} />
-								</TitleSection>
-							) : null}
-							{anime.related.length > 0 ? (
-								<TitleSection id='related' label={t("anime.related")}>
-									<RelatedMediaSection items={anime.related} from={from} />
-								</TitleSection>
-							) : null}
-							{book ? null : (
-								<TitleSection id='matching' label={t("anime.matching")}>
-									<div className='flex flex-col gap-4'>
-										<AnimeAltTitles anime={anime} />
-										{readOnly ? null : <MatchingRows anime={anime} />}
-									</div>
-								</TitleSection>
-							)}
+							))}
 						</div>
 					</div>
 				</ScrollArea>
@@ -912,6 +916,68 @@ function AnimeInfoBody({
 				{readOnly ? null : <AnimeInfoLeaveGuard animeId={anime.id} serviceName={serviceLabel(service)} />}
 			</div>
 		</AnimeInfoFormContext>
+	);
+}
+
+type TitlePart = { label: string; aside?: ReactNode; body: ReactNode };
+
+/** the icon swap and the hint fade together */
+const SWAP_MS = 200;
+const iconSwap = "size-3.5 transition-[opacity,scale] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:scale-100 motion-reduce:transition-opacity";
+
+/** Copies the title's page on the active service; the check and "Link copied" confirm it. */
+function CopyLinkButton({ id, book }: { id: number; book: boolean }) {
+	const { t } = useTranslation();
+	const service = useActiveService();
+	const [copied, setCopied] = useState(false);
+	const [hintOpen, setHintOpen] = useState(false);
+	// outlasts `copied` by the hint's fade, so its text doesn't change on the way out
+	const [hintCopied, setHintCopied] = useState(false);
+	const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+	useEffect(() => () => clearTimeout(timer.current), []);
+	const copyLabel = t("anime.copyServiceLink", { service: serviceLabel(service) });
+	const copiedLabel = t("anime.linkCopied");
+
+	async function copyLink() {
+		try {
+			await navigator.clipboard.writeText(book ? serviceMangaUrl(service, id) : serviceAnimeUrl(service, id));
+			setCopied(true);
+			setHintCopied(true);
+			clearTimeout(timer.current);
+			timer.current = setTimeout(() => {
+				setCopied(false);
+				setHintOpen(false);
+				timer.current = setTimeout(() => setHintCopied(false), SWAP_MS);
+			}, 1500);
+		} catch {
+			/* ignore clipboard failures */
+		}
+	}
+
+	return (
+		<Hint
+			content={hintCopied ? copiedLabel : copyLabel}
+			className='duration-200 data-ending-style:duration-200'
+			side='left'
+			delay={700}
+			closeOnClick={false}
+			// a click shows it without the hover delay and holds it as long as the check
+			open={hintOpen || copied}
+			onOpenChange={setHintOpen}>
+			<Button
+				type='button'
+				variant='secondary'
+				size='icon-sm'
+				aria-label={copied ? copiedLabel : copyLabel}
+				className='absolute top-4 right-6 z-10 @max-[44rem]/title:right-4'
+				onClick={() => void copyLink()}>
+				{/* both stay mounted, stacked, so they cross-fade */}
+				<span aria-hidden className='grid place-items-center *:col-start-1 *:row-start-1'>
+					<LinkIcon className={cn(iconSwap, copied && "scale-50 opacity-0")} />
+					<CheckIcon className={cn(iconSwap, !copied && "scale-50 opacity-0")} />
+				</span>
+			</Button>
+		</Hint>
 	);
 }
 
@@ -1139,6 +1205,7 @@ function ScoreButton() {
 function ServiceLinks({ anime }: { anime: AnimeDetail }) {
 	const { t } = useTranslation();
 	const service = useActiveService();
+	const own = SERVICE_LINK_KIND[service];
 	const open = (kind: Parameters<typeof externalUrl>[0]) => {
 		const url = externalUrl(kind, anime.title, anime.id, service, { malId: anime.malId, anilistId: anime.anilistId });
 		if (url) {
@@ -1147,7 +1214,7 @@ function ServiceLinks({ anime }: { anime: AnimeDetail }) {
 	};
 	return (
 		<div className='grid grid-cols-4 gap-1 @max-[44rem]/title:grid-cols-2'>
-			{POSTER_LINK_KINDS.map((kind) => (
+			{[own, ...POSTER_LINK_KINDS.filter((kind) => kind !== own)].map((kind) => (
 				<Button key={kind} type='button' variant='outline' title={externalLabel(kind)} aria-label={externalLabel(kind)} onClick={() => open(kind)}>
 					{posterLinkIcon(kind)}
 				</Button>

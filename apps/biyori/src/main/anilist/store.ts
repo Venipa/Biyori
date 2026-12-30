@@ -1,4 +1,3 @@
-import * as Sentry from "@sentry/electron/main";
 import { z } from "zod";
 import { type AnilistScoreFormat, DEFAULT_SCORE_FORMAT, parseScoreFormat } from "../../lib/anilist-score";
 import { accountKey, credentialsStore } from "../stores";
@@ -67,7 +66,6 @@ export function writeAnilistAuth(auth: AnilistAuth): void {
 		},
 	});
 	credentialsStore.set("activeAccount", { service: "anilist", id: auth.userId });
-	Sentry.setUser({ id: String(auth.userId) });
 }
 
 export function clearAnilistAuth(): void {
@@ -78,7 +76,6 @@ export function clearAnilistAuth(): void {
 		credentialsStore.set("tokens", tokens);
 	}
 	credentialsStore.set("activeAccount", null);
-	Sentry.setUser(null);
 }
 
 export function toPublicStatus(auth: AnilistAuth | null): AnilistPublicStatus {

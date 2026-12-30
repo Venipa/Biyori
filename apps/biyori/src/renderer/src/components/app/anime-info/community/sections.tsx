@@ -40,16 +40,16 @@ export const moreOptions = (enabled: boolean) => ({
 });
 
 /** The saved copy shows at once. The requests go out after a short stay on the title, so arrowing through titles sends nothing. */
-export function useCommunityOverview(mediaId: number, available: boolean) {
+export function useCommunityOverview(mediaId: number, wanted: { overview: boolean; social: boolean }) {
 	const [stayedOn, setStayedOn] = useState<number | null>(null);
 	useEffect(() => {
 		const stay = window.setTimeout(() => setStayedOn(mediaId), 400);
 		return () => window.clearTimeout(stay);
 	}, [mediaId]);
-	const enabled = available && stayedOn === mediaId;
-	const saved = trpc.community.saved.useQuery({ mediaId }, { ...QUERY, enabled: available }).data;
-	const overview = trpc.community.overview.useQuery({ mediaId }, { ...QUERY, enabled });
-	const social = trpc.community.social.useQuery({ mediaId }, { ...QUERY, enabled });
+	const stayed = stayedOn === mediaId;
+	const saved = trpc.community.saved.useQuery({ mediaId }, { ...QUERY, enabled: wanted.overview || wanted.social }).data;
+	const overview = trpc.community.overview.useQuery({ mediaId }, { ...QUERY, enabled: wanted.overview && stayed });
+	const social = trpc.community.social.useQuery({ mediaId }, { ...QUERY, enabled: wanted.social && stayed });
 	return {
 		overview: overview.data ?? saved?.overview ?? undefined,
 		social: social.data ?? saved?.social ?? undefined,

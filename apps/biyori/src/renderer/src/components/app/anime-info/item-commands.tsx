@@ -8,6 +8,7 @@ import { invalidateAnimeQueries } from "@/mainview/lib/invalidate-anime";
 import type { SelectedAnime } from "@/mainview/lib/selected-anime";
 import { formatShortcut, SHORTCUTS } from "@/mainview/lib/shortcut";
 import { trpc } from "@/mainview/trpc";
+import { nextPlayedEpisode } from "@/shared/episode-window";
 import { type ListStatus, listStatusSchema } from "@/shared/list";
 
 function parseCustomExternalLinks(raw: string, title: string, id: number | null): Array<{ label: string; url: string }> {
@@ -183,7 +184,7 @@ export function AnimeItemCommands({
 	const id = isList || isNowPlaying ? (anime?.id ?? null) : (discover?.id ?? null);
 	const trailerId = discover?.trailerId ?? null;
 	const disabled = isList || isNowPlaying ? anime == null : discover == null;
-	const nextEpisode = anime ? Math.min(anime.episodesWatched + 1, anime.episodes || anime.episodesWatched + 1) : 1;
+	const nextEpisode = anime ? nextPlayedEpisode(anime.episodesWatched, anime.episodes) : 1;
 	const lastEpisode = anime?.episodesWatched ?? 0;
 	const hasFolder = Boolean(anime?.folder);
 	const episodesQuery = trpc.library.episodes.useQuery({ animeId: anime?.id ?? 0 }, { enabled: Boolean(useLibrary && anime?.id) });
@@ -256,10 +257,7 @@ export function AnimeItemCommands({
 							if (!anime) {
 								return;
 							}
-							void playNext.mutateAsync({
-								animeId: anime.id,
-								episodesWatched: anime.episodesWatched,
-							});
+							void playNext.mutateAsync({ animeId: anime.id });
 						}}>
 						{t("anime.playNext", { episode: nextEpisode })}
 						<Shortcut>{formatShortcut(SHORTCUTS.playNext)}</Shortcut>
@@ -520,10 +518,7 @@ export function AnimeItemCommands({
 							if (!anime) {
 								return;
 							}
-							void playNext.mutateAsync({
-								animeId: anime.id,
-								episodesWatched: anime.episodesWatched,
-							});
+							void playNext.mutateAsync({ animeId: anime.id });
 						}}>
 						{t("anime.playNext", { episode: nextEpisode })}
 						<Shortcut>{formatShortcut(SHORTCUTS.playNext)}</Shortcut>

@@ -25,7 +25,10 @@ export function invalidateAnimeQueries(utils: TrpcUtils, event: AnimeCacheEvent,
 		tasks.push(utils.statistics.summary.invalidate());
 	}
 
-	if (id != null && (event === "added" || event === "entrySaved" || event === "watched")) {
+	if (event === "synced" || event === "list") {
+		// a sync can move any title, the open title page included
+		tasks.push(utils.anime.byId.invalidate());
+	} else if (id != null && (event === "added" || event === "entrySaved" || event === "watched")) {
 		// also while its page is closed, so opening it does not show the old entry first
 		tasks.push(utils.anime.byId.invalidate({ id }, { refetchType: "all" }));
 	}

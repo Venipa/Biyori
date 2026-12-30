@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { migratedTestDb } from "../db/test-db";
-import { writeScanRows } from "./library-rows";
+import { pickNextEpisode, writeScanRows } from "./library-rows";
 
 const hit = (path: string, episode: number) => ({ path, animeId: 1, episode, size: 100, group: "", resolution: "" });
 
@@ -23,4 +23,18 @@ test("a double-episode file keeps a row per episode, and a rename drops the stal
 		{ path: "D:\\Anime\\Show\\01-02.mkv", episode: 2 },
 		{ path: "D:\\Anime\\Show\\03.mkv", episode: 3 },
 	]);
+});
+
+test("play next follows the saved progress, also after a sync moved it", async () => {
+	const { sqlite, db } = migratedTestDb();
+	sqlite.run("insert into anime (id, title, type, episodes, average_score, season, airing_status) values (1, 'Show', 'TV', 12, 0, '', '')");
+	expect((await pickNextEpisode(db, 1)).episode).toBe(1);
+	sqlite.run("insert into list_entry (anime_id, status, episodes_watched, last_updated) values (1, 'Currently watching', 2, '')");
+	expect(await pickNextEpisode(db, 1)).toEqual({ episode: 3, title: "Show" });
+	// episodes 3 and 4 watched on another device
+	sqlite.run("update list_entry set episodes_watched = 4 where anime_id = 1");
+	expect((await pickNextEpisode(db, 1)).episode).toBe(5);
+	// Now Playing: the file on screen counts, not the saved progress
+	expect((await pickNextEpisode(db, 1, 7)).episode).toBe(8);
+	expect((await pickNextEpisode(db, 1, 12)).episode).toBe(1);
 });

@@ -34,12 +34,14 @@ export function MatchedPlayback({ snapshot }: { snapshot: NowPlayingSnapshot }) 
 		return null;
 	}
 	const detail = detailQuery.data;
+	// the snapshot keeps the list entry from when the file was matched; the detail also follows a sync
+	const entry = detail?.id === match.id ? detail : match;
 
 	const episode = snapshot.parsed?.episode;
 	const group = snapshot.parsed?.group;
 	const totalEpisodes = detail?.episodes ?? match.episodes;
 	const total = totalEpisodes > 0 ? totalEpisodes : null;
-	const watched = match.episodesWatched;
+	const watched = entry.episodesWatched;
 	const isMovie = detail?.type === "Movie";
 	const currentEpisode = episode ?? watched;
 	const nextEpisode = currentEpisode + 1;
@@ -55,8 +57,7 @@ export function MatchedPlayback({ snapshot }: { snapshot: NowPlayingSnapshot }) 
 	const progressValue = total != null && total > 0 ? Math.min(100, Math.round((watched / total) * 100)) : null;
 	const nowPlayingLine = formatNowPlayingLine(episode, group, isMovie);
 	const title = detail?.title ?? match.title;
-	const status = match.status;
-	const rewatching = match.rewatching;
+	const { status, rewatching } = entry;
 
 	return (
 		<div className='pb-10'>
@@ -128,23 +129,13 @@ export function MatchedPlayback({ snapshot }: { snapshot: NowPlayingSnapshot }) 
 								onClick={() => {
 									void playNext.mutateAsync({
 										animeId: match.id,
-										episodesWatched: currentEpisode,
+										afterEpisode: currentEpisode,
 									});
 								}}>
 								{t("nowPlaying.watchNext")}
 							</Button>
 						) : null}
-						<AnimeScoreControl
-							animeId={match.id}
-							score={detail?.score ?? match.score}
-							status={status ?? ""}
-							progress={watched}
-							notes={match.notes}
-							rewatching={rewatching}
-							timesRewatched={match.timesRewatched}
-							dateStarted={match.dateStarted}
-							dateCompleted={match.dateCompleted}
-						/>
+						<AnimeScoreControl animeId={match.id} score={detail?.score ?? match.score} status={status ?? ""} />
 						<Button
 							type='button'
 							variant='ghost'
@@ -202,14 +193,15 @@ export function MatchedPlayback({ snapshot }: { snapshot: NowPlayingSnapshot }) 
 	);
 }
 
-/** The list write that is coming (counting down or waiting for a yes), and the opening and ending of the playing file. */
+/** The list write that is coming (counting down, waiting for a yes or for the player to close), and the opening and ending of the playing file. */
 function PendingUpdateBar({ snapshot }: { snapshot: NowPlayingSnapshot }) {
 	const { t } = useTranslation();
 	const { pending, confirm, skip } = useWatchConfirm();
 	const counting = snapshot.delayRemainingSeconds > 0 ? snapshot.parsed?.episode : undefined;
 	const skipSection = trpc.media.skipSection.useMutation();
 	const sections = snapshot.playback?.sections ?? [];
-	const updates = pending != null || counting != null;
+	const held = snapshot.waitingForExit ? snapshot.parsed?.episode : undefined;
+	const updates = pending != null || held != null || counting != null;
 	if (!updates && sections.length === 0) {
 		return null;
 	}
@@ -221,11 +213,13 @@ function PendingUpdateBar({ snapshot }: { snapshot: NowPlayingSnapshot }) {
 			<span className='min-w-0 flex-1'>
 				{pending
 					? t("nowPlaying.updateAsk", { episode: pending.episode })
-					: counting == null
-						? t("nowPlaying.kicker")
-						: playback?.targetPercent != null
-							? t("nowPlaying.updateAtPercent", { episode: counting, percent: playback.targetPercent })
-							: t("nowPlaying.updateCountdown", { episode: counting, seconds: snapshot.delayRemainingSeconds })}
+					: held != null
+						? t("nowPlaying.updateOnExit", { episode: held })
+						: counting == null
+							? t("nowPlaying.kicker")
+							: playback?.targetPercent != null
+								? t("nowPlaying.updateAtPercent", { episode: counting, percent: playback.targetPercent })
+								: t("nowPlaying.updateCountdown", { episode: counting, seconds: snapshot.delayRemainingSeconds })}
 			</span>
 			{section ? (
 				<Button type='button' size='sm' disabled={skipSection.isPending} onClick={() => skipSection.mutate()}>
@@ -234,7 +228,7 @@ function PendingUpdateBar({ snapshot }: { snapshot: NowPlayingSnapshot }) {
 			) : null}
 			{pending ? (
 				<WatchConfirmActions disabled={confirm.isPending} onSkip={() => skip.mutate()} onUpdate={() => confirm.mutate()} />
-			) : counting != null ? (
+			) : updates ? (
 				<Button type='button' variant='outline' size='sm' disabled={skip.isPending} onClick={() => skip.mutate()}>
 					{t("confirm.skip")}
 				</Button>
