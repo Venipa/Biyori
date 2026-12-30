@@ -162,6 +162,11 @@ export function ApplicationPanel() {
 			</SettingsSectionCard>
 			<SettingsSectionCard id='visibility' title={t("settings.application.visibilityTitle")} description={t("settings.application.visibilityDescription")}>
 				<SettingsTitleSections />
+				<SettingsSwitch
+					name='dimWatchedRecommendations'
+					label={t("settings.application.dimWatchedRecommendations")}
+					description={t("settings.application.dimWatchedRecommendationsHint")}
+				/>
 				<SettingsShownItems name='hiddenSidebarPages' label={t("settings.application.visibleSidebarPages")} items={sidebarPages} />
 			</SettingsSectionCard>
 			<SettingsSectionCard id='addToList' title={t("settings.application.addToListTitle")} description={t("settings.application.addToListDescription")}>

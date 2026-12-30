@@ -64,6 +64,7 @@ export const appSettingsSchema = z.object({
 	/** read through `orderTitleSections`; empty = default order */
 	titleSectionOrder: z.array(z.string()).default([]),
 	hiddenSidebarPages: z.array(z.string()).default([]),
+	dimWatchedRecommendations: z.boolean().default(false),
 	sendCrashReports: z.boolean().default(true),
 	externalLinks: z.preprocess((value) => (typeof value === "string" ? value : ""), z.string()),
 	libraryFolders: z.array(
@@ -207,6 +208,7 @@ export const appSettingsDefaultValues: AppSettingsInput = {
 	hiddenTitleSections: [],
 	titleSectionOrder: [],
 	hiddenSidebarPages: [],
+	dimWatchedRecommendations: false,
 	sendCrashReports: true,
 	externalLinks: "Hibari|https://hb.wopian.me\nAniChart|http://anichart.net/airing",
 	libraryFolders: [],

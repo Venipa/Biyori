@@ -9,13 +9,7 @@ export function useSettingsSync(): void {
 	const loadedWith = useRef(shown);
 	useEffect(() => {
 		if (loadedWith.current !== undefined && shown !== loadedWith.current) {
-			void Promise.all([
-				utils.community.saved.reset(),
-				utils.community.overview.reset(),
-				utils.entity.studio.reset(),
-				utils.entity.credits.reset(),
-				utils.entity.character.reset(),
-			]);
+			void Promise.all([utils.community.saved.reset(), utils.community.social.reset(), utils.entity.studio.reset(), utils.entity.credits.reset(), utils.entity.character.reset()]);
 		}
 		loadedWith.current = shown;
 	}, [shown, utils]);

@@ -6,6 +6,7 @@ import {
 	communityLikeSchema,
 	communityMediaPageSchema,
 	communityMediaSchema,
+	communityRateRecommendationSchema,
 	communityRateReviewSchema,
 	communitySaveCommentSchema,
 	communitySubscribeSchema,
@@ -50,22 +51,30 @@ import {
 	TOGGLE_LIKE,
 	TOGGLE_THREAD_SUBSCRIPTION,
 } from "../anilist/queries";
+import { recommendationVotes } from "../anilist/recommendation-votes";
 import { readSaved, savedForADay, savedKey, saveResponse } from "../anilist/saved-responses";
 import { readAnilistAuth } from "../anilist/store";
+import { pendingVotes, withPendingVotes } from "../anilist/vote-queue";
 import type { DatabaseClient } from "../db";
 import { loadAppSettings } from "../settings";
 import { t as trpc } from "../trpc";
 import { mapAnilistError } from "./catalog";
 
-/** Runs one AniList request as the signed-in user; without a live token nothing is sent. */
-export async function request<T>(query: string, variables: Record<string, unknown>, signal?: AbortSignal): Promise<{ data: T; userId: number }> {
+/** The signed-in user; fails without a live token. */
+export function viewer(): { userId: number; token: string } {
 	const auth = readAnilistAuth();
 	const token = liveToken(auth);
 	if (!auth || !token) {
 		throw new TRPCError({ code: "UNAUTHORIZED", message: t("community.signInAgain") });
 	}
+	return { userId: auth.userId, token };
+}
+
+/** Runs one AniList request as the signed-in user; without a live token nothing is sent. */
+export async function request<T>(query: string, variables: Record<string, unknown>, signal?: AbortSignal): Promise<{ data: T; userId: number }> {
+	const { userId, token } = viewer();
 	try {
-		return { data: await anilistGraphql<T>({ query, variables, token, signal, refusable: true }), userId: auth.userId };
+		return { data: await anilistGraphql<T>({ query, variables, token, signal, refusable: true }), userId };
 	} catch (error) {
 		mapAnilistError(error);
 	}
@@ -97,28 +106,34 @@ function savedCopy<T>(db: DatabaseClient, query: string, variables: Record<strin
 	return auth && saved && { data: saved.data, userId: auth.userId };
 }
 
-const overviewVariables = (mediaId: number) => ({ mediaId, cast: PAGE_SIZE.cast, staff: PAGE_SIZE.staff, recommendations: PAGE_SIZE.recommendations });
-const socialVariables = (mediaId: number) => ({ mediaId, following: PAGE_SIZE.following, reviews: PAGE_SIZE.reviews, threads: PAGE_SIZE.threads });
+const overviewVariables = (mediaId: number) => ({ mediaId, cast: PAGE_SIZE.cast, staff: PAGE_SIZE.staff });
+const socialVariables = (mediaId: number) => ({
+	mediaId,
+	following: PAGE_SIZE.following,
+	reviews: PAGE_SIZE.reviews,
+	threads: PAGE_SIZE.threads,
+	recommendations: PAGE_SIZE.recommendations,
+});
 const commentsVariables = (threadId: number, page: number) => ({ threadId, page, perPage: PAGE_SIZE.comments });
 
-function mapOverview(data: RawOverview) {
+function mapSocial(db: DatabaseClient, mediaId: number, { data, userId }: Loaded<RawSocial>) {
 	const { titleLanguage, showAdult } = loadAppSettings();
-	return toOverview(data, titleLanguage, showAdult);
+	const social = toSocial(data, userId, titleLanguage, showAdult);
+	return { ...social, recommendations: withPendingVotes(social.recommendations, mediaId, pendingVotes(db, userId)) };
 }
 
 export const communityRouter = trpc.router({
 	overview: trpc.procedure
 		.input(communityMediaSchema)
-		.query(async ({ ctx, input, signal }) => mapOverview((await requestDaily<RawOverview>(ctx.db, COMMUNITY_OVERVIEW, overviewVariables(input.mediaId), signal)).data)),
-	social: trpc.procedure.input(communityMediaSchema).query(async ({ ctx, input, signal }) => {
-		const { data, userId } = await requestAndSave<RawSocial>(ctx.db, COMMUNITY_SOCIAL, socialVariables(input.mediaId), signal);
-		return toSocial(data, userId);
-	}),
+		.query(async ({ ctx, input, signal }) => toOverview((await requestDaily<RawOverview>(ctx.db, COMMUNITY_OVERVIEW, overviewVariables(input.mediaId), signal)).data)),
+	social: trpc.procedure
+		.input(communityMediaSchema)
+		.query(async ({ ctx, input, signal }) => mapSocial(ctx.db, input.mediaId, await requestAndSave<RawSocial>(ctx.db, COMMUNITY_SOCIAL, socialVariables(input.mediaId), signal))),
 	/** Shown until `overview` and `social` answer. */
 	saved: trpc.procedure.input(communityMediaSchema).query(({ ctx, input }) => {
 		const overview = savedCopy<RawOverview>(ctx.db, COMMUNITY_OVERVIEW, overviewVariables(input.mediaId));
 		const social = savedCopy<RawSocial>(ctx.db, COMMUNITY_SOCIAL, socialVariables(input.mediaId));
-		return { overview: overview && mapOverview(overview.data), social: social && toSocial(social.data, social.userId) };
+		return { overview: overview && toOverview(overview.data), social: social && mapSocial(ctx.db, input.mediaId, social) };
 	}),
 	/** Shown until `thread` and the first page of `comments` answer. */
 	savedThread: trpc.procedure.input(communityThreadSchema).query(({ ctx, input }) => {
@@ -195,6 +210,15 @@ export const communityRouter = trpc.router({
 			throw new TRPCError({ code: "BAD_REQUEST", message: t("community.couldNotPost") });
 		}
 		return { deleted: true as const };
+	}),
+	/** null: AniList gets the vote later */
+	rateRecommendation: trpc.procedure.input(communityRateRecommendationSchema).mutation(async ({ ctx, input }) => {
+		const { userId } = viewer();
+		try {
+			return await recommendationVotes.submit(ctx.db, userId, input);
+		} catch (error) {
+			mapAnilistError(error);
+		}
 	}),
 	rateReview: trpc.procedure.input(communityRateReviewSchema).mutation(async ({ input }) => {
 		const { data } = await request<{ RateReview: { rating: number | null; ratingAmount: number | null; userRating: ReviewRating | null } }>(RATE_REVIEW, {

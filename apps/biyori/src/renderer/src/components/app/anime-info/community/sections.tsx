@@ -1,9 +1,11 @@
 import { useTranslation } from "@biyori/translations/react";
-import { EyeIcon, HeartIcon, type LucideIcon, MessageSquareIcon, StarIcon, ThumbsUpIcon } from "lucide-react";
-import { type ReactNode, useEffect, useState } from "react";
+import { EyeIcon, HeartIcon, type LucideIcon, MessageSquareIcon, StarIcon, ThumbsDownIcon, ThumbsUpIcon } from "lucide-react";
+import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { formatScore } from "@/lib/anilist-score";
-import type { CommunityOverview, CommunityPage, CommunitySocial, CommunityUser } from "@/lib/schemas/community";
+import { withVote } from "@/lib/recommendation-votes";
+import type { CommunityOverview, CommunityPage, CommunityRecommendation, CommunitySocial, CommunityUser, RecommendationRating } from "@/lib/schemas/community";
 import { AnimeCover } from "@/mainview/components/app/anime/cover";
+import { PostError } from "@/mainview/components/app/anime-info/community/comments";
 import type { ReaderTarget } from "@/mainview/components/app/anime-info/community/reader";
 import { TitleCardMenu } from "@/mainview/components/app/anime-info/title-card-menu";
 import { ChevronScroller } from "@/mainview/components/app/shared/chevron-scroller";
@@ -30,6 +32,7 @@ export const STATUS_DOT = {
 } as const satisfies Record<ListStatus, { dot: string; labelKey: string }>;
 
 const compact = new Intl.NumberFormat(undefined, { notation: "compact" });
+const signed = new Intl.NumberFormat(undefined, { notation: "compact", signDisplay: "exceptZero" });
 // no keepPreviousData: another title's data must never show here
 export const OVERVIEW_FETCH = { staleTime: 5 * 60_000, retry: false } as const;
 const QUERY = { ...OVERVIEW_FETCH, refetchOnWindowFocus: false, placeholderData: undefined } as const;
@@ -54,6 +57,8 @@ export function useCommunityOverview(mediaId: number, wanted: { overview: boolea
 	return {
 		overview: overview.data ?? saved?.overview ?? undefined,
 		social: social.data ?? saved?.social ?? undefined,
+		/** false while only the saved copy shows: its votes may be outdated */
+		socialLoaded: social.data !== undefined,
 		overviewError: overview.error,
 		socialError: social.error,
 		retry: () => {
@@ -309,18 +314,102 @@ export function ThreadsSection({ mediaId, first, onOpen }: { mediaId: number; fi
 	);
 }
 
-export function RecommendedSection({ items, from }: { items: CommunityOverview["recommendations"] | undefined; from: Pick<AnimeInfoFrame, "title" | "coverUrl" | "season"> }) {
+/** Your like or dislike of a recommendation, on its poster; clicking the active one takes it back. It shows at once, also when AniList gets it later. */
+function RecommendationVote({
+	mediaId,
+	item,
+	disabled,
+	onError,
+}: {
+	mediaId: number;
+	item: CommunityRecommendation;
+	disabled: boolean;
+	onError: (error: { message: string } | null) => void;
+}) {
+	const { t } = useTranslation();
+	const utils = trpc.useUtils();
+	const patch = (id: number, change: (entry: CommunityRecommendation) => CommunityRecommendation) =>
+		utils.community.social.setData({ mediaId }, (data) => data && { ...data, recommendations: data.recommendations.map((entry) => (entry.id === id ? change(entry) : entry)) });
+	const rate = trpc.community.rateRecommendation.useMutation({
+		retry: false,
+		// offline too: main stores the vote and sends it later; the default would hold it here, and closing the app would lose it
+		networkMode: "always",
+		onMutate: ({ id, rating }) => {
+			onError(null);
+			patch(id, (entry) => withVote(entry, rating));
+			return { before: item.userRating };
+		},
+		onError: (error, { id, rating }, context) => {
+			onError(error);
+			// a newer click stands
+			patch(id, (entry) => (entry.userRating === rating && context ? withVote(entry, context.before) : entry));
+		},
+		// null: not sent yet, or replaced by a newer click
+		onSuccess: (result, { id, rating }) => {
+			if (result) {
+				patch(id, (entry) => (entry.userRating === rating ? { ...entry, ...result } : entry));
+			}
+		},
+	});
+	const button = (rating: RecommendationRating, Icon: LucideIcon, label: string, activeColor: string) => {
+		const active = item.userRating === rating;
+		return (
+			<button
+				type='button'
+				className='flex size-6 items-center justify-center rounded-sm outline-none transition-[background-color,scale] hover:bg-white/20 hover:text-white focus-visible:ring-2 focus-visible:ring-ring active:scale-90 disabled:pointer-events-none motion-reduce:transition-none'
+				title={label}
+				aria-label={label}
+				aria-pressed={active}
+				disabled={disabled}
+				onClick={() => rate.mutate({ mediaId, id: item.id, rating: active ? "NO_RATING" : rating })}>
+				<Icon className={cn("size-3.5 fill-current transition-colors duration-200", active && activeColor)} aria-hidden />
+			</button>
+		);
+	};
+	const votes = t("community.votes", { count: item.votes });
+	return (
+		<div className='pointer-events-auto flex w-full items-center rounded-md bg-black/65 px-0.5 text-xs text-white/85 tabular-nums backdrop-blur-sm'>
+			{button("RATE_UP", ThumbsUpIcon, t("community.likeRecommendation"), "text-emerald-400")}
+			{button("RATE_DOWN", ThumbsDownIcon, t("community.dislikeRecommendation"), "text-red-400")}
+			<span className='relative ml-auto pr-1 font-medium' title={votes}>
+				<span aria-hidden>{signed.format(item.votes)}</span>
+				<span className='sr-only'>{votes}</span>
+			</span>
+		</div>
+	);
+}
+
+/** Ids of the completed titles, or none while the setting is off. */
+function useDimmedTitles(): ReadonlySet<number> {
+	const enabled = trpc.settings.get.useQuery(undefined, { select: (settings) => settings.dimWatchedRecommendations }).data ?? false;
+	const listed = trpc.anime.listed.useQuery(undefined, { enabled }).data;
+	return useMemo(() => new Set(enabled ? listed?.filter((row) => row.status === "Completed").map((row) => row.id) : []), [enabled, listed]);
+}
+
+export function RecommendedSection({
+	mediaId,
+	items,
+	canVote,
+	from,
+}: {
+	mediaId: number;
+	items: CommunityRecommendation[] | undefined;
+	canVote: boolean;
+	from: Pick<AnimeInfoFrame, "title" | "coverUrl" | "season">;
+}) {
 	const { t } = useTranslation();
 	const animeInfo = useAnimeInfoNav();
+	const dimmedTitles = useDimmedTitles();
+	const [voteError, setVoteError] = useState<{ message: string } | null>(null);
 	const row = (children: ReactNode) => <ol className='flex w-max gap-3'>{children}</ol>;
-	const open = (item: CommunityOverview["recommendations"][number]) =>
+	const open = (item: CommunityRecommendation) =>
 		animeInfo.push({ id: item.id, infoTab: "main", title: item.title, coverUrl: item.coverUrl || undefined, mediaType: item.mediaType === "MANGA" ? "MANGA" : undefined }, from);
 	if (!items) {
 		return (
 			<div className='overflow-hidden'>
 				{row(
 					[0, 1, 2, 3, 4, 5].map((key) => (
-						<li key={key} className='flex w-24 shrink-0 flex-col gap-1'>
+						<li key={key} className='flex w-28 shrink-0 flex-col gap-1'>
 							<Skeleton className='aspect-2/3 w-full' />
 							<Skeleton className='h-4' />
 							<Skeleton className='h-4 w-2/3' />
@@ -331,33 +420,50 @@ export function RecommendedSection({ items, from }: { items: CommunityOverview["
 		);
 	}
 	return (
-		<ChevronScroller className='w-full' arrowTop='top-[38%]'>
-			{row(
-				items.map((item) => (
-					<li key={item.id} className='w-24 shrink-0'>
-						<TitleCardMenu media={item} onOpen={() => open(item)}>
-							<button
-								type='button'
-								className='group flex w-full flex-col gap-1 rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-ring'
-								title={item.title}
-								onClick={() => open(item)}>
-								<AnimeCover
-									id={item.id}
-									coverUrl={item.coverUrl || undefined}
-									alt=''
-									className='aspect-2/3 w-full overflow-hidden rounded-md bg-muted transition-[filter] group-hover:brightness-110'
-									lazy
-								/>
-								<span className='truncate text-xs font-medium'>{item.title}</span>
-								<span className='flex justify-between gap-1 text-xs text-muted-foreground'>
-									<span className='truncate'>{item.format}</span>
-									<Count icon={ThumbsUpIcon} value={compact.format(item.votes)} label={t("community.votes", { count: item.votes })} />
-								</span>
-							</button>
-						</TitleCardMenu>
-					</li>
-				)),
-			)}
-		</ChevronScroller>
+		<>
+			<ChevronScroller className='w-full' arrowTop='top-[38%]'>
+				{row(
+					items.map((item) => {
+						const dimmed = item.mediaType !== "MANGA" && dimmedTitles.has(item.id);
+						return (
+							<li key={item.id} className='w-28 shrink-0'>
+								<TitleCardMenu media={item} onOpen={() => open(item)}>
+									<div className='group relative'>
+										<button
+											type='button'
+											className='relative flex w-full flex-col gap-1 rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-ring'
+											title={item.title}
+											onClick={() => open(item)}>
+											<AnimeCover
+												id={item.id}
+												coverUrl={item.coverUrl || undefined}
+												alt=''
+												className={cn(
+													"aspect-2/3 w-full overflow-hidden rounded-md bg-muted transition-[filter]",
+													dimmed ? "brightness-40 group-hover:brightness-100 group-has-focus-visible:brightness-100" : "group-hover:brightness-110",
+												)}
+												lazy
+											/>
+											<span className='w-full truncate text-xs font-medium'>{item.title}</span>
+											<span className='w-full truncate text-xs text-muted-foreground'>{item.format}</span>
+											{dimmed ? <span className='sr-only'>{t("nav.completed")}</span> : null}
+										</button>
+										{/* beside the card's button, not in it: buttons can't nest. The box covers the poster, only the bar takes clicks */}
+										<div
+											className={cn(
+												"pointer-events-none absolute inset-x-0 top-0 flex aspect-2/3 items-end p-1.5 transition-[filter]",
+												dimmed && "brightness-60 group-hover:brightness-100 group-has-focus-visible:brightness-100",
+											)}>
+											<RecommendationVote mediaId={mediaId} item={item} disabled={!canVote} onError={setVoteError} />
+										</div>
+									</div>
+								</TitleCardMenu>
+							</li>
+						);
+					}),
+				)}
+			</ChevronScroller>
+			<PostError error={voteError} />
+		</>
 	);
 }

@@ -56,7 +56,19 @@ export type CommunityComment = {
 
 export type CommunityFollowing = { id: number; status: string; rewatching: boolean; progress: number; score: number; user: CommunityUser };
 
-export type CommunityRecommendation = { id: number; mediaType: z.infer<typeof relatedMediaTypeSchema>; title: string; coverUrl: string; format: string; votes: number };
+export const recommendationRatingSchema = z.enum(["NO_RATING", "RATE_UP", "RATE_DOWN"]);
+export type RecommendationRating = z.infer<typeof recommendationRatingSchema>;
+
+/** `id` is the recommended title; `votes` is likes minus dislikes */
+export type CommunityRecommendation = {
+	id: number;
+	mediaType: z.infer<typeof relatedMediaTypeSchema>;
+	title: string;
+	coverUrl: string;
+	format: string;
+	votes: number;
+	userRating: RecommendationRating;
+};
 
 export type CommunityPerson = { id: number; name: string; imageUrl: string };
 
@@ -80,7 +92,6 @@ export type CommunityOverview = {
 	scores: { score: number; count: number }[];
 	/** `status` is the app's list status ("Currently watching"), in STATUS_ORDER */
 	statuses: { status: string; count: number }[];
-	recommendations: CommunityRecommendation[];
 };
 
 /** What people keep changing: a saved copy shows until the current one is here. */
@@ -88,6 +99,7 @@ export type CommunitySocial = {
 	reviews: CommunityPage<CommunityReview>;
 	threads: CommunityPage<CommunityThread>;
 	following: CommunityPage<CommunityFollowing>;
+	recommendations: CommunityRecommendation[];
 };
 
 const id = z.number().int().positive();
@@ -104,3 +116,5 @@ export const communitySubscribeSchema = z.object({ threadId: id, subscribe: z.bo
 export const communitySaveCommentSchema = z.object({ id: id.optional(), threadId: id, parentCommentId: id.optional(), text: z.string().trim().min(1) });
 export const communityDeleteCommentSchema = z.object({ id });
 export const communityRateReviewSchema = z.object({ id, rating: reviewRatingSchema });
+/** `id` is the recommended title, `mediaId` the one it is recommended for */
+export const communityRateRecommendationSchema = z.object({ mediaId: id, id, rating: recommendationRatingSchema });

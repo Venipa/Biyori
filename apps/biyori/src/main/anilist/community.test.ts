@@ -39,8 +39,7 @@ test("hostile nesting is cut off instead of overflowing", () => {
 	expect(depth).toBeLessThan(100);
 });
 
-test("overview fills missing buckets, folds rewatching and filters recommendations", () => {
-	const media = (id: number, isAdult = false) => ({ id, type: "MANGA", isAdult, genres: [], title: { romaji: `m${id}` }, coverImage: null });
+test("overview fills missing buckets, and folds rewatching", () => {
 	const raw = {
 		Media: {
 			stats: {
@@ -50,27 +49,16 @@ test("overview fills missing buckets, folds rewatching and filters recommendatio
 					{ status: "REPEATING", amount: 3 },
 				],
 			},
-			recommendations: {
-				nodes: [
-					{ rating: 4, mediaRecommendation: media(1) },
-					{ rating: 4, mediaRecommendation: null },
-					{ rating: 0, mediaRecommendation: media(2) },
-					{ rating: -3, mediaRecommendation: media(3) },
-					{ rating: 9, mediaRecommendation: media(4, true) },
-				],
-			},
 		},
 	};
-	const overview = toOverview(raw, "Romaji", false);
+	const overview = toOverview(raw);
 	expect(overview.scores).toHaveLength(10);
 	expect(overview.scores.filter((bucket) => bucket.count)).toEqual([{ score: 80, count: 5 }]);
 	expect(overview.statuses[0]).toEqual({ status: "Currently watching", count: 5 });
-	expect(overview.recommendations.map((item) => item.id)).toEqual([1]);
-	expect(toOverview(raw, "Romaji", true).recommendations.map((item) => item.id)).toEqual([1, 4]);
 });
 
 test("following folds rewatching and leaves out the viewer", () => {
-	const { following } = toSocial({ following: { mediaList: [1, 9].map((id) => ({ id, status: "REPEATING", progress: 3, score: 0, user: user(id) })) } }, 9);
+	const { following } = toSocial({ following: { mediaList: [1, 9].map((id) => ({ id, status: "REPEATING", progress: 3, score: 0, user: user(id) })) } }, 9, "Romaji", false);
 	expect(following.items.map((item) => item.user.id)).toEqual([1]);
 	expect(following.items[0]).toMatchObject({ status: "Currently watching", rewatching: true });
 });
@@ -105,7 +93,7 @@ test("cast, staff and studios drop broken items, not the list", () => {
 			},
 		},
 	};
-	const overview = toOverview(raw, "Romaji", false);
+	const overview = toOverview(raw);
 	expect(overview.cast.hasNextPage).toBe(true);
 	expect(overview.cast.items.map((item) => [item.name, item.voiceActors.map((actor) => actor.name)])).toEqual([
 		["p1", ["p2"]],
@@ -118,5 +106,32 @@ test("cast, staff and studios drop broken items, not the list", () => {
 	expect(overview.studios).toEqual([
 		{ id: 5, name: "Trigger", isMain: true },
 		{ id: 6, name: "Kadokawa", isMain: false },
+	]);
+});
+
+test("recommendations drop broken, adult and disliked ones, but keep what the viewer voted on", () => {
+	const media = (id: number, isAdult = false) => ({ id, type: "MANGA", isAdult, genres: [], title: { romaji: `m${id}` }, coverImage: null });
+	const raw = {
+		Media: {
+			recommendations: {
+				nodes: [
+					{ rating: 4, userRating: "RATE_UP", mediaRecommendation: media(1) },
+					{ rating: 4, mediaRecommendation: null },
+					{ rating: 0, userRating: "NO_RATING", mediaRecommendation: media(2) },
+					{ rating: -3, userRating: "RATE_DOWN", mediaRecommendation: media(3) },
+					{ rating: 9, userRating: null, mediaRecommendation: media(4, true) },
+				],
+			},
+		},
+	};
+	const shown = (showAdult: boolean) => toSocial(raw, 9, "Romaji", showAdult).recommendations.map((item) => [item.id, item.userRating]);
+	expect(shown(false)).toEqual([
+		[1, "RATE_UP"],
+		[3, "RATE_DOWN"],
+	]);
+	expect(shown(true)).toEqual([
+		[1, "RATE_UP"],
+		[3, "RATE_DOWN"],
+		[4, "NO_RATING"],
 	]);
 });

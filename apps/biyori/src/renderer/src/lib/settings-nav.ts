@@ -114,6 +114,7 @@ export const settingsFieldNav: Record<string, { section: SettingsSectionId; chil
 	hiddenTitleSections: { section: "application" },
 	titleSectionOrder: { section: "application" },
 	hiddenSidebarPages: { section: "application" },
+	dimWatchedRecommendations: { section: "application" },
 	sendCrashReports: { section: "application" },
 	externalLinks: { section: "application" },
 	libraryFolders: { section: "library" },

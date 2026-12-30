@@ -4,7 +4,7 @@ import { AnimeItemCommands } from "@/mainview/components/app/anime-info/item-com
 import { contextParts } from "@/mainview/components/app/now-playing/item-menu";
 import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from "@/mainview/components/ui/context-menu";
 
-/** The right-click menu of a title card; `children` is the card's button. Books get none: the commands are for anime. */
+/** The right-click menu of a title card; `children` is the card. Books get none: the commands are for anime. */
 export function TitleCardMenu({ media, onOpen, children }: { media: Pick<RelatedMedia, "id" | "title" | "mediaType">; onOpen: () => void; children: ReactElement }) {
 	if (media.mediaType === "MANGA") {
 		return children;

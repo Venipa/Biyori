@@ -706,8 +706,8 @@ function AnimeInfoBody({
 	const settings = trpc.settings.get.useQuery().data;
 	const shown = (id: TitleSectionId) => !settings?.hiddenTitleSections.includes(id);
 	// AniList's rate limit is low: nothing is requested for sections that are all hidden. The first request goes out anyway: the Overview's studios come from it
-	const wantOverview = hasCommunity && (shown("recommended") || shown("cast") || shown("staff") || shown("stats"));
-	const wantSocial = hasCommunity && (shown("following") || shown("reviews") || shown("threads"));
+	const wantOverview = hasCommunity && (shown("cast") || shown("staff") || shown("stats"));
+	const wantSocial = hasCommunity && (shown("recommended") || shown("following") || shown("reviews") || shown("threads"));
 	const community = useCommunityOverview(anime.id, { overview: hasCommunity, social: wantSocial });
 	const [readerTarget, setReaderTarget] = useState<ReaderTarget | null>(null);
 	const { overview, social } = community;
@@ -721,7 +721,7 @@ function AnimeInfoBody({
 	const showCast = showCommunity && shown("cast") && (!overview || overview.cast.items.length > 0);
 	const showStaff = showCommunity && shown("staff") && (!overview || overview.staff.items.length > 0);
 	const showFollowing = hasCommunity && !socialFailed && shown("following") && (!social || social.following.items.length > 0);
-	const showRecommended = showCommunity && shown("recommended") && (!overview || overview.recommendations.length > 0);
+	const showRecommended = hasCommunity && !socialFailed && shown("recommended") && (!social || social.recommendations.length > 0);
 	const from = { title: anime.title, coverUrl: anime.coverUrl, season: anime.season };
 	const showRelated = anime.related.length > 0 && shown("related");
 	const parts: Record<TitleSectionId, TitlePart | null> = {
@@ -738,7 +738,9 @@ function AnimeInfoBody({
 						</div>
 					),
 				},
-		recommended: showRecommended ? { label: t("community.recommended"), body: <RecommendedSection items={overview?.recommendations} from={from} /> } : null,
+		recommended: showRecommended
+			? { label: t("community.recommended"), body: <RecommendedSection mediaId={anime.id} items={social?.recommendations} canVote={community.socialLoaded} from={from} /> }
+			: null,
 		following: showFollowing ? { label: t("community.following"), body: <FollowingSection mediaId={anime.id} first={social?.following} episodes={anime.episodes} /> } : null,
 		episodes:
 			book || !shown("episodes")
