@@ -38,8 +38,8 @@ const PAGE_LIMIT = 20;
 const LIST_LIMIT = 500;
 /** `mappings` carry the title's MyAnimeList and AniList ids; every query with these fields also includes them */
 const ANIME_FIELDS = `fields[anime]=${KITSU_ANIME_FIELDS},mappings&fields[mappings]=externalSite,externalId`;
-const DETAIL_QUERY = `fields[anime]=${KITSU_ANIME_FIELDS},categories,mediaRelationships,mappings&include=categories,mediaRelationships.destination,mappings&fields[mappings]=externalSite,externalId&fields[categories]=title&fields[mediaRelationships]=role,destination&fields[manga]=canonicalTitle,posterImage,subtype,chapterCount`;
-const BOOK_QUERY = `fields[manga]=${KITSU_MANGA_FIELDS},categories,mediaRelationships&include=categories,mediaRelationships.destination&fields[categories]=title&fields[mediaRelationships]=role,destination&fields[anime]=canonicalTitle,posterImage,subtype,episodeCount`;
+const DETAIL_QUERY = `fields[anime]=${KITSU_ANIME_FIELDS},categories,mediaRelationships,mappings&include=categories,mediaRelationships.destination,mappings&fields[mappings]=externalSite,externalId&fields[categories]=title&fields[mediaRelationships]=role,destination&fields[manga]=canonicalTitle,titles,posterImage,subtype,chapterCount`;
+const BOOK_QUERY = `fields[manga]=${KITSU_MANGA_FIELDS},categories,mediaRelationships&include=categories,mediaRelationships.destination&fields[categories]=title&fields[mediaRelationships]=role,destination&fields[anime]=canonicalTitle,titles,posterImage,subtype,episodeCount`;
 
 type EntryAttributes = Partial<ReturnType<typeof kitsuEntryAttributes>>;
 
@@ -220,9 +220,10 @@ export const kitsuProvider: ListProvider = {
 		if (!resource) {
 			throw new KitsuApiError("Kitsu returned no anime", 404);
 		}
-		const related = toKitsuRelated(resource, doc.included);
+		const { titleLanguage } = loadAppSettings();
+		const related = toKitsuRelated(resource, doc.included, titleLanguage);
 		upsertAnimeRow(db, {
-			...toKitsuAnimeRow(toKitsuAnime(resource, doc.included), loadAppSettings().titleLanguage),
+			...toKitsuAnimeRow(toKitsuAnime(resource, doc.included), titleLanguage),
 			related: JSON.stringify(related),
 			staleAt: new Date().toISOString(),
 		});

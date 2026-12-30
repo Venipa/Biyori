@@ -109,10 +109,16 @@ export function malListEntryRow(animeId: number, entry: MalListStatus): ListEntr
 
 const malPictureSchema = z.object({ medium: z.string().optional(), large: z.string().optional() }).nullable().optional();
 
+const malAlternativeTitlesSchema = z
+	.object({ synonyms: z.array(z.string()).optional(), en: z.string().optional(), ja: z.string().optional() })
+	.nullable()
+	.optional();
+
 const malRelatedSchema = z.object({
 	node: z.object({
 		id: z.number(),
 		title: z.string(),
+		alternative_titles: malAlternativeTitlesSchema,
 		main_picture: malPictureSchema,
 		media_type: z.string().nullable().optional(),
 		num_episodes: z.number().nullable().optional(),
@@ -125,10 +131,7 @@ export const malAnimeNodeSchema = z.object({
 	id: z.number(),
 	title: z.string(),
 	main_picture: malPictureSchema,
-	alternative_titles: z
-		.object({ synonyms: z.array(z.string()).optional(), en: z.string().optional(), ja: z.string().optional() })
-		.nullable()
-		.optional(),
+	alternative_titles: malAlternativeTitlesSchema,
 	start_date: z.string().nullable().optional(),
 	end_date: z.string().nullable().optional(),
 	synopsis: z.string().nullable().optional(),
@@ -163,7 +166,7 @@ export type MalMangaNode = z.infer<typeof malMangaNodeSchema>;
 
 /** Every field the book page uses. */
 /** Related titles with their format and length, so cards get their badges (MAL leaves anime→manga and manga→anime lists empty). */
-export const MAL_RELATED_FIELDS = "related_anime{media_type,num_episodes},related_manga{media_type,num_chapters}";
+export const MAL_RELATED_FIELDS = "related_anime{alternative_titles,media_type,num_episodes},related_manga{alternative_titles,media_type,num_chapters}";
 
 export const MAL_MANGA_FIELDS = `id,title,main_picture,alternative_titles,start_date,end_date,synopsis,mean,rank,popularity,num_list_users,nsfw,media_type,status,genres,num_chapters,num_volumes,${MAL_RELATED_FIELDS}`;
 
@@ -209,7 +212,7 @@ function malBroadcast(node: MalAnimeNode): string | null {
 	return slot.start_time ? `${day} ${slot.start_time} JST` : day;
 }
 
-function malTitles(node: MalAnimeNode) {
+function malTitles(node: Pick<MalAnimeNode, "title" | "alternative_titles">) {
 	return { romaji: node.title, english: node.alternative_titles?.en ?? "", native: node.alternative_titles?.ja ?? "" };
 }
 
@@ -256,14 +259,14 @@ export function toMalCard(node: MalAnimeNode): AnilistMediaCardCached {
 	};
 }
 
-export function toMalRelated(node: MalAnimeNode): RelatedMedia[] {
+export function toMalRelated(node: MalAnimeNode, titleLanguage: TitleLanguage): RelatedMedia[] {
 	const anime = (node.related_anime ?? []).map((item) => ({ item, mediaType: "ANIME" as const }));
 	const manga = (node.related_manga ?? []).map((item) => ({ item, mediaType: "MANGA" as const }));
 	return [...anime, ...manga].map(({ item, mediaType }) => ({
 		id: item.node.id,
 		mediaType,
 		relationType: item.relation_type.toUpperCase(),
-		title: item.node.title,
+		title: pickTitle(malTitles(item.node), titleLanguage),
 		coverUrl: item.node.main_picture?.large ?? item.node.main_picture?.medium ?? "",
 		format: mediaType === "ANIME" ? mapMalFormat(item.node.media_type) : mapMalBookFormat(item.node.media_type),
 		episodes: item.node.num_episodes ?? 0,
@@ -329,7 +332,7 @@ export function toMalBook(node: MalMangaNode, titleLanguage: TitleLanguage): Boo
 			coverUrl: node.main_picture?.large ?? node.main_picture?.medium ?? "",
 			bannerUrl: "",
 		},
-		related: toMalRelated(node),
+		related: toMalRelated(node, titleLanguage),
 		chapters: node.num_chapters ?? 0,
 		volumes: node.num_volumes ?? 0,
 	};
