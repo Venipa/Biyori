@@ -719,10 +719,10 @@ function AnimeInfoBody({
 	const hasCommunity = !book && account?.service === "anilist" && account.connected;
 	const settings = trpc.settings.get.useQuery().data;
 	const shown = (id: TitleSectionId) => !settings?.hiddenTitleSections.includes(id);
-	// AniList's rate limit is low: nothing is requested for sections that are all hidden
+	// AniList's rate limit is low: nothing is requested for sections that are all hidden. The first request goes out anyway: the Overview's studios come from it
 	const wantOverview = hasCommunity && (shown("recommended") || shown("cast") || shown("staff") || shown("stats"));
 	const wantSocial = hasCommunity && (shown("following") || shown("reviews") || shown("threads"));
-	const community = useCommunityOverview(anime.id, { overview: wantOverview, social: wantSocial });
+	const community = useCommunityOverview(anime.id, { overview: hasCommunity, social: wantSocial });
 	const [readerTarget, setReaderTarget] = useState<ReaderTarget | null>(null);
 	const { overview, social } = community;
 	// a failed load shows once: in Stats, or in Reviews when only the second request failed; its other sections step aside. Those two show the error even when hidden. A failed refresh keeps what is shown
