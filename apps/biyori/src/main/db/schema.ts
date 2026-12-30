@@ -17,6 +17,8 @@ export const anime = sqliteTable("anime", {
 	averageScore: integer("average_score").notNull(),
 	popularity: integer("popularity").notNull().default(0),
 	isAdult: integer("is_adult").notNull().default(0),
+	/** country of origin (JP, CN, KR, TW); null until AniList sent it, and in the MAL and Kitsu DBs */
+	country: text("country"),
 	ratedRank: integer("rated_rank"),
 	popularRank: integer("popular_rank"),
 	season: text("season").notNull(),

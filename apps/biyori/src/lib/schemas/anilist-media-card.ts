@@ -32,6 +32,8 @@ export const anilistMediaCardSchema = z.object({
 	/** only on Kitsu cards */
 	anilistId: z.number().int().nullish(),
 	isAdult: z.boolean().default(false),
+	/** country of origin (JP, CN, KR, TW); only on AniList cards */
+	country: z.string().nullable().default(null),
 });
 
 export type AnilistMediaTitles = z.infer<typeof anilistMediaTitlesSchema>;

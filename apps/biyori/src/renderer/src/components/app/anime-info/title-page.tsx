@@ -3,7 +3,7 @@ import { useStore } from "@tanstack/react-form";
 import { useBlocker, useNavigate } from "@tanstack/react-router";
 import type { inferRouterOutputs } from "@trpc/server";
 import { CheckIcon, EllipsisIcon, ExternalLinkIcon, FolderOpen, MinusIcon, PencilIcon, PlayIcon, PlusIcon, RefreshCwIcon, XIcon } from "lucide-react";
-import { type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import AnilistIcon from "@/assets/anilist.svg?react";
 import KitsuIcon from "@/assets/kitsu.svg?react";
 import MyAnimeListIcon from "@/assets/mal.svg?react";
@@ -29,7 +29,15 @@ import {
 	useCommunityOverview,
 } from "@/mainview/components/app/anime-info/community/sections";
 import { AnimeEpisodeRows } from "@/mainview/components/app/anime-info/episode-rows";
-import { AnimeInfoFormContext, committedValues, dirtyFields, type EditField, useAnimeInfoForm, useAnimeInfoFormApi } from "@/mainview/components/app/anime-info/info-form";
+import {
+	AnimeInfoFormContext,
+	committedValues,
+	dirtyFields,
+	type EditField,
+	followSaved,
+	useAnimeInfoForm,
+	useAnimeInfoFormApi,
+} from "@/mainview/components/app/anime-info/info-form";
 import { externalItems, externalLabel, externalUrl } from "@/mainview/components/app/anime-info/item-commands";
 import { AnimeAltTitles, AnimeOverview } from "@/mainview/components/app/anime-info/overview";
 import { AnimeInfoPoster } from "@/mainview/components/app/anime-info/poster";
@@ -85,6 +93,7 @@ function posterLinkIcon(kind: (typeof POSTER_LINK_KINDS)[number]): React.ReactNo
 			return <KitsuIcon className='size-4' />;
 	}
 }
+const SERVICE_LINK_KIND = { anilist: "anilist", myanimelist: "mal", kitsu: "kitsu" } as const;
 const MORE_LINK_KINDS = externalItems.map((item) => item.kind).filter((kind) => !(POSTER_LINK_KINDS as readonly string[]).includes(kind));
 
 type AnimeDetail = NonNullable<inferRouterOutputs<AppRouter>["anime"]["byId"]>;
@@ -95,6 +104,22 @@ function toDateInput(value: string | null | undefined): string {
 		return "";
 	}
 	return value.slice(0, 10);
+}
+
+function savedFormValues(anime: AnimeDetail): AnimeInfoFormInput {
+	return {
+		status: listStatusSchema.catch("Plan to watch").parse(anime.status),
+		progress: anime.episodesWatched ?? 0,
+		notes: anime.notes ?? "",
+		rewatching: Boolean(anime.rewatching),
+		score: anime.score && anime.score > 0 ? anime.score : null,
+		timesRewatched: anime.timesRewatched ?? 0,
+		dateStarted: toDateInput(anime.dateStarted),
+		dateCompleted: toDateInput(anime.dateCompleted),
+		folder: anime.folder ?? "",
+		fansub: anime.fansub ?? "",
+		userSynonyms: anime.userSynonyms ?? "",
+	};
 }
 
 /** Title page over the main content area: the page under it stays mounted, so leaving restores its scroll. */
@@ -226,6 +251,7 @@ function EditRow({
 	onEdit,
 	onDone,
 	onCancel,
+	action,
 	children,
 }: {
 	label: string;
@@ -242,6 +268,8 @@ function EditRow({
 	onDone: () => void;
 	/** Escape: drop the draft */
 	onCancel: () => void;
+	/** a button beside the read row, outside its edit button */
+	action?: React.ReactNode;
 	children: React.ReactNode;
 }) {
 	const { t } = useTranslation();
@@ -256,17 +284,34 @@ function EditRow({
 	}, [editing]);
 	if (!editing) {
 		return (
-			<button
-				type='button'
-				onClick={onEdit}
-				className='group -mx-2 grid min-h-11 grid-cols-[7.5rem_minmax(0,1fr)_auto] items-center gap-x-3 rounded-md px-2 py-1 text-left text-sm transition-colors hover:bg-muted/60 focus-visible:bg-muted/60 focus-visible:outline-none'>
-				<span className='flex items-center gap-1.5 text-muted-foreground'>
-					{label}
-					{dirty ? <span className='size-1.5 rounded-full bg-primary' aria-hidden /> : null}
-				</span>
-				<span className={cn("min-w-0 truncate", displayClassName)}>{display}</span>
-				<PencilIcon className='size-3.5 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100' />
-			</button>
+			<div className='-mx-2 flex items-center gap-1'>
+				<button
+					type='button'
+					onClick={onEdit}
+					className={cn(
+						"group relative min-w-0 flex-1 grid min-h-11 grid-cols-[7.5rem_minmax(0,1fr)_auto] items-center gap-x-3 rounded-md px-2 py-1 text-left text-sm transition-colors hover:bg-muted/60 focus-visible:bg-muted/60 focus-visible:outline-none",
+						action && "grid-cols-[7.5rem_minmax(0,1fr)]",
+					)}>
+					<span className='flex items-center gap-1.5 text-muted-foreground'>
+						{label}
+						{dirty ? <span className='size-1.5 rounded-full bg-primary' aria-hidden /> : null}
+					</span>
+					{/* beside an action the pencil lies over the end of the text, which a mask slides in to fade: its own column would leave a gap while hidden */}
+					<span
+						className={cn(
+							"min-w-0 truncate",
+							action &&
+								"mask-[linear-gradient(to_left,transparent_1.25rem,black_2.5rem)] mask-size-[calc(100%+2.5rem)_100%] mask-left mask-no-repeat transition-[mask-position] motion-reduce:transition-none group-hover:mask-right group-focus-visible:mask-right",
+							displayClassName,
+						)}>
+						{display}
+					</span>
+					<PencilIcon
+						className={cn("size-3.5 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100", action && "absolute right-2")}
+					/>
+				</button>
+				{action}
+			</div>
 		);
 	}
 	return (
@@ -472,7 +517,21 @@ function MatchingRows({ anime }: { anime: AnimeDetail }) {
 			</form.Field>
 			<form.Field name='folder'>
 				{(field) => (
-					<EditRow {...row("folder")} label={t("anime.folder")} errors={field.state.meta.errors} display={folder.trim() ? <span title={folder}>{folder}</span> : none}>
+					<EditRow
+						{...row("folder")}
+						label={t("anime.folder")}
+						errors={field.state.meta.errors}
+						display={folder.trim() ? <span title={folder}>{folder}</span> : none}
+						action={
+							// the saved folder: an unsaved one isn't known to the app yet
+							anime.folder && !dirty.includes("folder") ? (
+								<Hint content={t("anime.openFolder")}>
+									<Button type='button' variant='ghost' size='icon-sm' aria-label={t("anime.openFolder")} onClick={() => void desktopRpc.request.openPath({ path: anime.folder })}>
+										<FolderOpen />
+									</Button>
+								</Hint>
+							) : null
+						}>
 						<AnimeFolderInput id={`${baseId}-folder`} field={field} />
 					</EditRow>
 				)}
@@ -587,26 +646,27 @@ function AnimeInfoBody({
 	const service = useActiveService();
 	const { t } = useTranslation();
 	const navigate = useNavigate();
-	const parsedStatus = listStatusSchema.safeParse(anime.status);
 	// held in state: useForm re-applies its options every render, so a literal would undo reset(saved)
-	const [defaultValues, setDefaultValues] = useState<AnimeInfoFormInput>(() => ({
-		status: parsedStatus.success ? parsedStatus.data : "Plan to watch",
-		progress: anime.episodesWatched ?? 0,
-		notes: anime.notes ?? "",
-		rewatching: Boolean(anime.rewatching),
-		score: anime.score && anime.score > 0 ? anime.score : null,
-		timesRewatched: anime.timesRewatched ?? 0,
-		dateStarted: toDateInput(anime.dateStarted),
-		dateCompleted: toDateInput(anime.dateCompleted),
-		folder: anime.folder ?? "",
-		fansub: anime.fansub ?? "",
-		userSynonyms: anime.userSynonyms ?? "",
-	}));
+	const [defaultValues, setDefaultValues] = useState(() => savedFormValues(anime));
 	const [serverError, setServerError] = useState<string | null>(null);
 	const [edit, setEdit] = useState<{ field: EditField; before: unknown } | null>(null);
 	const editing = edit?.field ?? null;
 	const [viewport, setViewport] = useState<HTMLDivElement | null>(null);
 	const form = useAnimeInfoFormApi(defaultValues);
+	const submitting = useStore(form.store, (state) => state.isSubmitting);
+	const followed = useRef(anime);
+	useLayoutEffect(() => {
+		// a running save resets the form to what it sent; follow after it
+		if (submitting || followed.current === anime) {
+			return;
+		}
+		followed.current = anime;
+		const saved = savedFormValues(anime);
+		followSaved(form, defaultValues, saved);
+		setDefaultValues(saved);
+		// cancelling an open editor goes back to the newer value too
+		setEdit((open) => (open && Object.is(open.before, defaultValues[open.field]) ? { ...open, before: saved[open.field] } : open));
+	}, [anime, submitting, form, defaultValues]);
 	const setEditing = (field: EditField | null) => setEdit(field ? { field, before: form.getFieldValue(field) } : null);
 	const cancelEditing = () => {
 		if (edit) {
@@ -615,7 +675,7 @@ function AnimeInfoBody({
 		setEdit(null);
 	};
 	const files = trpc.library.episodeFiles.useQuery({ animeId: anime.id });
-	const filesHere = new Set((files.data ?? []).map((file) => file.episode)).size;
+	const filesInLibrary = new Set((files.data ?? []).map((file) => file.episode)).size;
 	const setListStatus = (onChange: (value: ListStatus) => void, value: ListStatus) => {
 		onChange(value);
 		if (value === "Completed" && anime.episodes > 0) {
@@ -700,12 +760,13 @@ function AnimeInfoBody({
 				: {
 						label: t("anime.episodes"),
 						aside: (
-							<p className='flex items-baseline gap-1 tabular-nums'>
-								<span className='text-2xl font-bold'>{filesHere}</span>
-								<span className='text-xs font-semibold text-muted-foreground uppercase'>
-									{t("anime.filesHere", { total: anime.episodes > 0 ? anime.episodes : t("seasons.unknownMark") })}
-								</span>
-							</p>
+							<div>
+								<p className='flex items-baseline gap-1 tabular-nums'>
+									<span className='text-2xl font-bold'>{filesInLibrary}</span>
+									<span className='text-xs font-semibold text-muted-foreground'>/ {anime.episodes > 0 ? anime.episodes : t("seasons.unknownMark")}</span>
+								</p>
+								<p className='text-xs text-muted-foreground'>{t("anime.filesInLibrary")}</p>
+							</div>
 						),
 						body: <AnimeEpisodeRows anime={anime} readOnly={readOnly} />,
 					},
@@ -1101,6 +1162,7 @@ function ScoreButton() {
 function ServiceLinks({ anime }: { anime: AnimeDetail }) {
 	const { t } = useTranslation();
 	const service = useActiveService();
+	const own = SERVICE_LINK_KIND[service];
 	const open = (kind: Parameters<typeof externalUrl>[0]) => {
 		const url = externalUrl(kind, anime.title, anime.id, service, { malId: anime.malId, anilistId: anime.anilistId });
 		if (url) {
@@ -1109,7 +1171,7 @@ function ServiceLinks({ anime }: { anime: AnimeDetail }) {
 	};
 	return (
 		<div className='grid grid-cols-4 gap-1 @max-[44rem]/title:grid-cols-2'>
-			{POSTER_LINK_KINDS.map((kind) => (
+			{[own, ...POSTER_LINK_KINDS.filter((kind) => kind !== own)].map((kind) => (
 				<Button key={kind} type='button' variant='outline' title={externalLabel(kind)} aria-label={externalLabel(kind)} onClick={() => open(kind)}>
 					{posterLinkIcon(kind)}
 				</Button>

@@ -87,7 +87,7 @@ import { entityRouter } from "./entity";
 import { recapRouter } from "./recap";
 import { updaterRouter } from "./updater";
 
-type AnimeDetail = Omit<Anime, "durationMinutes" | "genres" | "tags" | "producers" | "titles" | "related"> & {
+type AnimeDetail = Omit<Anime, "durationMinutes" | "genres" | "tags" | "producers" | "titles" | "related" | "country"> & {
 	genres: string[];
 	tags: string[];
 	producers: string[];
@@ -297,6 +297,7 @@ export const appRouter = trpc.router({
 					averageScore: anime.averageScore,
 					popularity: anime.popularity,
 					isAdult: anime.isAdult,
+					country: anime.country,
 					popularRank: anime.popularRank,
 					season: anime.season,
 					airingStatus: anime.airingStatus,
@@ -831,11 +832,11 @@ export const appRouter = trpc.router({
 			.input(
 				z.object({
 					animeId: z.number().int(),
-					episodesWatched: z.number().int(),
+					afterEpisode: z.number().int().optional(),
 				}),
 			)
 			.mutation(async ({ ctx, input }) => {
-				return playNext(ctx.db, input.animeId, input.episodesWatched);
+				return playNext(ctx.db, input.animeId, input.afterEpisode);
 			}),
 		playRandom: trpc.procedure.input(z.object({ animeId: z.number().int() })).mutation(async ({ ctx, input }) => {
 			return playRandom(ctx.db, input.animeId);

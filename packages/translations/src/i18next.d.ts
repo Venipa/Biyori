@@ -38,6 +38,7 @@ declare module "i18next" {
 				nowPlaying: {
 					updateCountdown: string;
 					updateAtPercent: string;
+					updateOnExit: string;
 					skipOpening: string;
 					skipEnding: string;
 					openingUntil: string;
@@ -1138,6 +1139,7 @@ declare module "i18next" {
 					genres: string;
 					tags: string;
 					popular: string;
+					country: string;
 					year: string;
 					eps: string;
 					id: string;
@@ -1173,9 +1175,14 @@ declare module "i18next" {
 					genreSupernatural: string;
 					genreThriller: string;
 					typeTv: string;
+					typeTvShort: string;
 					typeMovie: string;
 					typeOva: string;
 					typeOna: string;
+					countryJapan: string;
+					countryChina: string;
+					countrySouthKorea: string;
+					countryTaiwan: string;
 				};
 				history: {
 					episode: string;
@@ -1717,6 +1724,7 @@ declare module "i18next" {
 					score: string;
 					season: string;
 					recent: string;
+					closeRecent: string;
 					searchAnilist: string;
 					searchHint: string;
 					failed: string;
@@ -1930,6 +1938,9 @@ declare module "i18next" {
 					playLast: string;
 					playRandom: string;
 					openFolder: string;
+					showInFinder: string;
+					showInExplorer: string;
+					showInFileManager: string;
 					deleteFromListMenu: string;
 					onList: string;
 					watchTrailer: string;
@@ -1957,6 +1968,7 @@ declare module "i18next" {
 					relationSummary: string;
 					relationAlternative: string;
 					relationSpinOff: string;
+					relationSameUniverse: string;
 					relationOther: string;
 					relationSource: string;
 					relationCompilation: string;
@@ -2001,7 +2013,7 @@ declare module "i18next" {
 					episodeOverview: string;
 					episodeFilters: string;
 					noEpisodeMatches: string;
-					filesHere: string;
+					filesInLibrary: string;
 					episodeActions: string;
 					playEpisodeFile: string;
 				};
@@ -2096,6 +2108,7 @@ declare module "i18next" {
 					announced: string;
 					noTitles: string;
 					age: string;
+					initialAge: string;
 					birthday: string;
 					died: string;
 					from: string;

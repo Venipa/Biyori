@@ -44,6 +44,7 @@ function displayStatLabel(label: string): string {
 		case "Hiatus":
 			return airingStatusLabel(label);
 		case "TV":
+		case "TV short":
 		case "Movie":
 		case "OVA":
 		case "ONA":
