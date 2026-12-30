@@ -1,16 +1,22 @@
 import { useTranslation } from "@biyori/translations/react";
 import { useNavigate } from "@tanstack/react-router";
 import { SearchIcon } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import type { CommunityStudio } from "@/lib/schemas/community";
+import { OVERVIEW_FETCH } from "@/mainview/components/app/anime-info/community/sections";
 import { type AnimeSeriesInfoData, formatTitleBadges, titleLanguageLabel } from "@/mainview/components/app/anime-info/series-info";
 import { Badge } from "@/mainview/components/ui/badge";
 import { Button } from "@/mainview/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/mainview/components/ui/popover";
+import { Spinner } from "@/mainview/components/ui/spinner";
 import { airingStatusLabel } from "@/mainview/lib/anime-airing-notice";
 import { clearAnimeInfoFromHistory, guardAnimeInfoLeave } from "@/mainview/lib/anime-info-nav";
-import { animeTypeLabel, genreLabel } from "@/mainview/lib/anime-list-filter";
+import { animeTypeLabel, genreLabel, serializeFilterQuery } from "@/mainview/lib/anime-list-filter";
+import { useOpenEntity } from "@/mainview/lib/entity-nav";
 import { setListFilterText } from "@/mainview/lib/list-filter";
+import { parseSeasonLabel } from "@/mainview/lib/season-view";
 import { cn } from "@/mainview/lib/utils";
+import { trpc } from "@/mainview/trpc";
 import { ANIME_LIST_SEARCH_TAB } from "@/shared/list";
 
 const FOLDED_CHIPS = 8;
@@ -20,6 +26,31 @@ function Fact({ label, children }: { label: string; children: React.ReactNode })
 		<span className='min-w-0'>
 			<span className='text-muted-foreground'>{label}</span> <span className='text-foreground'>{children}</span>
 		</span>
+	);
+}
+
+const factLinkClass =
+	"rounded-xs underline decoration-muted-foreground/40 underline-offset-4 outline-none hover:decoration-foreground focus-visible:ring-2 focus-visible:ring-ring";
+
+/** Opens the season in Seasons; a label that is no season stays plain text. */
+export function SeasonLink({ label, className }: { label: string; className?: string }) {
+	const navigate = useNavigate();
+	const season = parseSeasonLabel(label);
+	if (!season) {
+		return label;
+	}
+	return (
+		<button
+			type='button'
+			className={cn(factLinkClass, className)}
+			onClick={() =>
+				guardAnimeInfoLeave(() => {
+					clearAnimeInfoFromHistory();
+					void navigate({ to: "/app/seasons", search: { season: season.season, year: season.seasonYear } });
+				})
+			}>
+			{label}
+		</button>
 	);
 }
 
@@ -39,9 +70,8 @@ function FacetChip({ field, value, label }: { field: "genre" | "tags"; value: st
 					size='sm'
 					className='self-end'
 					onClick={() => {
-						// filter words split on spaces; the matcher ignores spaces, so "FemaleProtagonist" still meets "Female Protagonist"
 						guardAnimeInfoLeave(() => {
-							setListFilterText(`${field}:${value.replaceAll(" ", "")}`);
+							setListFilterText(serializeFilterQuery({ freeText: "", clauses: [{ field, op: "eq", value }] }));
 							clearAnimeInfoFromHistory();
 							void navigate({ to: "/app/anime-list", search: { tab: ANIME_LIST_SEARCH_TAB } });
 						});
@@ -54,9 +84,92 @@ function FacetChip({ field, value, label }: { field: "genre" | "tags"; value: st
 	);
 }
 
+/** AniList accounts only; `studios` (with ids) arrive with the community overview. */
+type StudioLinks = { mediaId: number; studios: CommunityStudio[] | undefined };
+
+/** Studio and Producers as separate facts whose names open the studio's page. */
+function StudioFacts({ mediaId, studios, names }: StudioLinks & { names: string[] }) {
+	const { t } = useTranslation();
+	const utils = trpc.useUtils();
+	const openEntity = useOpenEntity();
+	const [pending, setPending] = useState<string | null>(null);
+	const [error, setError] = useState<string | null>(null);
+	// a slow lookup must not navigate after the title is gone
+	const mounted = useRef(true);
+	useEffect(() => {
+		mounted.current = true;
+		return () => {
+			mounted.current = false;
+		};
+	}, []);
+	// stored titles only have names, the first being the main studio
+	const list: { id?: number; name: string; isMain: boolean }[] = studios?.length ? studios : names.map((name, index) => ({ name, isMain: index === 0 }));
+
+	const open = async ({ name, id: knownId, isMain }: (typeof list)[number]) => {
+		if (pending != null) {
+			return;
+		}
+		setError(null);
+		if (knownId != null) {
+			openEntity({ kind: "studio", id: knownId, name, producer: !isMain });
+			return;
+		}
+		setPending(name);
+		try {
+			const data = await utils.community.overview.fetch({ mediaId }, OVERVIEW_FETCH);
+			const found = data.studios.find((studio) => studio.name.toLowerCase() === name.trim().toLowerCase());
+			if (!mounted.current) {
+				return;
+			}
+			if (found) {
+				openEntity({ kind: "studio", id: found.id, name: found.name, producer: !found.isMain });
+			} else {
+				setError(t("community.studioNotFound"));
+			}
+		} catch (cause) {
+			setError(cause instanceof Error ? cause.message : t("community.couldNotLoad"));
+		} finally {
+			setPending(null);
+		}
+	};
+
+	const fact = (label: string, items: typeof list) =>
+		items.length > 0 ? (
+			<Fact label={label}>
+				{items.map((studio, index) => (
+					<span key={studio.name}>
+						{index > 0 ? ", " : null}
+						<button type='button' className={factLinkClass} aria-busy={pending === studio.name} onClick={() => void open(studio)}>
+							{studio.name}
+						</button>
+						{pending === studio.name ? <Spinner size='sm' className='ml-1 inline-block align-middle' /> : null}
+					</span>
+				))}
+			</Fact>
+		) : null;
+
+	return (
+		<>
+			{fact(
+				t("community.studio"),
+				list.filter((studio) => studio.isMain),
+			)}
+			{fact(
+				t("anime.producers"),
+				list.filter((studio) => !studio.isMain),
+			)}
+			{error ? (
+				<span role='alert' className='w-full text-destructive'>
+					{error}
+				</span>
+			) : null}
+		</>
+	);
+}
+
 /** Synopsis, facts and genre/tag chips, set as running text for the title page's Overview section. */
 /** `book`: a manga or novel, whose hero already shows chapters and volumes and whose "season" is its start year. */
-export function AnimeOverview({ anime, book = false }: { anime: AnimeSeriesInfoData; book?: boolean }) {
+export function AnimeOverview({ anime, book = false, community }: { anime: AnimeSeriesInfoData; book?: boolean; community?: StudioLinks }) {
 	const { t } = useTranslation();
 	const [allChips, setAllChips] = useState(false);
 	const chips = [
@@ -72,9 +185,13 @@ export function AnimeOverview({ anime, book = false }: { anime: AnimeSeriesInfoD
 			<p className='flex flex-wrap gap-x-5 gap-y-1 text-sm'>
 				<Fact label={t("anime.type")}>{anime.type ? animeTypeLabel(anime.type) : "-"}</Fact>
 				{book ? null : <Fact label={t("anime.episodes")}>{anime.episodes > 0 ? anime.episodes : t("seasons.unknownMark")}</Fact>}
-				<Fact label={book ? t("anime.year") : t("anime.season")}>{anime.season || "-"}</Fact>
+				<Fact label={book ? t("anime.year") : t("anime.season")}>{anime.season ? <SeasonLink label={anime.season} /> : "-"}</Fact>
 				<Fact label={t("anime.status")}>{anime.airingStatus ? airingStatusLabel(anime.airingStatus) : "-"}</Fact>
-				{producers.length > 0 ? <Fact label={t("anime.producers")}>{producers.join(", ")}</Fact> : null}
+				{community ? (
+					<StudioFacts mediaId={community.mediaId} studios={community.studios} names={producers} />
+				) : producers.length > 0 ? (
+					<Fact label={t("anime.producers")}>{producers.join(", ")}</Fact>
+				) : null}
 				{anime.broadcast ? <Fact label={t("anime.broadcast")}>{anime.broadcast}</Fact> : null}
 			</p>
 			{chips.length > 0 ? (

@@ -1,5 +1,5 @@
 import { readFile, realpath, stat, writeFile } from "node:fs/promises";
-import { extname, join } from "node:path";
+import { extname, join, normalize } from "node:path";
 import { logger } from "@biyori/logger";
 import { VIDEO_EXT } from "@biyori/recognition";
 import { observable } from "@trpc/server/observable";
@@ -8,6 +8,7 @@ import { z } from "zod";
 import { isHttpUrl } from "../../lib/http-url";
 import { appMenuSchema } from "../../lib/schemas/app-menu";
 import { onAppMenuAction, setAppMenu } from "../app-menu";
+import type { DatabaseClient } from "../db";
 import { anime } from "../db/schema";
 import { requestAppRelaunch, requestQuit } from "../handlers/quit-handler";
 import { setTrayState } from "../handlers/tray-state";
@@ -20,11 +21,21 @@ import { onScrollGesture } from "../scroll-gesture";
 import { loadAppSettings } from "../settings";
 import type { ScrollGestureEvent } from "../track/hana-client";
 import { t } from "../trpc";
+import { onAskUnsaved, setUnsaved, unsavedAnswered } from "../unsaved";
 import { downloadAppUpdate, getUpdateState } from "../updater";
 import { windowManager } from "../windows";
 import { setZoomPreview } from "../windows/zoom";
 
 const BIYORI_FILE_FILTERS = [{ name: "Biyori", extensions: ["biyori"] }];
+
+/** Paths from the renderer may only reach the shell inside a library or series folder. */
+async function requireLibraryPath(db: DatabaseClient, path: string): Promise<void> {
+	const folders = await db.select({ folder: anime.folder }).from(anime);
+	const roots = [...loadAppSettings().libraryFolders.map((entry) => entry.path), ...folders.map((row) => row.folder)];
+	if (!isPathInsideAny(path, roots)) {
+		throw new Error("Path is outside the library");
+	}
+}
 
 function requireWindow(getBrowserWindow: () => Electron.BrowserWindow | null) {
 	const win = getBrowserWindow();
@@ -122,6 +133,9 @@ export const desktopRouter = t.router({
 	}),
 	onAppMenuAction: t.procedure.subscription(() => observable<string>((emit) => onAppMenuAction((id) => emit.next(id)))),
 	onOpenSettings: t.procedure.subscription(() => observable<true>((emit) => onOpenSettings(() => emit.next(true)))),
+	setUnsaved: t.procedure.input(z.boolean()).mutation(({ input }) => setUnsaved(input)),
+	onAskUnsaved: t.procedure.subscription(() => observable<true>((emit) => onAskUnsaved(() => emit.next(true)))),
+	unsavedAnswered: t.procedure.mutation(() => unsavedAnswered()),
 	onScrollGesture: t.procedure.subscription(() => observable<ScrollGestureEvent>((emit) => onScrollGesture((event) => emit.next(event)))),
 	minimizeWindow: t.procedure.mutation(({ ctx }) => {
 		requireWindow(ctx.getBrowserWindow).minimize();
@@ -143,7 +157,10 @@ export const desktopRouter = t.router({
 	}),
 	closeWindow: t.procedure.mutation(({ ctx }) => {
 		const win = requireWindow(ctx.getBrowserWindow);
-		if (win.isClosable()) {
+		if (win === windowManager.get("main")) {
+			// its close handler hides to the tray or quits, and asks about unsaved edits before it hides anything
+			win.close();
+		} else if (win.isClosable()) {
 			windowManager.dismiss(win);
 		}
 		return { ok: true as const };
@@ -161,11 +178,7 @@ export const desktopRouter = t.router({
 		return { maximized: win?.isMaximized() ?? false };
 	}),
 	openPath: t.procedure.input(z.object({ path: z.string().min(1) })).mutation(async ({ ctx, input }) => {
-		const folders = await ctx.db.select({ folder: anime.folder }).from(anime);
-		const roots = [...loadAppSettings().libraryFolders.map((entry) => entry.path), ...folders.map((row) => row.folder)];
-		if (!isPathInsideAny(input.path, roots)) {
-			throw new Error("Path is outside the library");
-		}
+		await requireLibraryPath(ctx.db, input.path);
 		// realpath: a link or junction in the library must not open a program elsewhere
 		const target = await realpath(input.path);
 		if (!(await stat(target)).isDirectory() && !VIDEO_EXT.test(extname(target).slice(1))) {
@@ -177,6 +190,12 @@ export const desktopRouter = t.router({
 				win.setEnabled(true);
 			}
 		});
+		return { ok: true as const };
+	}),
+	/** Opens the system's file manager with the file selected. */
+	showInFolder: t.procedure.input(z.object({ path: z.string().min(1) })).mutation(async ({ ctx, input }) => {
+		await requireLibraryPath(ctx.db, input.path);
+		shell.showItemInFolder(normalize(input.path));
 		return { ok: true as const };
 	}),
 	previewZoom: t.procedure.input(z.object({ percent: z.number().int().min(75).max(150).nullable() })).mutation(({ ctx, input }) => {

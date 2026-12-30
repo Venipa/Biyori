@@ -57,6 +57,7 @@ meanScore
 averageScore
 popularity
 isAdult
+countryOfOrigin
 trailer {
   id
   site
@@ -199,7 +200,7 @@ query($season: MediaSeason!, $seasonYear: Int!, $page: Int) {
 const RELATION_FIELDS = `
 relations {
   edges {
-    relationType
+    relationType(version: 3)
     node {
       id
       type
@@ -330,6 +331,263 @@ mutation(
     media {
       ${MEDIA_FIELDS}
     }
+  }
+}
+`;
+
+// Community data of one title. Every query needs the token: without it mediaList(isFollowing) answers with strangers.
+const USER_FIELDS = `
+user {
+  id
+  name
+  avatar {
+    medium
+  }
+}
+`;
+
+const REVIEW_PAGE = `
+pageInfo { hasNextPage }
+nodes {
+  id
+  summary
+  score
+  rating
+  ratingAmount
+  userRating
+  siteUrl
+  createdAt
+  body(asHtml: true)
+  ${USER_FIELDS}
+}
+`;
+
+const THREAD_FIELDS = `
+id
+title
+replyCount
+viewCount
+likeCount
+createdAt
+repliedAt
+replyUser { name }
+siteUrl
+${USER_FIELDS}
+`;
+
+const THREAD_PAGE = `
+pageInfo { hasNextPage }
+threads(mediaCategoryId: $mediaId, sort: REPLIED_AT_DESC) {
+  ${THREAD_FIELDS}
+}
+`;
+
+const FOLLOWING_PAGE = `
+pageInfo { hasNextPage }
+mediaList(mediaId: $mediaId, isFollowing: true, sort: UPDATED_TIME_DESC) {
+  id
+  status
+  progress
+  score(format: POINT_100)
+  ${USER_FIELDS}
+}
+`;
+
+const CAST_PAGE = `
+pageInfo { hasNextPage }
+edges {
+  role
+  node { id name { full native } image { medium } }
+  voiceActorRoles(sort: [RELEVANCE, ID]) {
+    roleNotes
+    voiceActor { id name { full native } languageV2 image { medium } }
+  }
+}
+`;
+
+const STAFF_PAGE = `
+pageInfo { hasNextPage }
+edges {
+  id
+  role
+  node { id name { full native } image { medium } }
+}
+`;
+
+export const COMMUNITY_CAST = `
+query ($mediaId: Int, $page: Int, $perPage: Int) {
+  Media(id: $mediaId) {
+    characters(page: $page, perPage: $perPage, sort: [ROLE, RELEVANCE, ID]) {
+      ${CAST_PAGE}
+    }
+  }
+}
+`;
+
+export const COMMUNITY_STAFF = `
+query ($mediaId: Int, $page: Int, $perPage: Int) {
+  Media(id: $mediaId) {
+    staff(page: $page, perPage: $perPage, sort: [RELEVANCE, ID]) {
+      ${STAFF_PAGE}
+    }
+  }
+}
+`;
+
+export const COMMUNITY_OVERVIEW = `
+query ($mediaId: Int, $cast: Int, $staff: Int, $recommendations: Int) {
+  Media(id: $mediaId) {
+    characters(page: 1, perPage: $cast, sort: [ROLE, RELEVANCE, ID]) {
+      ${CAST_PAGE}
+    }
+    staff(page: 1, perPage: $staff, sort: [RELEVANCE, ID]) {
+      ${STAFF_PAGE}
+    }
+    studios {
+      edges { isMain node { id name } }
+    }
+    stats {
+      scoreDistribution { score amount }
+      statusDistribution { status amount }
+    }
+    recommendations(page: 1, perPage: $recommendations, sort: RATING_DESC) {
+      nodes {
+        rating
+        mediaRecommendation {
+          id
+          type
+          format
+          isAdult
+          genres
+          title { romaji english native }
+          coverImage { extraLarge large }
+        }
+      }
+    }
+  }
+}
+`;
+
+export const COMMUNITY_SOCIAL = `
+query ($mediaId: Int, $following: Int, $reviews: Int, $threads: Int) {
+  Media(id: $mediaId) {
+    reviews(page: 1, perPage: $reviews, sort: RATING_DESC) {
+      ${REVIEW_PAGE}
+    }
+  }
+  threads: Page(page: 1, perPage: $threads) {
+    ${THREAD_PAGE}
+  }
+  following: Page(page: 1, perPage: $following) {
+    ${FOLLOWING_PAGE}
+  }
+}
+`;
+
+export const COMMUNITY_REVIEWS = `
+query ($mediaId: Int, $page: Int, $perPage: Int) {
+  Media(id: $mediaId) {
+    reviews(page: $page, perPage: $perPage, sort: RATING_DESC) {
+      ${REVIEW_PAGE}
+    }
+  }
+}
+`;
+
+export const COMMUNITY_THREADS = `
+query ($mediaId: Int, $page: Int, $perPage: Int) {
+  Page(page: $page, perPage: $perPage) {
+    ${THREAD_PAGE}
+  }
+}
+`;
+
+export const COMMUNITY_FOLLOWING = `
+query ($mediaId: Int!, $page: Int, $perPage: Int) {
+  Page(page: $page, perPage: $perPage) {
+    ${FOLLOWING_PAGE}
+  }
+}
+`;
+
+export const COMMUNITY_THREAD = `
+query ($threadId: Int) {
+  Thread(id: $threadId) {
+    ${THREAD_FIELDS}
+    isLiked
+    isSubscribed
+    isLocked
+    html: body(asHtml: true)
+  }
+}
+`;
+
+/** childComments is untyped JSON that repeats this selection, aliases included. */
+const COMMENT_FIELDS = `
+id
+likeCount
+isLiked
+isLocked
+createdAt
+siteUrl
+${USER_FIELDS}
+html: comment(asHtml: true)
+text: comment(asHtml: false)
+childComments
+`;
+
+export const COMMUNITY_COMMENTS = `
+query ($threadId: Int, $page: Int, $perPage: Int) {
+  Page(page: $page, perPage: $perPage) {
+    pageInfo { hasNextPage }
+    threadComments(threadId: $threadId, sort: ID) {
+      ${COMMENT_FIELDS}
+    }
+  }
+}
+`;
+
+export const TOGGLE_LIKE = `
+mutation ($id: Int, $type: LikeableType) {
+  ToggleLikeV2(id: $id, type: $type) {
+    ... on Thread { id likeCount isLiked }
+    ... on ThreadComment { id likeCount isLiked }
+  }
+}
+`;
+
+export const TOGGLE_THREAD_SUBSCRIPTION = `
+mutation ($threadId: Int, $subscribe: Boolean) {
+  ToggleThreadSubscription(threadId: $threadId, subscribe: $subscribe) {
+    id
+    isSubscribed
+  }
+}
+`;
+
+export const SAVE_THREAD_COMMENT = `
+mutation ($id: Int, $threadId: Int, $parentCommentId: Int, $comment: String) {
+  SaveThreadComment(id: $id, threadId: $threadId, parentCommentId: $parentCommentId, comment: $comment) {
+    ${COMMENT_FIELDS}
+  }
+}
+`;
+
+export const DELETE_THREAD_COMMENT = `
+mutation ($id: Int) {
+  DeleteThreadComment(id: $id) {
+    deleted
+  }
+}
+`;
+
+export const RATE_REVIEW = `
+mutation ($reviewId: Int, $rating: ReviewRating) {
+  RateReview(reviewId: $reviewId, rating: $rating) {
+    id
+    rating
+    ratingAmount
+    userRating
   }
 }
 `;

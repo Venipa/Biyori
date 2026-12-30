@@ -10,6 +10,7 @@ import { listStatusSchema } from "../../shared/list";
 import { AnilistApiError } from "../anilist/client";
 import { connectAnilistAccessToken } from "../anilist/connect";
 import { clearAnilistLoginError, getAnilistClientId, getAnilistLoginError, openAnilistLogin, setAnilistLoginError } from "../anilist/oauth";
+import { clearSavedResponses } from "../anilist/saved-responses";
 import { clearAnilistAuth, readAnilistAuth, toPublicStatus } from "../anilist/store";
 import { anime, listEntry } from "../db/schema";
 import { serviceName } from "../lib/service-label";
@@ -24,7 +25,7 @@ import { markQueueOwner } from "../track/queue-owner";
 import { noteManualListUpdate, rematchIfUnrecognized } from "../track/tracker";
 import { t as trpc } from "../trpc";
 
-function mapAnilistError(error: unknown): never {
+export function mapAnilistError(error: unknown): never {
 	if (error instanceof TRPCError) {
 		throw error;
 	}
@@ -94,6 +95,7 @@ export const catalogRouter = trpc.router({
 			// same rule as account.disconnect: another account signing in drops these unsent edits
 			markQueueOwner(ctx.db, accountKey(active));
 		}
+		clearSavedResponses(ctx.db);
 		clearAnilistAuth();
 		return {
 			...toPublicStatus(null),
@@ -175,7 +177,7 @@ export const catalogRouter = trpc.router({
 		.input(
 			animeListEntrySchema.extend({
 				animeId: z.number().int(),
-				// omitted = keep the stored value (status-only changes from menus)
+				// omitted = not edited (status-only changes from menus)
 				status: listStatusSchema.optional(),
 				progress: z.coerce.number().int().min(0).optional(),
 				notes: z.string().optional(),
@@ -188,12 +190,7 @@ export const catalogRouter = trpc.router({
 					.select({
 						id: anime.id,
 						title: anime.title,
-						status: listEntry.status,
-						score: listEntry.score,
-						timesRewatched: listEntry.timesRewatched,
 						episodesWatched: listEntry.episodesWatched,
-						notes: listEntry.notes,
-						rewatching: listEntry.rewatching,
 						episodes: anime.episodes,
 					})
 					.from(anime)
@@ -210,20 +207,13 @@ export const catalogRouter = trpc.router({
 				const wanted = input.progress ?? row.episodesWatched;
 				// no more than the known episode count (0 = unknown, e.g. still airing)
 				const progress = row.episodes > 0 ? Math.min(wanted, row.episodes) : wanted;
+				const { animeId, ...edit } = input;
 				await enqueueUpdate(ctx.db, {
-					animeId: input.animeId,
+					animeId,
 					title: row.title,
 					episode: progress,
-					payload: {
-						status: input.status ?? listStatusSchema.catch("Currently watching").parse(row.status),
-						progress,
-						score: input.score === undefined ? row.score : input.score,
-						notes: input.notes ?? row.notes,
-						rewatching: input.rewatching ?? Boolean(row.rewatching),
-						timesRewatched: input.timesRewatched ?? row.timesRewatched,
-						...(input.dateStarted !== undefined ? { dateStarted: input.dateStarted } : {}),
-						...(input.dateCompleted !== undefined ? { dateCompleted: input.dateCompleted } : {}),
-					},
+					// only what was edited: the other local values can be older than the service's
+					payload: input.progress === undefined ? edit : { ...edit, progress },
 				});
 				await noteManualListUpdate(input.animeId);
 				return { ok: true as const };

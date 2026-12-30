@@ -19,6 +19,7 @@ import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/mainview/components/ui/field";
 import { Progress, ProgressLabel, ProgressValue } from "@/mainview/components/ui/progress";
 import { ScrollArea } from "@/mainview/components/ui/scroll-area";
+import { useDisconnect } from "@/mainview/lib/hooks/use-disconnect";
 import { useTheme } from "@/mainview/lib/hooks/use-theme";
 import { useAddLibraryFolder } from "@/mainview/lib/library-folder";
 import { THEME_MODES, type ThemeMode } from "@/mainview/lib/theme";
@@ -133,7 +134,7 @@ export function OnboardingWizard() {
 			<ScrollArea gutter={false} className='min-h-0 flex-1'>
 				<div className='flex min-h-full flex-col'>
 					{step === 0 ? (
-						<OnboardingConnectStep />
+						<OnboardingConnectStep onNext={() => setStep(1)} />
 					) : (
 						<div className='@container mx-auto flex w-full max-w-xl flex-col gap-6 px-6 py-6'>
 							{step === 1 ? <OnboardingLibraryStep /> : null}
@@ -200,7 +201,7 @@ export function OnboardingWizard() {
 	);
 }
 
-function OnboardingConnectStep() {
+function OnboardingConnectStep({ onNext }: { onNext: () => void }) {
 	const { t } = useTranslation();
 	const utils = trpc.useUtils();
 	const [waitingForMal, setWaitingForMal] = useState(false);
@@ -213,11 +214,7 @@ function OnboardingConnectStep() {
 			setWaitingForMal(true);
 		},
 	});
-	const disconnect = trpc.account.disconnect.useMutation({
-		onSuccess: async () => {
-			await Promise.all([statusQuery.refetch(), utils.anilist.status.invalidate()]);
-		},
-	});
+	const disconnect = useDisconnect(() => Promise.all([statusQuery.refetch(), utils.anilist.status.invalidate()]));
 	const service = statusQuery.data?.service ?? "anilist";
 	const connected = Boolean(statusQuery.data?.connected);
 	const username = statusQuery.data?.username ?? "";
@@ -236,24 +233,30 @@ function OnboardingConnectStep() {
 			)}
 			<div className='flex w-full max-w-xs flex-col gap-2'>
 				{connected ? (
-					<Button
-						type='button'
-						variant='outline'
-						size='lg'
-						className='w-full justify-start'
-						disabled={disconnect.isPending}
-						onClick={() => {
-							void disconnect.mutateAsync();
-						}}>
-						{service === "myanimelist" ? (
-							<MyAnimeListIcon data-icon='inline-start' />
-						) : service === "kitsu" ? (
-							<KitsuIcon data-icon='inline-start' />
-						) : (
-							<AnilistIcon data-icon='inline-start' />
-						)}
-						{t("onboarding.disconnect")} {serviceLabel(service)}
-					</Button>
+					<>
+						{/* signing in moves on by itself; this is for coming back here */}
+						<Button type='button' size='lg' className='w-full' disabled={disconnect.isPending} onClick={onNext}>
+							{t("onboarding.next")}
+						</Button>
+						<Button
+							type='button'
+							variant='outline'
+							size='lg'
+							className='w-full justify-start'
+							disabled={disconnect.isPending}
+							onClick={() => {
+								void disconnect.mutateAsync();
+							}}>
+							{service === "myanimelist" ? (
+								<MyAnimeListIcon data-icon='inline-start' />
+							) : service === "kitsu" ? (
+								<KitsuIcon data-icon='inline-start' />
+							) : (
+								<AnilistIcon data-icon='inline-start' />
+							)}
+							{t("onboarding.disconnect")} {serviceLabel(service)}
+						</Button>
+					</>
 				) : (
 					<>
 						<Button

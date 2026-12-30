@@ -10,18 +10,12 @@ import { useAnilistScoreFormat } from "@/mainview/lib/anilist-score-format";
 import { invalidateAnimeQueries } from "@/mainview/lib/invalidate-anime";
 import { cn } from "@/mainview/lib/utils";
 import { trpc } from "@/mainview/trpc";
-import { type ListStatus, listStatusSchema } from "@/shared/list";
+import { listStatusSchema } from "@/shared/list";
 
 type AnimeScoreControlProps = {
 	animeId: number;
 	score: number | null;
 	status: string;
-	progress: number;
-	notes: string;
-	rewatching: boolean;
-	timesRewatched?: number;
-	dateStarted?: string | null;
-	dateCompleted?: string | null;
 	scoreSide?: "left" | "right";
 	showChevron?: boolean;
 };
@@ -170,50 +164,26 @@ export function AnimeScorePopover({ raw, onCommit, disabled, scoreSide = "left",
 }
 
 /** Score popover that saves to the list service on close (now playing). */
-export function AnimeScoreControl({
-	animeId,
-	score,
-	status,
-	progress,
-	notes,
-	rewatching,
-	timesRewatched = 0,
-	dateStarted = null,
-	dateCompleted = null,
-	scoreSide = "left",
-	showChevron = true,
-}: AnimeScoreControlProps) {
+export function AnimeScoreControl({ animeId, score, status, scoreSide = "left", showChevron = true }: AnimeScoreControlProps) {
 	const utils = trpc.useUtils();
 	const saveEntry = trpc.anilist.saveEntry.useMutation();
-	const parsedStatus = listStatusSchema.safeParse(status);
+	const onList = listStatusSchema.safeParse(status).success;
 
 	function commit(stored: number | null): void {
-		if (!parsedStatus.success || saveEntry.isPending) {
+		if (!onList || saveEntry.isPending) {
 			return;
 		}
-		const listStatus: ListStatus = parsedStatus.data;
-		void saveEntry
-			.mutateAsync({
-				animeId,
-				status: listStatus,
-				progress,
-				notes,
-				rewatching,
-				score: stored,
-				timesRewatched,
-				dateStarted,
-				dateCompleted,
-			})
-			.then(() => {
-				utils.media.nowPlaying.setData(undefined, (snapshot) => {
-					if (!snapshot?.match || snapshot.match.id !== animeId) {
-						return snapshot;
-					}
-					return { ...snapshot, match: { ...snapshot.match, score: stored } };
-				});
-				void invalidateAnimeQueries(utils, "entrySaved", animeId);
+		// only the score: the other values here can be older than the last sync
+		void saveEntry.mutateAsync({ animeId, score: stored }).then(() => {
+			utils.media.nowPlaying.setData(undefined, (snapshot) => {
+				if (!snapshot?.match || snapshot.match.id !== animeId) {
+					return snapshot;
+				}
+				return { ...snapshot, match: { ...snapshot.match, score: stored } };
 			});
+			void invalidateAnimeQueries(utils, "entrySaved", animeId);
+		});
 	}
 
-	return <AnimeScorePopover raw={score} onCommit={commit} disabled={!parsedStatus.success || saveEntry.isPending} scoreSide={scoreSide} showChevron={showChevron} />;
+	return <AnimeScorePopover raw={score} onCommit={commit} disabled={!onList || saveEntry.isPending} scoreSide={scoreSide} showChevron={showChevron} />;
 }

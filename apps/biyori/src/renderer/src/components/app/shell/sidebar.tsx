@@ -4,6 +4,7 @@ import { ArrowLeftIcon, BarChart3Icon, CalendarDaysIcon, DownloadIcon, HardDrive
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { createContext, type ReactElement, type ReactNode, useContext } from "react";
 import { desktopRpc } from "@/desktop-rpc";
+import type { HideableSidebarPage } from "@/lib/schemas/app-settings";
 import { AnimeCover } from "@/mainview/components/app/anime/cover";
 import { PlaybackBar } from "@/mainview/components/app/now-playing/playback-bar";
 import { childCopy, sectionCopy } from "@/mainview/components/app/settings/chrome";
@@ -21,15 +22,15 @@ import { trpc } from "@/mainview/trpc";
 import { ANIME_LIST_SEARCH_TAB, animeListTabSchema, listStatusSchema } from "@/shared/list";
 
 const listItems = [
-	{ to: "/app/library", labelKey: "nav.storage", icon: HardDriveIcon },
-	{ to: "/app/history", labelKey: "nav.history", icon: HistoryIcon },
-	{ to: "/app/statistics", labelKey: "nav.statistics", icon: BarChart3Icon },
-] as const;
+	{ id: "storage", to: "/app/library", labelKey: "nav.storage", icon: HardDriveIcon },
+	{ id: "history", to: "/app/history", labelKey: "nav.history", icon: HistoryIcon },
+	{ id: "statistics", to: "/app/statistics", labelKey: "nav.statistics", icon: BarChart3Icon },
+] as const satisfies readonly { id: HideableSidebarPage; [key: string]: unknown }[];
 
 const toolItems = [
-	{ to: "/app/seasons", labelKey: "nav.seasons", icon: CalendarDaysIcon },
-	{ to: "/app/torrents", labelKey: "nav.torrents", icon: RssIcon },
-] as const;
+	{ id: "seasons", to: "/app/seasons", labelKey: "nav.seasons", icon: CalendarDaysIcon },
+	{ id: "torrents", to: "/app/torrents", labelKey: "nav.torrents", icon: RssIcon },
+] as const satisfies readonly { id: HideableSidebarPage; [key: string]: unknown }[];
 
 const otherListStatuses = listStatusSchema.options.filter((status) => status !== "Currently watching");
 
@@ -104,6 +105,8 @@ export function AppSidebar() {
 		refetchInterval: (query) => ((query.state.data ?? 0) > 0 ? 3_000 : false),
 	});
 	const queuedCount = historyQuery.data ?? 0;
+	const hiddenPages = trpc.settings.get.useQuery(undefined, { select: (settings) => settings.hiddenSidebarPages }).data ?? [];
+	const shownTools = toolItems.filter((item) => !hiddenPages.includes(item.id));
 	const update = useUpdateStatus();
 	const href = useRouterState({ select: (state) => state.location.href });
 	const navigate = useNavigate();
@@ -144,15 +147,19 @@ export function AppSidebar() {
 									<NowPlayingNavLink active={pathname === "/app/now-playing"} />
 									<NavGroup label={t("nav.library")}>
 										<AnimeListNavSection pathname={pathname} />
-										{listItems.map((item) => (
-											<NavLink key={item.to} {...item} active={pathname === item.to} badge={item.to === "/app/history" ? queuedCount : undefined} />
-										))}
+										{listItems
+											.filter((item) => !hiddenPages.includes(item.id))
+											.map(({ id, ...item }) => (
+												<NavLink key={id} {...item} active={pathname === item.to} badge={id === "history" ? queuedCount : undefined} />
+											))}
 									</NavGroup>
-									<NavGroup label={t("nav.discover")}>
-										{toolItems.map((item) => (
-											<NavLink key={item.to} {...item} active={pathname === item.to} />
-										))}
-									</NavGroup>
+									{shownTools.length > 0 ? (
+										<NavGroup label={t("nav.discover")}>
+											{shownTools.map(({ id, ...item }) => (
+												<NavLink key={id} {...item} active={pathname === item.to} />
+											))}
+										</NavGroup>
+									) : null}
 									<div className='mt-auto flex flex-col gap-px pt-2'>
 										{update.updateAvailable ? (
 											<RailTip label={update.remoteVersion ? t("nav.version", { version: update.remoteVersion }) : t("nav.updateAvailable")}>

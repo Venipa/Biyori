@@ -12,6 +12,7 @@ import { anime, history, listEntry, syncQueue } from "../db/schema";
 import { activeService } from "../lib/app-paths";
 import { setAppNotice } from "../notice";
 import { activeProvider } from "../providers";
+import type { EntryChanges, EntryPatch } from "../providers/types";
 import { sendWebhookUpdate } from "../share/webhook";
 import { accountKey, credentialsStore } from "../stores";
 import { historyAccount, ownHistory } from "./history-account";
@@ -84,21 +85,38 @@ export function rejectedByService(error: unknown): boolean {
 let retryTimer: ReturnType<typeof setInterval> | null = null;
 let queueDb: DatabaseClient | null = null;
 
-export async function applyLocalUpdate(db: DatabaseClient, animeId: number, payload: QueuePayload): Promise<void> {
+/** The edit without its undefined fields, plus the dates it sets itself: a first episode starts the title, "Completed" finishes it. */
+function completeEdit(
+	current: { episodesWatched: number; status: string; dateStarted: string | null; dateCompleted: string | null } | undefined,
+	payload: QueuePayload,
+): QueuePayload {
+	// undefined would drop the same field of an earlier unsent edit when both are merged
+	const edit: QueuePayload = Object.fromEntries(Object.entries(payload).filter(([, value]) => value !== undefined));
+	if (!current || (edit.progress === undefined && edit.status === undefined)) {
+		return edit;
+	}
+	if (edit.dateStarted === undefined && !current.dateStarted && (edit.progress ?? current.episodesWatched) >= 1) {
+		edit.dateStarted = localIsoDate();
+	}
+	if (edit.dateCompleted === undefined && !current.dateCompleted && (edit.status ?? current.status) === "Completed") {
+		edit.dateCompleted = localIsoDate();
+	}
+	return edit;
+}
+
+async function applyLocalUpdate(db: DatabaseClient, animeId: number, payload: QueuePayload): Promise<void> {
 	const rows = await db.select().from(listEntry).where(eq(listEntry.animeId, animeId)).limit(1);
 	const current = rows[0];
 	if (!current) {
 		return;
 	}
-	const progress = payload.progress ?? current.episodesWatched;
-	const status = payload.status ?? (current.status as ListStatus);
-	const dateStarted = payload.dateStarted !== undefined ? payload.dateStarted : progress >= 1 && !current.dateStarted ? localIsoDate() : current.dateStarted;
-	const dateCompleted = payload.dateCompleted !== undefined ? payload.dateCompleted : status === "Completed" && !current.dateCompleted ? localIsoDate() : current.dateCompleted;
+	const dateStarted = payload.dateStarted !== undefined ? payload.dateStarted : current.dateStarted;
+	const dateCompleted = payload.dateCompleted !== undefined ? payload.dateCompleted : current.dateCompleted;
 	await db
 		.update(listEntry)
 		.set({
-			status,
-			episodesWatched: progress,
+			status: payload.status ?? current.status,
+			episodesWatched: payload.progress ?? current.episodesWatched,
 			score: payload.score !== undefined ? payload.score : current.score,
 			notes: payload.notes ?? current.notes,
 			rewatching: payload.rewatching !== undefined ? (payload.rewatching ? 1 : 0) : current.rewatching,
@@ -144,7 +162,8 @@ export async function enqueueUpdate(
 	const advancedNow = marksEpisodeAdvanced(current ? { episodesWatched: current.episodesWatched, rewatching: current.rewatching === 1 } : undefined, options.payload);
 	const replay = current?.rewatching === 1 || options.payload.rewatching === true;
 	const changes = historyChanges(current ? { ...current, notes: current.notes ?? "", rewatching: current.rewatching === 1 } : undefined, options.payload);
-	await applyLocalUpdate(db, options.animeId, options.payload);
+	const edit = completeEdit(current, options.payload);
+	await applyLocalUpdate(db, options.animeId, edit);
 	const owner = credentialsStore.get("activeAccount");
 	if (owner) {
 		// a later login as another account of this service drops these instead of sending them there
@@ -153,7 +172,7 @@ export async function enqueueUpdate(
 	const existing = await db.select().from(syncQueue).where(eq(syncQueue.animeId, options.animeId)).limit(1);
 	const merged: QueuePayload = {
 		...(existing[0] ? parsePayload(existing[0].payload) : {}),
-		...options.payload,
+		...edit,
 	};
 	await db
 		.insert(syncQueue)
@@ -296,22 +315,21 @@ async function flushNext(db: DatabaseClient): Promise<boolean> {
 	});
 
 	try {
-		const status = (payload.status ?? row.status) as ListStatus;
-		const rewatching = payload.rewatching ?? row.rewatching === 1;
-		const score = payload.score === undefined ? row.score : payload.score;
-		const dateStarted = payload.dateStarted ?? row.dateStarted;
-		const dateCompleted = payload.dateCompleted ?? row.dateCompleted;
-		const listRow = await provider.saveEntry(item.animeId, {
-			status,
-			rewatching,
+		const entry: EntryPatch = {
+			status: (payload.status ?? row.status) as ListStatus,
+			rewatching: payload.rewatching ?? row.rewatching === 1,
 			progress,
-			score,
+			score: payload.score === undefined ? row.score : payload.score,
 			timesRewatched: payload.timesRewatched ?? row.timesRewatched,
 			notes: payload.notes ?? row.notes,
-			dateStarted,
-			dateCompleted,
+			dateStarted: payload.dateStarted ?? row.dateStarted,
+			dateCompleted: payload.dateCompleted ?? row.dateCompleted,
 			remoteEntryId: row.remoteEntryId,
-		});
+		};
+		const statusEdited = payload.status !== undefined || payload.rewatching !== undefined;
+		const changes: EntryChanges = { ...payload, ...(statusEdited ? { status: entry.status, rewatching: entry.rewatching } : {}) };
+		// an unreadable payload does not say what was edited: send the whole entry
+		const listRow = await provider.saveEntry(item.animeId, Object.keys(changes).length > 0 ? changes : entry, entry);
 
 		// only drop the row we sent: an update queued while the request was in flight merged into it and must still go out
 		const sent = await db

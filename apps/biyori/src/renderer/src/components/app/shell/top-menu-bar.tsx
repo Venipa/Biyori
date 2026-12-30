@@ -122,7 +122,7 @@ function useAppMenuModel(): MenuModel {
 					enabled: Boolean(selected),
 					run: () => {
 						if (selected) {
-							void playNext.mutateAsync({ animeId: selected.id, episodesWatched: selected.episodesWatched });
+							void playNext.mutateAsync({ animeId: selected.id });
 						}
 					},
 				},

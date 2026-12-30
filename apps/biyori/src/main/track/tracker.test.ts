@@ -3,6 +3,7 @@ import {
 	becameDue,
 	canApplyProgress,
 	isSkipAhead,
+	isWaitingForExit,
 	localIsoDate,
 	marksEpisodeAdvanced,
 	progressPayload,
@@ -109,6 +110,15 @@ test("becameDue hands over once, not on every step that stays at 0", () => {
 	expect(becameDue(1, 0)).toBe(true);
 	expect(becameDue(0, 0)).toBe(false);
 	expect(becameDue(5, 4)).toBe(false);
+});
+
+test("the wait for the player to close shows only for the playing episode, and not after it was written or skipped", () => {
+	const held = { animeId: 20519, episode: 1 };
+	expect(isWaitingForExit(held, { animeId: 20519, episode: 1, applied: false })).toBe(true);
+	expect(isWaitingForExit(held, { animeId: 20519, episode: 1, applied: true })).toBe(false);
+	expect(isWaitingForExit(held, { animeId: 20519, episode: 2, applied: false })).toBe(false);
+	expect(isWaitingForExit(held, { animeId: 16417, episode: 1, applied: false })).toBe(false);
+	expect(isWaitingForExit(null, { animeId: undefined, episode: null, applied: false })).toBe(false);
 });
 
 describe("updateDue", () => {

@@ -20,6 +20,9 @@ export type EntryPatch = {
 	remoteEntryId: number | null;
 };
 
+/** Only the edited fields: this device's other values can be older than the service's. status and rewatching come together (one value on AniList). */
+export type EntryChanges = Partial<Omit<EntryPatch, "remoteEntryId">>;
+
 /** A manga or novel from the active service, already in the anime row's shape (airingStatus holds the publishing status, season the start year). */
 export type BookResult = { row: AnimeInsert & { id: number }; related: RelatedMedia[]; chapters: number; volumes: number };
 
@@ -35,7 +38,8 @@ export interface ListProvider {
 	/** Refreshes the stored profile (name, avatar, score format). */
 	refreshProfile(signal?: AbortSignal): Promise<void>;
 	importList(db: DatabaseClient, options: { signal?: AbortSignal; onProgress?: (processed: number, wrote: number) => void }): Promise<number>;
-	saveEntry(animeId: number, patch: EntryPatch): Promise<ListEntryInsert>;
+	/** Sends `changes`; `entry` is the whole local entry, for a service that has to create it. */
+	saveEntry(animeId: number, changes: EntryChanges, entry: EntryPatch): Promise<ListEntryInsert>;
 	addEntry(db: DatabaseClient, animeId: number, status: ListStatus): Promise<void>;
 	/** Removes the entry on the remote list; already-removed counts as success. */
 	deleteEntry(animeId: number, remoteEntryId: number | null): Promise<void>;

@@ -23,6 +23,7 @@ import {
 import { Spinner } from "@/mainview/components/ui/spinner";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/mainview/components/ui/tooltip";
 import { toggleActivityPanel, useActivityPanelState, useActivitySeenAt } from "@/mainview/lib/activity-panel";
+import { useDisconnect } from "@/mainview/lib/hooks/use-disconnect";
 import { cn } from "@/mainview/lib/utils";
 import { trpc } from "@/mainview/trpc";
 import type { AppRouter } from "@/shared/app-router";
@@ -221,7 +222,7 @@ function AccountButton() {
 	const navigate = useNavigate();
 	const utils = trpc.useUtils();
 	const statusQuery = trpc.account.status.useQuery();
-	const disconnect = trpc.account.disconnect.useMutation();
+	const disconnect = useDisconnect();
 	const authorize = trpc.anilist.authorize.useMutation();
 	const sync = trpc.anilist.sync.useMutation();
 	const setSettings = trpc.settings.set.useMutation({

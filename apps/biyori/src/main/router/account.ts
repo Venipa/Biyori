@@ -10,6 +10,7 @@ import { markPrefsOffered, readServicePrefs } from "../accounts/service-prefs";
 import { storedAccount } from "../accounts/stored-account";
 import { activateAccount } from "../accounts/switch";
 import { getAnilistLoginError } from "../anilist/oauth";
+import { clearSavedResponses } from "../anilist/saved-responses";
 import { clearAnilistAuth, readAnilistAuth, toPublicStatus } from "../anilist/store";
 import { requestAppRelaunch } from "../handlers/quit-handler";
 import { KitsuApiError } from "../kitsu/client";
@@ -162,8 +163,9 @@ export const accountRouter = trpc.router({
 			credentialsStore.set("tokens", tokens);
 			credentialsStore.set("activeAccount", null);
 			// the open DB belongs to this service; signed out uses the AniList DB, so reopen on restart
-			void requestAppRelaunch();
+			void requestAppRelaunch(true);
 		} else {
+			clearSavedResponses(ctx.db);
 			clearAnilistAuth();
 		}
 		return { ok: true as const };

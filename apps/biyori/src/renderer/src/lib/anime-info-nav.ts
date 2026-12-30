@@ -17,17 +17,26 @@ let baseIndex: number | undefined;
 let stack: AnimeInfoFrame[] = [];
 let snapshot: AnimeInfoOpen | undefined;
 const listeners = new Set<() => void>();
-let leaveGuard: ((leave: () => void) => void) | null = null;
+type LeaveGuard = (leave: () => void) => void;
+/** the last one added asks first: it sits on top (a reply panel over the title's form) */
+let leaveGuards: LeaveGuard[] = [];
 
-/** The title page sets this while it has unsaved edits, so anything that leaves or swaps the title asks first. */
-export function setAnimeInfoLeaveGuard(guard: ((leave: () => void) => void) | null): void {
-	leaveGuard = guard;
+/** For a title page that holds unsaved edits or an unsent reply: anything that leaves or swaps the title asks first. A guard calls `leave` once nothing of it is left to lose. */
+export function addAnimeInfoLeaveGuard(guard: LeaveGuard): () => void {
+	leaveGuards = [...leaveGuards, guard];
+	return () => {
+		leaveGuards = leaveGuards.filter((item) => item !== guard);
+	};
 }
 
-/** Runs `leave` now, or after the open title page's Save / Discard prompt. */
+/** Runs `leave` now, or after every open prompt was answered with leaving. */
 export function guardAnimeInfoLeave(leave: () => void): void {
-	if (leaveGuard) {
-		leaveGuard(leave);
+	const guard = leaveGuards.at(-1);
+	if (guard) {
+		guard(() => {
+			leaveGuards = leaveGuards.filter((item) => item !== guard);
+			guardAnimeInfoLeave(leave);
+		});
 		return;
 	}
 	leave();
@@ -99,6 +108,13 @@ function prefetchFrame(utils: ReturnType<typeof trpc.useUtils>, frame: Pick<Anim
 	void utils.anime.byId.prefetch({ id: frame.id }, PREFETCH);
 }
 
+/** Adds the title to the recently opened ones, which are anime only. */
+function rememberFrame(utils: ReturnType<typeof trpc.useUtils>, frame: Pick<AnimeInfoFrame, "id" | "mediaType">): void {
+	if (frame.mediaType !== "MANGA") {
+		void utils.account.status.ensureData().then(({ service }) => rememberOpenedAnime(service, frame.id));
+	}
+}
+
 function clearSearch(navigate: ReturnType<typeof useNavigate>): void {
 	void navigate({
 		to: ".",
@@ -128,14 +144,12 @@ export function useAnimeInfoNav() {
 
 	const open = useCallback(
 		(options: AnimeInfoFrame) => {
-			if (current != null && current.id !== options.id && leaveGuard) {
+			if (current != null && current.id !== options.id && leaveGuards.length > 0) {
 				guardAnimeInfoLeave(() => open(options));
 				return;
 			}
 			prefetchFrame(utils, options);
-			if (options.mediaType !== "MANGA") {
-				rememberOpenedAnime(options.id);
-			}
+			rememberFrame(utils, options);
 			if (router.state.location.pathname.startsWith("/app/settings")) {
 				// a title is never shown over settings: go back to the last app page, which opens it from ?id= (the unsaved-settings prompt can cancel this)
 				void navigate({ href: lastAppHrefWithTitle(options.id, options.mediaType === "MANGA") });
@@ -158,11 +172,12 @@ export function useAnimeInfoNav() {
 
 	const push = useCallback(
 		(options: AnimeInfoFrame, from?: Pick<AnimeInfoFrame, "title" | "coverUrl" | "season">) => {
-			if (leaveGuard) {
+			if (leaveGuards.length > 0) {
 				guardAnimeInfoLeave(() => push(options, from));
 				return;
 			}
 			prefetchFrame(utils, options);
+			rememberFrame(utils, options);
 			const next = pushAnimeInfoFrame(stack, current, options, from);
 			// a real step gets its own history entry, so browser back returns to the title before it
 			const stepped = next.stack.length > stack.length;
@@ -173,7 +188,7 @@ export function useAnimeInfoNav() {
 	);
 
 	const closeStore = useCallback(() => {
-		if (leaveGuard) {
+		if (leaveGuards.length > 0) {
 			guardAnimeInfoLeave(closeStore);
 			return;
 		}
@@ -189,7 +204,7 @@ export function useAnimeInfoNav() {
 
 	const backTo = useCallback(
 		(index: number) => {
-			if (leaveGuard) {
+			if (leaveGuards.length > 0) {
 				guardAnimeInfoLeave(() => backTo(index));
 				return;
 			}
@@ -211,7 +226,7 @@ export function useAnimeInfoNav() {
 
 	const navigateTo = useCallback(
 		(id: number) => {
-			if (leaveGuard) {
+			if (leaveGuards.length > 0) {
 				guardAnimeInfoLeave(() => navigateTo(id));
 				return;
 			}

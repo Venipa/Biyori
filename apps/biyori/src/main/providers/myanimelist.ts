@@ -32,7 +32,8 @@ import { insertRelatedStubs, listedAiringRows, upsertAnimeRow } from "./anime-ro
 import { cachedBookBody } from "./book-cache";
 import type { ListProvider } from "./types";
 
-const LIST_FIELDS = `${MAL_ANIME_FIELDS},list_status{status,score,num_episodes_watched,is_rewatching,start_date,finish_date,num_times_rewatched,comments,updated_at}`;
+const STATUS_FIELDS = "{status,score,num_episodes_watched,is_rewatching,start_date,finish_date,num_times_rewatched,comments,updated_at}";
+const LIST_FIELDS = `${MAL_ANIME_FIELDS},list_status${STATUS_FIELDS}`;
 const SEARCH_LIMIT = 30;
 const SEASON_LIMIT = 100;
 const MAL_SEASON: Record<string, string> = { WINTER: "winter", SPRING: "spring", SUMMER: "summer", FALL: "fall" };
@@ -111,7 +112,15 @@ export const myAnimeListProvider: ListProvider = {
 		await importPages(db, `/users/@me/animelist?fields=${encodeURIComponent(LIST_FIELDS)}&limit=100&nsfw=true&sort=list_updated_at`, Date.parse(since) / 1000, options);
 		return db.select({ total: count() }).from(listEntry).get()?.total ?? 0;
 	},
-	saveEntry: (animeId, patch) => saveStatus(animeId, malPatchForm(patch)),
+	async saveEntry(animeId, changes, entry) {
+		const form = malPatchForm(changes);
+		if (Object.keys(form).length > 0) {
+			return saveStatus(animeId, form);
+		}
+		// only a cleared date, which malPatchForm leaves out: read the entry instead of writing local values over it
+		const node = (await get(`/anime/${animeId}?fields=${encodeURIComponent(`my_list_status${STATUS_FIELDS}`)}`)) as { my_list_status?: unknown };
+		return node.my_list_status ? malListEntryRow(animeId, malListStatusSchema.parse(node.my_list_status)) : saveStatus(animeId, malPatchForm(entry));
+	},
 	async addEntry(db, animeId, status) {
 		await myAnimeListProvider.ensureAnime(db, animeId);
 		const entry = await saveStatus(animeId, { status: toMalStatus(status) });
@@ -132,8 +141,9 @@ export const myAnimeListProvider: ListProvider = {
 			return { id };
 		}
 		const node = malAnimeNodeSchema.parse(await get(`/anime/${id}?fields=${MAL_ANIME_FIELDS},${MAL_RELATED_FIELDS}`, signal));
-		const related = toMalRelated(node);
-		upsertAnimeRow(db, { ...toMalAnimeRow(node, loadAppSettings().titleLanguage), related: JSON.stringify(related), staleAt: new Date().toISOString() });
+		const { titleLanguage } = loadAppSettings();
+		const related = toMalRelated(node, titleLanguage);
+		upsertAnimeRow(db, { ...toMalAnimeRow(node, titleLanguage), related: JSON.stringify(related), staleAt: new Date().toISOString() });
 		insertRelatedStubs(db, related);
 		return { id };
 	},
@@ -164,8 +174,8 @@ export const myAnimeListProvider: ListProvider = {
 		let wrote = 0;
 		db.transaction((tx) => {
 			for (const row of listedAiringRows(tx)) {
-				const nextAiringAt = row.airingStatus === "Currently airing" ? nextBroadcastAt(row.broadcast, now) : null;
-				const lastAiredEpisode = estimateLastAired({ airingStatus: row.airingStatus, episodes: row.episodes, startDate: row.startDate, nextAiringAt, now });
+				const nextAiringAt = row.airingStatus === "Currently airing" ? nextBroadcastAt(row.broadcast, row.endDate, now) : null;
+				const lastAiredEpisode = estimateLastAired({ airingStatus: row.airingStatus, episodes: row.episodes, startDate: row.startDate, endDate: row.endDate, nextAiringAt, now });
 				tx.update(anime).set({ nextAiringAt, lastAiredEpisode }).where(eq(anime.id, row.id)).run();
 				wrote += 1;
 			}

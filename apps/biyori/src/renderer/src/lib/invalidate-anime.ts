@@ -13,6 +13,8 @@ export function invalidateAnimeQueries(utils: TrpcUtils, event: AnimeCacheEvent,
 
 	if (event === "added" || event === "entrySaved" || event === "removed") {
 		tasks.push(utils.statistics.summary.invalidate());
+		// "On my list" on studio and person pages; only marked stale, the change may not have reached AniList yet
+		tasks.push(utils.entity.invalidate(undefined, { refetchType: "none" }));
 	}
 
 	if (event === "watched" || event === "synced") {
@@ -23,7 +25,10 @@ export function invalidateAnimeQueries(utils: TrpcUtils, event: AnimeCacheEvent,
 		tasks.push(utils.statistics.summary.invalidate());
 	}
 
-	if (id != null && (event === "added" || event === "entrySaved" || event === "watched")) {
+	if (event === "synced" || event === "list") {
+		// a sync can move any title, the open title page included
+		tasks.push(utils.anime.byId.invalidate());
+	} else if (id != null && (event === "added" || event === "entrySaved" || event === "watched")) {
 		tasks.push(utils.anime.byId.invalidate({ id }));
 	}
 
