@@ -1,11 +1,15 @@
 import { useTranslation } from "@biyori/translations/react";
 import { useRouterState } from "@tanstack/react-router";
+import { HeartIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { type Character, characterAge, mergeCharacterMedia } from "@/lib/schemas/entity";
+import { PostError } from "@/mainview/components/app/anime-info/community/comments";
 import { Lines, PERSON_BUTTON, PERSON_ROW, PERSON_ROW_IMAGE, Portrait } from "@/mainview/components/app/anime-info/community/people";
 import { ENTITY_QUERY, EntityFrame, formatEntityDate, Profile, useEntityPlace } from "@/mainview/components/app/entity/frame";
 import { PagedList, Posters, posterSkeleton } from "@/mainview/components/app/entity/parts";
+import { Button } from "@/mainview/components/ui/button";
 import { ScrollArea } from "@/mainview/components/ui/scroll-area";
+import { Skeleton } from "@/mainview/components/ui/skeleton";
 import { useOpenEntity } from "@/mainview/lib/entity-nav";
 import { cn } from "@/mainview/lib/utils";
 import { trpc } from "@/mainview/trpc";
@@ -23,6 +27,48 @@ function SpoilerName({ name }: { name: string }) {
 			onClick={() => setShown(!shown)}>
 			{shown ? name : null}
 		</button>
+	);
+}
+
+/** How many AniList users have the character as a favourite, and whether you do. Always asked fresh, so the button never works from an old state. */
+function FavouriteButton({ id }: { id: number }) {
+	const { t } = useTranslation();
+	const utils = trpc.useUtils();
+	const { data: favourite, isPending } = trpc.entity.characterFavourite.useQuery({ id }, { ...ENTITY_QUERY, staleTime: 0 });
+	const save = trpc.entity.setCharacterFavourite.useMutation({
+		retry: false,
+		onSuccess: (result) => {
+			utils.entity.characterFavourite.setData({ id }, result);
+			// role cards show the heart too
+			void utils.entity.credits.invalidate();
+		},
+	});
+	if (!favourite) {
+		return isPending ? <Skeleton className='h-7 w-20' /> : null;
+	}
+	// shown at once, and back to the old state if AniList refuses
+	const wanted = save.isPending ? save.variables.isFavourite : favourite.isFavourite;
+	const count = favourite.count + Number(wanted) - Number(favourite.isFavourite);
+	return (
+		<>
+			<Button
+				type='button'
+				variant='outline'
+				size='sm'
+				className='tabular-nums'
+				aria-pressed={wanted}
+				aria-label={`${t("community.favourite")}, ${t("community.favourites", { count })}`}
+				title={t(wanted ? "community.removeFavourite" : "community.addFavourite")}
+				onClick={() => {
+					if (!save.isPending) {
+						save.mutate({ id, isFavourite: !wanted });
+					}
+				}}>
+				<HeartIcon data-icon='inline-start' className={cn("transition-colors duration-200", wanted && "fill-current text-red-400")} />
+				{new Intl.NumberFormat().format(count)}
+			</Button>
+			<PostError error={save.error} />
+		</>
 	);
 }
 
@@ -56,7 +102,15 @@ export function CharacterPage({ id }: { id: number }) {
 	];
 
 	return (
-		<EntityFrame column={<Profile name={character?.name ?? linkName ?? ""} failed={!!query.error} loaded={character ? { ...character, facts: facts(character) } : undefined} />}>
+		<EntityFrame
+			column={
+				<Profile
+					name={character?.name ?? linkName ?? ""}
+					failed={!!query.error}
+					loaded={character ? { ...character, facts: facts(character) } : undefined}
+					action={<FavouriteButton id={id} />}
+				/>
+			}>
 			<div className='min-h-0 flex-1'>
 				<ScrollArea viewportRef={viewportRef} gutter={false}>
 					<div className='p-4'>

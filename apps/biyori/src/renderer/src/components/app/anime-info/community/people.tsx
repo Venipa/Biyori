@@ -1,5 +1,5 @@
 import { useTranslation } from "@biyori/translations/react";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import type { CommunityCharacter, CommunityOverview } from "@/lib/schemas/community";
 import { MoreButton, moreOptions, withMore } from "@/mainview/components/app/anime-info/community/sections";
 import { Hint } from "@/mainview/components/ui/hint";
@@ -26,7 +26,7 @@ export function Portrait({ src, className }: { src: string; className: string })
 	return src ? <Image src={src} alt='' loading='lazy' className={cn("shrink-0", className)} /> : <span className={cn("shrink-0 bg-muted", className)} aria-hidden />;
 }
 
-export function Lines({ name, detail, className }: { name: string; detail: string; className?: string }) {
+export function Lines({ name, detail, className }: { name: string; detail: ReactNode; className?: string }) {
 	return (
 		<span className={cn("flex min-w-0 flex-1 flex-col", className)}>
 			<span className='w-full truncate text-sm font-medium' title={name}>

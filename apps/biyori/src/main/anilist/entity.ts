@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { pickTitle } from "../../lib/anime-titles";
 import type { TitleLanguage } from "../../lib/schemas/app-settings";
-import type { Character, CharacterMedia, Credit, CreditTab, EntityDate, EntityMedia, EntityPage, Person, Studio } from "../../lib/schemas/entity";
+import type { Character, CharacterMedia, Credit, CreditTab, EntityDate, EntityMedia, EntityPage, Favourite, Person, Studio } from "../../lib/schemas/entity";
 import { isAdultMedia, mapAnilistStatus, mapFormat } from "./map";
 
 // AniList returns 25 at most for these lists, whatever is asked
@@ -10,6 +10,7 @@ export const ENTITY_SORT = { newest: "START_DATE_DESC", popular: "POPULARITY_DES
 
 const MEDIA = `id type isAdult genres title { romaji english native } format startDate { year } averageScore coverImage { extraLarge large } mediaListEntry { status }`;
 const PAGE = "pageInfo { hasNextPage }";
+const CREDIT_CHARACTER = "id name { full native } image { medium } favourites isFavourite";
 
 export const STUDIO = `
 query ($id: Int, $sort: [MediaSort], $onList: Boolean, $isMain: Boolean, $page: Int, $perPage: Int) {
@@ -36,8 +37,17 @@ query ($id: Int, $sort: [MediaSort], $onList: Boolean, $page: Int, $perPage: Int
   Staff(id: $id) {
     characterMedia(sort: $sort, onList: $onList, page: $page, perPage: $perPage) {
       ${PAGE}
-      edges { characterRole characters { id name { full native } image { medium } } node { ${MEDIA} } }
+      edges { characterRole characters { ${CREDIT_CHARACTER} } node { ${MEDIA} } }
     }
+  }
+}
+`;
+
+/** The characters with the most favourites first; `media` is only what this person voices them in. AniList has no "on my list" here. */
+export const FAVOURITE_CREDITS = `
+query ($id: Int, $page: Int, $perPage: Int) {
+  Staff(id: $id) {
+    characters(sort: [FAVOURITES_DESC, ID], page: $page, perPage: $perPage) { ${PAGE} edges { role node { ${CREDIT_CHARACTER} } media { popularity ${MEDIA} } } }
   }
 }
 `;
@@ -60,6 +70,46 @@ query ($id: Int, $page: Int, $perPage: Int) {
       edges { voiceActorRoles { voiceActor { id name { full native } languageV2 image { medium } } } node { ${MEDIA} } }
     }
   }
+}
+`;
+
+export const CHARACTER_FAVOURITE = `
+query ($id: Int) {
+  Character(id: $id) { favourites isFavourite }
+}
+`;
+
+/** AniList takes at most 8 pages in one request. */
+const FAVOURITE_PAGES = 8;
+
+/** The viewer's favourite characters, 200 per request, from page `first` on. */
+export const favouriteCharactersQuery = (first: number) => `
+query ($userId: Int) {
+  User(id: $userId) {
+    favourites {
+      ${Array.from({ length: FAVOURITE_PAGES }, (_, index) => `p${index}: characters(page: ${first + index}, perPage: 25) { ${PAGE} nodes { id } }`).join("\n      ")}
+    }
+  }
+}
+`;
+
+/** Every favourite character of the viewer. */
+export async function loadFavouriteCharacters(ask: (query: string) => Promise<unknown>): Promise<Set<number>> {
+	const ids = new Set<number>();
+	for (let first = 1; ; first += FAVOURITE_PAGES) {
+		const pages = Object.values(favouritePages.parse(await ask(favouriteCharactersQuery(first))).User.favourites);
+		for (const node of pages.flatMap((page) => valid(page?.nodes, z.object({ id: z.number() })))) {
+			ids.add(node.id);
+		}
+		if (!pages.at(-1)?.pageInfo?.hasNextPage) {
+			return ids;
+		}
+	}
+}
+
+export const TOGGLE_CHARACTER_FAVOURITE = `
+mutation ($id: Int) {
+  ToggleFavourite(characterId: $id) { characters(perPage: 1) { pageInfo { total } } }
 }
 `;
 
@@ -109,6 +159,16 @@ const personSchema = z
 	.transform(({ id, name, image, languageV2 }) => ({ id, name: name.full || name.native, imageUrl: image?.medium ?? "", language: languageV2 }))
 	.refine((person) => person.name !== "");
 
+const favouriteShape = { favourites: z.number().nullish(), isFavourite: flag };
+const toFavouriteState = (raw: { favourites?: number | null; isFavourite?: boolean | null }): Favourite => ({ count: raw.favourites ?? 0, isFavourite: !!raw.isFavourite });
+
+export const toFavourite = (raw: unknown): Favourite => toFavouriteState(z.object(favouriteShape).parse(raw));
+
+const creditCharacter = z
+	.object({ id: z.number(), name: z.object({ full: text, native: text }), image: z.object({ medium: z.string().nullish() }).nullish(), ...favouriteShape })
+	.transform(({ id, name, image, ...favourite }) => ({ id, name: name.full || name.native, imageUrl: image?.medium ?? "", favourite: toFavouriteState(favourite) }))
+	.refine((character) => character.name !== "");
+
 /** AniList lists hold nulls and deleted entries: each is dropped on its own. */
 const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
 const valid = <T>(value: unknown, schema: z.ZodType<T>): T[] =>
@@ -120,6 +180,10 @@ const valid = <T>(value: unknown, schema: z.ZodType<T>): T[] =>
 type RawConnection = { pageInfo?: { hasNextPage?: boolean | null } | null; nodes?: unknown; edges?: unknown } | null | undefined;
 
 const toPage = <T>(raw: RawConnection, items: T[], page: number): EntityPage<T> => ({ items, page, hasNextPage: !!raw?.pageInfo?.hasNextPage });
+
+const favouritePages = z.object({
+	User: z.object({ favourites: z.record(z.string(), z.object({ pageInfo: z.object({ hasNextPage: flag }).nullish(), nodes: z.unknown() }).nullable()) }),
+});
 
 const studioShape = z.object({ id: z.number(), name: z.string(), isAnimationStudio: flag, siteUrl: text, media: z.unknown() });
 
@@ -141,12 +205,29 @@ export function toCreditPage(raw: RawConnection, tab: CreditTab, page: number, o
 		if (tab === "staff") {
 			return [{ key: String(media.id), media, character: null, detail: staffRole }];
 		}
-		return valid(characters, personSchema).map(({ language: _, ...character }) => ({
+		return valid(characters, creditCharacter).map((character) => ({
 			key: `${media.id}-${character.id}`,
 			media,
 			character,
 			detail: characterRole,
 		}));
+	});
+	return toPage(raw, items, page);
+}
+
+const favouriteEdge = z.object({ role: text, node: creditCharacter, media: z.unknown() });
+const popularitySchema = z.object({ popularity: z.number().nullish() });
+
+/** One card per character, on their most popular title. */
+export function toFavouriteCreditPage(raw: RawConnection, onList: boolean, page: number, options: MediaOptions): EntityPage<Credit> {
+	const items = valid(raw?.edges, favouriteEdge).flatMap(({ role, node: character, media: titles }): Credit[] => {
+		const [top, ...others] = list(titles)
+			.flatMap((title) => {
+				const media = toMedia(title, options);
+				return media && (!onList || media.status) ? [{ media, popularity: popularitySchema.parse(title).popularity ?? 0 }] : [];
+			})
+			.sort((a, b) => b.popularity - a.popularity);
+		return top ? [{ key: `${top.media.id}-${character.id}`, media: top.media, character, detail: role, moreTitles: others.length }] : [];
 	});
 	return toPage(raw, items, page);
 }

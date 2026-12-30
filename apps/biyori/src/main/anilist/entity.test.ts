@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { characterAge, mergeCharacterMedia, mergeCredits } from "../../lib/schemas/entity";
-import { toCharacterPage, toCreditPage, toStudioPage } from "./entity";
+import { toCharacterPage, toCreditPage, toFavouriteCreditPage, toStudioPage } from "./entity";
 
 const options = { titleLanguage: "Romaji", showAdult: false } as const;
 const media = (id: number, extra: object = {}) => ({ id, type: "ANIME", title: { romaji: `T${id}` }, ...extra });
@@ -38,6 +38,28 @@ describe("entity mapping", () => {
 			options,
 		);
 		expect(mergeCredits(staff.items).map((item) => item.detail)).toEqual(["Director, Storyboard"]);
+	});
+
+	test("by favourites: one card per character on their most popular title, or the most popular one on the list", () => {
+		const title = (id: number, popularity: number, status?: string) => media(id, { popularity, mediaListEntry: status ? { status } : null });
+		const raw = {
+			pageInfo: { hasNextPage: true },
+			edges: [
+				{
+					role: "MAIN",
+					node: { ...person(7), favourites: 90, isFavourite: true },
+					media: [title(1, 5, "COMPLETED"), title(2, 50), null, media(3, { popularity: 99, isAdult: true }), title(4, 3, "PLANNING")],
+				},
+				{ role: "SUPPORTING", node: { ...person(8), favourites: null, isFavourite: null }, media: [title(2, 50)] },
+			],
+		};
+		const cards = (onList: boolean) =>
+			toFavouriteCreditPage(raw, onList, 1, options).items.map((item) => [item.media.id, item.character?.id, item.character?.favourite.count, item.moreTitles]);
+		expect(cards(false)).toEqual([
+			[2, 7, 90, 2],
+			[2, 8, 0, 0],
+		]);
+		expect(cards(true)).toEqual([[1, 7, 90, 1]]);
 	});
 
 	test("a job with a comma is joined once, a job inside another's name is kept", () => {

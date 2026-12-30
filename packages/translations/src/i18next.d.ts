@@ -2132,7 +2132,16 @@ declare module "i18next" {
 					sortBy: string;
 					sortNewest: string;
 					sortPopular: string;
+					sortPopularTitle: string;
+					sortFavouriteCharacter: string;
 					sortScore: string;
+					favourite: string;
+					addFavourite: string;
+					removeFavourite: string;
+					yourFavourite: string;
+					favourites_one: string;
+					favourites_other: string;
+					moreTitles: string;
 					onMyList: string;
 					alsoProducer: string;
 					voiceRoles: string;

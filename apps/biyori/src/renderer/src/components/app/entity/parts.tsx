@@ -1,6 +1,7 @@
 import { useTranslation } from "@biyori/translations/react";
+import { HeartIcon } from "lucide-react";
 import { type ReactNode, useMemo } from "react";
-import type { Credit, CreditSort, EntityMedia, StudioSort } from "@/lib/schemas/entity";
+import type { Credit, EntityMedia, Favourite } from "@/lib/schemas/entity";
 import { AnimeCover } from "@/mainview/components/app/anime/cover";
 import { LoadError } from "@/mainview/components/app/anime-info/community/comments";
 import { Lines, PERSON_BUTTON, Portrait, ROLE_KEY } from "@/mainview/components/app/anime-info/community/people";
@@ -88,6 +89,20 @@ export function Posters({ items }: { items: EntityMedia[] }) {
 	);
 }
 
+const compact = new Intl.NumberFormat(undefined, { notation: "compact" });
+
+function FavouriteCount({ count, isFavourite }: Favourite) {
+	const { t } = useTranslation();
+	const label = [t("community.favourites", { count }), isFavourite && t("community.yourFavourite")].filter(Boolean).join(" · ");
+	return (
+		<span className='relative inline-flex shrink-0 items-center gap-0.5 tabular-nums' title={label}>
+			<HeartIcon className={cn("size-3", isFavourite && "fill-current text-red-400")} aria-hidden />
+			<span aria-hidden>{compact.format(count)}</span>
+			<span className='sr-only'>{label}</span>
+		</span>
+	);
+}
+
 /** The cast card turned around: who or what on the left, the title on the right. */
 export function CreditCards({ items }: { items: Credit[] }) {
 	const { t } = useTranslation();
@@ -96,7 +111,7 @@ export function CreditCards({ items }: { items: Credit[] }) {
 	const listStatus = useListStatus();
 	return (
 		<ul className={CREDIT_GRID}>
-			{items.map(({ key, media, character, detail }) => (
+			{items.map(({ key, media, character, detail, moreTitles }) => (
 				<li key={key} className='flex min-w-0 rounded-md border bg-card'>
 					{character ? (
 						<button
@@ -106,10 +121,17 @@ export function CreditCards({ items }: { items: Credit[] }) {
 							<Portrait src={character.imageUrl} className='h-12 w-9 rounded-l-md' />
 							<Lines
 								name={character.name}
-								detail={detail
-									.split(", ")
-									.map((role) => (Object.hasOwn(ROLE_KEY, role) ? t(ROLE_KEY[role as keyof typeof ROLE_KEY]) : role))
-									.join(", ")}
+								detail={
+									<span className='flex items-center gap-2'>
+										<span className='truncate'>
+											{detail
+												.split(", ")
+												.map((role) => (Object.hasOwn(ROLE_KEY, role) ? t(ROLE_KEY[role as keyof typeof ROLE_KEY]) : role))
+												.join(", ")}
+										</span>
+										{character.favourite.count > 0 ? <FavouriteCount {...character.favourite} /> : null}
+									</span>
+								}
 							/>
 						</button>
 					) : (
@@ -125,7 +147,7 @@ export function CreditCards({ items }: { items: Credit[] }) {
 								</span>
 								<span className='flex max-w-full items-center gap-1.5 text-xs text-muted-foreground'>
 									<StatusDot status={listStatus(media)} />
-									<span className='truncate'>{[media.format, media.year].filter(Boolean).join(" · ")}</span>
+									<span className='truncate'>{[media.format, media.year, moreTitles ? t("community.moreTitles", { count: moreTitles }) : ""].filter(Boolean).join(" · ")}</span>
 								</span>
 							</span>
 							<Portrait src={media.coverUrl} className='h-12 w-9 rounded-r-md' />
@@ -147,15 +169,13 @@ export function byYear<T>(items: T[], yearOf: (item: T) => number | null): [numb
 	return [...years];
 }
 
-const SORT_KEY = { newest: "community.sortNewest", popular: "community.sortPopular", score: "community.sortScore" } as const;
-
-export function SortBar<T extends StudioSort | CreditSort>({
+export function SortBar<T extends string>({
 	sorts,
 	sort,
 	onSort,
 	checks,
 }: {
-	sorts: readonly T[];
+	sorts: readonly { value: T; label: string }[];
 	sort: T;
 	onSort: (sort: T) => void;
 	checks: { label: string; checked: boolean; onChange: (checked: boolean) => void }[];
@@ -168,14 +188,14 @@ export function SortBar<T extends StudioSort | CreditSort>({
 				size='sm'
 				value={[sort]}
 				onValueChange={(value) => {
-					const next = sorts.find((item) => item === value[0]);
+					const next = sorts.find((item) => item.value === value[0]);
 					if (next) {
-						onSort(next);
+						onSort(next.value);
 					}
 				}}>
 				{sorts.map((item) => (
-					<ToggleGroupItem key={item} value={item}>
-						{t(SORT_KEY[item])}
+					<ToggleGroupItem key={item.value} value={item.value}>
+						{item.label}
 					</ToggleGroupItem>
 				))}
 			</ToggleGroup>
@@ -209,7 +229,7 @@ export function PagedList({ query, empty, skeleton, children }: { query: ListQue
 	}
 	return (
 		<div className={cn("flex flex-col gap-3 transition-opacity", query.isPlaceholderData && "opacity-50")} aria-busy={query.isPlaceholderData}>
-			{empty ? <p className='text-sm text-muted-foreground'>{t("community.noTitles")}</p> : children}
+			{empty && !query.hasNextPage ? <p className='text-sm text-muted-foreground'>{t("community.noTitles")}</p> : children}
 			{query.error ? (
 				<LoadError error={query.error} onRetry={() => void (query.hasNextPage ? query.fetchNextPage() : query.refetch())} />
 			) : query.hasNextPage ? (

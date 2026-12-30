@@ -1,6 +1,7 @@
 import { useTranslation } from "@biyori/translations/react";
 import { useRouterState } from "@tanstack/react-router";
 import { useEffect } from "react";
+import type { StudioSort } from "@/lib/schemas/entity";
 import { AnilistButton, ENTITY_QUERY, EntityFrame, useEntityPlace } from "@/mainview/components/app/entity/frame";
 import { byYear, PagedList, Posters, posterSkeleton, SortBar } from "@/mainview/components/app/entity/parts";
 import { ScrollArea } from "@/mainview/components/ui/scroll-area";
@@ -11,7 +12,13 @@ export function StudioPage({ id }: { id: number }) {
 	const { t } = useTranslation();
 	const linkName = useRouterState({ select: (state) => state.location.state.entityName });
 	const { view, change, viewportRef, setReady } = useEntityPlace("studio", id);
-	const { sort, onList, producer } = view;
+	const { onList, producer } = view;
+	const sorts: { value: StudioSort; label: string }[] = [
+		{ value: "newest", label: t("community.sortNewest") },
+		{ value: "popular", label: t("community.sortPopular") },
+		{ value: "score", label: t("community.sortScore") },
+	];
+	const sort = sorts.find((item) => item.value === view.sort)?.value ?? "newest";
 	const query = trpc.entity.studio.useInfiniteQuery(
 		{ id, sort, onList, producer },
 		// this page is keyed by studio, so the kept data is always this studio's
@@ -35,7 +42,7 @@ export function StudioPage({ id }: { id: number }) {
 				</div>
 			}>
 			<SortBar
-				sorts={["newest", "popular", "score"] as const}
+				sorts={sorts}
 				sort={sort}
 				onSort={(next) => change({ sort: next })}
 				checks={[
