@@ -31,6 +31,7 @@ common:
 nowPlaying:
   updateCountdown: "List updates to episode {{episode}} in {{seconds}}s"
   updateAtPercent: "List updates to episode {{episode}} at {{percent}}%"
+  updateOnExit: "List updates to episode {{episode}} when you close the player"
   skipOpening: Skip opening
   skipEnding: Skip ending
   openingUntil: "Opening until {{time}}"

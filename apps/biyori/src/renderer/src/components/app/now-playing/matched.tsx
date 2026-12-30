@@ -193,14 +193,15 @@ export function MatchedPlayback({ snapshot }: { snapshot: NowPlayingSnapshot }) 
 	);
 }
 
-/** The list write that is coming (counting down or waiting for a yes), and the opening and ending of the playing file. */
+/** The list write that is coming (counting down, waiting for a yes or for the player to close), and the opening and ending of the playing file. */
 function PendingUpdateBar({ snapshot }: { snapshot: NowPlayingSnapshot }) {
 	const { t } = useTranslation();
 	const { pending, confirm, skip } = useWatchConfirm();
 	const counting = snapshot.delayRemainingSeconds > 0 ? snapshot.parsed?.episode : undefined;
 	const skipSection = trpc.media.skipSection.useMutation();
 	const sections = snapshot.playback?.sections ?? [];
-	const updates = pending != null || counting != null;
+	const held = snapshot.waitingForExit ? snapshot.parsed?.episode : undefined;
+	const updates = pending != null || held != null || counting != null;
 	if (!updates && sections.length === 0) {
 		return null;
 	}
@@ -212,11 +213,13 @@ function PendingUpdateBar({ snapshot }: { snapshot: NowPlayingSnapshot }) {
 			<span className='min-w-0 flex-1'>
 				{pending
 					? t("nowPlaying.updateAsk", { episode: pending.episode })
-					: counting == null
-						? t("nowPlaying.kicker")
-						: playback?.targetPercent != null
-							? t("nowPlaying.updateAtPercent", { episode: counting, percent: playback.targetPercent })
-							: t("nowPlaying.updateCountdown", { episode: counting, seconds: snapshot.delayRemainingSeconds })}
+					: held != null
+						? t("nowPlaying.updateOnExit", { episode: held })
+						: counting == null
+							? t("nowPlaying.kicker")
+							: playback?.targetPercent != null
+								? t("nowPlaying.updateAtPercent", { episode: counting, percent: playback.targetPercent })
+								: t("nowPlaying.updateCountdown", { episode: counting, seconds: snapshot.delayRemainingSeconds })}
 			</span>
 			{section ? (
 				<Button type='button' size='sm' disabled={skipSection.isPending} onClick={() => skipSection.mutate()}>
@@ -225,7 +228,7 @@ function PendingUpdateBar({ snapshot }: { snapshot: NowPlayingSnapshot }) {
 			) : null}
 			{pending ? (
 				<WatchConfirmActions disabled={confirm.isPending} onSkip={() => skip.mutate()} onUpdate={() => confirm.mutate()} />
-			) : counting != null ? (
+			) : updates ? (
 				<Button type='button' variant='outline' size='sm' disabled={skip.isPending} onClick={() => skip.mutate()}>
 					{t("confirm.skip")}
 				</Button>
