@@ -9,6 +9,7 @@ import { desktopRpc } from "@/desktop-rpc";
 import { useAnimeInfoForm } from "@/mainview/components/app/anime-info/info-form";
 import { Badge } from "@/mainview/components/ui/badge";
 import { Button } from "@/mainview/components/ui/button";
+import { ContextMenu, ContextMenuContent, ContextMenuGroup, ContextMenuItem, ContextMenuLabel, ContextMenuTrigger } from "@/mainview/components/ui/context-menu";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from "@/mainview/components/ui/dropdown-menu";
 import { FilterPillButton } from "@/mainview/components/ui/filter-pill-button";
 import { Input } from "@/mainview/components/ui/input";
@@ -28,7 +29,7 @@ import {
 	matchesEpisodeFilter,
 	paneAnchorIndex,
 } from "@/mainview/lib/episode-grid";
-import { isMac, isWindows } from "@/mainview/lib/platform";
+import { SHOW_IN_FOLDER_KEY } from "@/mainview/lib/platform";
 import { cn } from "@/mainview/lib/utils";
 import { trpc } from "@/mainview/trpc";
 
@@ -54,8 +55,6 @@ const STATE_TEXT: Record<EpisodeState, string> = {
 	aired: "text-amber-300",
 	upcoming: "text-muted-foreground",
 };
-
-const SHOW_IN_FOLDER_KEY = isMac ? "anime.showInFinder" : isWindows ? "anime.showInExplorer" : "anime.showInFileManager";
 
 type EpisodeItem = { episode: number };
 type BlockCounts = Record<EpisodeState, number>;
@@ -140,6 +139,19 @@ export function AnimeEpisodeRows({
 			});
 		});
 	}, [searchTorrentsAsync, anime.title, navigate]);
+
+	// one list for the ⋯ button and the right-click menu
+	const episodeMenu = useCallback(
+		(episode: number) => {
+			const file = byEpisode.get(episode);
+			return [
+				...(readOnly ? [] : [{ key: "progress", label: t("anime.setProgressTo", { episode }), run: () => form.setFieldValue("progress", episode) }]),
+				...(file ? [{ key: "folder", label: t(SHOW_IN_FOLDER_KEY), run: () => void desktopRpc.request.showInFolder({ path: file.path }) }] : []),
+				{ key: "torrents", label: t("anime.searchTorrents"), run: findTorrent },
+			];
+		},
+		[byEpisode, readOnly, t, form, findTorrent],
+	);
 
 	const columns = useMemo<ColumnDef<EpisodeItem>[]>(
 		() => [
@@ -238,9 +250,11 @@ export function AnimeEpisodeRows({
 									<DropdownMenuContent align='end' className='w-auto'>
 										<DropdownMenuGroup>
 											<DropdownMenuLabel>{t("anime.episodeNumber", { episode })}</DropdownMenuLabel>
-											{readOnly ? null : <DropdownMenuItem onClick={() => form.setFieldValue("progress", episode)}>{t("anime.setProgressTo", { episode })}</DropdownMenuItem>}
-											{file ? <DropdownMenuItem onClick={() => void desktopRpc.request.showInFolder({ path: file.path })}>{t(SHOW_IN_FOLDER_KEY)}</DropdownMenuItem> : null}
-											<DropdownMenuItem onClick={findTorrent}>{t("anime.searchTorrents")}</DropdownMenuItem>
+											{episodeMenu(episode).map((item) => (
+												<DropdownMenuItem key={item.key} onClick={item.run}>
+													{item.label}
+												</DropdownMenuItem>
+											))}
 										</DropdownMenuGroup>
 									</DropdownMenuContent>
 								</DropdownMenu>
@@ -250,7 +264,7 @@ export function AnimeEpisodeRows({
 				},
 			},
 		],
-		[byEpisode, files.isSuccess, next, readOnly, anime.id, anime.nextAiringAt, aired, t, stateOf, findTorrent, form, playEpisode.mutateAsync],
+		[byEpisode, files.isSuccess, next, anime.id, anime.nextAiringAt, aired, t, stateOf, episodeMenu, playEpisode.mutateAsync],
 	);
 
 	const expanded: ExpandedState = filter === "all" ? openBlocks : true;
@@ -307,26 +321,41 @@ export function AnimeEpisodeRows({
 		const { episode } = row.original;
 		const state = stateOf(episode);
 		return (
-			<div
-				key={row.id}
-				role='row'
-				tabIndex={-1}
-				data-row-id={row.id}
-				aria-rowindex={episode}
-				style={{ height: ROW_HEIGHT, transform: `translateY(${top}px)` }}
-				className={cn(
-					"group/row absolute inset-x-0 top-0 rounded-md text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
-					ROW_GRID,
-					grouped && "pl-6",
-					episode === next ? "bg-muted/70" : "hover:bg-muted/40",
-					state === "watched" && "text-muted-foreground",
-				)}>
-				{row.getVisibleCells().map((cell) => (
-					<span key={cell.id} role='cell' className='min-w-0'>
-						{flexRender(cell.column.columnDef.cell, cell.getContext())}
-					</span>
-				))}
-			</div>
+			<ContextMenu key={row.id}>
+				<ContextMenuTrigger
+					render={
+						<div
+							role='row'
+							tabIndex={-1}
+							data-row-id={row.id}
+							aria-rowindex={episode}
+							style={{ height: ROW_HEIGHT, transform: `translateY(${top}px)` }}
+							className={cn(
+								"group/row absolute inset-x-0 top-0 rounded-md text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
+								ROW_GRID,
+								grouped && "pl-6",
+								episode === next ? "bg-muted/70" : "hover:bg-muted/40 data-popup-open:bg-muted/40",
+								state === "watched" && "text-muted-foreground",
+							)}
+						/>
+					}>
+					{row.getVisibleCells().map((cell) => (
+						<span key={cell.id} role='cell' className='min-w-0'>
+							{flexRender(cell.column.columnDef.cell, cell.getContext())}
+						</span>
+					))}
+				</ContextMenuTrigger>
+				<ContextMenuContent>
+					<ContextMenuGroup>
+						<ContextMenuLabel>{t("anime.episodeNumber", { episode })}</ContextMenuLabel>
+						{episodeMenu(episode).map((item) => (
+							<ContextMenuItem key={item.key} onClick={item.run}>
+								{item.label}
+							</ContextMenuItem>
+						))}
+					</ContextMenuGroup>
+				</ContextMenuContent>
+			</ContextMenu>
 		);
 	};
 
