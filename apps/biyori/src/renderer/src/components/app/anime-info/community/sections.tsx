@@ -441,7 +441,7 @@ export function RecommendedSection({
 											)}
 											lazy
 										/>
-										<span className='line-clamp-2 w-full text-xs font-medium'>{item.title}</span>
+										<span className='w-full truncate text-xs font-medium'>{item.title}</span>
 										<span className='w-full truncate text-xs text-muted-foreground'>{item.format}</span>
 										{dimmed ? <span className='sr-only'>{t("nav.completed")}</span> : null}
 									</button>
