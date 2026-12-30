@@ -448,6 +448,8 @@ jobs:
           else
             echo "Commits: $prev..$tag"
             git log --pretty=tformat:"- %s (%h)" "$prev..$tag" > release-notes-commits.txt || true
+            # a plain @login makes GitHub list the person on the release page
+            contributors=$(gh api --paginate "repos/$GITHUB_REPOSITORY/compare/$prev...$tag" --jq '.commits[].author | select(.type == "User" and .login != env.GITHUB_REPOSITORY_OWNER) | "@" + .login' | sort -u | paste -sd " " -)
           fi
 
           if [ ! -s release-notes-commits.txt ]; then
@@ -459,6 +461,9 @@ jobs:
             echo
             cat release-notes-commits.txt
             echo
+            if [ -n "${contributors:-}" ]; then
+              echo "**Contributors:** $contributors"
+            fi
           } > release-notes.md
           cat release-notes.md
 
