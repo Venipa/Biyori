@@ -4,7 +4,7 @@ import { ArrowLeftIcon, ExternalLinkIcon } from "lucide-react";
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { desktopRpc } from "@/desktop-rpc";
 import { isHttpUrl } from "@/lib/http-url";
-import type { CreditTab, EntityDate, StudioSort } from "@/lib/schemas/entity";
+import type { CreditSort, CreditTab, EntityDate, StudioSort } from "@/lib/schemas/entity";
 import { CommunityHtml } from "@/mainview/components/app/shared/community-html";
 import { PanelBoundary } from "@/mainview/components/app/shared/panel-boundary";
 import { Button } from "@/mainview/components/ui/button";
@@ -18,7 +18,7 @@ import { cn } from "@/mainview/lib/utils";
 // no refetch on focus: it would ask again for every page loaded with Show more, against AniList's 30 a minute
 export const ENTITY_QUERY = { staleTime: 5 * 60_000, retry: false, refetchOnWindowFocus: false, placeholderData: undefined } as const;
 
-type View = { tab?: CreditTab; sort: StudioSort; onList: boolean; producer: boolean; top: number };
+type View = { tab?: CreditTab; sort: StudioSort | CreditSort; onList: boolean; producer: boolean; top: number };
 
 // by history entry, for the session: Back and Forward bring the page back as it was left
 const places = new Map<string, View>();
@@ -123,9 +123,11 @@ export function Profile({
 	name,
 	loaded,
 	failed,
+	action,
 }: {
 	name: string;
 	failed: boolean;
+	action?: ReactNode;
 	loaded: { imageUrl: string; native: string; line?: string; facts: (Fact | false | null)[]; descriptionHtml: string; siteUrl: string } | undefined;
 }) {
 	const facts = loaded?.facts.filter((fact): fact is Fact => !!fact) ?? [];
@@ -140,6 +142,7 @@ export function Profile({
 					{loaded?.native && loaded.native !== name ? <p className='text-sm text-muted-foreground wrap-anywhere'>{loaded.native}</p> : null}
 					{loaded?.line ? <p className='text-xs text-muted-foreground'>{loaded.line}</p> : null}
 				</div>
+				{action}
 				{loaded ? (
 					<>
 						{facts.length > 0 ? (

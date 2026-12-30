@@ -2038,7 +2038,16 @@ community:
   sortBy: Sort by
   sortNewest: Newest
   sortPopular: Most popular
+  sortPopularTitle: Most popular title
+  sortFavouriteCharacter: Most favourited character
   sortScore: Best rated
+  favourite: Favourite
+  addFavourite: Add to favourites
+  removeFavourite: Remove from favourites
+  yourFavourite: in your favourites
+  favourites_one: "{{count}} favourite"
+  favourites_other: "{{count}} favourites"
+  moreTitles: "+{{count}} more"
   onMyList: On my list
   alsoProducer: Also as producer
   voiceRoles: Voice roles

@@ -7,12 +7,16 @@ const sort = z.enum(["newest", "popular"]);
 
 export const studioSchema = z.object({ id, sort: z.enum([...sort.options, "score"]), onList: z.boolean(), producer: z.boolean(), cursor });
 export const personSchema = z.object({ id });
-export const creditsSchema = z.object({ id, tab: z.enum(["voice", "staff"]), sort, onList: z.boolean(), cursor });
+/** "favourites" sorts the characters, not the titles: voice roles only. */
+const creditSort = z.enum([...sort.options, "favourites"]);
+export const creditsSchema = z.object({ id, tab: z.enum(["voice", "staff"]), sort: creditSort, onList: z.boolean(), cursor });
 export const characterSchema = z.object({ id, cursor });
+export const setCharacterFavouriteSchema = z.object({ id, isFavourite: z.boolean() });
 
+export type SetCharacterFavourite = z.infer<typeof setCharacterFavouriteSchema>;
 export type StudioSort = z.infer<typeof studioSchema>["sort"];
 export type CreditTab = z.infer<typeof creditsSchema>["tab"];
-export type CreditSort = z.infer<typeof sort>;
+export type CreditSort = z.infer<typeof creditSort>;
 
 export type EntityMedia = {
 	id: number;
@@ -27,10 +31,19 @@ export type EntityMedia = {
 };
 
 export type EntityPerson = { id: number; name: string; imageUrl: string };
+export type Favourite = { count: number; isFavourite: boolean };
+export type CreditCharacter = EntityPerson & { favourite: Favourite };
 export type VoiceActor = EntityPerson & { language: string };
 
 /** One role card: a character (voice roles) or a job (staff work) on a title. */
-export type Credit = { key: string; media: EntityMedia; character: EntityPerson | null; detail: string };
+export type Credit = {
+	key: string;
+	media: EntityMedia;
+	character: CreditCharacter | null;
+	detail: string;
+	/** how many more titles the character is in, when it has one card for all of them */
+	moreTitles?: number;
+};
 export type CharacterMedia = { media: EntityMedia; actors: VoiceActor[] };
 
 export type EntityPage<T> = { items: T[]; page: number; hasNextPage: boolean };
@@ -59,7 +72,14 @@ export type Character = Profile & {
 	age: string;
 	born: EntityDate | null;
 	bloodType: string;
+	favourite: Favourite;
 };
+
+/** The count and state of one AniList answer belong together, so an outdated count is corrected along with the state. */
+export const withFavourite = (answer: Favourite, isFavourite: boolean): Favourite => ({
+	count: answer.count + Number(isFavourite) - Number(answer.isFavourite),
+	isFavourite,
+});
 
 /** Cards of one title and character (or title) become one, their jobs joined: AniList lists a title once per job, also across pages. */
 export function mergeCredits(credits: Credit[]): Credit[] {

@@ -68,7 +68,12 @@ export function PersonPage({ id }: { id: number }) {
 function Credits({ id, tab, place }: { id: number; tab: CreditTab; place: ReturnType<typeof useEntityPlace> }) {
 	const { t } = useTranslation();
 	const { view, change, viewportRef, setReady } = place;
-	const sort: CreditSort = view.sort === "popular" ? "popular" : "newest";
+	const sorts: { value: CreditSort; label: string }[] = [
+		{ value: "newest", label: t("community.sortNewest") },
+		{ value: "popular", label: t("community.sortPopularTitle") },
+		...(tab === "voice" ? [{ value: "favourites", label: t("community.sortFavouriteCharacter") } as const] : []),
+	];
+	const sort = sorts.find((item) => item.value === view.sort)?.value ?? "newest";
 	const query = trpc.entity.credits.useInfiniteQuery(
 		{ id, tab, sort, onList: view.onList },
 		// keyed by person and tab, so the kept data is always of the same list
@@ -79,7 +84,7 @@ function Credits({ id, tab, place }: { id: number; tab: CreditTab; place: Return
 	return (
 		<>
 			<SortBar
-				sorts={["newest", "popular"] as const}
+				sorts={sorts}
 				sort={sort}
 				onSort={(next) => change({ sort: next })}
 				checks={[{ label: t("community.onMyList"), checked: view.onList, onChange: (checked) => change({ onList: checked }) }]}
