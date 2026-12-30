@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { mergeCharacterMedia, mergeCredits } from "../../lib/schemas/entity";
+import { characterAge, mergeCharacterMedia, mergeCredits } from "../../lib/schemas/entity";
 import { toCharacterPage, toCreditPage, toStudioPage } from "./entity";
 
 const options = { titleLanguage: "Romaji", showAdult: false } as const;
@@ -56,4 +56,11 @@ describe("entity mapping", () => {
 		expect(merged.actors.map((actor) => actor.id)).toEqual([3, 2]);
 		expect(merged.media.map((item) => item.id)).toEqual([1, 4]);
 	});
+});
+
+test("an open age is the age the story starts at; ranges and notes stay as written", () => {
+	expect(characterAge("17-")).toEqual({ value: "17", initial: true });
+	for (const age of ["17", "17-18", "1000+", "12-17 (Naruto) 27- (Boruto)"]) {
+		expect(characterAge(age)).toEqual({ value: age, initial: false });
+	}
 });
