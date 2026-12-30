@@ -22,7 +22,7 @@ import { abortAniListSync, getSyncSnapshot, requestAniListSync, subscribeSyncSta
 import { ensureHanaStore, loadCandidates, suggestTitles } from "../track/match";
 import { enqueueUpdate } from "../track/queue";
 import { markQueueOwner } from "../track/queue-owner";
-import { noteManualListUpdate, rematchIfUnrecognized } from "../track/tracker";
+import { noteManualListUpdate, rematchPlaying } from "../track/tracker";
 import { t as trpc } from "../trpc";
 
 export function mapAnilistError(error: unknown): never {
@@ -167,7 +167,7 @@ export const catalogRouter = trpc.router({
 			try {
 				const status = input.status ?? loadAppSettings().defaultAddToListStatus;
 				await activeProvider().addEntry(ctx.db, input.mediaId, status);
-				await rematchIfUnrecognized();
+				await rematchPlaying();
 				return { id: input.mediaId };
 			} catch (error) {
 				mapAnilistError(error);

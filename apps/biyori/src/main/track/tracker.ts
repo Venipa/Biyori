@@ -6,7 +6,7 @@ import { observable } from "@trpc/server/observable";
 import { eq } from "drizzle-orm";
 import { parseStoredTitles, titleStrings } from "../../lib/anime-titles";
 import { findFileMatch } from "../../lib/file-matches";
-import { libraryAllows } from "../../lib/folder-path";
+import { libraryAllows, sameFolderPath } from "../../lib/folder-path";
 import { applyFolderRules } from "../../lib/folder-rules";
 import type { AppSettings } from "../../lib/schemas/app-settings";
 import { joinTitleList, splitTitleList } from "../../lib/split-title-list";
@@ -43,6 +43,7 @@ import {
 	progressPayload,
 	unrecognizedNotice,
 	updateDue,
+	updateStillFor,
 	watchGapSeconds,
 	withAppliedProgress,
 } from "./tracker-progress";
@@ -538,6 +539,10 @@ async function runTick(): Promise<void> {
 		}
 	}
 
+	const playing = { animeId: match?.id, episode: parsed.episode };
+	pending = updateStillFor(pending, playing);
+	pendingExit = updateStillFor(pendingExit, playing);
+
 	const hit = await readPlayerProgress(media, settings);
 	polledProgress = hit?.progress ?? null;
 	ensureLive(hit);
@@ -716,8 +721,11 @@ async function flushRematch(): Promise<void> {
 	await tick();
 }
 
-export async function rematchIfUnrecognized(): Promise<void> {
-	if (!db || !snapshot.media || snapshot.match) {
+/** Matches the playing file again when it is still unrecognized, or when it is `changedPath`, whose match the user just changed. */
+export async function rematchPlaying(changedPath?: string): Promise<void> {
+	const playing = snapshot.media;
+	const changed = playing?.filePath != null && changedPath != null && sameFolderPath(playing.filePath, changedPath);
+	if (!db || !playing || (snapshot.match && !changed)) {
 		return;
 	}
 	invalidateCandidateCache();

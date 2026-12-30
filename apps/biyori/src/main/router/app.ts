@@ -85,7 +85,7 @@ import { ensureHanaStore, loadCandidates, suggestTitles } from "../track/match";
 import { removeListEntry } from "../track/off-list";
 import { countQueued, subscribeHistoryFlush } from "../track/queue";
 import { skipCurrentSection, skipStatus } from "../track/skip";
-import { chooseNowPlayingMatch, confirmPendingUpdate, getNowPlayingSnapshot, nowPlayingObservable, rematchIfUnrecognized, skipPendingUpdate } from "../track/tracker";
+import { chooseNowPlayingMatch, confirmPendingUpdate, getNowPlayingSnapshot, nowPlayingObservable, rematchPlaying, skipPendingUpdate } from "../track/tracker";
 import { t as trpc } from "../trpc";
 import { accountRouter } from "./account";
 import { catalogRouter } from "./catalog";
@@ -811,10 +811,14 @@ export const appRouter = trpc.router({
 				.catch(() => undefined);
 			const result = await assignFile(ctx.db, input);
 			// the file may be playing right now
-			await rematchIfUnrecognized();
+			await rematchPlaying(input.path);
 			return result;
 		}),
-		clearFileMatch: trpc.procedure.input(z.object({ path: z.string().min(1) })).mutation(async ({ ctx, input }) => clearFileMatch(ctx.db, input)),
+		clearFileMatch: trpc.procedure.input(z.object({ path: z.string().min(1) })).mutation(async ({ ctx, input }) => {
+			const result = await clearFileMatch(ctx.db, input);
+			await rematchPlaying(input.path);
+			return result;
+		}),
 		setFileIgnored: trpc.procedure.input(z.object({ path: z.string().min(1), ignored: z.boolean() })).mutation(async ({ ctx, input }) => {
 			await setFileIgnored(ctx.db, input);
 			return { ok: true as const };
