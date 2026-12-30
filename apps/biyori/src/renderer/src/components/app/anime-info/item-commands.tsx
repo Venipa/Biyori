@@ -55,7 +55,6 @@ type MenuParts = {
 export type DiscoverAnimeTarget = {
 	id: number;
 	title: string;
-	episodes: number;
 	trailerId?: string | null;
 	malId?: number | null;
 	anilistId?: number | null;

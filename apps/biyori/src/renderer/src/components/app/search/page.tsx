@@ -290,7 +290,6 @@ export function SearchPage() {
 								discover={{
 									id: menuRow.id,
 									title: menuRow.title,
-									episodes: menuRow.episodes,
 									trailerId: menuRow.trailerId,
 									malId: menuRow.malId,
 									anilistId: menuRow.anilistId,

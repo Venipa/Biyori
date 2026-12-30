@@ -5,6 +5,7 @@ import { formatScore } from "@/lib/anilist-score";
 import type { CommunityOverview, CommunityPage, CommunitySocial, CommunityUser } from "@/lib/schemas/community";
 import { AnimeCover } from "@/mainview/components/app/anime/cover";
 import type { ReaderTarget } from "@/mainview/components/app/anime-info/community/reader";
+import { TitleCardMenu } from "@/mainview/components/app/anime-info/title-card-menu";
 import { ChevronScroller } from "@/mainview/components/app/shared/chevron-scroller";
 import { htmlExcerpt } from "@/mainview/components/app/shared/community-html";
 import { ScoreHistogram, StatusBar } from "@/mainview/components/app/shared/stat-charts";
@@ -312,6 +313,8 @@ export function RecommendedSection({ items, from }: { items: CommunityOverview["
 	const { t } = useTranslation();
 	const animeInfo = useAnimeInfoNav();
 	const row = (children: ReactNode) => <ol className='flex w-max gap-3'>{children}</ol>;
+	const open = (item: CommunityOverview["recommendations"][number]) =>
+		animeInfo.push({ id: item.id, infoTab: "main", title: item.title, coverUrl: item.coverUrl || undefined, mediaType: item.mediaType === "MANGA" ? "MANGA" : undefined }, from);
 	if (!items) {
 		return (
 			<div className='overflow-hidden'>
@@ -332,29 +335,26 @@ export function RecommendedSection({ items, from }: { items: CommunityOverview["
 			{row(
 				items.map((item) => (
 					<li key={item.id} className='w-24 shrink-0'>
-						<button
-							type='button'
-							className='group flex w-full flex-col gap-1 rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-ring'
-							title={item.title}
-							onClick={() => {
-								animeInfo.push(
-									{ id: item.id, infoTab: "main", title: item.title, coverUrl: item.coverUrl || undefined, mediaType: item.mediaType === "MANGA" ? "MANGA" : undefined },
-									from,
-								);
-							}}>
-							<AnimeCover
-								id={item.id}
-								coverUrl={item.coverUrl || undefined}
-								alt=''
-								className='aspect-2/3 w-full overflow-hidden rounded-md bg-muted transition-[filter] group-hover:brightness-110'
-								lazy
-							/>
-							<span className='truncate text-xs font-medium'>{item.title}</span>
-							<span className='flex justify-between gap-1 text-xs text-muted-foreground'>
-								<span className='truncate'>{item.format}</span>
-								<Count icon={ThumbsUpIcon} value={compact.format(item.votes)} label={t("community.votes", { count: item.votes })} />
-							</span>
-						</button>
+						<TitleCardMenu media={item} onOpen={() => open(item)}>
+							<button
+								type='button'
+								className='group flex w-full flex-col gap-1 rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-ring'
+								title={item.title}
+								onClick={() => open(item)}>
+								<AnimeCover
+									id={item.id}
+									coverUrl={item.coverUrl || undefined}
+									alt=''
+									className='aspect-2/3 w-full overflow-hidden rounded-md bg-muted transition-[filter] group-hover:brightness-110'
+									lazy
+								/>
+								<span className='truncate text-xs font-medium'>{item.title}</span>
+								<span className='flex justify-between gap-1 text-xs text-muted-foreground'>
+									<span className='truncate'>{item.format}</span>
+									<Count icon={ThumbsUpIcon} value={compact.format(item.votes)} label={t("community.votes", { count: item.votes })} />
+								</span>
+							</button>
+						</TitleCardMenu>
 					</li>
 				)),
 			)}

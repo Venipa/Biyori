@@ -3,6 +3,7 @@ import { BookOpenIcon } from "lucide-react";
 import { useState } from "react";
 import type { RelatedMedia } from "@/lib/schemas/related-media";
 import { AnimeCover } from "@/mainview/components/app/anime/cover";
+import { TitleCardMenu } from "@/mainview/components/app/anime-info/title-card-menu";
 import { FilterPillButton } from "@/mainview/components/ui/filter-pill-button";
 import { useAnimeInfoNav } from "@/mainview/lib/anime-info-nav";
 import type { AnimeInfoFrame } from "@/mainview/lib/anime-info-stack";
@@ -19,24 +20,29 @@ function RelatedMediaCard({ item, onOpen }: RelatedMediaCardProps) {
 	const meta = item.chapters != null && item.chapters > 0 ? t("anime.chapters", { format: item.format, chapters: item.chapters }) : item.format;
 	const isBook = item.mediaType === "MANGA";
 	return (
-		<button
-			type='button'
-			title={t("anime.titleMeta", { title: item.title, meta })}
-			className={cn("flex w-full flex-col overflow-hidden rounded-md border bg-card text-left ring-1 ring-transparent", "transition-shadow duration-150 hover:ring-foreground/15")}
-			onClick={onOpen}>
-			<div className='relative aspect-2/3 w-full bg-muted'>
-				<AnimeCover id={item.id} coverUrl={item.coverUrl || undefined} alt={item.title} className='size-full' lazy />
-				<span className='absolute inset-x-0 top-0 bg-black/65 px-1.5 py-0.5 text-center text-[0.625rem] font-medium text-white'>{relationLabel(item.relationType)}</span>
-				{isBook ? (
-					<span className='absolute right-1 bottom-1 flex items-center gap-0.5 rounded-sm bg-black/70 px-1 py-0.5 text-[0.625rem] font-medium text-white'>
-						<BookOpenIcon className='size-3' aria-hidden />
-						{item.format}
-					</span>
-				) : null}
-			</div>
-			<span className='line-clamp-2 px-1.5 pt-1.5 text-xs font-medium'>{item.title}</span>
-			<span className='truncate px-1.5 pb-1.5 text-[0.625rem] text-muted-foreground'>{meta}</span>
-		</button>
+		<TitleCardMenu media={item} onOpen={onOpen}>
+			<button
+				type='button'
+				title={t("anime.titleMeta", { title: item.title, meta })}
+				className={cn(
+					"flex w-full flex-col overflow-hidden rounded-md border bg-card text-left ring-1 ring-transparent",
+					"transition-shadow duration-150 hover:ring-foreground/15",
+				)}
+				onClick={onOpen}>
+				<div className='relative aspect-2/3 w-full bg-muted'>
+					<AnimeCover id={item.id} coverUrl={item.coverUrl || undefined} alt={item.title} className='size-full' lazy />
+					<span className='absolute inset-x-0 top-0 bg-black/65 px-1.5 py-0.5 text-center text-[0.625rem] font-medium text-white'>{relationLabel(item.relationType)}</span>
+					{isBook ? (
+						<span className='absolute right-1 bottom-1 flex items-center gap-0.5 rounded-sm bg-black/70 px-1 py-0.5 text-[0.625rem] font-medium text-white'>
+							<BookOpenIcon className='size-3' aria-hidden />
+							{item.format}
+						</span>
+					) : null}
+				</div>
+				<span className='line-clamp-2 px-1.5 pt-1.5 text-xs font-medium'>{item.title}</span>
+				<span className='truncate px-1.5 pb-1.5 text-[0.625rem] text-muted-foreground'>{meta}</span>
+			</button>
+		</TitleCardMenu>
 	);
 }
 

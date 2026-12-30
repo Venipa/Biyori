@@ -29,7 +29,7 @@ import {
 import { useAnimeInfoNav } from "@/mainview/lib/anime-info-nav";
 import type { ContinueWatchingItem } from "@/mainview/lib/now-playing-idle";
 
-const contextParts = {
+export const contextParts = {
 	Item: ContextMenuItem,
 	Sub: ContextMenuSub,
 	SubTrigger: ContextMenuSubTrigger,

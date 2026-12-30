@@ -83,7 +83,6 @@ function SeasonDisplayImpl(props: SeasonDisplayProps) {
 					discover={{
 						id: item.id,
 						title: item.title,
-						episodes: item.episodes,
 						trailerId: item.trailerId,
 						malId: item.malId,
 						anilistId: item.anilistId,

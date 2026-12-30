@@ -5,6 +5,7 @@ import { AnimeCover } from "@/mainview/components/app/anime/cover";
 import { LoadError } from "@/mainview/components/app/anime-info/community/comments";
 import { Lines, PERSON_BUTTON, Portrait, ROLE_KEY } from "@/mainview/components/app/anime-info/community/people";
 import { STATUS_DOT } from "@/mainview/components/app/anime-info/community/sections";
+import { TitleCardMenu } from "@/mainview/components/app/anime-info/title-card-menu";
 import { Button } from "@/mainview/components/ui/button";
 import { Checkbox } from "@/mainview/components/ui/checkbox";
 import { Skeleton } from "@/mainview/components/ui/skeleton";
@@ -61,24 +62,26 @@ export function Posters({ items }: { items: EntityMedia[] }) {
 		<ul className={POSTER_GRID}>
 			{items.map((media) => (
 				<li key={media.id} className='min-w-0'>
-					<button
-						type='button'
-						className='group flex w-full flex-col gap-1 rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-ring'
-						title={media.title}
-						onClick={() => openTitle(media)}>
-						<AnimeCover
-							id={media.id}
-							coverUrl={media.coverUrl || undefined}
-							alt=''
-							className='aspect-2/3 w-full overflow-hidden rounded-md bg-muted transition-[filter] group-hover:brightness-110'
-							lazy
-						/>
-						<span className='w-full truncate text-xs font-medium'>{media.title}</span>
-						<span className='flex w-full items-center gap-1.5 text-xs text-muted-foreground tabular-nums'>
-							<StatusDot status={listStatus(media)} />
-							<span className='truncate'>{[media.format, media.score > 0 ? `${media.score}%` : ""].filter(Boolean).join(" · ")}</span>
-						</span>
-					</button>
+					<TitleCardMenu media={media} onOpen={() => openTitle(media)}>
+						<button
+							type='button'
+							className='group flex w-full flex-col gap-1 rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-ring'
+							title={media.title}
+							onClick={() => openTitle(media)}>
+							<AnimeCover
+								id={media.id}
+								coverUrl={media.coverUrl || undefined}
+								alt=''
+								className='aspect-2/3 w-full overflow-hidden rounded-md bg-muted transition-[filter] group-hover:brightness-110'
+								lazy
+							/>
+							<span className='w-full truncate text-xs font-medium'>{media.title}</span>
+							<span className='flex w-full items-center gap-1.5 text-xs text-muted-foreground tabular-nums'>
+								<StatusDot status={listStatus(media)} />
+								<span className='truncate'>{[media.format, media.score > 0 ? `${media.score}%` : ""].filter(Boolean).join(" · ")}</span>
+							</span>
+						</button>
+					</TitleCardMenu>
 				</li>
 			))}
 		</ul>
@@ -114,18 +117,20 @@ export function CreditCards({ items }: { items: Credit[] }) {
 							<span className='line-clamp-2'>{detail}</span>
 						</span>
 					)}
-					<button type='button' className={cn(PERSON_BUTTON, "flex-1 justify-end rounded-r-md pl-2 text-right ring-inset")} onClick={() => openTitle(media)}>
-						<span className='flex min-w-0 flex-1 flex-col items-end'>
-							<span className='w-full truncate text-sm font-medium' title={media.title}>
-								{media.title}
+					<TitleCardMenu media={media} onOpen={() => openTitle(media)}>
+						<button type='button' className={cn(PERSON_BUTTON, "flex-1 justify-end rounded-r-md pl-2 text-right ring-inset")} onClick={() => openTitle(media)}>
+							<span className='flex min-w-0 flex-1 flex-col items-end'>
+								<span className='w-full truncate text-sm font-medium' title={media.title}>
+									{media.title}
+								</span>
+								<span className='flex max-w-full items-center gap-1.5 text-xs text-muted-foreground'>
+									<StatusDot status={listStatus(media)} />
+									<span className='truncate'>{[media.format, media.year].filter(Boolean).join(" · ")}</span>
+								</span>
 							</span>
-							<span className='flex max-w-full items-center gap-1.5 text-xs text-muted-foreground'>
-								<StatusDot status={listStatus(media)} />
-								<span className='truncate'>{[media.format, media.year].filter(Boolean).join(" · ")}</span>
-							</span>
-						</span>
-						<Portrait src={media.coverUrl} className='h-12 w-9 rounded-r-md' />
-					</button>
+							<Portrait src={media.coverUrl} className='h-12 w-9 rounded-r-md' />
+						</button>
+					</TitleCardMenu>
 				</li>
 			))}
 		</ul>
