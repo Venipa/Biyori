@@ -505,7 +505,7 @@ export function AnimeListView({
 				rowHandlers.current.prefetch(row.id);
 			},
 			play: (row: AnimeRow) => {
-				rowHandlers.current.playNext({ animeId: row.id, episodesWatched: row.episodesWatched });
+				rowHandlers.current.playNext({ animeId: row.id });
 			},
 		}),
 		[],
@@ -587,10 +587,7 @@ export function AnimeListView({
 			}
 			if (matchesShortcut(event, SHORTCUTS.playNext)) {
 				event.preventDefault();
-				void playNext.mutateAsync({
-					animeId: row.id,
-					episodesWatched: row.episodesWatched,
-				});
+				void playNext.mutateAsync({ animeId: row.id });
 			}
 			if (matchesShortcut(event, SHORTCUTS.playRandom)) {
 				event.preventDefault();
@@ -603,7 +600,9 @@ export function AnimeListView({
 		};
 	}, [statusFallback, scan, playNext, playRandom, utils]);
 
-	const menuAnime = menuRow ? toSelected(menuRow, rowListStatus(menuRow, statusFallback)) : null;
+	// the row as it is now: a sync can finish while the menu is open
+	const menuCurrent = menuRow && (rows.find((row) => row.id === menuRow.id) ?? menuRow);
+	const menuAnime = menuCurrent ? toSelected(menuCurrent, rowListStatus(menuCurrent, statusFallback)) : null;
 	const skeletonHeaders = table.getFlatHeaders().map((header) => flexRender(header.column.columnDef.header, header.getContext()));
 
 	const statusRows = rows;

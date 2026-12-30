@@ -78,6 +78,13 @@
       "when": 1798067282956,
       "tag": "0010_anime_anilist_id",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "6",
+      "when": 1798301891600,
+      "tag": "0011_anime_country",
+      "breakpoints": true
     }
   ]
 }

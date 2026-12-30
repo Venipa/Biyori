@@ -37,7 +37,7 @@ import { updateStep } from "../startup-status";
 import { continueReadyEpisodes } from "./continue-ready";
 import { fileMatchHits, readFileMatches, removeFileMatch, saveFileMatch } from "./file-matches";
 import { hana, type LibraryWatchHandle, type ScanHit, type ScanProgress, type ScanResult } from "./hana-client";
-import { dropRowsForNewFolder, filesUnderRootSql, writeScanRows } from "./library-rows";
+import { dropRowsForNewFolder, filesUnderRootSql, pickNextEpisode, writeScanRows } from "./library-rows";
 import { ensureHanaStore, invalidateCandidateCache } from "./match";
 import { refreshRelations } from "./relations";
 import { applyFolderRulesToHits } from "./rule-hits";
@@ -898,23 +898,16 @@ export async function playEpisode(database: DatabaseClient, animeId: number, epi
 	return { ok: true, path };
 }
 
-export async function playNext(database: DatabaseClient, animeId: number, episodesWatched: number): Promise<{ ok: boolean; path: string | null; episode: number | null }> {
-	const rows = await database.select({ episodes: anime.episodes, title: anime.title }).from(anime).where(eq(anime.id, animeId)).limit(1);
-	const total = rows[0]?.episodes ?? 0;
-	let episode = episodesWatched + 1;
-	if (episode < 1) {
-		episode = 1;
-	}
-	if (total > 0 && episode > total) {
-		episode = 1;
-	}
+export async function playNext(database: DatabaseClient, animeId: number, afterEpisode?: number): Promise<{ ok: boolean; path: string | null; episode: number | null }> {
+	const next = await pickNextEpisode(database, animeId, afterEpisode);
+	const { episode } = next;
 	const played = await playEpisode(database, animeId, episode);
 	if (!played.ok) {
 		const title = t("main.library.couldNotFindEpisode", { episode });
 		setAppNotice(title);
 		pushNotice({
 			source: "play-next",
-			title: rows[0]?.title ?? t("main.library.playNext"),
+			title: next.title ?? t("main.library.playNext"),
 			body: title,
 			target: { action: "openTitle", animeId, episode },
 		});

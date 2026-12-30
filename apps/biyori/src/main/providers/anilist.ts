@@ -1,7 +1,7 @@
 import { saveServicePrefs } from "../accounts/service-prefs";
 import { loadAnilistBook } from "../anilist/book";
 import { AnilistApiError } from "../anilist/client";
-import { toAnilistStatus, toFuzzyDateInput, toListEntryRow } from "../anilist/map";
+import { anilistEntryFields, toAnilistStatus, toListEntryRow } from "../anilist/map";
 import { readAnilistAuth, writeAnilistAuth } from "../anilist/store";
 import {
 	deleteMediaListEntry,
@@ -58,18 +58,8 @@ export const anilistProvider: ListProvider = {
 			throw error;
 		}
 	},
-	async saveEntry(animeId, patch) {
-		const saved = await saveMediaListEntry({
-			token: requireAuth().accessToken,
-			mediaId: animeId,
-			status: toAnilistStatus(patch.status, patch.rewatching),
-			progress: patch.progress,
-			score: patch.score,
-			repeat: patch.timesRewatched,
-			notes: patch.notes,
-			startedAt: toFuzzyDateInput(patch.dateStarted),
-			completedAt: toFuzzyDateInput(patch.dateCompleted),
-		});
+	async saveEntry(animeId, changes) {
+		const saved = await saveMediaListEntry({ token: requireAuth().accessToken, mediaId: animeId, ...anilistEntryFields(changes) });
 		return toListEntryRow(animeId, saved);
 	},
 	async addEntry(db, animeId, status) {

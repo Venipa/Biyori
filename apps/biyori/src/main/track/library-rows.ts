@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { and, eq, inArray, sql } from "drizzle-orm";
+import { nextPlayedEpisode } from "../../shared/episode-window";
 import type { DatabaseClient } from "../db";
-import { episodeFile } from "../db/schema";
+import { anime, episodeFile, listEntry } from "../db/schema";
 import type { ScanHit } from "./hana-client";
 
 type Tx = Parameters<Parameters<DatabaseClient["transaction"]>[0]>[0];
@@ -42,6 +43,18 @@ export function dropRowsForNewFolder(tx: Tx, animeId: number, path: string, keep
 			.where(inArray(episodeFile.id, dropped.slice(index, index + KEEP_CHUNK)))
 			.run();
 	}
+}
+
+/** The episode after `afterEpisode`, else after the saved progress; read from the DB because a window's copy can predate the last sync. */
+export async function pickNextEpisode(database: DatabaseClient, animeId: number, afterEpisode?: number): Promise<{ episode: number; title: string | undefined }> {
+	const rows = await database
+		.select({ episodes: anime.episodes, title: anime.title, watched: listEntry.episodesWatched })
+		.from(anime)
+		.leftJoin(listEntry, eq(listEntry.animeId, anime.id))
+		.where(eq(anime.id, animeId))
+		.limit(1);
+	const row = rows[0];
+	return { episode: nextPlayedEpisode(afterEpisode ?? row?.watched ?? 0, row?.episodes ?? 0), title: row?.title };
 }
 
 /** Writes a scan's episode rows (one per path and episode) and drops the rows under the scanned roots it no longer found.

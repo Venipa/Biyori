@@ -1,7 +1,7 @@
 import { useTranslation } from "@biyori/translations/react";
 import { useRouterState } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { type Character, mergeCharacterMedia } from "@/lib/schemas/entity";
+import { type Character, characterAge, mergeCharacterMedia } from "@/lib/schemas/entity";
 import { Lines, PERSON_BUTTON, PERSON_ROW, PERSON_ROW_IMAGE, Portrait } from "@/mainview/components/app/anime-info/community/people";
 import { ENTITY_QUERY, EntityFrame, formatEntityDate, Profile, useEntityPlace } from "@/mainview/components/app/entity/frame";
 import { PagedList, Posters, posterSkeleton } from "@/mainview/components/app/entity/parts";
@@ -36,9 +36,10 @@ export function CharacterPage({ id }: { id: number }) {
 	const { media, actors } = mergeCharacterMedia(query.data?.pages.flatMap((page) => page.items) ?? []);
 	useEffect(() => setReady(!!query.data), [query.data, setReady]);
 
+	const ageFact = ({ value, initial }: ReturnType<typeof characterAge>) => ({ label: t(initial ? "community.initialAge" : "community.age"), value });
 	const facts = (data: Character) => [
 		data.gender !== "" && { label: t("community.gender"), value: data.gender },
-		data.age !== "" && { label: t("community.age"), value: data.age },
+		data.age !== "" && ageFact(characterAge(data.age)),
 		data.born && { label: t("community.birthday"), value: formatEntityDate(data.born) },
 		data.bloodType !== "" && { label: t("community.bloodType"), value: data.bloodType },
 		data.otherNames.length + data.spoilerNames.length > 0 && {

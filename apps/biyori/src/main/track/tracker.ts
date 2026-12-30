@@ -35,7 +35,17 @@ import { parsePlayback } from "./parse";
 import { enqueueUpdate, initQueueFlush } from "./queue";
 import { redirectEpisode, refreshRelations } from "./relations";
 import { followForSkipping, playbackSections, stepSkipping, stopSkipping } from "./skip";
-import { becameDue, canApplyProgress, isSkipAhead, progressPayload, unrecognizedNotice, updateDue, watchGapSeconds, withAppliedProgress } from "./tracker-progress";
+import {
+	becameDue,
+	canApplyProgress,
+	isSkipAhead,
+	isWaitingForExit,
+	progressPayload,
+	unrecognizedNotice,
+	updateDue,
+	watchGapSeconds,
+	withAppliedProgress,
+} from "./tracker-progress";
 import type { MatchedAnime, NowPlayingMedia, NowPlayingSnapshot, NowPlayingUser, PendingConfirm } from "./types";
 
 /** clockOnly: only the countdown or playback position moved (every second); the tray and webhook ignore those */
@@ -51,6 +61,7 @@ const IDLE: NowPlayingSnapshot = {
 	delayRemainingSeconds: 0,
 	playback: null,
 	pendingConfirm: null,
+	waitingForExit: false,
 	startedAt: null,
 	progressRevision: 0,
 	user: { name: "", provider: "anilist" },
@@ -318,9 +329,13 @@ async function flushPendingExit(settings: ReturnType<typeof loadAppSettings>): P
 		pendingExit = pendingExit === exit ? null : pendingExit;
 		return null;
 	}
-	await applyProgress(match, exit.episode);
+	const updated = await applyProgress(match, exit.episode);
 	// cleared only after the write: a failed one is tried again next tick
 	pendingExit = pendingExit === exit ? null : pendingExit;
+	if (snapshot.match?.id === match.id) {
+		// the next snapshot is idle or the next file: without this one the window would not know which title changed
+		emit({ ...snapshot, match: updated, waitingForExit: false, progressRevision });
+	}
 	return match.id;
 }
 
@@ -374,7 +389,7 @@ async function runTick(): Promise<void> {
 		lastMediaIdentity = "";
 		await flushPendingExit(settings);
 		if (pending) {
-			emit({ ...snapshot, media: null, delayRemainingSeconds: 0, playback: null, user });
+			emit({ ...snapshot, media: null, delayRemainingSeconds: 0, playback: null, waitingForExit: false, user });
 			syncDiscordPresence(null, settings);
 			return;
 		}
@@ -416,6 +431,7 @@ async function runTick(): Promise<void> {
 				delayRemainingSeconds: 0,
 				playback: null,
 				pendingConfirm: pending,
+				waitingForExit: false,
 				startedAt: snapshot.startedAt,
 				progressRevision,
 				user,
@@ -472,6 +488,7 @@ async function runTick(): Promise<void> {
 			delayRemainingSeconds: 0,
 			playback: null,
 			pendingConfirm: pending,
+			waitingForExit: false,
 			startedAt: snapshot.startedAt,
 			progressRevision,
 			user,
@@ -581,6 +598,7 @@ async function runTick(): Promise<void> {
 		}
 	}
 
+	const waitingForExit = isWaitingForExit(pendingExit, { animeId: match?.id, episode, applied: appliedFingerprint === applyKey });
 	const next: NowPlayingSnapshot = {
 		media,
 		parsed,
@@ -591,6 +609,7 @@ async function runTick(): Promise<void> {
 		delayRemainingSeconds: remaining,
 		playback,
 		pendingConfirm: pending,
+		waitingForExit,
 		startedAt: sessionStartedAt || now,
 		progressRevision,
 		user,
@@ -605,6 +624,7 @@ async function runTick(): Promise<void> {
 		snapshot.playback?.sections === playback?.sections &&
 		snapshot.media?.foreground === media.foreground &&
 		snapshot.pendingConfirm === pending &&
+		snapshot.waitingForExit === waitingForExit &&
 		snapshot.progressRevision === progressRevision
 	) {
 		return;
@@ -647,7 +667,9 @@ export async function skipPendingUpdate(): Promise<void> {
 		rememberPlaybackApplied(applied);
 	}
 	pending = null;
-	emit({ ...snapshot, pendingConfirm: null });
+	// else a held update would still be written when the player closes
+	pendingExit = null;
+	emit({ ...snapshot, pendingConfirm: null, waitingForExit: false });
 }
 
 async function rememberUserSynonym(animeId: number, rawTitle: string): Promise<void> {

@@ -11,9 +11,10 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/mainview/components/u
 import { Spinner } from "@/mainview/components/ui/spinner";
 import { airingStatusLabel } from "@/mainview/lib/anime-airing-notice";
 import { clearAnimeInfoFromHistory, guardAnimeInfoLeave } from "@/mainview/lib/anime-info-nav";
-import { animeTypeLabel, genreLabel } from "@/mainview/lib/anime-list-filter";
+import { animeTypeLabel, genreLabel, serializeFilterQuery } from "@/mainview/lib/anime-list-filter";
 import { useOpenEntity } from "@/mainview/lib/entity-nav";
 import { setListFilterText } from "@/mainview/lib/list-filter";
+import { parseSeasonLabel } from "@/mainview/lib/season-view";
 import { cn } from "@/mainview/lib/utils";
 import { trpc } from "@/mainview/trpc";
 import { ANIME_LIST_SEARCH_TAB } from "@/shared/list";
@@ -25,6 +26,31 @@ function Fact({ label, children }: { label: string; children: React.ReactNode })
 		<span className='min-w-0'>
 			<span className='text-muted-foreground'>{label}</span> <span className='text-foreground'>{children}</span>
 		</span>
+	);
+}
+
+const factLinkClass =
+	"rounded-xs underline decoration-muted-foreground/40 underline-offset-4 outline-none hover:decoration-foreground focus-visible:ring-2 focus-visible:ring-ring";
+
+/** Opens the season in Seasons; a label that is no season stays plain text. */
+export function SeasonLink({ label, className }: { label: string; className?: string }) {
+	const navigate = useNavigate();
+	const season = parseSeasonLabel(label);
+	if (!season) {
+		return label;
+	}
+	return (
+		<button
+			type='button'
+			className={cn(factLinkClass, className)}
+			onClick={() =>
+				guardAnimeInfoLeave(() => {
+					clearAnimeInfoFromHistory();
+					void navigate({ to: "/app/seasons", search: { season: season.season, year: season.seasonYear } });
+				})
+			}>
+			{label}
+		</button>
 	);
 }
 
@@ -44,9 +70,8 @@ function FacetChip({ field, value, label }: { field: "genre" | "tags"; value: st
 					size='sm'
 					className='self-end'
 					onClick={() => {
-						// filter words split on spaces; the matcher ignores spaces, so "FemaleProtagonist" still meets "Female Protagonist"
 						guardAnimeInfoLeave(() => {
-							setListFilterText(`${field}:${value.replaceAll(" ", "")}`);
+							setListFilterText(serializeFilterQuery({ freeText: "", clauses: [{ field, op: "eq", value }] }));
 							clearAnimeInfoFromHistory();
 							void navigate({ to: "/app/anime-list", search: { tab: ANIME_LIST_SEARCH_TAB } });
 						});
@@ -114,11 +139,7 @@ function StudioFacts({ mediaId, studios, names }: StudioLinks & { names: string[
 				{items.map((studio, index) => (
 					<span key={studio.name}>
 						{index > 0 ? ", " : null}
-						<button
-							type='button'
-							className='rounded-xs underline decoration-muted-foreground/40 underline-offset-4 outline-none hover:decoration-foreground focus-visible:ring-2 focus-visible:ring-ring'
-							aria-busy={pending === studio.name}
-							onClick={() => void open(studio)}>
+						<button type='button' className={factLinkClass} aria-busy={pending === studio.name} onClick={() => void open(studio)}>
 							{studio.name}
 						</button>
 						{pending === studio.name ? <Spinner size='sm' className='ml-1 inline-block align-middle' /> : null}
@@ -164,7 +185,7 @@ export function AnimeOverview({ anime, book = false, community }: { anime: Anime
 			<p className='flex flex-wrap gap-x-5 gap-y-1 text-sm'>
 				<Fact label={t("anime.type")}>{anime.type ? animeTypeLabel(anime.type) : "-"}</Fact>
 				{book ? null : <Fact label={t("anime.episodes")}>{anime.episodes > 0 ? anime.episodes : t("seasons.unknownMark")}</Fact>}
-				<Fact label={book ? t("anime.year") : t("anime.season")}>{anime.season || "-"}</Fact>
+				<Fact label={book ? t("anime.year") : t("anime.season")}>{anime.season ? <SeasonLink label={anime.season} /> : "-"}</Fact>
 				<Fact label={t("anime.status")}>{anime.airingStatus ? airingStatusLabel(anime.airingStatus) : "-"}</Fact>
 				{community ? (
 					<StudioFacts mediaId={community.mediaId} studios={community.studios} names={producers} />

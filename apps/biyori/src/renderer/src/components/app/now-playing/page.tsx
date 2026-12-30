@@ -54,10 +54,7 @@ function IdleNowPlaying() {
 	const [activeShown, setActiveShown] = useSessionCount("nowPlaying.continueShown");
 	const [olderShown, setOlderShown] = useSessionCount("nowPlaying.olderShown");
 	function playContinue(item: ContinueWatchingItem): void {
-		void playNext.mutateAsync({
-			animeId: item.animeId,
-			episodesWatched: item.nextEpisode - 1,
-		});
+		void playNext.mutateAsync({ animeId: item.animeId });
 	}
 	function openItem(item: ContinueWatchingItem): void {
 		animeInfo.open({ id: item.animeId, infoTab: "main" });

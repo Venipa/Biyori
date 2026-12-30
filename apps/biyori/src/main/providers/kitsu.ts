@@ -38,8 +38,8 @@ const PAGE_LIMIT = 20;
 const LIST_LIMIT = 500;
 /** `mappings` carry the title's MyAnimeList and AniList ids; every query with these fields also includes them */
 const ANIME_FIELDS = `fields[anime]=${KITSU_ANIME_FIELDS},mappings&fields[mappings]=externalSite,externalId`;
-const DETAIL_QUERY = `fields[anime]=${KITSU_ANIME_FIELDS},categories,mediaRelationships,mappings&include=categories,mediaRelationships.destination,mappings&fields[mappings]=externalSite,externalId&fields[categories]=title&fields[mediaRelationships]=role,destination&fields[manga]=canonicalTitle,posterImage,subtype,chapterCount`;
-const BOOK_QUERY = `fields[manga]=${KITSU_MANGA_FIELDS},categories,mediaRelationships&include=categories,mediaRelationships.destination&fields[categories]=title&fields[mediaRelationships]=role,destination&fields[anime]=canonicalTitle,posterImage,subtype,episodeCount`;
+const DETAIL_QUERY = `fields[anime]=${KITSU_ANIME_FIELDS},categories,mediaRelationships,mappings&include=categories,mediaRelationships.destination,mappings&fields[mappings]=externalSite,externalId&fields[categories]=title&fields[mediaRelationships]=role,destination&fields[manga]=canonicalTitle,titles,posterImage,subtype,chapterCount`;
+const BOOK_QUERY = `fields[manga]=${KITSU_MANGA_FIELDS},categories,mediaRelationships&include=categories,mediaRelationships.destination&fields[categories]=title&fields[mediaRelationships]=role,destination&fields[anime]=canonicalTitle,titles,posterImage,subtype,episodeCount`;
 
 type EntryAttributes = Partial<ReturnType<typeof kitsuEntryAttributes>>;
 
@@ -87,7 +87,7 @@ async function patchEntry(animeId: number, entryId: string, attributes: EntryAtt
 	return entryRow(animeId, await send(`/library-entries/${entryId}`, "PATCH", { data: { id: entryId, type: "libraryEntries", attributes } }));
 }
 
-async function createEntry(animeId: number, attributes: EntryAttributes) {
+async function createEntry(animeId: number, attributes: EntryAttributes, changes: EntryAttributes) {
 	const user = { data: { type: "users", id: String(requireUserId()) } };
 	try {
 		return entryRow(
@@ -102,15 +102,15 @@ async function createEntry(animeId: number, attributes: EntryAttributes) {
 		if (!entryId) {
 			throw error;
 		}
-		return patchEntry(animeId, entryId, attributes);
+		return patchEntry(animeId, entryId, changes);
 	}
 }
 
-/** PATCH the known entry; when it is gone or unknown, look it up, else create it. */
-async function saveAttributes(animeId: number, remoteEntryId: number | null, attributes: EntryAttributes) {
+/** PATCH the known entry with the changes; when it is gone or unknown, look it up, else create it whole. */
+async function saveAttributes(animeId: number, remoteEntryId: number | null, attributes: EntryAttributes, changes = attributes) {
 	if (remoteEntryId != null) {
 		try {
-			return await patchEntry(animeId, String(remoteEntryId), attributes);
+			return await patchEntry(animeId, String(remoteEntryId), changes);
 		} catch (error) {
 			if (!(error instanceof KitsuApiError && error.status === 404)) {
 				throw error;
@@ -118,7 +118,7 @@ async function saveAttributes(animeId: number, remoteEntryId: number | null, att
 		}
 	}
 	const entryId = await findEntryId(animeId);
-	return entryId ? patchEntry(animeId, entryId, attributes) : createEntry(animeId, attributes);
+	return entryId ? patchEntry(animeId, entryId, changes) : createEntry(animeId, attributes, changes);
 }
 
 function listPath(): string {
@@ -187,7 +187,7 @@ export const kitsuProvider: ListProvider = {
 		await importPages(db, `${listPath()}&filter[since]=${encodeURIComponent(since)}`, options);
 		return db.select({ total: count() }).from(listEntry).get()?.total ?? 0;
 	},
-	saveEntry: (animeId, patch) => saveAttributes(animeId, patch.remoteEntryId, kitsuEntryAttributes(patch)),
+	saveEntry: (animeId, changes, entry) => saveAttributes(animeId, entry.remoteEntryId, kitsuEntryAttributes(entry), kitsuEntryAttributes(changes)),
 	async addEntry(db, animeId, status) {
 		await kitsuProvider.ensureAnime(db, animeId);
 		const entry = await saveAttributes(animeId, null, { status: toKitsuStatus(status, false) });
@@ -220,9 +220,10 @@ export const kitsuProvider: ListProvider = {
 		if (!resource) {
 			throw new KitsuApiError("Kitsu returned no anime", 404);
 		}
-		const related = toKitsuRelated(resource, doc.included);
+		const { titleLanguage } = loadAppSettings();
+		const related = toKitsuRelated(resource, doc.included, titleLanguage);
 		upsertAnimeRow(db, {
-			...toKitsuAnimeRow(toKitsuAnime(resource, doc.included), loadAppSettings().titleLanguage),
+			...toKitsuAnimeRow(toKitsuAnime(resource, doc.included), titleLanguage),
 			related: JSON.stringify(related),
 			staleAt: new Date().toISOString(),
 		});

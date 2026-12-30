@@ -38,15 +38,24 @@ function subscribe(listener: () => void): () => void {
 	};
 }
 
+function store(next: string[]): void {
+	queries = next;
+	localStorage.setItem(STORAGE_KEY, JSON.stringify(queries));
+	emit();
+}
+
 export function rememberAnilistSearch(q: string): void {
 	const next = q.trim();
 	if (!next) {
 		return;
 	}
 	const without = queries.filter((item) => item.toLowerCase() !== next.toLowerCase());
-	queries = [next, ...without].slice(0, MAX_SEARCHES);
-	localStorage.setItem(STORAGE_KEY, JSON.stringify(queries));
-	emit();
+	store([next, ...without].slice(0, MAX_SEARCHES));
+}
+
+export function forgetAnilistSearch(q: string): void {
+	const gone = q.trim().toLowerCase();
+	store(queries.filter((item) => item.toLowerCase() !== gone));
 }
 
 export function useAnilistSearches(): readonly string[] {

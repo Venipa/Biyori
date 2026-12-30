@@ -15,6 +15,7 @@ const nothing: NowPlayingSnapshot = {
 	delayRemainingSeconds: 0,
 	playback: null,
 	pendingConfirm: null,
+	waitingForExit: false,
 	startedAt: null,
 	progressRevision: 0,
 	user: { name: "", provider: "anilist" } as NowPlayingSnapshot["user"],

@@ -144,6 +144,11 @@ export function becameDue(previousRemaining: number, nextRemaining: number): boo
 	return previousRemaining > 0 && nextRemaining === 0;
 }
 
+/** Whether the playing episode's update is held until the player closes; false once it was written or skipped, even if the hold was not cleared. */
+export function isWaitingForExit(held: { animeId: number; episode: number } | null, playing: { animeId: number | undefined; episode: number | null; applied: boolean }): boolean {
+	return held != null && !playing.applied && held.animeId === playing.animeId && held.episode === playing.episode;
+}
+
 /** Seconds to add to the watch delay since the last tick; capped so sleep or a stalled timer is not counted as watching. */
 export function watchGapSeconds(now: number, lastTickAt: number, pollSeconds: number): number {
 	return Math.min(Math.max(0, (now - lastTickAt) / 1000), Math.max(1, pollSeconds) * 3);

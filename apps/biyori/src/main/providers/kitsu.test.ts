@@ -35,12 +35,18 @@ describe("kitsu provider writes", () => {
 			() => ({ data: [] }),
 			() => entryDoc("77"),
 		];
-		const row = await kitsuProvider.saveEntry(5, { ...patch, remoteEntryId: 11 });
+		const row = await kitsuProvider.saveEntry(5, { score: 85 }, { ...patch, remoteEntryId: 11 });
 		expect(calls.map((call) => call.method ?? "GET")).toEqual(["PATCH", "GET", "POST"]);
 		expect(calls[0].path).toBe("/library-entries/11");
+		expect(JSON.parse(JSON.stringify(calls[0].body))).toMatchObject({ data: { attributes: { ratingTwenty: 17 } } });
+		expect(JSON.stringify(calls[0].body)).not.toContain("progress");
 		expect(calls[1].path).toContain("filter[userId]=9&filter[animeId]=5");
 		expect(calls[2].body).toMatchObject({
-			data: { type: "libraryEntries", attributes: { ratingTwenty: 17 }, relationships: { anime: { data: { id: "5" } }, user: { data: { id: "9" } } } },
+			data: {
+				type: "libraryEntries",
+				attributes: { ratingTwenty: 17, status: "current", progress: 4 },
+				relationships: { anime: { data: { id: "5" } }, user: { data: { id: "9" } } },
+			},
 		});
 		expect(row).toMatchObject({ remoteEntryId: 77, score: 85, episodesWatched: 4 });
 	});
@@ -55,9 +61,10 @@ describe("kitsu provider writes", () => {
 			() => ({ data: [{ id: "88", type: "libraryEntries" }] }),
 			() => entryDoc("88"),
 		];
-		const row = await kitsuProvider.saveEntry(5, { ...patch, remoteEntryId: null });
+		const row = await kitsuProvider.saveEntry(5, { score: 85 }, { ...patch, remoteEntryId: null });
 		expect(calls.map((call) => call.method ?? "GET")).toEqual(["GET", "POST", "GET", "PATCH"]);
 		expect(calls[3].path).toBe("/library-entries/88");
+		expect(JSON.stringify(calls[3].body)).not.toContain("progress");
 		expect(row.remoteEntryId).toBe(88);
 	});
 

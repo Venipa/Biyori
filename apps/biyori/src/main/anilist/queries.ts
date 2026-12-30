@@ -57,6 +57,7 @@ meanScore
 averageScore
 popularity
 isAdult
+countryOfOrigin
 trailer {
   id
   site
@@ -199,7 +200,7 @@ query($season: MediaSeason!, $seasonYear: Int!, $page: Int) {
 const RELATION_FIELDS = `
 relations {
   edges {
-    relationType
+    relationType(version: 3)
     node {
       id
       type
