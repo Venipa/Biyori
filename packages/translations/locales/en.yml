@@ -1620,6 +1620,7 @@ search:
   score: Score
   season: Season
   recent: Recent {{service}} searches
+  closeRecent: Close search "{{query}}"
   searchAnilist: "Search {{service}}"
   searchHint: Press {{keys}} or / to search.
   failed: Search failed

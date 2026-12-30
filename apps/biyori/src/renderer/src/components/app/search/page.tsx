@@ -2,7 +2,7 @@ import { t, useTranslation } from "@biyori/translations/react";
 import { getRouteApi, Link } from "@tanstack/react-router";
 import { type ColumnDef, getCoreRowModel, getSortedRowModel, type SortingState } from "@tanstack/react-table";
 import type { inferRouterOutputs } from "@trpc/server";
-import { CircleAlertIcon, SearchIcon } from "lucide-react";
+import { CircleAlertIcon, SearchIcon, XIcon } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { AiringStatusMark } from "@/components/app/anime/airing-status";
 import { parseAnimeInfoId } from "@/lib/schemas/anime-info-search";
@@ -26,7 +26,7 @@ import {
 import { ScrollArea } from "@/mainview/components/ui/scroll-area";
 import { TableRow } from "@/mainview/components/ui/table";
 import { TableRowsSkeleton } from "@/mainview/components/ui/table-rows-skeleton";
-import { rememberAnilistSearch, useAnilistSearches } from "@/mainview/lib/anilist-search-history";
+import { forgetAnilistSearch, rememberAnilistSearch, useAnilistSearches } from "@/mainview/lib/anilist-search-history";
 import { useAnimeInfoNav, useAnimeInfoOpen } from "@/mainview/lib/anime-info-nav";
 import { animeTypeLabel } from "@/mainview/lib/anime-list-filter";
 import { useAppTable } from "@/mainview/lib/app-table";
@@ -138,6 +138,7 @@ export function SearchPage() {
 	const { q, id: openIdRaw } = route.useSearch();
 	const openId = useAnimeInfoOpen()?.id ?? parseAnimeInfoId(openIdRaw);
 	const animeInfo = useAnimeInfoNav();
+	const navigate = route.useNavigate();
 	const utils = trpc.useUtils();
 	const query = trpc.anilist.search.useQuery({ q, page: 1 }, { enabled: (q ?? "").trim().length > 0 });
 	const listedQuery = trpc.anime.listed.useQuery();
@@ -175,6 +176,14 @@ export function SearchPage() {
 		}
 	}, [currentQuery]);
 
+	const closeSearch = async (closed: string) => {
+		if (closed.toLowerCase() === currentQuery.toLowerCase()) {
+			// leave the search first: while it is open its tab is always shown. Replaced, so Back does not bring it back
+			await navigate({ search: { q: searchTabs.find((item) => item !== closed) }, replace: true });
+		}
+		forgetAnilistSearch(closed);
+	};
+
 	return (
 		<div className='flex h-full min-h-0 flex-col'>
 			{searchTabs.length > 0 ? (
@@ -183,18 +192,32 @@ export function SearchPage() {
 						{searchTabs.map((query) => {
 							const selected = currentQuery.toLowerCase() === query.toLowerCase();
 							return (
-								<Link
-									key={query}
-									to='/app/search'
-									search={{ q: query }}
-									role='tab'
-									aria-selected={selected}
-									className={cn(
-										"max-w-40 shrink-0 truncate rounded-md px-2 py-1 text-sm",
-										selected ? "bg-accent font-medium text-accent-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground",
-									)}>
-									{query}
-								</Link>
+								<div key={query} role='presentation' className='group/search-tab relative flex shrink-0 items-center'>
+									<Link
+										to='/app/search'
+										search={{ q: query }}
+										role='tab'
+										aria-selected={selected}
+										className={cn(
+											"max-w-45 truncate rounded-md py-1 pr-7 pl-2 text-sm transition-colors",
+											selected
+												? "bg-accent font-medium text-accent-foreground"
+												: "bg-muted/80 text-muted-foreground group-hover/search-tab:bg-foreground/10 group-hover/search-tab:text-foreground dark:bg-muted/40 dark:group-hover/search-tab:bg-muted/75",
+										)}>
+										{query}
+									</Link>
+									<Button
+										variant='quiet'
+										size='icon-xs'
+										className={cn(
+											"absolute right-1 size-5 hover:bg-foreground/10",
+											!selected && "opacity-0 focus-visible:opacity-100 group-focus-within/search-tab:opacity-100 group-hover/search-tab:opacity-100",
+										)}
+										aria-label={t("search.closeRecent", { query })}
+										onClick={() => void closeSearch(query)}>
+										<XIcon />
+									</Button>
+								</div>
 							);
 						})}
 					</div>

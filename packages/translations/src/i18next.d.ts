@@ -1709,6 +1709,7 @@ declare module "i18next" {
 					score: string;
 					season: string;
 					recent: string;
+					closeRecent: string;
 					searchAnilist: string;
 					searchHint: string;
 					failed: string;
