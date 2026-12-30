@@ -9,7 +9,7 @@ import type { ListStatus } from "../../shared/list";
 import { isAdultMedia, pickTitle } from "../anilist/map";
 import type { AnimeInsert, ListEntryInsert } from "../db/types";
 import { rowFromCard } from "../providers/card-row";
-import type { BookResult, EntryPatch } from "../providers/types";
+import type { BookResult, EntryChanges } from "../providers/types";
 
 /** Every anime attribute the unified anime row and discover cards use. */
 export const KITSU_ANIME_FIELDS =
@@ -255,17 +255,18 @@ export function kitsuEntryAnimeId(resource: KitsuResource): number | null {
 	return ref ? Number(ref.id) : null;
 }
 
-/** PATCH/POST attributes; patch.score is 0-100. */
-export function kitsuEntryAttributes(patch: EntryPatch) {
+/** PATCH/POST attributes; Kitsu keeps what is left out. changes.score is 0-100. */
+export function kitsuEntryAttributes(changes: EntryChanges) {
 	return {
-		status: toKitsuStatus(patch.status, patch.rewatching),
-		progress: patch.progress,
-		reconsuming: patch.rewatching,
-		reconsumeCount: patch.timesRewatched,
-		notes: patch.notes,
-		ratingTwenty: toRatingTwenty(patch.score),
-		startedAt: toKitsuDate(patch.dateStarted),
-		finishedAt: toKitsuDate(patch.dateCompleted),
+		status: changes.status && toKitsuStatus(changes.status, changes.rewatching ?? false),
+		progress: changes.progress,
+		reconsuming: changes.rewatching,
+		reconsumeCount: changes.timesRewatched,
+		notes: changes.notes,
+		// null clears the value, undefined leaves it alone
+		ratingTwenty: changes.score === undefined ? undefined : toRatingTwenty(changes.score),
+		startedAt: changes.dateStarted === undefined ? undefined : toKitsuDate(changes.dateStarted),
+		finishedAt: changes.dateCompleted === undefined ? undefined : toKitsuDate(changes.dateCompleted),
 	};
 }
 
@@ -311,7 +312,7 @@ function mapKitsuAiringStatus(status: string | null | undefined): string {
 	}
 }
 
-function kitsuTitles(anime: KitsuAnime) {
+function kitsuTitles(anime: Pick<KitsuAnime, "titles" | "canonicalTitle">) {
 	const titles = anime.titles ?? {};
 	return { romaji: titles.en_jp ?? anime.canonicalTitle ?? "", english: titles.en ?? titles.en_us ?? "", native: titles.ja_jp ?? "" };
 }
@@ -377,6 +378,7 @@ export function toKitsuCard(anime: KitsuAnime): AnilistMediaCardCached {
 		malId: anime.malId ?? null,
 		anilistId: anime.anilistId ?? null,
 		isAdult: isAdult(anime),
+		country: null,
 	};
 }
 
@@ -389,7 +391,7 @@ const RELATION_TYPE: Record<string, string> = {
 };
 
 /** Related titles from side-loaded `mediaRelationships.destination`. */
-export function toKitsuRelated(resource: KitsuResource, included: KitsuResource[] | undefined): RelatedMedia[] {
+export function toKitsuRelated(resource: KitsuResource, included: KitsuResource[] | undefined, titleLanguage: TitleLanguage): RelatedMedia[] {
 	return refs(resource, "mediaRelationships").flatMap((ref) => {
 		const relation = findIncluded(included, ref);
 		const role = relation?.attributes?.role;
@@ -405,7 +407,7 @@ export function toKitsuRelated(resource: KitsuResource, included: KitsuResource[
 				id: Number(target.id),
 				mediaType: target.type === "anime" ? ("ANIME" as const) : ("MANGA" as const),
 				relationType: RELATION_TYPE[role] ?? role.toUpperCase(),
-				title: media.canonicalTitle ?? "",
+				title: pickTitle(kitsuTitles(media), titleLanguage),
 				coverUrl: media.posterImage?.large ?? media.posterImage?.medium ?? media.posterImage?.original ?? "",
 				format: target.type === "anime" ? mapKitsuFormat(media.subtype) : mapKitsuBookFormat(media.subtype),
 				episodes: media.episodeCount ?? 0,
@@ -468,7 +470,7 @@ export function toKitsuBook(resource: KitsuResource, included: KitsuResource[] |
 			coverUrl: posterUrl(manga),
 			bannerUrl: bannerUrl(manga),
 		},
-		related: toKitsuRelated(resource, included),
+		related: toKitsuRelated(resource, included, titleLanguage),
 		chapters: manga.chapterCount ?? 0,
 		volumes: manga.volumeCount ?? 0,
 	};

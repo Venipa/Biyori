@@ -19,7 +19,13 @@ export function seasonCachePath(season: AnilistSeasonName, seasonYear: number): 
 }
 
 function parseSeasonCache(raw: unknown): SeasonCacheFile | null {
-	if (raw && typeof raw === "object" && "items" in raw && Array.isArray(raw.items) && raw.items.some((item) => item != null && typeof item === "object" && !("isAdult" in item))) {
+	if (
+		raw &&
+		typeof raw === "object" &&
+		"items" in raw &&
+		Array.isArray(raw.items) &&
+		raw.items.some((item) => item != null && typeof item === "object" && !("isAdult" in item && "country" in item))
+	) {
 		return null;
 	}
 	const parsed = seasonCacheFileSchema.safeParse(raw);

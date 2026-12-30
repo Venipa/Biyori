@@ -1,6 +1,6 @@
 import { revalidateLogic, useForm } from "@tanstack/react-form";
 import { createContext, useContext } from "react";
-import { type AnimeInfoFormInput, type AnimeInfoFormValues, animeInfoFormSchema } from "@/lib/schemas/anime-list-entry";
+import { type AnimeInfoFormInput, type AnimeInfoFormValues, animeInfoFormSchema } from "../../../../../lib/schemas/anime-list-entry";
 
 type AnimeInfoSubmitMeta = { onValid?: (values: AnimeInfoFormValues) => Promise<void> };
 
@@ -53,4 +53,13 @@ export function committedValues(values: AnimeInfoFormInput, editing: EditField |
 /** Fields that differ from the saved baseline. */
 export function dirtyFields(values: AnimeInfoFormInput, defaults: AnimeInfoFormInput): Array<keyof AnimeInfoFormInput> {
 	return (Object.keys(defaults) as Array<keyof AnimeInfoFormInput>).filter((key) => !Object.is(values[key], defaults[key]));
+}
+
+/** Newer saved values (a sync, the tracker) reach an open form: fields without an edit follow them, edits stay. */
+export function followSaved(form: AnimeInfoFormContextValue["form"], defaults: AnimeInfoFormInput, saved: AnimeInfoFormInput): void {
+	const edits = dirtyFields(form.state.values, defaults).map((key) => [key, form.state.values[key]] as const);
+	form.reset(saved);
+	for (const [key, value] of edits) {
+		form.setFieldValue(key, value as never);
+	}
 }

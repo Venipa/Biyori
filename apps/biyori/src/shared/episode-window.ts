@@ -6,6 +6,12 @@ export function nextListEpisode(episodesWatched: number): number {
 	return episodesWatched + 1;
 }
 
+/** What "Play next" plays: the episode after the given one, or the first again past the last (0 episodes = unknown count). */
+export function nextPlayedEpisode(episodesWatched: number, episodes: number): number {
+	const next = nextListEpisode(episodesWatched);
+	return next < 1 || (episodes > 0 && next > episodes) ? 1 : next;
+}
+
 export function episodeInAirWindow(row: { episodesWatched: number; lastAiredEpisode: number; nextAiringAt?: string | null }, now: number): boolean {
 	const next = nextListEpisode(row.episodesWatched);
 	if (row.lastAiredEpisode >= next) {

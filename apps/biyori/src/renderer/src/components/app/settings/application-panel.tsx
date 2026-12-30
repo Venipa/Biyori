@@ -1,13 +1,16 @@
 import { t, useTranslation } from "@biyori/translations/react";
 import { UI_LOCALES } from "@biyori/translations/ui-locales";
 import { useId } from "react";
+import type { HideableSidebarPage } from "@/lib/schemas/app-settings";
 import { SettingsFieldError } from "@/mainview/components/app/settings/settings-field-error";
 import { SettingsFontPicker } from "@/mainview/components/app/settings/settings-font-picker";
 import { useSettingsForm } from "@/mainview/components/app/settings/settings-form-context";
 import { SettingsPageNav } from "@/mainview/components/app/settings/settings-page-nav";
 import { SettingsSectionCard } from "@/mainview/components/app/settings/settings-section-card";
 import { SettingsSelect } from "@/mainview/components/app/settings/settings-select";
+import { SettingsShownItems } from "@/mainview/components/app/settings/settings-shown-items";
 import { SettingsSwitch } from "@/mainview/components/app/settings/settings-switch";
+import { SettingsTitleSections } from "@/mainview/components/app/settings/settings-title-sections";
 import { Field, FieldError, FieldLabel } from "@/mainview/components/ui/field";
 import { Textarea } from "@/mainview/components/ui/textarea";
 import { textInputProps } from "@/mainview/lib/form-inputs";
@@ -60,6 +63,13 @@ export function ApplicationPanel() {
 		value: status,
 		label: listStatusLabel(status),
 	}));
+	const sidebarPages: { id: HideableSidebarPage; label: string }[] = [
+		{ id: "storage", label: t("nav.storage") },
+		{ id: "history", label: t("nav.history") },
+		{ id: "statistics", label: t("nav.statistics") },
+		{ id: "seasons", label: t("nav.seasons") },
+		{ id: "torrents", label: t("nav.torrents") },
+	];
 	const titleLanguageId = useId();
 	const uiLocaleId = useId();
 	const uiZoomId = useId();
@@ -149,6 +159,10 @@ export function ApplicationPanel() {
 						</Field>
 					)}
 				</form.Field>
+			</SettingsSectionCard>
+			<SettingsSectionCard id='visibility' title={t("settings.application.visibilityTitle")} description={t("settings.application.visibilityDescription")}>
+				<SettingsTitleSections />
+				<SettingsShownItems name='hiddenSidebarPages' label={t("settings.application.visibleSidebarPages")} items={sidebarPages} />
 			</SettingsSectionCard>
 			<SettingsSectionCard id='addToList' title={t("settings.application.addToListTitle")} description={t("settings.application.addToListDescription")}>
 				<form.Field name='defaultAddToListStatus'>

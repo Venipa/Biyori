@@ -5,6 +5,7 @@ import type { TitleLanguage } from "../../lib/schemas/app-settings";
 import type { RelatedMedia } from "../../lib/schemas/related-media";
 import type { ListStatus } from "../../shared/list";
 import type { AnimeInsert, ListEntryInsert } from "../db/types";
+import type { EntryChanges } from "../providers/types";
 
 export const anilistMediaStatusSchema = z.enum(["CURRENT", "PLANNING", "COMPLETED", "DROPPED", "PAUSED", "REPEATING"]);
 
@@ -89,6 +90,7 @@ export const anilistMediaSchema = z.object({
 	averageScore: z.number().nullable().optional(),
 	popularity: z.number().nullable().optional(),
 	isAdult: z.boolean().nullable().optional(),
+	countryOfOrigin: z.string().nullable().optional(),
 	startDate: fuzzyDateSchema,
 	endDate: fuzzyDateSchema,
 	trailer: z
@@ -354,6 +356,20 @@ export function toFuzzyDateInput(iso: string | null | undefined): { year: number
 	};
 }
 
+/** SaveMediaListEntry fields of an edit; AniList keeps what is left out. */
+export function anilistEntryFields(changes: EntryChanges) {
+	return {
+		status: changes.status && toAnilistStatus(changes.status, changes.rewatching ?? false),
+		progress: changes.progress,
+		score: changes.score,
+		repeat: changes.timesRewatched,
+		notes: changes.notes,
+		// null clears the date, undefined leaves it alone
+		startedAt: changes.dateStarted === undefined ? undefined : toFuzzyDateInput(changes.dateStarted),
+		completedAt: changes.dateCompleted === undefined ? undefined : toFuzzyDateInput(changes.dateCompleted),
+	};
+}
+
 export function stripHtml(value: string | null | undefined): string {
 	if (!value) {
 		return "";
@@ -454,6 +470,7 @@ export function toAnimeRow(media: AnilistMedia, titleLanguage: TitleLanguage = "
 		averageScore: media.averageScore ?? media.meanScore ?? 0,
 		popularity: media.popularity ?? 0,
 		isAdult: isAdultMedia(media.isAdult, media.genres) ? 1 : 0,
+		country: media.countryOfOrigin ?? null,
 		ratedRank: allTimeRank(media, "RATED"),
 		popularRank: allTimeRank(media, "POPULAR"),
 		season: formatSeason(media.season, media.seasonYear),
@@ -556,6 +573,7 @@ export function toMediaCardCached(media: AnilistMedia): AnilistMediaCardCached {
 		trailerId: pickTrailerId(media),
 		malId: media.idMal ?? null,
 		isAdult: isAdultMedia(media.isAdult, media.genres),
+		country: media.countryOfOrigin ?? null,
 	};
 }
 

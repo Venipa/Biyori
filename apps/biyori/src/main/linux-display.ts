@@ -1,10 +1,8 @@
 import { is } from "@electron-toolkit/utils";
 import { app } from "electron";
 import type { LinuxDisplayServer } from "../lib/schemas/app-settings";
+import { DISPLAY_RELAUNCHED_SWITCH, relaunchApp } from "./relaunch";
 import { loadAppSettings } from "./settings";
-
-/** Marks our own relaunch, so a display server Chromium refuses never turns into a restart loop. */
-const RELAUNCHED_SWITCH = "biyori-display-relaunched";
 
 /** The setting this process started with; a saved change waits for the next start. */
 let startedWith: LinuxDisplayServer = "auto";
@@ -29,14 +27,10 @@ export function applyLinuxDisplayServer(): boolean {
 	}
 	startedWith = loadAppSettings().linuxDisplayServer;
 	// dev: a relaunch would lose the dev server
-	if (startedWith === "auto" || startedWith === runningDisplayServer() || app.commandLine.hasSwitch(RELAUNCHED_SWITCH) || is.dev) {
+	if (startedWith === "auto" || startedWith === runningDisplayServer() || app.commandLine.hasSwitch(DISPLAY_RELAUNCHED_SWITCH) || is.dev) {
 		return false;
 	}
-	// an AppImage runs from a mount that disappears with this process: relaunch the image itself
-	app.relaunch({
-		execPath: process.env.APPIMAGE ?? process.execPath,
-		args: [...process.argv.slice(1).filter((arg) => !arg.startsWith("--ozone-platform")), `--ozone-platform=${startedWith}`, `--${RELAUNCHED_SWITCH}`],
-	});
+	relaunchApp([...process.argv.slice(1).filter((arg) => !arg.startsWith("--ozone-platform")), `--ozone-platform=${startedWith}`, `--${DISPLAY_RELAUNCHED_SWITCH}`]);
 	app.exit(0);
 	return true;
 }
