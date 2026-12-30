@@ -1,5 +1,7 @@
-import { beforeEach, describe, expect, test } from "bun:test";
-import { clearClearanceCache, fetchPastCloudflare, isBotChallenge } from "./flaresolverr";
+import { beforeEach, describe, expect, mock, test } from "bun:test";
+
+mock.module("electron", () => ({ app: {}, shell: {} }));
+const { clearClearanceCache, fetchPastCloudflare, isBotChallenge } = await import("./flaresolverr");
 
 const challenge = () => new Response("<title>Just a moment...</title>", { status: 403, headers: { server: "cloudflare" } });
 const ok = () => new Response("<rss/>", { status: 200 });

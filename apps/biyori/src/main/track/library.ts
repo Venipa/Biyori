@@ -9,7 +9,7 @@ import { TRPCError } from "@trpc/server";
 import { and, eq, inArray, ne } from "drizzle-orm";
 import { shell } from "electron";
 import { betterSeriesFolder, mayImproveSeriesFolder, sortEpisodeFiles } from "../../lib/episode-files";
-import { fileMatchEpisode, findFileMatch, inFileMatches, withFileMatches } from "../../lib/file-matches";
+import { type FileMatch, fileMatchEpisode, inFileMatches, withFileMatches } from "../../lib/file-matches";
 import { folderDisplayName, insideAnyFolder, isPathInsideFolder, normalizeFolderPath } from "../../lib/folder-path";
 import type { RuleFields } from "../../lib/folder-rules";
 import { isIgnoredFile } from "../../lib/ignore-patterns";
@@ -35,9 +35,9 @@ import { activeProvider } from "../providers";
 import { loadAppSettings, patchAppSettings } from "../settings";
 import { updateStep } from "../startup-status";
 import { continueReadyEpisodes } from "./continue-ready";
-import { fileMatchHits, readFileMatches, removeFileMatch, saveFileMatch } from "./file-matches";
+import { fileMatchHits, readFileMatches, removeFileMatch, saveFileMatches } from "./file-matches";
 import { hana, type LibraryWatchHandle, type ScanHit, type ScanProgress, type ScanResult } from "./hana-client";
-import { dropRowsForNewFolder, filesUnderRootSql, pickNextEpisode, writeScanRows } from "./library-rows";
+import { dropRowsForNewFolder, filesUnderRootSql, pickNextEpisode, storedEpisode, writeScanRows } from "./library-rows";
 import { ensureHanaStore, invalidateCandidateCache } from "./match";
 import { refreshRelations } from "./relations";
 import { applyFolderRulesToHits } from "./rule-hits";
@@ -89,7 +89,7 @@ function saveSeriesFolders(tx: Pick<DatabaseClient, "select" | "update">, scanne
 	if (titles.length === 0) {
 		return;
 	}
-	const library = libraryRoots();
+	const library = rootFolders();
 	// neither may a file matched by hand: its folder is often a collection of other titles
 	const byHand = inFileMatches(readFileMatches(tx));
 	const files = Map.groupBy(
@@ -134,10 +134,12 @@ function enqueueScan(work: () => Promise<{ files: number; matched: number }>): P
 	return run;
 }
 
+function rootFolders() {
+	return loadAppSettings().libraryFolders.filter((folder) => folder.path.length > 0);
+}
+
 function libraryRoots(): string[] {
-	return loadAppSettings()
-		.libraryFolders.map((folder) => folder.path)
-		.filter((path) => path.length > 0);
+	return rootFolders().map((folder) => folder.path);
 }
 
 /** One existsSync per root per pass: probing every folder of an unreachable NAS blocks for seconds each. */
@@ -151,7 +153,8 @@ function folderReachable(folder: string, roots: string[], reachable: Set<string>
 }
 
 function knownAnimeFolders(database: DatabaseClient): string[] {
-	const library = libraryRoots();
+	const settingsFolders = rootFolders();
+	const library = settingsFolders.map((folder) => folder.path);
 	const reachable = reachableRoots(library);
 	const rows = database.select({ folder: anime.folder }).from(anime).all();
 	const folders: string[] = [];
@@ -171,7 +174,7 @@ function knownAnimeFolders(database: DatabaseClient): string[] {
 		if (!folderReachable(row.folder, library, reachable)) {
 			continue;
 		}
-		if (isInMoviesFolder(row.folder, loadAppSettings().libraryFolders)) {
+		if (isInMoviesFolder(row.folder, settingsFolders)) {
 			continue;
 		}
 		folders.push(row.folder);
@@ -185,7 +188,7 @@ function knownAnimeFolders(database: DatabaseClient): string[] {
 			.all()
 			.map((file) => file.path)
 			.filter((path) => !covered(path))
-			.map((path) => seriesFolderFromFile(path, library)),
+			.map((path) => seriesFolderFromFile(path, settingsFolders)),
 	);
 	for (const folder of outside) {
 		if (folder && folderReachable(folder, library, reachable)) {
@@ -193,7 +196,7 @@ function knownAnimeFolders(database: DatabaseClient): string[] {
 		}
 	}
 	// no title owns a folder in there, so the whole library folder is checked
-	const movies = loadAppSettings().libraryFolders.filter((folder) => folder.kind === "movies" && reachable.has(folder.path));
+	const movies = settingsFolders.filter((folder) => folder.kind === "movies" && reachable.has(folder.path));
 	return collapseRoots([...folders, ...movies.map((folder) => folder.path)]);
 }
 
@@ -210,12 +213,13 @@ function isLibraryRoot(path: string, roots: string[]): boolean {
 	return roots.some((root) => samePath(path, root));
 }
 
-function seriesFolderFromFile(filePath: string, library: string[] = libraryRoots()): string | null {
+/** For many files pass `folders`: reading them parses all settings. */
+function seriesFolderFromFile(filePath: string, folders = rootFolders()): string | null {
 	const parent = dirname(filePath);
-	if (!parent || library.length === 0 || isLibraryRoot(parent, library)) {
+	if (!parent || folders.some((folder) => samePath(parent, folder.path))) {
 		return null;
 	}
-	if (!library.some((root) => pathUnderRoot(parent, root)) || isInMoviesFolder(parent, loadAppSettings().libraryFolders)) {
+	if (!folders.some((folder) => pathUnderRoot(parent, folder.path)) || isInMoviesFolder(parent, folders)) {
 		return null;
 	}
 	return parent;
@@ -264,10 +268,15 @@ export async function scanLibraryPaths(database: DatabaseClient, roots: string[]
 	return enqueueScan(() => runScan(database, existing, "full"));
 }
 
+/** With the files next to it: some names only give an episode number when compared with their neighbours. */
+function rescanFile(database: DatabaseClient, path: string): Promise<{ files: number; matched: number }> {
+	return scanLibraryPaths(database, [seriesFolderFromFile(path) ?? path]);
+}
+
 /** The anime left the list, so it may no longer be matched by name. Rules, hand matches and its own folder still count: a rescan of its files decides. */
 export function rescanFilesOf(database: DatabaseClient, animeId: number): void {
 	invalidateCandidateCache();
-	const library = libraryRoots();
+	const library = rootFolders();
 	const files = database.select({ path: episodeFile.path }).from(episodeFile).where(eq(episodeFile.animeId, animeId)).all();
 	const roots = [...new Set(files.map((file) => seriesFolderFromFile(file.path, library) ?? file.path))];
 	if (roots.length > 0) {
@@ -500,6 +509,7 @@ async function keepSingleFileFolders(database: DatabaseClient, root: string): Pr
 		owners.filter((row) => pathUnderRoot(row.folder, root) && !samePath(row.folder, root)),
 		(row) => normalizeFolderPath(row.folder),
 	);
+	const moved: FileMatch[] = [];
 	for (const [folder, [owner, ...others]] of byFolder) {
 		const entries = await readdir(folder, { withFileTypes: true }).catch(() => []);
 		const [only, ...rest] = entries.filter((entry) => entry.isFile() && isVideoFile(entry.name));
@@ -507,12 +517,14 @@ async function keepSingleFileFolders(database: DatabaseClient, root: string): Pr
 			continue;
 		}
 		const path = join(folder, only.name);
-		if (findFileMatch(readFileMatches(database), path)) {
-			continue;
-		}
 		const parsed = await hana.parse({ input: path, path: true }).catch(() => null);
-		saveFileMatch(database, { path, animeId: owner.id, episode: fileMatchEpisode(parsed?.episode ?? null, owner.episodes) });
+		moved.push({ path, animeId: owner.id, episode: fileMatchEpisode(parsed?.episode ?? null, owner.episodes) });
 	}
+	const byHand = inFileMatches(readFileMatches(database));
+	saveFileMatches(
+		database,
+		moved.filter((match) => !byHand(match.path)),
+	);
 }
 
 async function videoFilesUnder(folder: string): Promise<string[]> {
@@ -550,7 +562,9 @@ export async function assignFile(database: DatabaseClient, input: { path: string
 		throw new TRPCError({ code: "BAD_REQUEST", message: "Anime is not cached" });
 	}
 	const parsed = await hana.parse({ input: path, path: true }).catch(() => null);
-	saveFileMatch(database, { path, animeId: input.animeId, episode: fileMatchEpisode(parsed?.episode ?? null, known.episodes) });
+	// a name without a number of its own: the last scan may have learned it from the files next to it
+	const episode = parsed?.episode ?? storedEpisode(database, path)?.episode ?? null;
+	saveFileMatches(database, [{ path, animeId: input.animeId, episode: fileMatchEpisode(episode, known.episodes) }]);
 	unignorePath(path);
 	return scanLibraryPaths(database, [path]);
 }
@@ -563,7 +577,7 @@ export async function setFileIgnored(database: DatabaseClient, input: { path: st
 	} else {
 		unignorePath(path);
 	}
-	await scanLibraryPaths(database, [path]);
+	await rescanFile(database, path);
 	notifyLibraryIndex();
 }
 
@@ -571,7 +585,7 @@ export async function setFileIgnored(database: DatabaseClient, input: { path: st
 export async function clearFileMatch(database: DatabaseClient, input: { path: string }): Promise<{ files: number; matched: number }> {
 	const path = await requireLibraryFile(input.path);
 	removeFileMatch(database, path);
-	return scanLibraryPaths(database, [path]);
+	return rescanFile(database, path);
 }
 
 async function loadOwnerInfo(database: DatabaseClient, animeIds: number[]): Promise<Map<number, RootFolderAnimeInfo>> {

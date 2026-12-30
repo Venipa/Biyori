@@ -1,6 +1,6 @@
 import { stat } from "node:fs/promises";
 import { eq, inArray } from "drizzle-orm";
-import { type FileMatch, fileMatchesSchema, fileMatchesUnder } from "../../lib/file-matches";
+import { type FileMatch, fileMatchesSchema, fileMatchesUnder, withFileMatches } from "../../lib/file-matches";
 import { sameFolderPath } from "../../lib/folder-path";
 import type { DatabaseClient } from "../db";
 import { anime, appSetting } from "../db/schema";
@@ -33,8 +33,9 @@ export function removeFileMatch(db: DatabaseClient, path: string): void {
 	);
 }
 
-export function saveFileMatch(db: DatabaseClient, match: FileMatch): void {
-	writeFileMatches(db, [...readFileMatches(db).filter((entry) => !sameFolderPath(entry.path, match.path)), match]);
+/** All of them in one write: the whole list is read and stored again each time. */
+export function saveFileMatches(db: DatabaseClient, added: readonly FileMatch[]): void {
+	writeFileMatches(db, withFileMatches(readFileMatches(db), added));
 }
 
 /** Scan hits for the hand-matched files that still exist under the scanned roots. */
