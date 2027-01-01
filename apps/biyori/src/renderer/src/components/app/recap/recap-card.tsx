@@ -2,10 +2,12 @@ import { useTranslation } from "@biyori/translations/react";
 import type { inferRouterInputs, inferRouterOutputs } from "@trpc/server";
 import { type CSSProperties, Fragment, type ReactElement, type ReactNode, useRef, useState } from "react";
 import LogoMark from "@/assets/logo.svg?react";
+import { formatScore } from "@/lib/anilist-score";
 import { mediaImageUrl } from "@/lib/media-url";
 import { profileInitials } from "@/lib/profile-initials";
 import { type BoardPanel, boardLayout, splitRows } from "@/mainview/components/app/recap/board-layout";
 import { type AccountService, ServiceLogo, serviceLabel } from "@/mainview/components/app/shell/account-avatar";
+import { useAnilistScoreFormat } from "@/mainview/lib/anilist-score-format";
 import { genreLabel } from "@/mainview/lib/anime-list-filter";
 import { cn } from "@/mainview/lib/utils";
 import type { AppRouter } from "@/shared/app-router";
@@ -317,6 +319,7 @@ function FanTitle({ recap, accent, tall }: { recap: RecapData; accent: string; t
 
 function Body({ recap, kind, accent, tall, locked }: { recap: RecapData; kind: RecapKind; accent: string; tall: boolean; locked: boolean }): ReactElement {
 	const { t, i18n } = useTranslation();
+	const scoreFormat = useAnilistScoreFormat();
 	const hours = Math.round(recap.minutes / 60);
 	const busiest = recap.months.indexOf(Math.max(...recap.months));
 	const peak = Math.max(1, recap.months[busiest] ?? 1);
@@ -471,7 +474,7 @@ function Body({ recap, kind, accent, tall, locked }: { recap: RecapData; kind: R
 									<span className={cn("font-medium text-balance", tall ? "line-clamp-3 text-[4.2cqw]" : "line-clamp-2", "leading-snug")}>{title.title}</span>
 								</span>
 								<b className={cn("tabular-nums", tall ? "text-[7cqw]" : "text-[5cqw]")} style={{ color: accent }}>
-									{title.score}
+									{formatScore(title.score, scoreFormat)}
 								</b>
 							</li>
 						))}
@@ -645,6 +648,7 @@ const shortTitle = (title: string) => (title.length > 40 ? `${title.slice(0, 39)
 /** One fact on the board: a headline, what it means, and the numbers behind it. */
 function BoardFact({ recap, kind, width, accent }: { recap: RecapData; kind: (typeof BOARD_FACTS)[number]; width: number; accent: string }): ReactElement | null {
 	const { t, i18n } = useTranslation();
+	const scoreFormat = useAnilistScoreFormat();
 	const { fan } = recap;
 	const label = "text-white/80";
 	switch (kind) {
@@ -672,7 +676,7 @@ function BoardFact({ recap, kind, width, accent }: { recap: RecapData; kind: (ty
 						{recap.topRated.map((title) => (
 							<li key={title.id} className='flex justify-between' style={{ gap: px(16), lineHeight: px(34) }}>
 								<span className='truncate'>{title.title}</span>
-								<b className='tabular-nums'>{title.score}</b>
+								<b className='tabular-nums'>{formatScore(title.score, scoreFormat)}</b>
 							</li>
 						))}
 					</ol>
