@@ -55,7 +55,8 @@ export type StatisticsSummary = {
 
 const STATUS_ORDER = ["Currently watching", "Completed", "On hold", "Dropped", "Plan to watch"] as const;
 const GENRE_LIMIT = 15;
-const REWATCH_LIMIT = 15;
+/** Top rated and Rewatches: rows of posters that scroll sideways. */
+const POSTER_LIMIT = 15;
 
 function estimateDuration(entry: StatisticsEntry): number {
 	if (entry.durationMinutes > 0) {
@@ -179,7 +180,7 @@ export function summarizeList(entries: StatisticsEntry[]): StatisticsSummary {
 		.toSorted((left, right) => right.count - left.count || left.label.localeCompare(right.label))
 		.slice(0, GENRE_LIMIT);
 	const largestGenre = Math.max(1, ...genreBars.map((item) => item.count));
-	const rewatchBars = rewatches.toSorted((left, right) => right.count - left.count || left.label.localeCompare(right.label)).slice(0, REWATCH_LIMIT);
+	const rewatchBars = rewatches.toSorted((left, right) => right.count - left.count || left.label.localeCompare(right.label)).slice(0, POSTER_LIMIT);
 	const largestRewatch = Math.max(1, ...rewatchBars.map((item) => item.count));
 	const coverageBars: StatBucket[] = STATUS_ORDER.filter((status) => coverageAired.has(status) || coverageHave.has(status)).map((status) => {
 		const have = coverageHave.get(status) ?? 0;
@@ -200,7 +201,7 @@ export function summarizeList(entries: StatisticsEntry[]): StatisticsSummary {
 		meanScore: Number((mean / 10).toFixed(2)),
 		scoreDeviation: Number((deviation / 10).toFixed(2)),
 		scoreDistribution: Array.from({ length: 10 }, (_, index) => {
-			const score = 10 - index;
+			const score = index + 1;
 			const value = scoreCounts[score];
 			return {
 				score,
@@ -304,7 +305,7 @@ export function summarizeActivity(
 
 export type TopRatedTitle = { id: number; title: string; score: number; coverUrl: string };
 
-export function topRatedTitles(rows: ReadonlyArray<Omit<TopRatedTitle, "score"> & { score: number | null }>, limit = 5): TopRatedTitle[] {
+export function topRatedTitles(rows: ReadonlyArray<Omit<TopRatedTitle, "score"> & { score: number | null }>, limit = POSTER_LIMIT): TopRatedTitle[] {
 	return rows
 		.filter((row): row is TopRatedTitle => row.score != null && row.score > 0)
 		.toSorted((left, right) => right.score - left.score || left.title.localeCompare(right.title))
