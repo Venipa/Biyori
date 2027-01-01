@@ -265,8 +265,9 @@ function DayPopover({ day, label, className, style }: { day: StatisticsDay; labe
 function CalendarHeatmap({ days, asTable }: { days: StatisticsDay[]; asTable: boolean }): ReactElement {
 	const { t } = useTranslation();
 	const largest = Math.max(1, ...days.map((day) => day.count));
-	// Monday-first rows; the first column starts on the weekday of the first day
-	const offset = days[0] ? (new Date(`${days[0].date}T00:00`).getDay() + 6) % 7 : 0;
+	const firstDay = trpc.settings.get.useQuery(undefined, { select: (settings) => settings.firstDayOfWeek }).data ?? "monday";
+	// one row per weekday; the first column starts on the weekday of the first day
+	const offset = days[0] ? (new Date(`${days[0].date}T00:00`).getDay() + (firstDay === "sunday" ? 0 : 6)) % 7 : 0;
 	const label = (day: StatisticsDay) => t("statistics.dayValue", { date: new Date(`${day.date}T00:00`).toLocaleDateString(), count: day.count });
 	const active = days.filter((day) => day.count > 0).toReversed();
 	// fixed body height: switching chart and table never moves the page

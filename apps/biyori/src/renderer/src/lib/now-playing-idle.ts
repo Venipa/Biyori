@@ -1,4 +1,5 @@
 import { episodeInAirWindow, nextListEpisode } from "../../../shared/episode-window";
+import type { ListStatus } from "../../../shared/list";
 import { formatAiringDayLabel } from "./format-date";
 
 /** Page size for the continue-watching lists; the UI loads more on demand. */
@@ -58,15 +59,7 @@ export type ContinueWatchingItem = {
 	type?: string;
 	episodes?: number;
 	nextAiringAt?: string;
-};
-
-export type UpcomingItem = {
-	id: number;
-	title: string;
-	coverUrl?: string;
-	/** first episode air time when AniList knows it */
-	startsAt?: string;
-	season?: string;
+	status?: ListStatus;
 };
 
 export type AiringSoonGroup = {
@@ -250,16 +243,4 @@ export function buildAiringSoon(listed: IdleListedRow[], skipAnimeIds: ReadonlyS
 	}
 	groups.sort((a, b) => (airingMs(a.items[0]?.nextAiringAt) ?? 0) - (airingMs(b.items[0]?.nextAiringAt) ?? 0));
 	return groups;
-}
-
-export function buildUpcoming(listed: Array<IdleListedRow & { airingStatus: string; season?: string | null }>, skipAnimeIds: ReadonlySet<number>): UpcomingItem[] {
-	const items: UpcomingItem[] = [];
-	for (const row of listed) {
-		if (row.airingStatus !== "Not yet released" || skipAnimeIds.has(row.id)) {
-			continue;
-		}
-		items.push({ id: row.id, title: row.title, coverUrl: row.coverUrl ?? undefined, startsAt: row.nextAiringAt ?? undefined, season: row.season || undefined });
-	}
-	// dated first (soonest), then the rest by title
-	return items.toSorted((a, b) => (timeMs(a.startsAt) ?? Number.POSITIVE_INFINITY) - (timeMs(b.startsAt) ?? Number.POSITIVE_INFINITY) || a.title.localeCompare(b.title));
 }

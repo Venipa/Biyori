@@ -89,7 +89,6 @@ nowPlaying:
   progressOpen: "{{watched}} / ?"
   progressValue: "{{watched}} / {{total}}"
   rewatching: Rewatching
-  schedule: Schedule
   searchList: Biyori could not identify this episode against your list. Search {{service}} and add it, or check the filename.
   similarTitles: Similar titles
   source: Source
@@ -105,10 +104,15 @@ nowPlaying:
   unableToMatch: Unable to match this title
   unknownTitle: Unknown title
   upNext: Up next
-  upcoming: Upcoming
+  showAll: Show all {{count}}
+  showFewer: Show fewer
+  nextDays_one: Next {{count}} day
+  nextDays_other: Next {{count}} days
+  openCalendar: Open calendar
+  browseSeasons: Browse seasons
   view: View
-  waitingDescription: They show up here once a new episode is in your library.
-  waitingTitle: Waiting for new anime episodes.
+  waitingDescription: Shows appear here once a new episode is in your library.
+  waitingTitle: Nothing to watch right now
   watchNext: Watch next episode
   watchedLastWeek_one: You've watched {{count}} episode last week.
   watchedLastWeek_other: You've watched {{count}} episodes last week.
@@ -216,6 +220,7 @@ shell:
   activityNeedsCount_other: "{{count}} need you"
 nav:
   backToApp: Back to Biyori
+  calendar: Calendar
   completed: Completed
   currentlyWatching: Currently watching
   discover: Discover
@@ -619,9 +624,12 @@ settings:
     english: English
     native: Native
     displayTitle: Display
-    displayDescription: Interface language and size. OS display scale is unchanged.
+    displayDescription: Interface language, week start and size. OS display scale is unchanged.
     language: Language
     languageToBeAdded: To be added
+    firstDayOfWeek: First day of the week
+    monday: Monday
+    sunday: Sunday
     zoom: Zoom
     font: Font
     fontSize: Font size
@@ -1515,6 +1523,34 @@ statistics:
   footerTitles: local titles
   footerDatabase: "Database {{size}}"
   footerUptime: "Up {{value}}"
+calendar:
+  title: Calendar
+  previousWeek: Previous week
+  nextWeek: Next week
+  previousMonth: Previous month
+  nextMonth: Next month
+  today: Today
+  tomorrow: Tomorrow
+  view: View
+  week: Week
+  month: Month
+  filter: Show
+  all: All
+  watching: Watching
+  planned: Planned
+  library: In your library
+  missing: Aired, no file
+  upcoming: Not aired yet
+  watched: Watched
+  premiere: Premiere
+  finale: Finale
+  aired: Aired
+  episodes: Episodes {{range}}
+  shortEpisode: "{{when}} · Ep {{episode}}"
+  airsAt: "{{date}} at {{time}}"
+  more: "{{count}} more"
+  couldNotLoad: Could not load air times from AniList. Only the next episode of each show is listed.
+  retry: Try again
 seasons:
   winter: Winter
   spring: Spring

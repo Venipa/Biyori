@@ -106,6 +106,7 @@ export const settingsFieldNav: Record<string, { section: SettingsSectionId; chil
 	uiFont: { section: "application" },
 	uiFontSize: { section: "application" },
 	uiLocale: { section: "application" },
+	firstDayOfWeek: { section: "application" },
 	defaultAddToListStatus: { section: "application" },
 	autostart: { section: "application" },
 	autostartTray: { section: "application" },

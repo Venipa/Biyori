@@ -96,7 +96,6 @@ declare module "i18next" {
 					progressOpen: string;
 					progressValue: string;
 					rewatching: string;
-					schedule: string;
 					searchList: string;
 					similarTitles: string;
 					source: string;
@@ -112,7 +111,12 @@ declare module "i18next" {
 					unableToMatch: string;
 					unknownTitle: string;
 					upNext: string;
-					upcoming: string;
+					showAll: string;
+					showFewer: string;
+					nextDays_one: string;
+					nextDays_other: string;
+					openCalendar: string;
+					browseSeasons: string;
 					view: string;
 					waitingDescription: string;
 					waitingTitle: string;
@@ -225,6 +229,7 @@ declare module "i18next" {
 				};
 				nav: {
 					backToApp: string;
+					calendar: string;
 					completed: string;
 					currentlyWatching: string;
 					discover: string;
@@ -674,6 +679,9 @@ declare module "i18next" {
 						displayDescription: string;
 						language: string;
 						languageToBeAdded: string;
+						firstDayOfWeek: string;
+						monday: string;
+						sunday: string;
 						zoom: string;
 						font: string;
 						fontSize: string;
@@ -1602,6 +1610,35 @@ declare module "i18next" {
 					footerTitles: string;
 					footerDatabase: string;
 					footerUptime: string;
+				};
+				calendar: {
+					title: string;
+					previousWeek: string;
+					nextWeek: string;
+					previousMonth: string;
+					nextMonth: string;
+					today: string;
+					tomorrow: string;
+					view: string;
+					week: string;
+					month: string;
+					filter: string;
+					all: string;
+					watching: string;
+					planned: string;
+					library: string;
+					missing: string;
+					upcoming: string;
+					watched: string;
+					premiere: string;
+					finale: string;
+					aired: string;
+					episodes: string;
+					shortEpisode: string;
+					airsAt: string;
+					more: string;
+					couldNotLoad: string;
+					retry: string;
 				};
 				seasons: {
 					winter: string;

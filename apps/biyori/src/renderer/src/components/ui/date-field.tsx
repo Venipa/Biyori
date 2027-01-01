@@ -7,6 +7,7 @@ import { useState } from "react";
 import { Button } from "@/mainview/components/ui/button";
 import { Calendar } from "@/mainview/components/ui/calendar";
 import { cn } from "@/mainview/lib/utils";
+import { trpc } from "@/mainview/trpc";
 
 const datePopoverVariants = cva("z-[60] overflow-hidden rounded-lg bg-popover text-popover-foreground shadow-md ring-1 ring-foreground/10 outline-none");
 
@@ -39,6 +40,7 @@ function DateField({
 	const { t } = useTranslation();
 	const [open, setOpen] = useState(false);
 	const selected = parseFieldDate(value);
+	const firstDay = trpc.settings.get.useQuery(undefined, { select: (settings) => settings.firstDayOfWeek }).data;
 
 	return (
 		<Popover.Root
@@ -67,6 +69,7 @@ function DateField({
 					<Popover.Popup data-slot='popover-content' className={datePopoverVariants()}>
 						<Calendar
 							mode='single'
+							weekStartsOn={firstDay === "sunday" ? 0 : 1}
 							selected={selected}
 							captionLayout='dropdown'
 							startMonth={CALENDAR_START}

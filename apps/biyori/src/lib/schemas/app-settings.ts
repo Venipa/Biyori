@@ -48,10 +48,13 @@ export function isWebhookUrl(value: string): boolean {
 }
 
 /** Sidebar pages the user can hide. Home, the lists and Settings always stay. */
-export type HideableSidebarPage = "storage" | "history" | "statistics" | "seasons" | "torrents";
+export type HideableSidebarPage = "storage" | "history" | "statistics" | "calendar" | "seasons" | "torrents";
 
 export const linuxDisplayServerSchema = z.enum(["auto", "x11", "wayland"]);
 export type LinuxDisplayServer = z.infer<typeof linuxDisplayServerSchema>;
+
+export const firstDayOfWeekSchema = z.enum(["monday", "sunday"]);
+export type FirstDayOfWeek = z.infer<typeof firstDayOfWeekSchema>;
 
 export const appSettingsSchema = z.object({
 	defaultService: defaultServiceSchema,
@@ -160,6 +163,8 @@ export const appSettingsSchema = z.object({
 	uiFont: z.string().max(200).default(""),
 	/** root font size in rem (settings show it as 10-16 px); every rem-based size scales with it */
 	uiFontSize: z.coerce.number().min(0.625).max(1).default(1),
+	/** weeks in the calendar, the date pickers and Statistics start on this day */
+	firstDayOfWeek: firstDayOfWeekSchema.catch("monday").default("monday"),
 	uiLocale: z.preprocess(parseUiLocale, z.enum(UI_LOCALE_IDS)),
 	updateChannel: z.preprocess((value) => parseUpdateChannel(value), z.enum(["stable", "beta", "alpha"])),
 	fileSizeThreshold: z.coerce.number().int().min(0, "common.required"),
@@ -275,6 +280,7 @@ export const appSettingsDefaultValues: AppSettingsInput = {
 	uiZoom: 100,
 	uiFont: "",
 	uiFontSize: 1,
+	firstDayOfWeek: "monday",
 	uiLocale: "en",
 	updateChannel: "stable",
 	fileSizeThreshold: 10485760,

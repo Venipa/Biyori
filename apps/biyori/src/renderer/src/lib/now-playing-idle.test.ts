@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { addDays, startOfDay } from "date-fns";
-import { buildAiringSoon, buildContinueWatching, buildUpcoming, CONTINUE_STALE_MS, CONTINUE_WATCHING_LIMIT, formatCountdown, SEVEN_DAYS_MS } from "./now-playing-idle";
+import { buildAiringSoon, buildContinueWatching, CONTINUE_STALE_MS, CONTINUE_WATCHING_LIMIT, formatCountdown, SEVEN_DAYS_MS } from "./now-playing-idle";
 
 const now = Date.parse("2026-09-25T12:00:00.000Z");
 
@@ -157,20 +157,6 @@ describe("buildAiringSoon", () => {
 	test("omits ids already in continue watching", () => {
 		const groups = buildAiringSoon([row(1, new Date(2026, 8, 6, 18))], new Set([1]), now);
 		expect(groups).toEqual([]);
-	});
-});
-
-describe("buildUpcoming", () => {
-	test("omits ids already in the airing columns", () => {
-		expect(
-			buildUpcoming(
-				[
-					{ ...listed, id: 1, airingStatus: "Not yet released" },
-					{ ...listed, id: 2, title: "Other", airingStatus: "Not yet released" },
-				],
-				new Set([1]),
-			).map((item) => item.id),
-		).toEqual([2]);
 	});
 });
 
