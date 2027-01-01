@@ -13,6 +13,7 @@ import { TooltipProvider } from "@/mainview/components/ui/tooltip";
 import { useAnimeInfoOpen } from "@/mainview/lib/anime-info-nav";
 import { stepHistory } from "@/mainview/lib/history-nav";
 import { useAppLiveSync } from "@/mainview/lib/hooks/use-app-live-sync";
+import { isMac } from "@/mainview/lib/platform";
 import { matchesShortcut, SHORTCUTS } from "@/mainview/lib/shortcut";
 import { trpc } from "@/mainview/trpc";
 
@@ -63,9 +64,10 @@ function MainLayout(): ReactElement {
 	);
 }
 
-/** Mouse back/forward buttons and Alt+Left/Right walk browser history everywhere (Electron maps neither by itself). */
+/** Mouse back/forward buttons, a macOS swipe and Alt+Left/Right walk browser history everywhere (Electron maps none by itself). */
 function useHistoryButtons(): void {
 	const router = useRouter();
+	trpc.desktop.onSwipe.useSubscription(undefined, { enabled: isMac, onData: (direction) => stepHistory(router.history, direction === "forward") });
 	useEffect(() => {
 		const step = (forward: boolean) => stepHistory(router.history, forward);
 		const onMouseUp = (event: MouseEvent) => {

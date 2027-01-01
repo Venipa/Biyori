@@ -94,13 +94,14 @@ function recentAirMs(row: IdleListedRow, now: number): number | null {
 	if (nextAt != null && nextAt <= now) {
 		return nextAt;
 	}
-	// ponytail: weekly slot. A show on another cadence is off by that gap until per-episode air times are stored.
-	if (nextAt != null && nextAt > now && row.lastAiredEpisode === next) {
-		return nextAt - SEVEN_DAYS_MS;
+	// ponytail: weekly slots. A show on another cadence is off by that gap until per-episode air times are stored.
+	const agoMs = (row.lastAiredEpisode - next) * SEVEN_DAYS_MS;
+	if (nextAt != null && nextAt > now && row.lastAiredEpisode >= next) {
+		return nextAt - SEVEN_DAYS_MS - agoMs;
 	}
 	const end = timeMs(row.endDate);
 	if (end != null && end <= now && row.lastAiredEpisode >= next) {
-		return end;
+		return end - agoMs;
 	}
 	return null;
 }
@@ -129,7 +130,7 @@ export function buildContinueWatching(
 			playedAt.set(row.animeId, at);
 		}
 	}
-	const ranked: Array<ContinueWatchingItem & { historyRank: number; upcoming: boolean; airMs: number | null; nextAt: number | null; updated: number; fileStale: boolean }> = [];
+	const ranked: Array<ContinueWatchingItem & { historyRank: number; upcoming: boolean; airMs: number | null; nextAt: number | null; updated: number; stale: boolean }> = [];
 	for (const row of listed) {
 		if (!row.status || !CONTINUE_STATUSES.has(row.status) || (!includePlanned && row.status === "Plan to watch")) {
 			continue;
@@ -139,6 +140,13 @@ export function buildContinueWatching(
 		if (!row.libraryEpisodes?.includes(nextEpisode) || seenAt == null || !episodeInAirWindow(row, now)) {
 			continue;
 		}
+		const upcoming = isUpcoming(row, now);
+		const airMs = recentAirMs(row, now);
+		const lastPlayed = playedAt.get(row.id);
+		// the last play decides, not the file's date: a replaced file (a BD upgrade) looks new though the show was left long ago,
+		// and a show downloaded long ago looks old though you are in the middle of it
+		const newEpisode = upcoming || (airMs != null && now - airMs < staleMs);
+		const stale = lastPlayed != null ? now - lastPlayed >= staleMs && !newEpisode : now - seenAt >= staleMs;
 		ranked.push({
 			animeId: row.id,
 			title: row.title,
@@ -147,11 +155,11 @@ export function buildContinueWatching(
 			type: row.type ?? undefined,
 			episodes: row.episodes,
 			historyRank: historyRank.get(row.id) ?? Number.POSITIVE_INFINITY,
-			upcoming: isUpcoming(row, now),
-			airMs: recentAirMs(row, now),
+			upcoming,
+			airMs,
 			nextAt: timeMs(row.nextAiringAt),
-			updated: playedAt.get(row.id) ?? 0,
-			fileStale: now - seenAt >= staleMs,
+			updated: lastPlayed ?? 0,
+			stale,
 		});
 	}
 	ranked.sort((left, right) => {
@@ -177,13 +185,13 @@ export function buildContinueWatching(
 	const recent: Array<ContinueWatchingItem & { playedAt: number }> = [];
 	const earlier: ContinueWatchingItem[] = [];
 	const older: ContinueWatchingItem[] = [];
-	for (const { historyRank: _historyRank, upcoming: _upcoming, airMs: _airMs, nextAt: _nextAt, updated, fileStale, ...item } of ranked) {
+	for (const { historyRank: _historyRank, upcoming: _upcoming, airMs: _airMs, nextAt: _nextAt, updated, stale, ...item } of ranked) {
 		const played = updated > 0;
-		if (!fileStale && played) {
+		if (!stale && played) {
 			recent.push({ ...item, playedAt: updated });
 			continue;
 		}
-		if (!fileStale) {
+		if (!stale) {
 			earlier.push(item);
 			continue;
 		}

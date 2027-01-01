@@ -30,6 +30,10 @@ describe("statistics summary", () => {
 		expect(summary.scoreDistribution.find((bar) => bar.score === 1)?.count).toBe(1);
 	});
 
+	test("runs the score bars from 1 to 10", () => {
+		expect(summarizeList([]).scoreDistribution.map((bar) => bar.score)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+	});
+
 	test("includes completed rewatches in episode and time totals", () => {
 		const summary = summarizeList([entry({ episodesWatched: 3, timesRewatched: 2 })]);
 		expect(summary.episodeCount).toBe(27);

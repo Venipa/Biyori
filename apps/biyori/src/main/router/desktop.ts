@@ -137,6 +137,19 @@ export const desktopRouter = t.router({
 	onAskUnsaved: t.procedure.subscription(() => observable<true>((emit) => onAskUnsaved(() => emit.next(true)))),
 	unsavedAnswered: t.procedure.mutation(() => unsavedAnswered()),
 	onScrollGesture: t.procedure.subscription(() => observable<ScrollGestureEvent>((emit) => onScrollGesture((event) => emit.next(event)))),
+	/** macOS: a swipe of three fingers, and what mouse software (Logi Options+) sends for the side buttons. Real button presses reach the renderer. */
+	onSwipe: t.procedure.subscription(({ ctx }) =>
+		observable<"back" | "forward">((emit) => {
+			const win = requireWindow(ctx.getBrowserWindow);
+			const onSwipe = (_event: Electron.Event, direction: string) => {
+				if (direction === "left" || direction === "right") {
+					emit.next(direction === "left" ? "back" : "forward");
+				}
+			};
+			win.on("swipe", onSwipe);
+			return () => win.off("swipe", onSwipe);
+		}),
+	),
 	minimizeWindow: t.procedure.mutation(({ ctx }) => {
 		requireWindow(ctx.getBrowserWindow).minimize();
 		return { ok: true as const };

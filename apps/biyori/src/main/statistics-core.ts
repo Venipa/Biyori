@@ -200,7 +200,7 @@ export function summarizeList(entries: StatisticsEntry[]): StatisticsSummary {
 		meanScore: Number((mean / 10).toFixed(2)),
 		scoreDeviation: Number((deviation / 10).toFixed(2)),
 		scoreDistribution: Array.from({ length: 10 }, (_, index) => {
-			const score = 10 - index;
+			const score = index + 1;
 			const value = scoreCounts[score];
 			return {
 				score,

@@ -603,7 +603,7 @@ settings:
     interval: Interval
     minutes: (minutes)
     continueTitle: Continue watching
-    continueDescription: A next episode indexed this long ago moves into the older list. A list update older than this does the same.
+    continueDescription: A title you last watched this long ago moves into the older list, unless its next episode is new. A title you have not watched yet moves there when its next episode was indexed this long ago.
     age: Age
     dayPresets: Day presets
     days: days
