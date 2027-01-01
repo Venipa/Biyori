@@ -5,7 +5,6 @@ import { t } from "@biyori/translations/i18n";
 import { observable } from "@trpc/server/observable";
 import { eq } from "drizzle-orm";
 import { parseStoredTitles, titleStrings } from "../../lib/anime-titles";
-import { findFileMatch } from "../../lib/file-matches";
 import { libraryAllows, sameFolderPath } from "../../lib/folder-path";
 import { applyFolderRules } from "../../lib/folder-rules";
 import type { AppSettings } from "../../lib/schemas/app-settings";
@@ -25,10 +24,9 @@ import { accountKey, credentialsStore } from "../stores";
 import { rememberPlaybackApplied, wasPlaybackApplied } from "./applied-playback";
 import { type PlayerLink, type PlayerProgress, playedPercent, readPlayerProgress, samePlaybackFile } from "./connections";
 import { getNowPlayingMedia } from "./detect";
-import { readFileMatches } from "./file-matches";
 import { hana } from "./hana-client";
+import { knownFile } from "./known-file";
 import { activeFolderRules, assignAnimeFolderIfEmpty, assignFile } from "./library";
-import { storedEpisode } from "./library-rows";
 import { type Candidate, ensureHanaStore, invalidateCandidateCache, loadCandidates, matchById, namesFrom, similarParsed } from "./match";
 import { offListTitle } from "./off-list";
 import { parsePlayback } from "./parse";
@@ -450,20 +448,20 @@ async function runTick(): Promise<void> {
 		};
 		// Taiga's isValidEpisodeType: an extra (NCOP/NCED/PV/7.5 recap) is not recognised, so no now-playing anime, presence or webhook
 		await ensureHanaStore(db);
-		const hit = parsed.extra
-			? null
-			: await hana.match({
-					title: parsed.rawTitle,
-					season: parsed.season,
-					year: parsed.year,
-					episode: parsed.episode,
-					path: media.filePath ?? undefined,
-				});
-		const byHand = media.filePath ? findFileMatch(readFileMatches(db), media.filePath) : null;
+		const known = media.filePath ? knownFile(db, media.filePath) : null;
 		const ruled =
-			media.filePath && parsed.episode != null ? applyFolderRules(activeFolderRules(db), { path: media.filePath, season: parsed.season, episode: parsed.episode }) : null;
-		const stored = media.filePath && parsed.episode == null && !parsed.extra ? storedEpisode(db, media.filePath) : null;
-		const routed = byHand ?? ruled ?? stored;
+			!known && media.filePath && parsed.episode != null ? applyFolderRules(activeFolderRules(db), { path: media.filePath, season: parsed.season, episode: parsed.episode }) : null;
+		const routed = known ?? ruled;
+		const hit =
+			routed || parsed.extra
+				? null
+				: await hana.match({
+						title: parsed.rawTitle,
+						season: parsed.season,
+						year: parsed.year,
+						episode: parsed.episode,
+						path: media.filePath ?? undefined,
+					});
 		if (routed) {
 			// an off-list target stays unmatched so playback never writes it to the list
 			match = matchById(routed.animeId, candidates) ?? null;
@@ -737,8 +735,8 @@ export async function chooseNowPlayingMatch(animeId: number): Promise<void> {
 		return;
 	}
 	const playing = snapshot.media?.filePath;
-	if (playing && findFileMatch(readFileMatches(db), playing)) {
-		// the file has a hand match, and that would win again: change it instead of teaching the anime this file's name
+	if (playing && knownFile(db, playing)) {
+		// what the library knows would win again, so the choice becomes this file's hand match instead of teaching the anime its name
 		await assignFile(db, { path: playing, animeId });
 		invalidateCandidateCache();
 		await flushRematch();
