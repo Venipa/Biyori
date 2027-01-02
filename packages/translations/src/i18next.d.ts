@@ -1321,6 +1321,7 @@ declare module "i18next" {
 						back: string;
 						play: string;
 						episode: string;
+						episodeNumber: string;
 						byHand: string;
 						auto: string;
 					};

@@ -183,7 +183,8 @@ export type LibraryFileRow = {
 	name: string;
 	status: "matched" | "unmatched" | "ignored";
 	episodes: number[];
-	owner: Omit<RootFolderOwner, "episodes" | "viaFolder"> | null;
+	/** `episodeCount` is the length of the anime, 0 when not known */
+	owner: (Omit<RootFolderOwner, "episodes" | "viaFolder"> & { episodeCount: number }) | null;
 	/** matched by the user, not by the scanner */
 	byHand: boolean;
 };
@@ -289,7 +290,7 @@ export function classifyLibraryFiles(
 				name: folderDisplayName(path),
 				status: isIgnored(path) ? "ignored" : animeId == null ? "unmatched" : "matched",
 				episodes: rows.map((row) => row.episode).sort((a, b) => a - b),
-				owner: animeId == null ? null : { animeId, title: known?.title ?? "", coverUrl: known?.coverUrl ?? "", onList: known?.onList ?? false },
+				owner: animeId == null ? null : { animeId, title: known?.title ?? "", coverUrl: known?.coverUrl ?? "", onList: known?.onList ?? false, episodeCount: known?.episodes ?? 0 },
 				byHand: byHand(path),
 			};
 		})

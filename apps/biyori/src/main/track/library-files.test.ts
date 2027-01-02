@@ -2,6 +2,10 @@ import { afterAll, beforeEach, expect, mock, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { eq } from "drizzle-orm";
+import type { FolderRule } from "../../lib/schemas/folder-rule";
+import type { DatabaseClient } from "../db";
+import { anime } from "../db/schema";
 
 const root = mkdtempSync(join(tmpdir(), "library-files-"));
 afterAll(() => rmSync(root, { recursive: true, force: true }));
@@ -11,7 +15,8 @@ const initial = {
 	libraryFolders: [{ path: root, kind: "series" }],
 	ignoredFolders: [] as Array<{ path: string }>,
 	ignoredFilePatterns: "",
-	folderRules: [],
+	folderRules: [] as FolderRule[],
+	onboardingComplete: true,
 	titleLanguage: "Romaji",
 	fileSizeThreshold: 0,
 };
@@ -22,7 +27,19 @@ let hits: Hit[] = [];
 mock.module("electron", () => ({ app: {}, shell: {} }));
 mock.module("../activity", () => ({ clearActivity: () => undefined, completeActivity: () => undefined, pushNotice: () => undefined, upsertActivity: () => undefined }));
 mock.module("../notice", () => ({ setAppNotice: () => undefined }));
-mock.module("../providers", () => ({ activeProvider: () => ({ relationsColumn: 2 }) }));
+// signed in to MyAnimeList, with an AniList database from before
+let anilist: DatabaseClient | null = null;
+mock.module("../providers", () => ({
+	activeProvider: () => ({
+		relationsColumn: 0,
+		service: "myanimelist",
+		ensureAnime: async (db: DatabaseClient, id: number) => {
+			db.update(anime).set({ staleAt: "loaded" }).where(eq(anime.id, id)).run();
+			return { id };
+		},
+	}),
+}));
+mock.module("../db", () => ({ openServiceDatabaseReadonly: (service: string) => (service === "anilist" ? anilist : null) }));
 mock.module("../settings", () => ({
 	loadAppSettings: () => {
 		settingsReads += 1;
@@ -44,7 +61,7 @@ mock.module("./hana-client", () => ({
 		},
 	},
 }));
-const { assignFile, clearFileMatch, scanLibrary, setFileIgnored, setLibraryKind } = await import("./library");
+const { activeFolderRules, assignFile, catchUpLibrary, clearFileMatch, scanAvailableEpisodes, scanLibrary, setFileIgnored, setLibraryKind } = await import("./library");
 const { readFileMatches, saveFileMatches } = await import("./file-matches");
 const { migratedTestDb } = await import("../db/test-db");
 
@@ -69,6 +86,7 @@ const hit = (path: string, animeId: number, episode: number): Hit => ({ path, an
 
 beforeEach(() => {
 	settings = initial;
+	anilist = null;
 	scans = [];
 	hits = [];
 });
@@ -80,6 +98,9 @@ test("a hand match keeps the episode the scan learned from the file's neighbours
 	await scanLibrary(db);
 	await assignFile(db, { path, animeId: 2 });
 	expect(readFileMatches(db)).toEqual([{ path, animeId: 2, episode: 9 }]);
+	// unless the user sets another one
+	await assignFile(db, { path, animeId: 2, episode: 4 });
+	expect(readFileMatches(db)).toEqual([{ path, animeId: 2, episode: 4 }]);
 });
 
 test("undoing a hand match or an ignored file rescans the folder, whose other files give the number", async () => {
@@ -119,4 +140,43 @@ test("a scan does not read the settings again for every file", async () => {
 		return settingsReads;
 	};
 	expect(await readsFor(200)).toBe(await readsFor(1));
+});
+
+test("a service used for the first time gets one full scan of every library folder, also when a Movies folder or a new episode is already known", async () => {
+	const { db } = seeded(1);
+	const roots = ["First", "First Movies"].map((name) => join(root, name));
+	hits = [hit(videoFile("First", "Show", "01.mkv"), 1, 1)];
+	videoFile("First Movies", "Film.mkv");
+	settings = { ...initial, libraryFolders: roots.map((path, index) => ({ path, kind: index === 1 ? "movies" : "series" })) };
+	await scanAvailableEpisodes(db);
+	expect(scans).toEqual([roots]);
+	await catchUpLibrary(db);
+	expect(scans).toEqual([roots, roots]);
+	await catchUpLibrary(db);
+	expect(scans).toHaveLength(2);
+	// back after it was taken out of the library
+	settings = { ...settings, libraryFolders: settings.libraryFolders.slice(1) };
+	await catchUpLibrary(db);
+	settings = { ...settings, libraryFolders: roots.map((path) => ({ path, kind: "series" })) };
+	await catchUpLibrary(db);
+	expect(scans.slice(2)).toEqual([[roots[0] ?? ""]]);
+});
+
+test("another service's hand matches and rules are taken over and their folders scanned; each service then only uses its own rules", async () => {
+	const { db } = seeded(0);
+	const other = seeded(0);
+	anilist = other.db;
+	other.sqlite.run("insert into anime (id, title, type, episodes, average_score, season, airing_status, mal_id) values (900, 'Show', 'TV', 12, 0, '', '', 7)");
+	const file = videoFile("Matched", "x.mkv");
+	const ruled = join(root, "Ruled");
+	videoFile("Ruled", "13.mkv");
+	saveFileMatches(other.db, [{ path: file, animeId: 900, episode: 3 }]);
+	settings = { ...initial, folderRules: [{ id: "a", path: ruled, season: null, from: 13, to: null, animeId: 900, offset: -12, title: "Show" }] };
+	await catchUpLibrary(db);
+	expect(readFileMatches(db)).toEqual([{ path: file, animeId: 7, episode: 3 }]);
+	expect(settings.folderRules.map((rule) => [rule.service, rule.animeId])).toEqual([
+		["anilist", 900],
+		["myanimelist", 7],
+	]);
+	expect(activeFolderRules(db).map((rule) => rule.animeId)).toEqual([7]);
 });

@@ -24,16 +24,19 @@ import {
 	type RootFolders,
 	summarizeLibraryFolders,
 } from "../../lib/library-summary";
-import type { FolderRuleInput, FolderRuleUpdate } from "../../lib/schemas/folder-rule";
+import type { FolderRule, FolderRuleInput, FolderRuleUpdate } from "../../lib/schemas/folder-rule";
 import { EPISODE_SCAN_STATUSES, episodeInAirWindow, isMissingAiredEpisode, nextListEpisode } from "../../shared/episode-window";
 import { completeActivity, pushNotice, upsertActivity } from "../activity";
+import { loadIdPairs } from "../anilist/id-pairs";
 import { displayTitleFromRow } from "../anilist/map";
-import type { DatabaseClient } from "../db";
-import { anime, episodeFile, listEntry } from "../db/schema";
+import { type DatabaseClient, openServiceDatabaseReadonly } from "../db";
+import { anime, appSetting, episodeFile, listEntry } from "../db/schema";
 import { setAppNotice } from "../notice";
 import { activeProvider } from "../providers";
 import { loadAppSettings, patchAppSettings } from "../settings";
 import { updateStep } from "../startup-status";
+import type { AccountService } from "../stores";
+import { carryOver, type IdPair, type Unresolved, withRuleService } from "./carry-over";
 import { continueReadyEpisodes } from "./continue-ready";
 import { fileMatchHits, readFileMatches, removeFileMatch, saveFileMatches } from "./file-matches";
 import { hana, type LibraryWatchHandle, type ScanHit, type ScanProgress, type ScanResult } from "./hana-client";
@@ -80,7 +83,7 @@ export function initLibrary(database: DatabaseClient): void {
 /** Gives the scanned titles without a folder one, and moves titles saved with a specials folder to the one with their regular episodes. */
 function saveSeriesFolders(tx: Pick<DatabaseClient, "select" | "update">, scanned: ReadonlySet<number>): void {
 	// rule targets must not claim the folder, or hana would title-match the folder's other files to them
-	const ruled = new Set(loadAppSettings().folderRules.map((rule) => rule.animeId));
+	const ruled = new Set(ownFolderRules().map((rule) => rule.animeId));
 	const titles = tx
 		.select({ id: anime.id, folder: anime.folder })
 		.from(anime)
@@ -456,7 +459,7 @@ export async function listRootFolders(database: DatabaseClient, rootInput: strin
 		database.select({ id: anime.id, folder: anime.folder }).from(anime).where(ne(anime.folder, "")),
 	]);
 	const info = await loadOwnerInfo(database, [...files.map((file) => file.animeId), ...animeFolders.map((row) => row.id)]);
-	const folders = classifyRootFolders(subdirs, files, animeFolders, ignored, info, loadAppSettings().folderRules);
+	const folders = classifyRootFolders(subdirs, files, animeFolders, ignored, info, ownFolderRules());
 	return {
 		...base,
 		missing: false,
@@ -555,7 +558,8 @@ async function requireLibraryFile(path: string): Promise<string> {
 	return file;
 }
 
-export async function assignFile(database: DatabaseClient, input: { path: string; animeId: number }): Promise<{ files: number; matched: number }> {
+/** Without `episode` the number comes from the file name or the last scan. */
+export async function assignFile(database: DatabaseClient, input: { path: string; animeId: number; episode?: number }): Promise<{ files: number; matched: number }> {
 	const path = await requireLibraryFile(input.path);
 	const known = database.select({ episodes: anime.episodes }).from(anime).where(eq(anime.id, input.animeId)).get();
 	if (!known) {
@@ -564,7 +568,7 @@ export async function assignFile(database: DatabaseClient, input: { path: string
 	const parsed = await hana.parse({ input: path, path: true }).catch(() => null);
 	// a name without a number of its own: the last scan may have learned it from the files next to it
 	const episode = parsed?.episode ?? storedEpisode(database, path)?.episode ?? null;
-	saveFileMatches(database, [{ path, animeId: input.animeId, episode: fileMatchEpisode(episode, known.episodes) }]);
+	saveFileMatches(database, [{ path, animeId: input.animeId, episode: input.episode ?? fileMatchEpisode(episode, known.episodes) }]);
 	unignorePath(path);
 	return scanLibraryPaths(database, [path]);
 }
@@ -628,7 +632,7 @@ export async function updateFolderRule(database: DatabaseClient, input: FolderRu
 export async function addFolderRule(database: DatabaseClient, input: FolderRuleInput): Promise<{ files: number; matched: number }> {
 	const path = requireSeriesFolder(input.path);
 	const title = ruleTitle(database, input.animeId);
-	patchAppSettings({ folderRules: [...loadAppSettings().folderRules, { ...input, path, id: randomUUID(), title }] });
+	patchAppSettings({ folderRules: [...loadAppSettings().folderRules, { ...input, path, id: randomUUID(), title, service: activeProvider().service }] });
 	const result = await scanLibraryPaths(database, [path]);
 	notifyLibraryIndex();
 	return result;
@@ -645,9 +649,15 @@ export async function removeFolderRule(database: DatabaseClient, input: { id: st
 	notifyLibraryIndex();
 }
 
+/** All services keep their rules in one list, but a rule's anime number only means something on its own service. */
+function ownFolderRules(): FolderRule[] {
+	const { service } = activeProvider();
+	return loadAppSettings().folderRules.filter((rule) => !rule.service || rule.service === service);
+}
+
 /** Rules whose anime is cached; a missing row would fail the episode_file foreign key and abort the whole scan. */
 export function activeFolderRules(database: DatabaseClient): RuleFields[] {
-	const rules = loadAppSettings().folderRules;
+	const rules = ownFolderRules();
 	if (rules.length === 0) {
 		return [];
 	}
@@ -664,11 +674,131 @@ export function activeFolderRules(database: DatabaseClient): RuleFields[] {
 }
 
 export async function scanAvailableEpisodes(database: DatabaseClient = requiredDb()): Promise<{ files: number; matched: number }> {
-	const folders = knownAnimeFolders(database);
-	if (folders.length > 0) {
+	if (hasIndexedLibrary(database) && unscannedRoots(database).length === 0) {
 		return scanLibraryQuick(database);
 	}
 	return scanLibrary(database);
+}
+
+const SCANNED_ROOTS_KEY = "library_scanned_roots";
+
+function readScannedRoots(database: DatabaseClient): string[] {
+	const row = database.select({ value: appSetting.value }).from(appSetting).where(eq(appSetting.key, SCANNED_ROOTS_KEY)).get();
+	try {
+		const stored: unknown = JSON.parse(row?.value ?? "[]");
+		return Array.isArray(stored) ? stored.filter((path) => typeof path === "string") : [];
+	} catch {
+		return [];
+	}
+}
+
+/** Reachable library folders `catchUpLibrary` has not scanned on this service. Their files cannot tell: a new episode is matched without a full scan. */
+function unscannedRoots(database: DatabaseClient): string[] {
+	const scanned = readScannedRoots(database);
+	return libraryRoots().filter((root) => !scanned.some((entry) => samePath(entry, root)) && existsSync(root));
+}
+
+function rememberScannedRoots(database: DatabaseClient, scanned: readonly string[]): void {
+	// a folder taken out of the library is forgotten, so it is scanned again when it comes back
+	const before = readScannedRoots(database);
+	const value = JSON.stringify(libraryRoots().filter((root) => [...before, ...scanned].some((entry) => samePath(entry, root))));
+	database.insert(appSetting).values({ key: SCANNED_ROOTS_KEY, value }).onConflictDoUpdate({ target: appSetting.key, set: { value } }).run();
+}
+
+// asked once per start: most titles that stay unknown have no page on the other service
+const askedIds = new Set<string>();
+
+/** Numbers AniList knows for titles that were stored without them. */
+async function idPairsFor(service: AccountService, unresolved: readonly Unresolved[]): Promise<IdPair[]> {
+	const asked = unresolved.filter((title) => !askedIds.has(`${title.service}:${title.id}`));
+	const idsOf = (source: AccountService) => [...new Set(asked.filter((title) => title.service === source).map((title) => title.id))];
+	try {
+		const pairs = [...(await loadIdPairs("anilist", idsOf("anilist"))), ...(service === "kitsu" ? [] : await loadIdPairs("myanimelist", idsOf("myanimelist")))];
+		for (const title of asked) {
+			askedIds.add(`${title.service}:${title.id}`);
+		}
+		return pairs;
+	} catch (error) {
+		log.warn("could not look up titles of another service", error);
+		return [];
+	}
+}
+
+/** Takes over folders, rules and hand matches of the other services. */
+function carryOverLibrary(database: DatabaseClient, pairs: readonly IdPair[]) {
+	const { service } = activeProvider();
+	const databases = (["anilist", "myanimelist", "kitsu"] as const).flatMap((name) => {
+		const db = name === service ? database : openServiceDatabaseReadonly(name);
+		return db ? [{ service: name, db }] : [];
+	});
+	const others = databases.filter((entry) => entry.service !== service);
+	const { folderRules, titleLanguage } = loadAppSettings();
+	const rules = withRuleService(folderRules, databases, service);
+	const carried = carryOver({ service, db: database }, others, rules, titleLanguage, pairs);
+	if (carried.rules.length > rules.length || folderRules.some((rule) => !rule.service)) {
+		patchAppSettings({ folderRules: carried.rules });
+	}
+	return carried;
+}
+
+/** Takes over what it can, then scans the library folders not scanned on this service yet, or all of them when something was taken over. */
+async function carryOverAndScan(database: DatabaseClient, pairs: readonly IdPair[] = []): Promise<{ unresolved: Unresolved[]; unchecked: number[] }> {
+	let missing: { unresolved: Unresolved[]; unchecked: number[] } = { unresolved: [], unchecked: [] };
+	await enqueueScan(async () => {
+		let changed = false;
+		try {
+			const carried = carryOverLibrary(database, pairs);
+			changed = carried.paths.length > 0;
+			missing = carried;
+		} catch (error) {
+			// the scan does not need it, e.g. when another service's database is damaged
+			log.warn("could not take over matches of another service", error);
+		}
+		if (changed) {
+			invalidateCandidateCache();
+			notifyLibraryIndex();
+		}
+		// a new rule or folder also changes what the title's files in other folders match
+		const result = await runScan(database, changed ? libraryRoots() : unscannedRoots(database), "full");
+		rememberScannedRoots(database, result.scannedRoots);
+		return result;
+	});
+	return missing;
+}
+
+/**
+ * The quick scan only checks folders it already knows, so a service used for the first time would never see the library.
+ * Runs once the list is there, because files are matched to it. What needs the network comes second, so the library does not wait for it.
+ */
+export async function catchUpLibrary(database: DatabaseClient = requiredDb()): Promise<void> {
+	if (!loadAppSettings().onboardingComplete) {
+		return;
+	}
+	try {
+		const provider = activeProvider();
+		const first = await carryOverAndScan(database);
+		const pairs = await idPairsFor(provider.service, first.unresolved);
+		const load = async (ids: readonly number[]) => {
+			let loaded = 0;
+			for (const id of ids) {
+				// one that fails is tried again after the next sync
+				loaded += await provider.ensureAnime(database, id).then(
+					() => 1,
+					() => 0,
+				);
+			}
+			return loaded > 0;
+		};
+		if ((await load(first.unchecked)) || pairs.length > 0) {
+			const second = await carryOverAndScan(database, pairs);
+			// titles only found with the numbers from AniList
+			if (await load(second.unchecked.filter((id) => !first.unchecked.includes(id)))) {
+				await carryOverAndScan(database, pairs);
+			}
+		}
+	} catch (error) {
+		log.error("first library scan failed", error);
+	}
 }
 
 export function hasIndexedLibrary(database: DatabaseClient = requiredDb()): boolean {
@@ -779,10 +909,10 @@ function announceContinueEpisodes(database: DatabaseClient, hits: ScanHit[]): vo
 	}
 }
 
-async function runScan(database: DatabaseClient, roots: string[], kind: "full" | "quick" | "watch"): Promise<{ files: number; matched: number }> {
+async function runScan(database: DatabaseClient, roots: string[], kind: "full" | "quick" | "watch"): Promise<{ files: number; matched: number; scannedRoots: string[] }> {
 	const existing = roots.filter((root) => existsSync(root));
 	if (existing.length === 0) {
-		return { files: 0, matched: 0 };
+		return { files: 0, matched: 0, scannedRoots: [] };
 	}
 	const settings = loadAppSettings();
 	await refreshRelations(database, activeProvider().relationsColumn);
@@ -828,7 +958,7 @@ async function runScan(database: DatabaseClient, roots: string[], kind: "full" |
 				status: "ok",
 			});
 		}
-		return { files: result.files, matched: hits.length };
+		return { files: result.files, matched: hits.length, scannedRoots: result.scannedRoots };
 	} catch (error) {
 		if (kind !== "watch") {
 			const title = t("main.library.scanFailed");
