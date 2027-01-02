@@ -30,6 +30,28 @@ function rememberLoaded(src: string): void {
 	}
 }
 
+/** Home and three busy weeks of the calendar; at about 150 KB each that is 20 MB at most. */
+const KEEP = 120;
+const kept = new Map<string, HTMLImageElement>();
+
+/** Loads images ahead and keeps the last ones in memory, so they are there in the same frame as the page that shows them. */
+export function keepImages(srcs: readonly string[]): void {
+	for (const src of srcs) {
+		const image = kept.get(src) ?? new globalThis.Image();
+		if (!kept.has(src)) {
+			image.onload = () => rememberLoaded(src);
+			image.onerror = () => kept.delete(src);
+			image.src = src;
+		}
+		// last used goes to the end; the oldest are dropped
+		kept.delete(src);
+		kept.set(src, image);
+	}
+	for (const src of [...kept.keys()].slice(0, Math.max(0, kept.size - KEEP))) {
+		kept.delete(src);
+	}
+}
+
 function Image({ src, alt, className, skeletonClassName, imageClassName, variant, width, height, onLoad, onError, ...props }: ImageProps) {
 	const imgRef = useRef<HTMLImageElement>(null);
 	const [loadedSrc, setLoadedSrc] = useState<string | null>(null);

@@ -39,7 +39,9 @@ function RecapCardExport() {
 	// a year without titles falls back to another one: never export that under this year's name
 	// the UI font is a setting: without it the card is drawn in the system font
 	const settings = trpc.settings.get.useQuery();
-	const ready = query.data?.recap?.year === year && !settings.isPending;
+	// the score format: without it the scores are drawn out of 100
+	const account = trpc.account.status.useQuery();
+	const ready = query.data?.recap?.year === year && !settings.isPending && !account.isPending;
 
 	useEffect(() => {
 		if (!ready) {

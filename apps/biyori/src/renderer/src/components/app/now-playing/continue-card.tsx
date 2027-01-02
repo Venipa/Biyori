@@ -1,16 +1,17 @@
 import { t, useTranslation } from "@biyori/translations/react";
 import { PencilIcon, PlayCircleIcon, PlayIcon } from "lucide-react";
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { AnimeCover } from "@/mainview/components/app/anime/cover";
 import { IdleItemContextMenu, IdleItemDropdown } from "@/mainview/components/app/now-playing/item-menu";
 import { episodeLine, lastPlayedArt } from "@/mainview/components/app/now-playing/utils";
 import { Button } from "@/mainview/components/ui/button";
-import { Empty, EmptyDescription, EmptyHeader, EmptyMedia } from "@/mainview/components/ui/empty";
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia } from "@/mainview/components/ui/empty";
+import { titleWhenCut } from "@/mainview/lib/cut-title";
 import { type ContinueWatchingItem, formatCountdown } from "@/mainview/lib/now-playing-idle";
 import { cn } from "@/mainview/lib/utils";
 import { trpc } from "@/mainview/trpc";
 
-export function ContinueWatchingEmpty({ className, description }: { className?: string; description?: string }) {
+export function ContinueWatchingEmpty({ className, description, children }: { className?: string; description?: string; children?: ReactNode }) {
 	const { t } = useTranslation();
 	const art = trpc.history.latest.useQuery(undefined, { select: lastPlayedArt }).data ?? null;
 	return (
@@ -32,6 +33,7 @@ export function ContinueWatchingEmpty({ className, description }: { className?: 
 				<EmptyDescription className='text-xs/snug'>{t("nowPlaying.waitingTitle")}</EmptyDescription>
 				{description != null ? <EmptyDescription>{description}</EmptyDescription> : null}
 			</EmptyHeader>
+			{children ? <EmptyContent className='relative z-10 flex-row justify-center'>{children}</EmptyContent> : null}
 		</Empty>
 	);
 }
@@ -58,6 +60,7 @@ export function ContinueHero({
 	playedAt,
 	disabled,
 	airing,
+	className,
 	onPlay,
 	onEdit,
 }: {
@@ -67,6 +70,7 @@ export function ContinueHero({
 	disabled?: boolean;
 	/** when set, the item is the next airing episode (nothing to play yet): this is its air time line */
 	airing?: string;
+	className?: string;
 	onPlay: () => void;
 	onEdit: () => void;
 }) {
@@ -80,21 +84,23 @@ export function ContinueHero({
 			render={
 				<section
 					aria-label={airing ? t("nowPlaying.nextAiring") : t("nowPlaying.continueWatching")}
-					className='relative isolate flex min-h-56 overflow-hidden rounded-xl border bg-muted'>
+					className={cn("relative isolate flex overflow-hidden rounded-xl border bg-muted", className)}>
 					<AnimeCover
 						id={item.animeId}
 						kind={bannerUrl ? "banner" : "cover"}
 						sourceUrl={bannerUrl ?? undefined}
 						coverUrl={item.coverUrl}
 						alt=''
-						className='absolute inset-0 -z-10 size-full [&_img]:object-cover'
+						// a stretched poster looks pixelated, so without a banner it is only a colour wash
+						className={cn("absolute -z-10 [&_img]:object-cover", bannerUrl ? "inset-0 size-full" : "-inset-10 blur-2xl")}
+						instant
 					/>
 					<span aria-hidden className='absolute inset-0 -z-10 bg-linear-to-r from-black/85 via-black/55 to-black/10' />
-					<div className='flex w-full items-end gap-4 p-5'>
-						<AnimeCover id={item.animeId} coverUrl={item.coverUrl} alt='' className='aspect-2/3 w-20 shrink-0 overflow-hidden rounded-md bg-muted shadow-lg' />
+					<div className='flex w-full items-end gap-5 p-6'>
+						<AnimeCover id={item.animeId} coverUrl={item.coverUrl} alt='' className='aspect-2/3 w-24 shrink-0 overflow-hidden rounded-md bg-muted shadow-lg' instant />
 						<div className='flex min-w-0 flex-col gap-1 text-white'>
 							<span className='text-xs font-medium text-white/75'>{airing ? t("nowPlaying.nextAiring") : t("nowPlaying.continueWatching")}</span>
-							<h2 className='line-clamp-2 text-xl font-semibold leading-tight' title={item.title}>
+							<h2 className='line-clamp-2 text-2xl font-semibold leading-tight' onMouseEnter={titleWhenCut}>
 								{item.title}
 							</h2>
 							<p className='text-sm text-white/75'>{meta}</p>
@@ -141,7 +147,7 @@ function AiringCountdownButton({ episode, airingAt }: { episode: number; airingA
 }
 
 /**
- * One show to continue. `up-next`: two lines and a labelled play button;
+ * One show to continue. `up-next`: two lines and a labelled play button; `up-next-narrow`: the same with an icon, for the column beside the hero;
  * `older`: one line and an icon play button. Row click opens the info, right-click the menu.
  */
 export function ContinueRow({
@@ -153,14 +159,14 @@ export function ContinueRow({
 	onPlay,
 }: {
 	item: ContinueWatchingItem;
-	variant: "up-next" | "older";
+	variant: "up-next" | "up-next-narrow" | "older";
 	playedAt?: number;
 	disabled?: boolean;
 	onOpen: () => void;
 	onPlay: () => void;
 }) {
 	const { t } = useTranslation();
-	const upNext = variant === "up-next";
+	const upNext = variant !== "older";
 	const playName = t("nowPlaying.playTitleEpisode", { title: item.title, episode: item.nextEpisode });
 	return (
 		<li className='group flex items-center gap-2 rounded-md pr-1 hover:bg-muted has-focus-visible:bg-muted'>
@@ -168,23 +174,36 @@ export function ContinueRow({
 				item={item}
 				playNextEnabled={!disabled}
 				render={
-					<button type='button' onClick={onOpen} className={cn("flex min-w-0 flex-1 items-center gap-3 px-1 text-left text-sm outline-none", upNext ? "py-2" : "py-1.5")}>
-						<AnimeCover id={item.animeId} coverUrl={item.coverUrl} alt='' className={cn("aspect-2/3 shrink-0 overflow-hidden rounded-sm bg-muted", upNext ? "w-10" : "w-7")} lazy />
+					<button
+						type='button'
+						onClick={onOpen}
+						className={cn("flex min-w-0 flex-1 items-center gap-3 px-1 text-left text-sm outline-none", variant === "up-next" ? "py-2" : "py-1.5")}>
+						<AnimeCover
+							id={item.animeId}
+							coverUrl={item.coverUrl}
+							alt=''
+							className={cn("aspect-2/3 shrink-0 overflow-hidden rounded-sm bg-muted", variant === "up-next" ? "w-10" : upNext ? "w-9" : "w-7")}
+							instant
+						/>
 						{upNext ? (
 							<span className='flex min-w-0 flex-1 flex-col'>
-								<span className='truncate font-medium'>{item.title}</span>
+								<span className='truncate font-medium' onMouseEnter={titleWhenCut}>
+									{item.title}
+								</span>
 								<span className='truncate text-xs text-muted-foreground'>{[nextCaption(item), playedAgo(playedAt)].filter(Boolean).join(" · ")}</span>
 							</span>
 						) : (
 							<>
-								<span className='min-w-0 flex-1 truncate'>{item.title}</span>
+								<span className='min-w-0 flex-1 truncate text-foreground/85' onMouseEnter={titleWhenCut}>
+									{item.title}
+								</span>
 								<span className='shrink-0 text-xs text-muted-foreground tabular-nums'>{episodeLine(item)}</span>
 							</>
 						)}
 					</button>
 				}
 			/>
-			{upNext ? (
+			{variant === "up-next" ? (
 				<Button variant='outline' size='sm' disabled={disabled} aria-label={playName} onClick={onPlay}>
 					<PlayIcon className='fill-current' />
 					{t("nowPlaying.playEpisode", { episode: item.nextEpisode })}

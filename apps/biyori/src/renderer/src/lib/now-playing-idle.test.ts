@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { addDays, startOfDay } from "date-fns";
-import { buildAiringSoon, buildContinueWatching, buildUpcoming, CONTINUE_STALE_MS, CONTINUE_WATCHING_LIMIT, formatCountdown, SEVEN_DAYS_MS } from "./now-playing-idle";
+import { buildAiringSoon, buildContinueWatching, CONTINUE_STALE_MS, CONTINUE_WATCHING_LIMIT, formatCountdown, SEVEN_DAYS_MS } from "./now-playing-idle";
 
 const now = Date.parse("2026-09-25T12:00:00.000Z");
 
@@ -73,26 +73,35 @@ describe("buildContinueWatching", () => {
 		expect(groups.older.map((item) => item.animeId)).toEqual([8]);
 	});
 
-	test("keeps a last play in continue watching when the next episode was indexed within the window", () => {
-		const groups = buildContinueWatching(
-			[{ animeId: 1, episode: 3, playedAt: new Date(now - CONTINUE_STALE_MS - 1000).toISOString() }],
-			[{ ...listed, lastUpdated: new Date(now - 1000).toISOString() }],
-			now,
-		);
-		expect(groups.recent.map((item) => item.animeId)).toEqual([1]);
-		expect(groups.earlier).toEqual([]);
-		expect(groups.older).toEqual([]);
-	});
-
-	test("moves a stale file into older even after a recent play", () => {
-		const groups = buildContinueWatching(
-			[{ animeId: 1, episode: 3, playedAt: new Date(now - 1000).toISOString() }],
-			[{ ...listed, episodeSeenAt: { "4": new Date(now - CONTINUE_STALE_MS - 1000).toISOString() } }],
-			now,
-		);
+	test("moves a title left long ago into older, also when its next file was just replaced", () => {
+		const played = [{ animeId: 1, episode: 3, playedAt: new Date(now - CONTINUE_STALE_MS - 1000).toISOString() }];
+		const groups = buildContinueWatching(played, [{ ...listed, endDate: "2020-01-01" }], now);
 		expect(groups.recent).toEqual([]);
 		expect(groups.earlier).toEqual([]);
 		expect(groups.older.map((item) => item.animeId)).toEqual([1]);
+	});
+
+	test("keeps a title left long ago in continue watching when its next episode is new", () => {
+		const played = [{ animeId: 1, episode: 3, playedAt: new Date(now - CONTINUE_STALE_MS - 1000).toISOString() }];
+		const nextAiringAt = new Date(now + 2 * 24 * 60 * 60 * 1000).toISOString();
+		const shown = (row: Partial<typeof listed> & { nextAiringAt?: string; endDate?: string }) =>
+			buildContinueWatching(played, [{ ...listed, episodes: 24, ...row }], now).recent.length;
+		// episode 4 aired 5 days ago, airs in 2 days, aired 12 days ago, aired 15 weeks ago
+		expect(shown({ nextAiringAt })).toBe(1);
+		expect(shown({ nextAiringAt, lastAiredEpisode: 3 })).toBe(1);
+		expect(shown({ nextAiringAt, lastAiredEpisode: 5 })).toBe(1);
+		expect(shown({ nextAiringAt, lastAiredEpisode: 18 })).toBe(0);
+		// the show ended yesterday: episode 4 was the last one, or aired 8 weeks before the last one
+		const endDate = new Date(now - 24 * 60 * 60 * 1000).toISOString();
+		expect(shown({ endDate })).toBe(1);
+		expect(shown({ endDate, lastAiredEpisode: 12 })).toBe(0);
+	});
+
+	test("keeps a title you are in the middle of in continue watching, however old its files are", () => {
+		const indexedLongAgo = { ...listed, endDate: "2020-01-01", episodeSeenAt: { "4": new Date(now - CONTINUE_STALE_MS - 1000).toISOString() } };
+		const played = [{ animeId: 1, episode: 3, playedAt: new Date(now - 1000).toISOString() }];
+		expect(buildContinueWatching(played, [indexedLongAgo], now).recent.map((item) => item.animeId)).toEqual([1]);
+		expect(buildContinueWatching([], [indexedLongAgo], now).older.map((item) => item.animeId)).toEqual([1]);
 	});
 
 	test("skips a file whose episode airs after the 7 day gap", () => {
@@ -148,20 +157,6 @@ describe("buildAiringSoon", () => {
 	test("omits ids already in continue watching", () => {
 		const groups = buildAiringSoon([row(1, new Date(2026, 8, 6, 18))], new Set([1]), now);
 		expect(groups).toEqual([]);
-	});
-});
-
-describe("buildUpcoming", () => {
-	test("omits ids already in the airing columns", () => {
-		expect(
-			buildUpcoming(
-				[
-					{ ...listed, id: 1, airingStatus: "Not yet released" },
-					{ ...listed, id: 2, title: "Other", airingStatus: "Not yet released" },
-				],
-				new Set([1]),
-			).map((item) => item.id),
-		).toEqual([2]);
 	});
 });
 

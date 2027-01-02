@@ -1,4 +1,5 @@
 import { saveServicePrefs } from "../accounts/service-prefs";
+import { loadAiringSchedule } from "../anilist/airing-schedule";
 import { loadAnilistBook } from "../anilist/book";
 import { AnilistApiError } from "../anilist/client";
 import { anilistEntryFields, toAnilistStatus, toListEntryRow } from "../anilist/map";
@@ -87,5 +88,9 @@ export const anilistProvider: ListProvider = {
 	async refreshAiring(db, signal) {
 		const auth = liveAuth();
 		return auth ? syncAniListLive(db, { token: auth.accessToken, signal }) : 0;
+	},
+	airingSchedule(db, range, signal) {
+		const auth = liveAuth();
+		return loadAiringSchedule(db, range, auth ? { userId: auth.userId, token: auth.accessToken } : null, signal);
 	},
 };

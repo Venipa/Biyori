@@ -9,6 +9,7 @@ import { formatHistoryStamp, parseHistoryStamp } from "../../lib/history-stamp";
 import { HISTORY_CHANGE_TYPES, type HistoryChangeType } from "../../lib/history-timeline";
 import { LIBRARY_KINDS } from "../../lib/library-kind";
 import { parseJsonArray } from "../../lib/parse-json-array";
+import { airingRangeSchema } from "../../lib/schemas/airing-episode";
 import { settingsFormPatchSchema } from "../../lib/schemas/app-settings";
 import { cacheKindsSchema } from "../../lib/schemas/cache-kind";
 import { folderRuleInputSchema, folderRuleUpdateSchema } from "../../lib/schemas/folder-rule";
@@ -88,7 +89,7 @@ import { skipCurrentSection, skipStatus } from "../track/skip";
 import { chooseNowPlayingMatch, confirmPendingUpdate, getNowPlayingSnapshot, nowPlayingObservable, rematchPlaying, skipPendingUpdate } from "../track/tracker";
 import { t as trpc } from "../trpc";
 import { accountRouter } from "./account";
-import { catalogRouter } from "./catalog";
+import { catalogRouter, mapAnilistError } from "./catalog";
 import { communityRouter } from "./community";
 import { coversRouter } from "./covers";
 import { desktopRouter } from "./desktop";
@@ -410,6 +411,14 @@ export const appRouter = trpc.router({
 					episodeSeenAt: seenById.get(row.id) ?? {},
 				};
 			});
+		}),
+		/** Empty for a service without exact air times. */
+		airing: trpc.procedure.input(airingRangeSchema).query(async ({ ctx, input, signal }) => {
+			try {
+				return (await activeProvider().airingSchedule?.(ctx.db, input, signal)) ?? [];
+			} catch (error) {
+				mapAnilistError(error);
+			}
 		}),
 		suggest: trpc.procedure.input(z.object({ q: z.string().trim().min(1) })).query(async ({ ctx, input }) => {
 			const candidates = await loadCandidates(ctx.db);

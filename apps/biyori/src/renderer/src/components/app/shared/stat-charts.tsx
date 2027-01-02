@@ -62,14 +62,15 @@ export function ScoreHistogram({ buckets, mean }: { buckets: { score: number; co
 				const label = t("statistics.scoreBucket", { replace: { score: bucket.score, count: bucket.count.toLocaleString() } });
 				return (
 					<div key={bucket.score} className='flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1'>
-						<span className='text-[0.625rem] tabular-nums text-muted-foreground'>{bucket.count > 0 ? compact.format(bucket.count) : ""}</span>
-						<div
-							role='img'
-							title={label}
-							aria-label={label}
-							className={`w-full rounded-t-sm ${bucket.count > 0 ? "bg-(--stat-bar) hover:brightness-110" : "bg-muted"}`}
-							style={{ height: `${Math.max(bucket.ratio * 100, 3)}%` }}
-						/>
+						{/* the bar's percentage counts only the space the numbers leave: otherwise the tallest bars are squeezed to one height */}
+						<div className='flex min-h-0 w-full flex-1 flex-col justify-end pt-5'>
+							<div className='relative' style={{ height: `${Math.max(bucket.ratio * 100, 3)}%` }}>
+								<span className='absolute inset-x-0 bottom-full pb-1 text-center text-[0.625rem] tabular-nums text-muted-foreground'>
+									{bucket.count > 0 ? compact.format(bucket.count) : ""}
+								</span>
+								<div role='img' title={label} aria-label={label} className={`size-full rounded-t-sm ${bucket.count > 0 ? "bg-(--stat-bar) hover:brightness-110" : "bg-muted"}`} />
+							</div>
+						</div>
 						<span className='text-xs tabular-nums text-muted-foreground'>{bucket.score}</span>
 					</div>
 				);

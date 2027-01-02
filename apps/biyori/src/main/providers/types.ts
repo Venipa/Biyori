@@ -1,3 +1,4 @@
+import type { AiringEpisode } from "../../lib/schemas/airing-episode";
 import type { AnilistMediaCard } from "../../lib/schemas/anilist-media-card";
 import type { RelatedMedia } from "../../lib/schemas/related-media";
 import type { AnilistSeasonName, SeasonItemCached } from "../../lib/schemas/seasons";
@@ -50,6 +51,8 @@ export interface ListProvider {
 	seasonItems(season: AnilistSeasonName, year: number, signal?: AbortSignal): Promise<SeasonItemCached[]>;
 	/** Imports only entries changed since `since` (deletions need a full import); returns the list size. Providers without it always import in full. */
 	importChanges?(db: DatabaseClient, since: string, options: { signal?: AbortSignal; onProgress?: (processed: number, wrote: number) => void }): Promise<number>;
-	/** Exact airing times; providers without them omit this. */
+	/** Updates the next air time of listed titles (MAL's is an estimate). */
 	refreshAiring?(db: DatabaseClient, signal?: AbortSignal): Promise<number>;
+	/** Exact air time of every episode in a range; only services that publish one have it, and only they get the calendar. */
+	airingSchedule?(db: DatabaseClient, range: { from: Date; to: Date }, signal?: AbortSignal): Promise<AiringEpisode[]>;
 }

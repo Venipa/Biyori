@@ -11,6 +11,7 @@ import { SettingsSelect } from "@/mainview/components/app/settings/settings-sele
 import { SettingsShownItems } from "@/mainview/components/app/settings/settings-shown-items";
 import { SettingsSwitch } from "@/mainview/components/app/settings/settings-switch";
 import { SettingsTitleSections } from "@/mainview/components/app/settings/settings-title-sections";
+import { useActiveService } from "@/mainview/components/app/shell/account-avatar";
 import { Field, FieldError, FieldLabel } from "@/mainview/components/ui/field";
 import { Textarea } from "@/mainview/components/ui/textarea";
 import { textInputProps } from "@/mainview/lib/form-inputs";
@@ -63,15 +64,22 @@ export function ApplicationPanel() {
 		value: status,
 		label: listStatusLabel(status),
 	}));
+	const service = useActiveService();
 	const sidebarPages: { id: HideableSidebarPage; label: string }[] = [
 		{ id: "storage", label: t("nav.storage") },
 		{ id: "history", label: t("nav.history") },
 		{ id: "statistics", label: t("nav.statistics") },
+		...(service === "anilist" ? [{ id: "calendar" as const, label: t("nav.calendar") }] : []),
 		{ id: "seasons", label: t("nav.seasons") },
 		{ id: "torrents", label: t("nav.torrents") },
 	];
 	const titleLanguageId = useId();
 	const uiLocaleId = useId();
+	const firstDayId = useId();
+	const firstDayOptions = [
+		{ value: "monday", label: t("settings.application.monday") },
+		{ value: "sunday", label: t("settings.application.sunday") },
+	];
 	const uiZoomId = useId();
 	const uiFontId = useId();
 	const uiFontSizeId = useId();
@@ -109,6 +117,21 @@ export function ApplicationPanel() {
 								value={typeof field.state.value === "string" ? field.state.value : "en"}
 								onValueChange={field.handleChange}
 								options={localeOptions}
+								aria-invalid={!field.state.meta.isValid}
+							/>
+							<FieldError errors={field.state.meta.errors} />
+						</Field>
+					)}
+				</form.Field>
+				<form.Field name='firstDayOfWeek'>
+					{(field) => (
+						<Field data-invalid={!field.state.meta.isValid || undefined}>
+							<FieldLabel htmlFor={firstDayId}>{t("settings.application.firstDayOfWeek")}</FieldLabel>
+							<SettingsSelect
+								id={firstDayId}
+								value={typeof field.state.value === "string" ? field.state.value : "monday"}
+								onValueChange={(value) => field.handleChange(value as typeof field.state.value)}
+								options={firstDayOptions}
 								aria-invalid={!field.state.meta.isValid}
 							/>
 							<FieldError errors={field.state.meta.errors} />

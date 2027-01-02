@@ -1,6 +1,18 @@
 import { useTranslation } from "@biyori/translations/react";
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
-import { ArrowLeftIcon, BarChart3Icon, CalendarDaysIcon, DownloadIcon, HardDriveIcon, HistoryIcon, HomeIcon, PlayIcon, RssIcon, SettingsIcon } from "lucide-react";
+import {
+	ArrowLeftIcon,
+	BarChart3Icon,
+	CalendarClockIcon,
+	CalendarDaysIcon,
+	DownloadIcon,
+	HardDriveIcon,
+	HistoryIcon,
+	HomeIcon,
+	PlayIcon,
+	RssIcon,
+	SettingsIcon,
+} from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { createContext, type ReactElement, type ReactNode, useContext } from "react";
 import { desktopRpc } from "@/desktop-rpc";
@@ -29,6 +41,7 @@ const listItems = [
 ] as const satisfies readonly { id: HideableSidebarPage; [key: string]: unknown }[];
 
 const toolItems = [
+	{ id: "calendar", to: "/app/calendar", labelKey: "nav.calendar", icon: CalendarClockIcon },
 	{ id: "seasons", to: "/app/seasons", labelKey: "nav.seasons", icon: CalendarDaysIcon },
 	{ id: "torrents", to: "/app/torrents", labelKey: "nav.torrents", icon: RssIcon },
 ] as const satisfies readonly { id: HideableSidebarPage; [key: string]: unknown }[];
@@ -114,7 +127,9 @@ export function AppSidebar() {
 		},
 	});
 	const hidePage = (id: HideableSidebarPage) => setSettings.mutate({ hiddenSidebarPages: [...hiddenPages, id].toSorted() });
-	const shownTools = toolItems.filter((item) => !hiddenPages.includes(item.id));
+	// only AniList publishes exact air times
+	const hasCalendar = trpc.account.status.useQuery().data?.service === "anilist";
+	const shownTools = toolItems.filter((item) => !hiddenPages.includes(item.id) && (item.id !== "calendar" || hasCalendar));
 	const update = useUpdateStatus();
 	const href = useRouterState({ select: (state) => state.location.href });
 	const navigate = useNavigate();

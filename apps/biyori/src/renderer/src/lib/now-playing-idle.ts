@@ -1,4 +1,5 @@
 import { episodeInAirWindow, nextListEpisode } from "../../../shared/episode-window";
+import type { ListStatus } from "../../../shared/list";
 import { formatAiringDayLabel } from "./format-date";
 
 /** Page size for the continue-watching lists; the UI loads more on demand. */
@@ -58,15 +59,7 @@ export type ContinueWatchingItem = {
 	type?: string;
 	episodes?: number;
 	nextAiringAt?: string;
-};
-
-export type UpcomingItem = {
-	id: number;
-	title: string;
-	coverUrl?: string;
-	/** first episode air time when AniList knows it */
-	startsAt?: string;
-	season?: string;
+	status?: ListStatus;
 };
 
 export type AiringSoonGroup = {
@@ -94,13 +87,14 @@ function recentAirMs(row: IdleListedRow, now: number): number | null {
 	if (nextAt != null && nextAt <= now) {
 		return nextAt;
 	}
-	// ponytail: weekly slot. A show on another cadence is off by that gap until per-episode air times are stored.
-	if (nextAt != null && nextAt > now && row.lastAiredEpisode === next) {
-		return nextAt - SEVEN_DAYS_MS;
+	// ponytail: weekly slots. A show on another cadence is off by that gap until per-episode air times are stored.
+	const agoMs = (row.lastAiredEpisode - next) * SEVEN_DAYS_MS;
+	if (nextAt != null && nextAt > now && row.lastAiredEpisode >= next) {
+		return nextAt - SEVEN_DAYS_MS - agoMs;
 	}
 	const end = timeMs(row.endDate);
 	if (end != null && end <= now && row.lastAiredEpisode >= next) {
-		return end;
+		return end - agoMs;
 	}
 	return null;
 }
@@ -129,7 +123,7 @@ export function buildContinueWatching(
 			playedAt.set(row.animeId, at);
 		}
 	}
-	const ranked: Array<ContinueWatchingItem & { historyRank: number; upcoming: boolean; airMs: number | null; nextAt: number | null; updated: number; fileStale: boolean }> = [];
+	const ranked: Array<ContinueWatchingItem & { historyRank: number; upcoming: boolean; airMs: number | null; nextAt: number | null; updated: number; stale: boolean }> = [];
 	for (const row of listed) {
 		if (!row.status || !CONTINUE_STATUSES.has(row.status) || (!includePlanned && row.status === "Plan to watch")) {
 			continue;
@@ -139,6 +133,13 @@ export function buildContinueWatching(
 		if (!row.libraryEpisodes?.includes(nextEpisode) || seenAt == null || !episodeInAirWindow(row, now)) {
 			continue;
 		}
+		const upcoming = isUpcoming(row, now);
+		const airMs = recentAirMs(row, now);
+		const lastPlayed = playedAt.get(row.id);
+		// the last play decides, not the file's date: a replaced file (a BD upgrade) looks new though the show was left long ago,
+		// and a show downloaded long ago looks old though you are in the middle of it
+		const newEpisode = upcoming || (airMs != null && now - airMs < staleMs);
+		const stale = lastPlayed != null ? now - lastPlayed >= staleMs && !newEpisode : now - seenAt >= staleMs;
 		ranked.push({
 			animeId: row.id,
 			title: row.title,
@@ -147,11 +148,11 @@ export function buildContinueWatching(
 			type: row.type ?? undefined,
 			episodes: row.episodes,
 			historyRank: historyRank.get(row.id) ?? Number.POSITIVE_INFINITY,
-			upcoming: isUpcoming(row, now),
-			airMs: recentAirMs(row, now),
+			upcoming,
+			airMs,
 			nextAt: timeMs(row.nextAiringAt),
-			updated: playedAt.get(row.id) ?? 0,
-			fileStale: now - seenAt >= staleMs,
+			updated: lastPlayed ?? 0,
+			stale,
 		});
 	}
 	ranked.sort((left, right) => {
@@ -177,13 +178,13 @@ export function buildContinueWatching(
 	const recent: Array<ContinueWatchingItem & { playedAt: number }> = [];
 	const earlier: ContinueWatchingItem[] = [];
 	const older: ContinueWatchingItem[] = [];
-	for (const { historyRank: _historyRank, upcoming: _upcoming, airMs: _airMs, nextAt: _nextAt, updated, fileStale, ...item } of ranked) {
+	for (const { historyRank: _historyRank, upcoming: _upcoming, airMs: _airMs, nextAt: _nextAt, updated, stale, ...item } of ranked) {
 		const played = updated > 0;
-		if (!fileStale && played) {
+		if (!stale && played) {
 			recent.push({ ...item, playedAt: updated });
 			continue;
 		}
-		if (!fileStale) {
+		if (!stale) {
 			earlier.push(item);
 			continue;
 		}
@@ -242,16 +243,4 @@ export function buildAiringSoon(listed: IdleListedRow[], skipAnimeIds: ReadonlyS
 	}
 	groups.sort((a, b) => (airingMs(a.items[0]?.nextAiringAt) ?? 0) - (airingMs(b.items[0]?.nextAiringAt) ?? 0));
 	return groups;
-}
-
-export function buildUpcoming(listed: Array<IdleListedRow & { airingStatus: string; season?: string | null }>, skipAnimeIds: ReadonlySet<number>): UpcomingItem[] {
-	const items: UpcomingItem[] = [];
-	for (const row of listed) {
-		if (row.airingStatus !== "Not yet released" || skipAnimeIds.has(row.id)) {
-			continue;
-		}
-		items.push({ id: row.id, title: row.title, coverUrl: row.coverUrl ?? undefined, startsAt: row.nextAiringAt ?? undefined, season: row.season || undefined });
-	}
-	// dated first (soonest), then the rest by title
-	return items.toSorted((a, b) => (timeMs(a.startsAt) ?? Number.POSITIVE_INFINITY) - (timeMs(b.startsAt) ?? Number.POSITIVE_INFINITY) || a.title.localeCompare(b.title));
 }

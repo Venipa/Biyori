@@ -44,10 +44,12 @@ export function clearSavedResponses(db: DatabaseClient): void {
 		.run();
 }
 
-/** Loads at most once a day. When AniList cannot be reached, an older copy beats an error. */
-export async function savedForADay<T>(db: DatabaseClient, key: string, load: () => Promise<T>, now = Date.now()): Promise<T> {
+export const savedForADay = <T>(db: DatabaseClient, key: string, load: () => Promise<T>, now = Date.now()): Promise<T> => savedFor(DAY, db, key, load, now);
+
+/** Loads at most once per `maxAge`. When AniList cannot be reached, an older copy beats an error. */
+export async function savedFor<T>(maxAge: number, db: DatabaseClient, key: string, load: () => Promise<T>, now = Date.now()): Promise<T> {
 	const saved = readSaved<T>(db, key);
-	if (saved && now - saved.savedAt < DAY) {
+	if (saved && now - saved.savedAt < maxAge) {
 		return saved.data;
 	}
 	try {

@@ -4,6 +4,7 @@ import type { inferRouterOutputs } from "@trpc/server";
 import { SparklesIcon } from "lucide-react";
 import { type CSSProperties, type ReactElement, type ReactNode, useState } from "react";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { formatScore } from "@/lib/anilist-score";
 import { formatBytes } from "@/lib/format-bytes";
 import { AnimeCover } from "@/mainview/components/app/anime/cover";
 import { listStatusLabel } from "@/mainview/components/app/anime/list-action";
@@ -17,6 +18,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/mainview/components/u
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/mainview/components/ui/select";
 import { Skeleton } from "@/mainview/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/mainview/components/ui/tooltip";
+import { useAnilistScoreFormat } from "@/mainview/lib/anilist-score-format";
 import { airingStatusLabel } from "@/mainview/lib/anime-airing-notice";
 import { useAnimeInfoNav } from "@/mainview/lib/anime-info-nav";
 import { animeTypeLabel, genreLabel } from "@/mainview/lib/anime-list-filter";
@@ -263,8 +265,9 @@ function DayPopover({ day, label, className, style }: { day: StatisticsDay; labe
 function CalendarHeatmap({ days, asTable }: { days: StatisticsDay[]; asTable: boolean }): ReactElement {
 	const { t } = useTranslation();
 	const largest = Math.max(1, ...days.map((day) => day.count));
-	// Monday-first rows; the first column starts on the weekday of the first day
-	const offset = days[0] ? (new Date(`${days[0].date}T00:00`).getDay() + 6) % 7 : 0;
+	const firstDay = trpc.settings.get.useQuery(undefined, { select: (settings) => settings.firstDayOfWeek }).data ?? "monday";
+	// one row per weekday; the first column starts on the weekday of the first day
+	const offset = days[0] ? (new Date(`${days[0].date}T00:00`).getDay() + (firstDay === "sunday" ? 0 : 6)) % 7 : 0;
 	const label = (day: StatisticsDay) => t("statistics.dayValue", { date: new Date(`${day.date}T00:00`).toLocaleDateString(), count: day.count });
 	const active = days.filter((day) => day.count > 0).toReversed();
 	// fixed body height: switching chart and table never moves the page
@@ -388,6 +391,7 @@ export function StatisticsView(): ReactElement {
 	const brandService = activeScope === "all" ? (accounts.find((account) => account.active)?.service ?? "anilist") : activeScope;
 	const query = trpc.statistics.summary.useQuery({ scope: activeScope });
 	const data = query.data;
+	const scoreFormat = useAnilistScoreFormat();
 	const [heatTable, setHeatTable] = useState(false);
 	const coverage = data?.libraryCoverage ?? { have: 0, aired: 0, ratio: 0, byStatus: [] };
 	const scored = data?.scoreDistribution.reduce((sum, bucket) => sum + bucket.count, 0) ?? 0;
@@ -476,7 +480,7 @@ export function StatisticsView(): ReactElement {
 								</Chapter>
 							) : null}
 							<Chapter title={t("statistics.topRated")} sub={t("statistics.openHint")}>
-								<PosterRow items={data.topRated.map((item: StatisticsTopRated) => ({ ...item, badge: `★ ${item.score}` }))} />
+								<PosterRow items={data.topRated.map((item: StatisticsTopRated) => ({ ...item, badge: `★ ${formatScore(item.score, scoreFormat)}` }))} />
 							</Chapter>
 							{rewatches.length > 0 ? (
 								<Chapter title={t("statistics.rewatches")}>
