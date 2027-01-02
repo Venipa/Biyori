@@ -93,14 +93,9 @@ describe("episodesByDay", () => {
 	});
 });
 
-test("any day can get the tall column; the other six keep their order", () => {
-	const order = (tallDay: number) =>
-		plannerCells(tallDay)
-			.map((cell, index) => ({ ...cell, day: index + 1 }))
-			.filter((cell) => cell.day !== tallDay)
-			.toSorted((a, b) => Number(a.gridRow) - Number(b.gridRow) || a.gridColumn - b.gridColumn)
-			.map((cell) => cell.day);
-	expect(order(7)).toEqual([1, 2, 3, 4, 5, 6]);
-	expect(order(4)).toEqual([1, 2, 3, 5, 6, 7]);
-	expect(plannerCells(4)[3]).toEqual({ gridColumn: 4, gridRow: "1 / span 2" });
+test("in a narrow window the 4th day is on the right and the other six read in order", () => {
+	const [first, second, third, fourth, ...rest] = plannerCells();
+	expect([first, second, third]).toEqual([1, 2, 3].map((gridColumn) => ({ gridColumn, gridRow: "1" })));
+	expect(fourth).toEqual({ gridColumn: 4, gridRow: "1 / span 2" });
+	expect(rest).toEqual([1, 2, 3].map((gridColumn) => ({ gridColumn, gridRow: "2" })));
 });

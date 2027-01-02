@@ -8,12 +8,6 @@ import { titleWhenCut } from "@/mainview/lib/cut-title";
 import { cn } from "@/mainview/lib/utils";
 import { trpc } from "@/mainview/trpc";
 
-/**
- * Which day gets the tall column on the right when the week is two rows of three days: 7 is the last day of the week, 4 the middle one.
- * Counted in display order, so with weeks starting on Monday 7 is Sunday and 4 Thursday.
- */
-const TALL_DAY: 4 | 7 = 7;
-
 /** Page widths (rem) below which seven columns, and then four, no longer fit. */
 const SEVEN_COLUMNS = 67;
 const PLANNER = 44.5;
@@ -42,7 +36,7 @@ function cellBorders(layout: WeekLayout, index: number, cell: { gridColumn: numb
 
 export function WeekGrid({ days, byDay, now, width }: { days: Date[]; byDay: ReadonlyMap<string, CalendarEpisode[]>; now: number; width: number }) {
 	const layout = weekLayout(width);
-	const cells = plannerCells(TALL_DAY);
+	const cells = plannerCells();
 	return (
 		<div className={cn("grid overflow-hidden rounded-lg border", GRID[layout])}>
 			{days.map((date, index) => {

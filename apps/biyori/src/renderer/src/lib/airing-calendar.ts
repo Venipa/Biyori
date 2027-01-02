@@ -122,17 +122,20 @@ export function episodesByDay(airing: readonly AiringEpisode[], shows: readonly 
 	return days;
 }
 
+/** The day of the week (1-7, in display order) in the tall column of `plannerCells`: the middle one, so each row holds three days in a row. */
+const TALL_DAY = 4;
+
 /**
- * Two rows of three days and one tall day on the right, for windows too narrow for seven columns.
- * `tallDay` is which day of the week (1-7, in display order) gets the tall column; the other six keep their order.
+ * For windows too narrow for seven columns: two rows of three days and one tall day on the right.
+ * With weeks starting on Monday: Monday to Wednesday, Friday to Sunday below, and Thursday on the right.
  */
-export function plannerCells(tallDay: number): { gridColumn: number; gridRow: string }[] {
+export function plannerCells(): { gridColumn: number; gridRow: string }[] {
 	return Array.from({ length: 7 }, (_, index) => {
 		const day = index + 1;
-		if (day === tallDay) {
+		if (day === TALL_DAY) {
 			return { gridColumn: 4, gridRow: "1 / span 2" };
 		}
-		const place = day < tallDay ? index : index - 1;
+		const place = day < TALL_DAY ? index : index - 1;
 		return { gridColumn: (place % 3) + 1, gridRow: String(Math.floor(place / 3) + 1) };
 	});
 }
