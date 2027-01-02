@@ -12,7 +12,6 @@ import { NowPlayingSkeleton } from "@/mainview/components/app/now-playing/skelet
 import { UnrecognizedPlayback } from "@/mainview/components/app/now-playing/unrecognized";
 import { airingCaption, continueFromShow } from "@/mainview/components/app/now-playing/utils";
 import { Button } from "@/mainview/components/ui/button";
-import { ScrollBlur } from "@/mainview/components/ui/scroll-blur";
 import { dayKey, daysFrom, episodesByDay } from "@/mainview/lib/airing-calendar";
 import { useAnimeInfoNav } from "@/mainview/lib/anime-info-nav";
 import { formatAiringDayLabel } from "@/mainview/lib/format-date";
@@ -132,6 +131,9 @@ function IdleNowPlaying() {
 
 	const beside = width >= SIDE_BY_SIDE && upNext.length > 0;
 	const days = week.slice(0, stripDays(width));
+	const showDays = days.some((day) => day.episodes.length > 0);
+	// with nothing below (often on MAL and Kitsu, which have no days) the list has the room to show every title
+	const fullList = !showDays && older.length === 0;
 	// it grows with the page so a wide one does not crop the banner to a thin strip
 	const heroHeight = beside ? "min-h-[clamp(15.625rem,19cqw,23rem)]" : "min-h-[clamp(15.625rem,17cqw,24rem)]";
 	return (
@@ -148,7 +150,7 @@ function IdleNowPlaying() {
 						))}
 					</dl>
 				</header>
-				<div className={cn("grid gap-x-8 gap-y-6", beside && "grid-cols-[minmax(0,1fr)_clamp(21rem,25cqw,30rem)]")}>
+				<div className={cn("grid gap-x-8 gap-y-6", fullList && "items-start", beside && "grid-cols-[minmax(0,1fr)_clamp(21rem,25cqw,30rem)]")}>
 					{hero ? (
 						<ContinueHero
 							item={hero}
@@ -169,9 +171,11 @@ function IdleNowPlaying() {
 							onEdit={() => animeInfo.open({ id: next.show.id, infoTab: "list" })}
 						/>
 					) : null}
-					{upNext.length > 0 ? <UpNext items={upNext} beside={beside} playedAt={playedAt} disabled={playNext.isPending} onOpen={openItem} onPlay={playContinue} /> : null}
+					{upNext.length > 0 ? (
+						<UpNext items={upNext} beside={beside} full={fullList} playedAt={playedAt} disabled={playNext.isPending} onOpen={openItem} onPlay={playContinue} />
+					) : null}
 				</div>
-				{days.some((day) => day.episodes.length > 0) ? (
+				{showDays ? (
 					<IdleSection
 						title={t("nowPlaying.nextDays", { count: days.length })}
 						action={
@@ -197,10 +201,11 @@ function IdleNowPlaying() {
 	);
 }
 
-/** Beside the hero it is as tall as the hero and scrolls; in one column it is short until "Show all". */
+/** Beside the hero it is as tall as the hero and scrolls, or shows everything with `full`; in one column it is short until "Show all". */
 function UpNext({
 	items,
 	beside,
+	full,
 	playedAt,
 	disabled,
 	onOpen,
@@ -208,6 +213,7 @@ function UpNext({
 }: {
 	items: ContinueWatchingItem[];
 	beside: boolean;
+	full: boolean;
 	playedAt: ReadonlyMap<number, number>;
 	disabled: boolean;
 	onOpen: (item: ContinueWatchingItem) => void;
@@ -247,13 +253,15 @@ function UpNext({
 	}
 	return (
 		<section className='relative'>
-			<div className='absolute inset-0 flex flex-col'>
+			<div className={cn("flex flex-col", !full && "absolute inset-0")}>
 				{/* the letters start 5px below their line box: pulled up, they meet the top edge of the hero */}
 				<h2 className='-mt-[5px] mb-2 border-b pb-2 text-sm font-medium'>{t("nowPlaying.upNext")}</h2>
-				{/* whole rows only (4.125rem each), so the list never scrolls by a few pixels */}
-				<ScrollBlur edgeSize={24} className='max-h-[round(down,100%-2rem,4.125rem)] min-h-0 flex-1'>
-					{rows(items)}
-				</ScrollBlur>
+				{full ? (
+					rows(items)
+				) : (
+					// whole rows only (4.125rem each), so at rest none is cut off; the scrollbar stays visible to tell that there is more
+					<ScrollArea className='h-auto max-h-[round(down,100%-2rem,4.125rem)] min-h-0 flex-1 **:data-[slot=scroll-area-scrollbar]:opacity-100'>{rows(items)}</ScrollArea>
+				)}
 			</div>
 		</section>
 	);
