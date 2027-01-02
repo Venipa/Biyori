@@ -4,8 +4,11 @@
 
 //! Port of `include/anitomy/detail/parser/keywords.hpp`.
 
+use crate::anitomy::detail::container::{find_next_token, find_prev_token, mark};
 use crate::anitomy::detail::keyword::KeywordKind;
-use crate::anitomy::detail::token::{is_dash_token, is_keyword_token, Token};
+use crate::anitomy::detail::token::{
+    is_dash_token, is_free_token, is_keyword_token, is_not_delimiter_token, Token,
+};
 use crate::anitomy::element::{Element, ElementKind};
 use crate::anitomy::options::Options;
 
@@ -129,5 +132,44 @@ pub(super) fn parse_keywords(tokens: &mut [Token], options: &Options) -> Vec<Ele
         }
     }
 
+    elements.extend(parse_short_color_depth(tokens));
     elements
+}
+
+/// Not upstream: `10b` for `10bit`, e.g. `x264_10b`. On its own it reads as
+/// episode 10, part b, so it only counts right behind a video codec, or in
+/// brackets right before one.
+fn parse_short_color_depth(tokens: &mut [Token]) -> Vec<Element> {
+    let is_codec = |idx: Option<usize>| {
+        idx.and_then(|i| tokens.get(i))
+            .and_then(|t| t.keyword)
+            .is_some_and(|k| k.kind == KeywordKind::VideoCodec)
+    };
+    let found: Vec<usize> = tokens
+        .iter()
+        .enumerate()
+        .filter(|(_, t)| is_free_token(t) && is_short_color_depth(t.value))
+        .filter(|&(idx, t)| {
+            is_codec(find_prev_token(tokens, idx, is_not_delimiter_token))
+                || (t.is_enclosed && is_codec(find_next_token(tokens, idx, is_not_delimiter_token)))
+        })
+        .map(|(idx, _)| idx)
+        .collect();
+    found
+        .into_iter()
+        .filter_map(|idx| {
+            mark(tokens, idx, ElementKind::VideoTerm);
+            tokens.get(idx).map(|token| Element {
+                kind: ElementKind::VideoTerm,
+                value: token.value.to_string(),
+                position: token.position,
+            })
+        })
+        .collect()
+}
+
+fn is_short_color_depth(value: &str) -> bool {
+    ["8b", "10b", "12b"]
+        .iter()
+        .any(|depth| value.eq_ignore_ascii_case(depth))
 }

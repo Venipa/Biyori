@@ -40,6 +40,7 @@ fn is_bit_depth(value: &str) -> bool {
 	let lower = value.to_ascii_lowercase();
 	lower
 		.strip_suffix("bit")
+		.or_else(|| lower.strip_suffix('b'))
 		.is_some_and(|rest| !rest.is_empty() && rest.chars().all(|ch| ch.is_ascii_digit()))
 }
 
@@ -286,6 +287,19 @@ mod tests {
 		assert_eq!(read("Title - S01E01-E04.mkv"), (Some(1), Some(1), Some(4)));
 		assert_eq!(read("Title - S00E01-02.mkv"), (Some(0), Some(1), Some(2)));
 		assert_eq!(read("Title - Episode 17.mkv"), (None, Some(17), Some(17)));
+	}
+
+	#[test]
+	fn short_color_depth_is_not_an_episode() {
+		let read = |name: &str| parse_filename(name).map(|parsed| (parsed.title, parsed.episode, parsed.video_term)).unwrap();
+		assert_eq!(
+			read("[Xanth]_To_Heart_01_DVDRip_dual_AC3_x264_10b_[72D92C94].mkv"),
+			("To Heart".into(), Some(1), "x264".into())
+		);
+		assert_eq!(read("[Group] Title - 03 [10b HEVC].mkv"), ("Title".into(), Some(3), "HEVC".into()));
+		assert_eq!(read("[Group] Title - 04 [1080p HEVC 10b AAC].mkv"), ("Title".into(), Some(4), "HEVC".into()));
+		// away from a codec it is still the second half of episode 10
+		assert_eq!(read("[Group] Title - 10b [1080p x264].mkv").1, Some(10));
 	}
 
 	#[test]
