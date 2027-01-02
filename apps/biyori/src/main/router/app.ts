@@ -805,15 +805,17 @@ export const appRouter = trpc.router({
 			return { ok: true as const };
 		}),
 		folderFiles: trpc.procedure.input(z.object({ path: z.string().min(1) })).query(async ({ ctx, input }) => listFolderFiles(ctx.db, input)),
-		assignFile: trpc.procedure.input(z.object({ path: z.string().min(1), animeId: z.number().int().positive() })).mutation(async ({ ctx, input }) => {
-			await activeProvider()
-				.ensureAnime(ctx.db, input.animeId)
-				.catch(() => undefined);
-			const result = await assignFile(ctx.db, input);
-			// the file may be playing right now
-			await rematchPlaying(input.path);
-			return result;
-		}),
+		assignFile: trpc.procedure
+			.input(z.object({ path: z.string().min(1), animeId: z.number().int().positive(), episode: z.number().int().min(0).optional() }))
+			.mutation(async ({ ctx, input }) => {
+				await activeProvider()
+					.ensureAnime(ctx.db, input.animeId)
+					.catch(() => undefined);
+				const result = await assignFile(ctx.db, input);
+				// the file may be playing right now
+				await rematchPlaying(input.path);
+				return result;
+			}),
 		clearFileMatch: trpc.procedure.input(z.object({ path: z.string().min(1) })).mutation(async ({ ctx, input }) => {
 			const result = await clearFileMatch(ctx.db, input);
 			await rematchPlaying(input.path);

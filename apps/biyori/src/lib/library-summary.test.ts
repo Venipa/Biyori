@@ -118,7 +118,7 @@ test("lists loose files with their match, unmatched first, a double episode once
 		["B.mkv", "matched", [1], true],
 		["D.mkv", "ignored", [], false],
 	]);
-	expect(rows[1]?.owner).toEqual({ animeId: 1, title: "Suzume", coverUrl: "c", onList: false });
+	expect(rows[1]?.owner).toEqual({ animeId: 1, title: "Suzume", coverUrl: "c", onList: false, episodeCount: 1 });
 });
 
 describe("dropIgnoredHits", () => {

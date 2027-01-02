@@ -11,7 +11,14 @@ const folderRuleBase = z.object({
 });
 
 /** Routes episodes of one series folder to another anime, e.g. a split cour or S00 specials. */
-export const folderRuleSchema = folderRuleBase.extend({ id: z.string().min(1), title: z.string() });
+export const folderRuleSchema = folderRuleBase.extend({
+	id: z.string().min(1),
+	title: z.string(),
+	/** whose number `animeId` is; the rule only counts on that service. Missing in rules saved by older versions until the next start */
+	service: z.enum(["anilist", "myanimelist", "kitsu"]).optional(),
+	/** copied from a rule of another service */
+	carried: z.boolean().optional(),
+});
 
 const validRange = (rule: { from: number; to: number | null }) => rule.to == null || rule.to >= rule.from;
 const invalidRange = { message: "library.rule.invalidRange", path: ["to"] };

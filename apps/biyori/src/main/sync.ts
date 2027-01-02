@@ -14,6 +14,7 @@ import { shouldBumpListRevision } from "./list-revision";
 import { setAppNotice } from "./notice";
 import { activeProvider, type ListProvider } from "./providers";
 import { credentialsStore } from "./stores";
+import { catchUpLibrary } from "./track/library";
 import { dropForeignQueue } from "./track/queue-owner";
 
 export type SyncPhase = "idle" | "running" | "error";
@@ -211,6 +212,7 @@ export async function startAniListSyncIfAuthed(): Promise<void> {
 		});
 		// the list is fresh, but History may still be behind AniList
 		startHistoryImport(db);
+		void catchUpLibrary(db);
 		return;
 	}
 	requestAniListSync();
@@ -363,6 +365,7 @@ async function runSync(): Promise<void> {
 		});
 		// past watches from AniList activity; runs on its own and yields to list updates
 		startHistoryImport(db);
+		void catchUpLibrary(db);
 	} catch (error) {
 		if (signal.aborted) {
 			return;

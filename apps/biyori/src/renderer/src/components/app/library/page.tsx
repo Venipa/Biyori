@@ -472,6 +472,45 @@ function FileMenu({ file, folder }: { file: LibraryFileRow; folder: string | nul
 	);
 }
 
+/** For a part of a show that is a numbered episode on the list service, like "Megazone 23 Part II". Saved on Enter or when the field is left. */
+function FileEpisode({ value, max, disabled, onSave }: { value: number; max: number; disabled: boolean; onSave: (episode: number) => void }) {
+	const { t } = useTranslation();
+	const [draft, setDraft] = useState(String(value));
+	const save = () => {
+		const next = optionalInt(draft);
+		if (next == null || next < 0 || (max > 0 && next > max)) {
+			setDraft(String(value));
+			return;
+		}
+		setDraft(String(next));
+		if (next !== value) {
+			onSave(next);
+		}
+	};
+	return (
+		<label className='flex shrink-0 items-center gap-2 text-xs text-muted-foreground'>
+			{t("library.file.episodeNumber")}
+			<Input
+				type='number'
+				inputMode='numeric'
+				min={0}
+				max={max || undefined}
+				value={draft}
+				disabled={disabled}
+				onChange={(event) => setDraft(event.target.value)}
+				onBlur={save}
+				onKeyDown={(event) => {
+					if (event.key === "Enter") {
+						event.currentTarget.blur();
+					}
+				}}
+				className='w-14 text-foreground tabular-nums'
+			/>
+			{max > 0 ? <span className='tabular-nums'>/ {max}</span> : null}
+		</label>
+	);
+}
+
 /** Matches one file to an anime. With `onBack` it was opened from its folder's sheet; `folder` is the subfolder it can be ignored with. */
 function FileDrawer({ file, folder = null, onBack }: { file: LibraryFileRow; folder?: string | null; onBack?: () => void }) {
 	const { t } = useTranslation();
@@ -482,6 +521,8 @@ function FileDrawer({ file, folder = null, onBack }: { file: LibraryFileRow; fol
 	const pending = assign.isPending || clear.isPending;
 	const error = assign.error ?? clear.error;
 	const owner = file.owner;
+	// a file with several episodes ("01-02") keeps the ones from its name
+	const [episode, ...others] = file.episodes;
 	return (
 		<>
 			<div className='flex items-start gap-1 pr-8'>
@@ -520,6 +561,15 @@ function FileDrawer({ file, folder = null, onBack }: { file: LibraryFileRow; fol
 							<span className='block truncate font-medium'>{owner.title}</span>
 							{owner.onList ? null : <Badge variant='secondary'>{t("library.notOnList")}</Badge>}
 						</span>
+						{episode != null && others.length === 0 && owner.episodeCount !== 1 ? (
+							<FileEpisode
+								key={`${owner.animeId}-${episode}`}
+								value={episode}
+								max={owner.episodeCount}
+								disabled={pending}
+								onSave={(next) => assign.mutate({ path: file.path, animeId: owner.animeId, episode: next })}
+							/>
+						) : null}
 					</div>
 					<div className='flex items-center gap-1'>
 						<Button type='button' variant='link' size='xs' className='px-0' onClick={() => setChanging(!changing)}>

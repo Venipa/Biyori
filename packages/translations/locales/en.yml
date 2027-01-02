@@ -1241,6 +1241,7 @@ library:
     back: Back to folder
     play: Play file
     episode: "Episode {{episodes}}"
+    episodeNumber: Episode
     byHand: matched by hand
     auto: matched automatically
   rule:
